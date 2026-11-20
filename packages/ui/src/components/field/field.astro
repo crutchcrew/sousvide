@@ -1,0 +1,26 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+/* One form field: a `FieldLabel`, the control, then its `FieldDescription` or `FieldError`. */
+type Props = HTMLAttributes<'div'>
+
+const { class: className, ...props } = Astro.props
+---
+
+<div role="group" data-slot="field" class:list={['field', className]} {...props}>
+	<slot />
+</div>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.field {
+			display: flex;
+			flex-direction: column;
+			gap: calc(var(--spacing) * 1.5);
+			width: 100%;
+			min-width: 0;
+		}
+	}
+</style>

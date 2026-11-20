@@ -1,0 +1,203 @@
+---
+import { ArrowRightIcon, CheckIcon, CopyIcon, ExternalLinkIcon, FileIcon } from '@lucide/svelte'
+
+import { t, type Locale, type MessageKey } from '#/i18n/index'
+import { docsRoute } from '#/routes'
+import { repositoryUrl } from '#/site'
+
+import { releaseVersion } from '../lib/release'
+import { richParts } from '../lib/rich'
+import Eyebrow from './eyebrow.astro'
+
+/*
+ * The repository's compose.yaml, trimmed, with a note on the lines that matter. Each note is a YAML
+ * comment on the line above, indented like it, as the real file has them.
+ */
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+
+const guide = docsRoute('install/docker', { locale })
+
+const lead = richParts(locale, 'home.compose.lead', ['path'])
+
+interface Part {
+	text: string
+	key?: boolean
+	toggle?: 'access' | 'registration'
+}
+
+interface Line {
+	parts: Part[]
+	note?: MessageKey
+}
+
+const lines: Line[] = [
+	{ parts: [{ text: 'services', key: true }, { text: ':' }] },
+	{ parts: [{ text: '  ' }, { text: 'sousvide', key: true }, { text: ':' }] },
+	{
+		parts: [{ text: `    image: ghcr.io/crutchcrew/sousvide:\${SOUSVIDE_VERSION}` }],
+		note: 'home.compose.n1',
+	},
+	{ parts: [{ text: '    restart: unless-stopped' }] },
+	{ parts: [{ text: '    ports:' }] },
+	{
+		parts: [{ text: `      - "\${SOUSVIDE_BIND_IP:-127.0.0.1}:7676:7676"` }],
+		note: 'home.compose.n2',
+	},
+	{ parts: [{ text: '    volumes:' }] },
+	{ parts: [{ text: '      - sousvide:/data' }], note: 'home.compose.n3' },
+	{ parts: [{ text: '    environment:' }] },
+	{
+		parts: [
+			{ text: `      SOUSVIDE_PUBLIC_ORIGIN: \${SOUSVIDE_PUBLIC_ORIGIN:-http://localhost:7676}` },
+		],
+		note: 'home.compose.n4',
+	},
+	{
+		parts: [
+			{ text: `      SOUSVIDE_ACCESS: \${SOUSVIDE_ACCESS:-` },
+			{ text: 'private', toggle: 'access' },
+			{ text: '}' },
+		],
+		note: 'home.compose.n5',
+	},
+	{
+		parts: [
+			{ text: `      SOUSVIDE_REGISTRATION: \${SOUSVIDE_REGISTRATION:-` },
+			{ text: 'invite', toggle: 'registration' },
+			{ text: '}' },
+		],
+		note: 'home.compose.n6',
+	},
+	{ parts: [{ text: 'volumes', key: true }, { text: ':' }] },
+	{ parts: [{ text: '  sousvide:' }] },
+]
+
+/* Clean YAML template for the copy button; instance-bridge.ts updates __ACCESS__ and __REGISTRATION__ live. */
+const composeTemplate = lines
+	.map((line) =>
+		line.parts
+			.map((part) => {
+				if (part.toggle === 'access') {
+					return '__ACCESS__'
+				}
+
+				if (part.toggle === 'registration') {
+					return '__REGISTRATION__'
+				}
+
+				return part.text
+			})
+			.join(''),
+	)
+	.join('\n')
+
+const initialCompose = composeTemplate
+	.replace('__ACCESS__', 'private')
+	.replace('__REGISTRATION__', 'invite')
+
+/* The leading spaces of a line, so its comment lines up with it. */
+function indentOf(line: Line): string {
+	return /^ */u.exec(line.parts[0]?.text ?? '')?.[0] ?? ''
+}
+
+function escape(text: string): string {
+	return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
+function escapeAttr(text: string): string {
+	return escape(text).replaceAll('"', '&quot;')
+}
+
+/* Built as one string: whitespace between elements inside a <pre> would show as blank lines. */
+const code = lines
+	.map((line) => {
+		const body = line.parts
+			.map((part) => {
+				if (part.key) {
+					return `<span class="t-k">${escape(part.text)}</span>`
+				}
+
+				if (part.toggle) {
+					const envName = part.toggle === 'access' ? 'SOUSVIDE_ACCESS' : 'SOUSVIDE_REGISTRATION'
+
+					return `<button type="button" class="ln-toggle" data-compose-toggle="${part.toggle}" aria-label="${envName}: ${escapeAttr(part.text)}" disabled>${escape(part.text)}</button>`
+				}
+
+				return escape(part.text)
+			})
+			.join('')
+
+		if (line.note) {
+			const indent = indentOf(line)
+			const noteText = `${indent}# ${t(locale, line.note, { down: 'docker compose down' })}`
+
+			const noteAttrs =
+				line.note === 'home.compose.n5'
+					? ` data-compose-note="access" data-note-private="${escapeAttr(noteText)}" data-note-public="${escapeAttr(`${indent}# ${t(locale, 'home.compose.n5public')}`)}"`
+					: ''
+
+			const comment = `<span class="ln ln--note"${noteAttrs}>${escape(noteText)}</span>`
+
+			return `<span class="ln-group">${comment}<span class="ln hl">${body}</span></span>`
+		}
+
+		return `<span class="ln">${body}</span>`
+	})
+	.join('')
+---
+
+<section class="band" id="install" aria-labelledby="compose-title">
+	<div class="rail rail--pad">
+		<div class="split2">
+			<div>
+				<div class="section-head">
+					<Eyebrow text={t(locale, 'home.compose.label')} />
+					<h2 id="compose-title">{t(locale, 'home.compose.title')}</h2>
+					<p>
+						{lead.map((part) => ('text' in part ? part.text : <code class="mono">/data</code>))}
+					</p>
+				</div>
+				<div class="links">
+					<a class="text-link" href={guide}>
+						<span>{t(locale, 'home.compose.guide')}</span>
+						<ArrowRightIcon aria-hidden="true" class="i" />
+					</a>
+					<a class="text-link" href={`${repositoryUrl}/blob/v${releaseVersion}/compose.yaml`}>
+						<span>{t(locale, 'home.compose.file')}</span>
+						<ExternalLinkIcon aria-hidden="true" class="i" />
+					</a>
+				</div>
+			</div>
+			<figure class="acode" data-compose-live data-compose-template={composeTemplate}>
+				<figcaption class="acode__head">
+					<FileIcon aria-hidden="true" class="i" />
+					<span>
+						{t(locale, 'home.compose.file')} <span>{t(locale, 'home.compose.excerpt')}</span>
+					</span>
+					<button
+						type="button"
+						class="code-copy ml-auto"
+						data-copy
+						data-compose-copy
+						data-copy-text={initialCompose}
+						data-copied-message={t(locale, 'docs.copiedToClipboard')}
+						aria-label={t(locale, 'docs.copyCode', { title: t(locale, 'home.compose.file') })}
+						disabled
+					>
+						<CopyIcon aria-hidden="true" class="code-copy-icon" />
+						<CheckIcon aria-hidden="true" class="code-copied-icon" />
+					</button>
+				</figcaption>
+				<pre
+					tabindex="0"
+					role="region"
+					aria-label={t(locale, 'home.compose.label2')}
+				><code set:html={code} /></pre>
+			</figure>
+		</div>
+	</div>
+</section>

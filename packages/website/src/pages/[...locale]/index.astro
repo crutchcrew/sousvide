@@ -1,0 +1,44 @@
+---
+import type { GetStaticPaths } from 'astro'
+
+import { LOCALES, t, type Locale } from '#/i18n/index'
+
+import SiteLayout from '../../layouts/site-layout.astro'
+import { localeParam } from '../../lib/locale-paths'
+import Ai from '../../sections/ai.astro'
+import Closing from '../../sections/closing.astro'
+import Features from '../../sections/features.astro'
+import Hero from '../../sections/hero.astro'
+import Install from '../../sections/install.astro'
+import ProductFrame from '../../sections/product-frame.astro'
+import Statement from '../../sections/statement.astro'
+
+export const getStaticPaths = (() =>
+	LOCALES.map((locale) => ({
+		params: { locale: localeParam(locale) },
+		props: { locale },
+	}))) satisfies GetStaticPaths
+
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+---
+
+<SiteLayout
+	title={t(locale, 'home.title')}
+	description={t(locale, 'home.hero.subtitle')}
+	locale={locale}
+	current="home"
+>
+	<main id="main">
+		<Hero locale={locale} />
+		<ProductFrame locale={locale} />
+		<Statement locale={locale} />
+		<Features locale={locale} />
+		<Install locale={locale} />
+		<Ai locale={locale} />
+		<Closing locale={locale} />
+	</main>
+</SiteLayout>

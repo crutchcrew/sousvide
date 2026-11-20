@@ -1,0 +1,110 @@
+import { env } from 'bun'
+
+import { expect, test } from '@playwright/test'
+
+import { cacheControlOf, headersOf, register, signInAsAdmin, statusOf } from './setup/helpers'
+
+/* The documentation gate: admins always, everyone with SOUSVIDE_PUBLIC_DOCS=true, nobody else. */
+test.describe('documentation at /docs', () => {
+	test.describe('on an instance without SOUSVIDE_PUBLIC_DOCS', () => {
+		test('an admin opens the documentation from the user menu', async ({ page }) => {
+			await signInAsAdmin(page)
+			await page.getByRole('button', { name: 'Account menu' }).click()
+			await page.getByRole('menuitem', { name: 'Documentation' }).click()
+			await expect(page).toHaveURL(/\/docs$/u)
+			await expect(page.getByText(/^Documentation for v/u)).toBeVisible()
+			await page.goto('/docs/install/docker')
+			await expect(
+				page.getByRole('heading', { level: 1, name: 'Docker and Compose' }),
+			).toBeVisible()
+			await expect(page.getByRole('link', { name: 'Read the latest docs' })).toBeVisible()
+
+			const markdown = await page.request.get('/docs/install/docker.md')
+			expect(markdown.status()).toBe(200)
+			expect(markdown.headers()['content-type']).toContain('text/markdown')
+
+			// Admin-only docs must not be stored by a shared cache.
+			for (const path of ['/docs', '/docs/install/docker.md', '/docs/search.json', '/llms.txt']) {
+				// oxlint-disable-next-line eslint/no-await-in-loop
+				expect(await cacheControlOf(page, path)).toBe('private')
+			}
+
+			const llms = await page.request.get('/llms.txt')
+			expect(llms.status()).toBe(200)
+			expect(await llms.text()).toContain('/docs/install/docker.md')
+		})
+
+		test.describe('for a signed-in user who is not an admin', () => {
+			// Registration is limited to three per address, which the other specs use up.
+			test.use({ extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.7' } })
+
+			test('gets a 404 and no menu entry', async ({ page }) => {
+				await register(page)
+				await page.getByRole('button', { name: 'Skip setup' }).click()
+				await page.getByRole('button', { name: 'Account menu' }).click()
+				await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
+				await expect(page.getByRole('menuitem', { name: 'Documentation' })).toHaveCount(0)
+				await page.keyboard.press('Escape')
+
+				const response = await page.goto('/docs/install/docker')
+				expect(response?.status()).toBe(404)
+				await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+
+				for (const path of ['/docs/install/docker.md', '/docs/search.json', '/llms.txt']) {
+					// oxlint-disable-next-line eslint/no-await-in-loop
+					expect(await statusOf(page, path)).toBe(404)
+				}
+
+				// The hidden page answers exactly like an address nobody serves, headers included.
+				expect(await headersOf(page, '/docs')).toEqual(await headersOf(page, '/nonexistent'))
+			})
+		})
+
+		test('a signed-out visitor is sent to sign in, and machine endpoints answer 401', async ({
+			page,
+		}) => {
+			await page.goto('/docs')
+			await expect(page).toHaveURL(/\/signin\?next=%2Fdocs$/u)
+
+			for (const path of ['/docs/install/docker.md', '/docs/search.json', '/llms.txt']) {
+				// oxlint-disable-next-line eslint/no-await-in-loop
+				expect(await statusOf(page, path)).toBe(401)
+			}
+
+			await expect(page.getByRole('link', { name: 'Documentation' })).toHaveCount(0)
+		})
+	})
+
+	test.describe('on a private instance with SOUSVIDE_PUBLIC_DOCS=true', () => {
+		test.use({ baseURL: env.E2E_DOCS_URL })
+
+		test('a signed-out visitor reads the documentation and nothing else', async ({ page }) => {
+			await page.goto('/docs')
+			await expect(page).toHaveURL(/\/docs$/u)
+			await expect(page.getByText(/^Documentation for v/u)).toBeVisible()
+			await page.goto('/docs/install/docker')
+			await expect(
+				page.getByRole('heading', { level: 1, name: 'Docker and Compose' }),
+			).toBeVisible()
+
+			for (const path of ['/llms.txt', '/llms-full.txt', '/docs/search.json', '/docs/index.md']) {
+				// oxlint-disable-next-line eslint/no-await-in-loop
+				expect(await statusOf(page, path)).toBe(200)
+			}
+
+			expect(await cacheControlOf(page, '/docs')).not.toBe('private')
+
+			// An unknown page is a 404 here, not a redirect to sign in.
+			const missing = await page.goto('/docs/no-such-page')
+			expect(missing?.status()).toBe(404)
+			await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+
+			await page.goto('/signin')
+			await expect(page.getByRole('link', { name: 'Documentation' })).toBeVisible()
+
+			await page.goto('/watch?v=DLOQOUWmRpI')
+			await expect(page).toHaveURL(/\/signin\?next=/u)
+			expect(await statusOf(page, '/api/watch/DLOQOUWmRpI?parts=counts')).toBe(401)
+		})
+	})
+})

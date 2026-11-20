@@ -1,0 +1,13 @@
+{
+	"name": "@sousvide/shaka",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"devDependencies": {
+		"@crutchcrew/invariant": "^1.1.1",
+		"@oxc-project/types": "0.162.0",
+		"happy-dom": "^21.0.4",
+		"rolldown": "1.5.0",
+		"valibot": "^1.6.0"
+	}
+}

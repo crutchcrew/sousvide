@@ -1,0 +1,85 @@
+---
+import { t, type Locale } from '../i18n'
+import { docsRoute } from '../routes'
+import { SIDEBAR } from '../sidebar'
+
+/* The page tree: every section is a label over its pages, always open. */
+interface Props {
+	locale: Locale
+	/** Slug of the page being shown. */
+	current: string
+	/** Page names by slug: the short sidebar label when a page has one, else its title. */
+	labels: ReadonlyMap<string, string>
+	/** The release the pages describe, shown as a badge. */
+	version?: string
+	/** What the version badge says about itself, such as "Latest release". */
+	versionNote?: string
+	class?: string
+}
+
+const { locale, current, labels, version, versionNote, class: className } = Astro.props
+---
+
+<nav aria-label={t(locale, 'docs.navigation')} class={className} data-docs-sidebar>
+	{version !== undefined && (
+		<p class="mb-4 ml-3 flex items-center gap-2">
+			<span class="inline-flex h-6 items-center rounded-full bg-muted px-2.5 text-caption font-semibold text-muted-foreground">
+				v{version}
+			</span>
+			{versionNote !== undefined && (
+				<span class="text-caption text-muted-foreground">{versionNote}</span>
+			)}
+		</p>
+	)}
+	{SIDEBAR.map((section) => (
+		<div class="mb-3">
+			<p class="flex h-8 items-center px-3 text-caption font-semibold text-muted-foreground select-none max-desktop:h-11">
+				{t(locale, section.label)}
+			</p>
+			{/* A label rather than an id: every docs page renders the sidebar twice (sheet and column) */}
+			<ul aria-label={t(locale, section.label)} class="flex flex-col gap-px">
+				{section.pages.map((slug) => (
+					<li>
+						<a
+							href={docsRoute(slug, { locale })}
+							aria-current={slug === current ? 'page' : undefined}
+							class="flex min-h-10 items-center rounded-lg px-3 text-body text-foreground transition-colors duration-hover hover:bg-muted focus-visible:-outline-offset-2 active:bg-hover aria-[current=page]:bg-muted aria-[current=page]:font-semibold max-desktop:min-h-11"
+						>
+							{labels.get(slug)}
+						</a>
+					</li>
+				))}
+			</ul>
+		</div>
+	))}
+</nav>
+
+<script>
+	// Keep the sidebar where the reader left it, and bring the current page into view when it is below the fold.
+	const KEY = 'sousvide:sidebar-scroll'
+
+	for (const sidebar of document.querySelectorAll<HTMLElement>('[data-docs-sidebar]')) {
+		const scroller = sidebar.closest<HTMLElement>('[data-docs-scroll]')
+
+		if (!scroller || scroller.clientHeight === 0) {
+			continue
+		}
+
+		const saved = Number(sessionStorage.getItem(KEY))
+
+		if (Number.isFinite(saved) && saved > 0) {
+			scroller.scrollTop = saved
+		}
+
+		const current = sidebar.querySelector('[aria-current="page"]')?.getBoundingClientRect()
+		const frame = scroller.getBoundingClientRect()
+
+		if (current && (current.top < frame.top || current.bottom > frame.bottom)) {
+			scroller.scrollTop += current.top - frame.top - frame.height / 3
+		}
+
+		scroller.addEventListener('scroll', () => {
+			sessionStorage.setItem(KEY, String(scroller.scrollTop))
+		})
+	}
+</script>

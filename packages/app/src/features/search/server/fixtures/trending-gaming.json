@@ -1,0 +1,355 @@
+{
+	"contents": {
+		"twoColumnBrowseResultsRenderer": {
+			"tabs": [
+				{
+					"tabRenderer": {
+						"selected": true,
+						"content": {
+							"sectionListRenderer": {
+								"contents": [
+									{
+										"itemSectionRenderer": {
+											"contents": [
+												{
+													"shelfRenderer": {
+														"title": {
+															"runs": [
+																{
+																	"text": "Trending videos"
+																}
+															]
+														},
+														"subtitle": {
+															"runs": [
+																{
+																	"text": "Hot and fresh"
+																}
+															]
+														},
+														"content": {
+															"gridRenderer": {
+																"items": [
+																	{
+																		"gridVideoRenderer": {
+																			"videoId": "fFlOTEiQ9x0",
+																			"title": {
+																				"runs": [
+																					{
+																						"text": "GEN vs BLG | WORLDS 2026 | Finals"
+																					}
+																				],
+																				"accessibility": {
+																					"accessibilityData": {
+																						"label": "GEN vs BLG | WORLDS 2026 | Finals 9 hours, 11 minutes"
+																					}
+																				}
+																			},
+																			"thumbnail": {
+																				"thumbnails": [
+																					{
+																						"url": "https://i.ytimg.com/vi/fFlOTEiQ9x0/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBNGudb6ifRGrRUHgdVSlnRlzoN9g",
+																						"width": 168,
+																						"height": 94
+																					}
+																				]
+																			},
+																			"publishedTimeText": {
+																				"simpleText": "Streamed 2h ago"
+																			},
+																			"viewCountText": {
+																				"simpleText": "6,586,856 views"
+																			},
+																			"shortViewCountText": {
+																				"accessibility": {
+																					"accessibilityData": {
+																						"label": "6.5 million views"
+																					}
+																				},
+																				"simpleText": "6.5M"
+																			},
+																			"navigationEndpoint": {
+																				"commandMetadata": {
+																					"webCommandMetadata": {
+																						"url": "/watch?v=fFlOTEiQ9x0",
+																						"webPageType": "WEB_PAGE_TYPE_WATCH",
+																						"rootVe": 3832
+																					}
+																				},
+																				"watchEndpoint": {
+																					"videoId": "fFlOTEiQ9x0"
+																				}
+																			},
+																			"shortBylineText": {
+																				"runs": [
+																					{
+																						"text": "LoL Esports",
+																						"navigationEndpoint": {
+																							"commandMetadata": {
+																								"webCommandMetadata": {
+																									"url": "/@lolesports",
+																									"webPageType": "WEB_PAGE_TYPE_CHANNEL",
+																									"rootVe": 3611,
+																									"apiUrl": "/youtubei/v1/browse"
+																								}
+																							},
+																							"browseEndpoint": {
+																								"browseId": "UCvqRdlKsE5Q8mf8YXbdIJLw",
+																								"canonicalBaseUrl": "/@lolesports"
+																							}
+																						}
+																					}
+																				]
+																			},
+																			"ownerBadges": [
+																				{
+																					"metadataBadgeRenderer": {
+																						"icon": {
+																							"iconType": "CHECK_CIRCLE_THICK"
+																						},
+																						"style": "BADGE_STYLE_TYPE_VERIFIED",
+																						"tooltip": "Verified",
+																						"accessibilityData": {
+																							"label": "Verified"
+																						}
+																					}
+																				}
+																			],
+																			"thumbnailOverlays": [
+																				{
+																					"thumbnailOverlayTimeStatusRenderer": {
+																						"text": {
+																							"accessibility": {
+																								"accessibilityData": {
+																									"label": "9 hours, 11 minutes, 31 seconds"
+																								}
+																							},
+																							"simpleText": "9:11:31"
+																						},
+																						"style": "DEFAULT"
+																					}
+																				}
+																			]
+																		}
+																	},
+																	{
+																		"gridVideoRenderer": {
+																			"videoId": "3CSqGtwn8Uo",
+																			"title": {
+																				"runs": [
+																					{
+																						"text": "Bro got GTA 6, but it came with terms and conditions.\nA man shared photos of a GTA 6 gift from his g"
+																					}
+																				],
+																				"accessibility": {
+																					"accessibilityData": {
+																						"label": "Bro got GTA 6, but it came with terms and conditions.\nA man shared photos of a GTA 6 gift from his g 16 seconds"
+																					}
+																				}
+																			},
+																			"thumbnail": {
+																				"thumbnails": [
+																					{
+																						"url": "https://i.ytimg.com/vi/3CSqGtwn8Uo/hqdefault.jpg?sqp=-oaymwE1CKgBEF5IVfKriqkDKAgBFQAAiEIYAXABwAEG8AEB-AHOBYACgAqKAgwIABABGHIgNihQMA8=&rs=AOn4CLDVn1vhdlXABplCUXr2VYYQepai8Q",
+																						"width": 168,
+																						"height": 94
+																					}
+																				]
+																			},
+																			"publishedTimeText": {
+																				"simpleText": "14h ago"
+																			},
+																			"viewCountText": {
+																				"simpleText": "614,072 views"
+																			},
+																			"shortViewCountText": {
+																				"accessibility": {
+																					"accessibilityData": {
+																						"label": "614 thousand views"
+																					}
+																				},
+																				"simpleText": "614K"
+																			},
+																			"navigationEndpoint": {
+																				"commandMetadata": {
+																					"webCommandMetadata": {
+																						"url": "/watch?v=3CSqGtwn8Uo",
+																						"webPageType": "WEB_PAGE_TYPE_WATCH",
+																						"rootVe": 3832
+																					}
+																				},
+																				"watchEndpoint": {
+																					"videoId": "3CSqGtwn8Uo"
+																				}
+																			},
+																			"shortBylineText": {
+																				"runs": [
+																					{
+																						"text": "Iamskamal Blog",
+																						"navigationEndpoint": {
+																							"commandMetadata": {
+																								"webCommandMetadata": {
+																									"url": "/@Iamskamalblog",
+																									"webPageType": "WEB_PAGE_TYPE_CHANNEL",
+																									"rootVe": 3611,
+																									"apiUrl": "/youtubei/v1/browse"
+																								}
+																							},
+																							"browseEndpoint": {
+																								"browseId": "UCxRJ0ocdEjaXaOYZVATyYwg",
+																								"canonicalBaseUrl": "/@Iamskamalblog"
+																							}
+																						}
+																					}
+																				]
+																			},
+																			"ownerBadges": [
+																				{
+																					"metadataBadgeRenderer": {
+																						"icon": {
+																							"iconType": "CHECK_CIRCLE_THICK"
+																						},
+																						"style": "BADGE_STYLE_TYPE_VERIFIED",
+																						"tooltip": "Verified",
+																						"accessibilityData": {
+																							"label": "Verified"
+																						}
+																					}
+																				}
+																			],
+																			"thumbnailOverlays": [
+																				{
+																					"thumbnailOverlayTimeStatusRenderer": {
+																						"text": {
+																							"accessibility": {
+																								"accessibilityData": {
+																									"label": "16 seconds"
+																								}
+																							},
+																							"simpleText": "0:16"
+																						},
+																						"style": "DEFAULT"
+																					}
+																				}
+																			]
+																		}
+																	},
+																	{
+																		"gridVideoRenderer": {
+																			"videoId": "vs3p3mNhRXo",
+																			"title": {
+																				"runs": [
+																					{
+																						"text": "League of Legends: New Dawn Teaser"
+																					}
+																				],
+																				"accessibility": {
+																					"accessibilityData": {
+																						"label": "League of Legends: New Dawn Teaser 2 minutes, 2 seconds"
+																					}
+																				}
+																			},
+																			"thumbnail": {
+																				"thumbnails": [
+																					{
+																						"url": "https://i.ytimg.com/vi/vs3p3mNhRXo/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAJXI0nCRU57YniKOrR1SMdJd37cQ",
+																						"width": 168,
+																						"height": 94
+																					}
+																				]
+																			},
+																			"publishedTimeText": {
+																				"simpleText": "5h ago"
+																			},
+																			"viewCountText": {
+																				"simpleText": "713,404 views"
+																			},
+																			"shortViewCountText": {
+																				"accessibility": {
+																					"accessibilityData": {
+																						"label": "713 thousand views"
+																					}
+																				},
+																				"simpleText": "713K"
+																			},
+																			"navigationEndpoint": {
+																				"commandMetadata": {
+																					"webCommandMetadata": {
+																						"url": "/watch?v=vs3p3mNhRXo",
+																						"webPageType": "WEB_PAGE_TYPE_WATCH",
+																						"rootVe": 3832
+																					}
+																				},
+																				"watchEndpoint": {
+																					"videoId": "vs3p3mNhRXo"
+																				}
+																			},
+																			"shortBylineText": {
+																				"runs": [
+																					{
+																						"text": "League of Legends",
+																						"navigationEndpoint": {
+																							"commandMetadata": {
+																								"webCommandMetadata": {
+																									"url": "/@leagueoflegends",
+																									"webPageType": "WEB_PAGE_TYPE_CHANNEL",
+																									"rootVe": 3611,
+																									"apiUrl": "/youtubei/v1/browse"
+																								}
+																							},
+																							"browseEndpoint": {
+																								"browseId": "UC2t5bjwHdUX4vM2g8TRDq5g",
+																								"canonicalBaseUrl": "/@leagueoflegends"
+																							}
+																						}
+																					}
+																				]
+																			},
+																			"ownerBadges": [
+																				{
+																					"metadataBadgeRenderer": {
+																						"icon": {
+																							"iconType": "CHECK_CIRCLE_THICK"
+																						},
+																						"style": "BADGE_STYLE_TYPE_VERIFIED",
+																						"tooltip": "Verified",
+																						"accessibilityData": {
+																							"label": "Verified"
+																						}
+																					}
+																				}
+																			],
+																			"thumbnailOverlays": [
+																				{
+																					"thumbnailOverlayTimeStatusRenderer": {
+																						"text": {
+																							"accessibility": {
+																								"accessibilityData": {
+																									"label": "2 minutes, 2 seconds"
+																								}
+																							},
+																							"simpleText": "2:02"
+																						},
+																						"style": "DEFAULT"
+																					}
+																				}
+																			]
+																		}
+																	}
+																]
+															}
+														}
+													}
+												}
+											]
+										}
+									}
+								]
+							}
+						}
+					}
+				}
+			]
+		}
+	}
+}

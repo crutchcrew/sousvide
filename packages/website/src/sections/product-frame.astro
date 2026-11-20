@@ -1,0 +1,19 @@
+---
+import type { Locale } from '#/i18n/index'
+
+import ProductShot from './product-shot.astro'
+
+/* The home page's product shot, full width under the hero, with its glow. */
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+---
+
+<div class="band band--flush shotband">
+	<div class="rail">
+		<ProductShot locale={locale} class="rise" data-i="4" />
+		<div class="glow" aria-hidden="true"></div>
+	</div>
+</div>

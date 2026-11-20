@@ -1,0 +1,64 @@
+---
+import { ArrowRightIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+
+import { t, type Locale } from '#/i18n/index'
+import { docsRoute } from '#/routes'
+import { repositoryUrl } from '#/site'
+
+import { releaseVersion } from '../lib/release'
+import { richParts } from '../lib/rich'
+import Stepper from './stepper.astro'
+
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+
+const quickStart = docsRoute('getting-started/quick-start', { locale })
+
+const cooked = t(locale, 'home.hero.cooked')
+
+// Short single words stay whole. Phrases and strings with break hints can wrap.
+const keepWhole = cooked.length <= 14 && !/[\s\u200B]/u.test(cooked)
+
+const title = richParts(locale, 'home.hero.title', ['cooked'])
+---
+
+<section class="band band--flush hero2" aria-labelledby="hero-title">
+	<div class="rail hero2__rail">
+		<div class="dotgrid" aria-hidden="true"></div>
+		<div class="hero2__meta rise" data-i="0">
+			<a class="chip-link" href={`${repositoryUrl}/releases/tag/v${releaseVersion}`}>
+				<span class="vchip">v{releaseVersion}</span>
+				<span>{t(locale, 'home.hero.announce')}</span>
+				<ArrowRightIcon aria-hidden="true" class="i" />
+			</a>
+			<p class="hero2__facts">
+				<span>{t(locale, 'home.hero.meta1')}</span>
+				<span aria-hidden="true">·</span>
+				<span>{t(locale, 'home.hero.meta3')}</span>
+			</p>
+		</div>
+		<h1 id="hero-title" class="rise" data-i="1">
+			{title.map((part) =>
+				'text' in part ? part.text : <span class:list={[keepWhole && 'nowrap']}>{cooked}</span>,
+			)}
+		</h1>
+		<div class="hero2__row">
+			<div class="hero2__lead rise" data-i="2">
+				<p class="hero2__sub">{t(locale, 'home.hero.subtitle')}</p>
+				<div class="hero2__cta">
+					<Button href={quickStart} size="lg">
+						{t(locale, 'home.hero.primary')}
+					</Button>
+					<Button href={repositoryUrl} variant="secondary" size="lg">
+						{t(locale, 'home.hero.secondary')}
+					</Button>
+				</div>
+			</div>
+			<Stepper locale={locale} />
+		</div>
+	</div>
+</section>

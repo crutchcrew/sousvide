@@ -1,0 +1,121 @@
+# Builds and smoke-tests @crutchcrew/shaka, publishes a new version to npm through trusted publishing
+# (configured on npmjs.com for this repository and this workflow), then opens a pull request that moves
+# the app to it. Opening that pull request needs "Allow GitHub Actions to create and approve pull
+# requests" in the repository's Actions settings.
+name: Shaka
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build and publish: <upstream> or <upstream>-r<N> (default: upstream latest)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  # npm trusted publishing: npm checks this workflow's OIDC token instead of a stored secret
+  id-token: write
+
+concurrency:
+  group: shaka
+  cancel-in-progress: false
+
+jobs:
+  shaka:
+    name: Build, publish and adopt @crutchcrew/shaka
+    if: github.repository == 'crutchcrew/sousvide'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # npm publishes with provenance; trusted publishing needs npm 11.5 or later
+      - name: Set up Node for npm
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check for a new version
+        id: check
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: bun packages/shaka/scripts/check.ts "$INPUT_VERSION"
+
+      - name: Build
+        if: steps.check.outputs.needed == 'true'
+        run: bun packages/shaka/scripts/build.ts "${{ steps.check.outputs.version }}"
+
+      - name: Smoke test
+        if: steps.check.outputs.needed == 'true'
+        run: bun packages/shaka/scripts/smoke.ts
+
+      # npm reads `5.3.6-r1` as a prerelease and refuses it without a tag; a rebuild is the new latest
+      - name: Publish to npm
+        if: steps.check.outputs.needed == 'true'
+        working-directory: packages/shaka/dist
+        run: npm publish --provenance --access public --tag latest
+
+      # Runs whether or not this run published, so a retry finishes a version whose PR step failed
+      - name: Move the app to the published version
+        id: adopt
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          current=$(jq -r '.dependencies["@crutchcrew/shaka"]' packages/app/package.json)
+          if [ "$current" = "$VERSION" ]; then
+            echo "The app already uses @crutchcrew/shaka@$VERSION."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          jq --arg v "$VERSION" '.dependencies["@crutchcrew/shaka"] = $v' packages/app/package.json > packages/app/package.json.tmp
+          mv packages/app/package.json.tmp packages/app/package.json
+          bun install
+          (cd packages/app && bun run notices)
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # The pull request this opens starts no checks of its own, so test the app on the new version here
+      - name: Test the app on the new version
+        if: steps.adopt.outputs.changed == 'true'
+        run: |
+          bun run vp run @sousvide/app#typecheck
+          bun run vp run @sousvide/app#test
+          bun packages/shaka/scripts/smoke.ts packages/app/node_modules/@crutchcrew/shaka
+
+      - name: Open or update the pull request
+        if: steps.adopt.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          branch="shaka/$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add packages/app/package.json bun.lock THIRD_PARTY_NOTICES.md
+          git commit -m "chore(player): move to @crutchcrew/shaka@$VERSION"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          body="Moves the app to [\`@crutchcrew/shaka@$VERSION\`](https://www.npmjs.com/package/@crutchcrew/shaka/v/$VERSION), built and smoke-tested by the Shaka workflow.
+
+          Pull requests opened with \`GITHUB_TOKEN\` don't start other workflows: push an empty commit or close and reopen this one to run the checks."
+          if [ -n "$(gh pr list --head "$branch" --json number --jq '.[].number')" ]; then
+            gh pr edit "$branch" --body "$body"
+          else
+            gh pr create --base "$BASE" --head "$branch" --title "chore(player): move to @crutchcrew/shaka@$VERSION" --body "$body"
+          fi

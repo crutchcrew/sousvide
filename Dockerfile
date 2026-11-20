@@ -1,0 +1,88 @@
+# ---------- build stage ----------
+ARG BUN_VERSION
+FROM oven/bun:${BUN_VERSION}-alpine AS build
+
+# Bun workspace: the root lockfile covers every package, so the root and each
+# workspace package.json must be present for a frozen install.
+WORKDIR /app
+
+COPY package.json bun.lock bunfig.toml ./
+COPY patches patches
+COPY packages/aislist/package.json packages/aislist/package.json
+COPY packages/app/package.json packages/app/package.json
+COPY packages/shaka/package.json packages/shaka/package.json
+COPY packages/ui/package.json packages/ui/package.json
+COPY packages/website/package.json packages/website/package.json
+RUN bun install --frozen-lockfile --ignore-scripts --filter @sousvide/app
+
+COPY packages/ui packages/ui
+COPY packages/aislist packages/aislist
+# The documentation: its Markdown is rendered at build time and ends up in the server bundle, so only the
+# build stage needs these, and the runtime image stays free of them.
+COPY packages/website/content packages/website/content
+COPY packages/website/src packages/website/src
+COPY packages/app packages/app
+
+WORKDIR /app/packages/app
+RUN bun --bun astro build
+# The admin CLI (invites, promote, reset-password), bundled because the runtime has no app sources
+RUN bun build scripts/admin.ts --target=bun --outdir=dist/cli
+
+# ---------- runtime stage ----------
+FROM oven/bun:${BUN_VERSION}-alpine AS runtime
+
+WORKDIR /app
+
+# Only production dependencies of the app package
+COPY package.json bun.lock bunfig.toml ./
+COPY patches patches
+COPY packages/aislist/package.json packages/aislist/package.json
+COPY packages/app/package.json packages/app/package.json
+COPY packages/shaka/package.json packages/shaka/package.json
+COPY packages/ui/package.json packages/ui/package.json
+COPY packages/website/package.json packages/website/package.json
+RUN bun install --frozen-lockfile --production --ignore-scripts --filter @sousvide/app
+
+WORKDIR /app/packages/app
+
+# Copy the built server and migration files; @sousvide/ui and @sousvide/aislist are workspace dependencies of the app
+COPY packages/ui /app/packages/ui
+# config.ts imports @sousvide/aislist, whose module reads the bundled CSV
+COPY packages/aislist/src /app/packages/aislist/src
+COPY packages/aislist/data /app/packages/aislist/data
+COPY --from=build /app/packages/app/dist ./dist
+# The license and the notices of the bundled third-party code ship with the image
+COPY LICENSE THIRD_PARTY_NOTICES.md /app/
+COPY packages/app/src/db/migrations ./src/db/migrations
+# Start wrapper (bridges SOUSVIDE_TLS_*, SOUSVIDE_HOST and SOUSVIDE_PORT to the Node adapter), its config and the HTTP redirect listener
+COPY packages/app/src/start.ts ./src/start.ts
+COPY packages/app/src/server/config.ts packages/app/src/server/config-renamed.ts packages/app/src/server/validation.ts packages/app/src/server/http-redirect.ts ./src/server/
+
+# Non-root user for security; create /data before VOLUME so Docker sets the
+# right ownership on first mount (volumes inherit the directory's owner/mode).
+RUN addgroup -S sousvide && adduser -S sousvide -G sousvide && \
+    mkdir -p /data && chown sousvide:sousvide /data && \
+    printf '#!/bin/sh\nexec bun /app/packages/app/dist/cli/admin.js "$@"\n' > /usr/local/bin/sousvide-admin && \
+    chmod +x /usr/local/bin/sousvide-admin
+USER sousvide
+
+# /data holds the SQLite database and backups; mount a volume here for persistence
+VOLUME /data
+
+ENV NODE_ENV=production
+ENV SOUSVIDE_DATABASE_PATH=/data/sousvide.db
+ENV SOUSVIDE_MIGRATIONS_PATH=/app/packages/app/src/db/migrations
+ENV SOUSVIDE_HOST=0.0.0.0
+# No SOUSVIDE_PORT: the server listens on 7676 unless it is set, or a platform such as Cloud Run sets PORT
+
+EXPOSE 7676
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD bun -e "const tls = Boolean(Bun.env.SOUSVIDE_TLS_CERT_PATH); const port = Bun.env.SOUSVIDE_PORT || Bun.env.PORT || '7676'; const r = await fetch((tls ? 'https' : 'http') + '://localhost:' + port + '/healthz', tls ? { tls: { rejectUnauthorized: false } } : undefined); process.exit(r.ok ? 0 : 1)"
+
+# OCI image labels
+LABEL org.opencontainers.image.source="https://github.com/crutchcrew/sousvide"
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
+LABEL org.opencontainers.image.description="sousvide — self-hosted YouTube history and feed"
+
+CMD ["bun", "run", "src/start.ts"]

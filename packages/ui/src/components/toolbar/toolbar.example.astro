@@ -1,0 +1,37 @@
+---
+import { Button } from '../button'
+import { ButtonGroup } from '../button-group'
+import { Select } from '../select'
+import Toolbar from './toolbar.astro'
+
+interface Props {
+	share?: boolean
+	quality?: boolean
+}
+
+const { share = true, quality = true } = Astro.props
+---
+
+<div class="w-full">
+	<Toolbar>
+		<Button>Subscribe</Button>
+		<ButtonGroup aria-label="Save actions">
+			<Button variant="secondary">Watch later</Button>
+			<Button variant="secondary">Playlists</Button>
+		</ButtonGroup>
+		{share && (
+			<Button variant="ghost" size="sm">
+				Share
+			</Button>
+		)}
+		{quality && (
+			<label class="flex items-center gap-2 text-label">
+				Quality
+				<Select class="w-auto">
+					<option>Auto</option>
+					<option>1080p</option>
+				</Select>
+			</label>
+		)}
+	</Toolbar>
+</div>

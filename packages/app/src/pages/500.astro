@@ -1,0 +1,22 @@
+---
+import { Button } from '@sousvide/ui/button'
+import { ErrorState } from '@sousvide/ui/error-state'
+import { Page } from '@sousvide/ui/page'
+
+import Layout from '#/layouts/layout.astro'
+---
+
+<Layout title="Server error">
+	<Page size="narrow" class="flex-1 justify-center tablet:pb-16">
+		<ErrorState
+			level={1}
+			code={500}
+			title="Something went wrong"
+			description="An unexpected error occurred on the server. Please try again later."
+		>
+			<Button slot="actions" size="lg" variant="outline" href="/">
+				Go home
+			</Button>
+		</ErrorState>
+	</Page>
+</Layout>

@@ -1,0 +1,150 @@
+---
+import type { GetStaticPaths } from 'astro'
+import { render } from 'astro:content'
+
+import { LANGUAGE_TAGS, LOCALES, t, type Locale } from '#/i18n/index'
+import { docsMarkdownRoute, docsRoute } from '#/routes'
+import { neighbours } from '#/sidebar'
+import { editUrl } from '#/site'
+
+import DocsNotice from '../../../components/docs-notice.astro'
+import DocsPageActions from '../../../components/docs-page-actions.svelte'
+import DocsPager from '../../../components/docs-pager.astro'
+import DocsProse from '../../../components/docs-prose.astro'
+import DocsSidebar from '../../../components/docs-sidebar.astro'
+import DocsToc from '../../../components/docs-toc.astro'
+
+import SiteLayout from '../../../layouts/site-layout.astro'
+import { allDocPages, docPages, localesWithPage } from '../../../lib/docs'
+import { localeParam } from '../../../lib/locale-paths'
+import { releaseVersion } from '../../../lib/release'
+
+export const getStaticPaths = (async () => {
+	const pages = await allDocPages()
+
+	return pages.map((page) => ({
+		params: {
+			locale: localeParam(page.locale),
+			slug: page.slug === 'index' ? undefined : page.slug,
+		},
+		props: { slug: page.slug, locale: page.locale },
+	}))
+}) satisfies GetStaticPaths
+
+interface Props {
+	slug: string
+	locale: Locale
+}
+
+const { slug, locale } = Astro.props
+
+const pages = await docPages(locale)
+
+const page = pages.find((candidate) => candidate.slug === slug)
+
+if (!page) {
+	throw new Error(`No page ${slug} for ${locale}`)
+}
+
+const { Content, headings } = await render(page.entry)
+
+const { previous, next } = neighbours(slug)
+
+const translatedLocales = await localesWithPage(slug)
+
+/* Sidebar, pager and search show the short label when a page has one. */
+const labels = new Map(
+	pages.map((candidate) => [
+		candidate.slug,
+		candidate.entry.data.sidebarLabel ?? candidate.entry.data.title,
+	]),
+)
+
+function route(target: string) {
+	return docsRoute(target, { locale })
+}
+
+function neighbour(target: string | undefined) {
+	return target === undefined
+		? undefined
+		: { href: route(target), title: labels.get(target) ?? target }
+}
+
+const alternates = Object.fromEntries(
+	translatedLocales.map((target) => [target, docsRoute(slug, { locale: target })]),
+)
+
+const switcherPaths = Object.fromEntries(
+	LOCALES.map((target) => [target, docsRoute(slug, { locale: target })]),
+)
+
+const title =
+	slug === 'index'
+		? page.entry.data.title
+		: `${page.entry.data.title} · ${t(locale, 'docs.titleSuffix')}`
+
+const markdownUrl = docsMarkdownRoute(slug, { locale: page.contentLocale })
+---
+
+<SiteLayout
+	title={title}
+	description={page.entry.data.description}
+	locale={locale}
+	current="docs"
+	alternates={alternates}
+	switcherPaths={switcherPaths}
+	canonicalPath={docsRoute(slug, { locale: page.contentLocale })}
+	markdownPath={markdownUrl}
+>
+	<DocsSidebar
+		slot="sheet"
+		class="pt-4"
+		locale={locale}
+		current={slug}
+		labels={labels}
+		version={releaseVersion}
+		versionNote={t(locale, 'docs.latestRelease')}
+	/>
+	<div class="mx-auto grid max-w-[1760px] grid-cols-1 border-x px-(--rail-pad) desktop:grid-cols-[18rem_minmax(0,1fr)] desktop:px-0 xl:grid-cols-[18rem_minmax(0,1fr)_17rem]">
+		<div
+			data-docs-scroll
+			class="sticky top-16 hidden h-[calc(100vh-4rem)] overflow-y-auto pt-6 pr-4 pb-8 pl-(--rail-pad) desktop:block"
+		>
+			<DocsSidebar
+				locale={locale}
+				current={slug}
+				labels={labels}
+				version={releaseVersion}
+				versionNote={t(locale, 'docs.latestRelease')}
+			/>
+		</div>
+		<main id="main" class="min-w-0 pt-6 pb-8 desktop:px-12 desktop:pt-10">
+			<DocsProse>
+				<article lang={LANGUAGE_TAGS[page.contentLocale]}>
+					<h1>{page.entry.data.title}</h1>
+					{!page.translated && <DocsNotice kind="untranslated" locale={locale} />}
+					<p class="mb-5 text-body-lg text-muted-foreground">{page.entry.data.description}</p>
+					<div class="mb-8 max-md:mb-5">
+						<DocsPageActions
+							client:load
+							locale={locale}
+							markdownUrl={markdownUrl}
+							editUrl={editUrl(slug, page.contentLocale)}
+						/>
+					</div>
+					<DocsToc
+						locale={locale}
+						headings={headings}
+						variant="disclosure"
+						class="mb-6 xl:hidden"
+					/>
+					<Content />
+				</article>
+			</DocsProse>
+			<DocsPager locale={locale} previous={neighbour(previous)} next={neighbour(next)} />
+		</main>
+		<div class="sticky top-16 hidden h-[calc(100vh-4rem)] overflow-y-auto pt-10 pr-(--rail-pad) pb-8 pl-2 xl:block">
+			<DocsToc locale={locale} headings={headings} variant="column" />
+		</div>
+	</div>
+</SiteLayout>

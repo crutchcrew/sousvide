@@ -1,0 +1,475 @@
+---
+import {
+	GalleryVerticalEndIcon,
+	GripVerticalIcon,
+	PlayIcon,
+	RadioIcon,
+	ShuffleIcon,
+} from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogTitle,
+} from '@sousvide/ui/dialog'
+import { EmptyState } from '@sousvide/ui/empty-state'
+import { Field, FieldGroup, FieldLabel } from '@sousvide/ui/field'
+import { Input } from '@sousvide/ui/input'
+import { ListRow } from '@sousvide/ui/list-row'
+import { Page } from '@sousvide/ui/page'
+import { Separator } from '@sousvide/ui/separator'
+import { Textarea } from '@sousvide/ui/textarea'
+import { TrashIcon } from '@sousvide/ui/trash-icon'
+
+import PlaylistPrivacy from '#/features/library/client/playlist-privacy.svelte'
+import RemovableVideoRow from '#/features/library/removable-video-row.astro'
+import { submitPlaylistForm, type FormResult } from '#/features/library/server/forms'
+import { loadPlaylistPage } from '#/features/library/server/playlist-page'
+import { playlistShareMeta } from '#/features/library/server/share-meta'
+import Layout from '#/layouts/layout.astro'
+import { queueWatchUrl } from '#/lib/queue'
+import { signInUrl } from '#/server/auth/next-path'
+import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
+import { isStubRow } from '#/server/library'
+
+import PlaylistVideoRow from '#/components/playlist-video-row.astro'
+import TonalNotice from '#/components/tonal-notice.svelte'
+import VideoListItem from '#/components/video-list-item.astro'
+
+const list = Astro.url.searchParams.get('list')
+
+if (!list) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return new Response(null, { status: 404 })
+}
+
+/* The edit, delete and copy forms post back to this page: a success redirects, so a reload never
+resubmits, and a failure renders the page again with what went wrong. */
+let failure: Extract<FormResult, { ok: false }> | null = null
+
+if (Astro.request.method === 'POST') {
+	if (!Astro.locals.user) {
+		// oxlint-disable-next-line unicorn/prefer-module
+		return Astro.redirect(signInUrl(Astro.url), 303)
+	}
+
+	const result = await submitPlaylistForm(Astro.locals.user, list, Astro.request)
+
+	if (result.ok) {
+		// oxlint-disable-next-line unicorn/prefer-module
+		return Astro.redirect(result.redirect, 303)
+	}
+
+	failure = result
+	Astro.response.status = result.status
+	Astro.response.headers.set('Cache-Control', 'no-store')
+}
+
+const page = await loadPlaylistPage(Astro.locals.user, list, Astro.url.searchParams.get('cursor'))
+
+if (page.kind === 'signin') {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(signInUrl(Astro.url))
+}
+
+if (page.kind === 'status') {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return new Response(null, { status: page.status })
+}
+
+const { user } = Astro.locals
+
+const pageTitle =
+	// oxlint-disable-next-line eslint/no-nested-ternary, unicorn/no-nested-ternary
+	page.kind === 'radio' ? undefined : page.kind === 'youtube' ? page.header.title : page.title
+
+/* Watch later and liked: the owner's system lists play but have no edit or delete controls. */
+const isSystem = page.kind === 'local' && ['LL', 'WL'].some((prefix) => page.id.startsWith(prefix))
+
+const viewUrl = `/playlist?list=${encodeURIComponent(list)}`
+
+const editing = page.kind === 'local' && page.canEdit && Astro.url.searchParams.get('edit') === '1'
+
+const playableIds = (() => {
+	if (page.kind === 'local') {
+		return page.videos.filter((row) => !row.unavailable).map((row) => row.videoId)
+	}
+
+	return page.kind === 'youtube' ? page.videos.map((video) => video.id) : []
+})()
+
+const [firstVideoId] = playableIds
+
+const randomVideoId = playableIds[Math.floor(Math.random() * playableIds.length)]
+
+const playHref = firstVideoId ? queueWatchUrl(firstVideoId, list) : undefined
+
+/* The watch page shuffles the queue and drops `shuffle` from the URL, so a reload doesn't reshuffle. */
+const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuffle=1` : undefined
+---
+
+<Layout title={pageTitle} share={playlistShareMeta(page, { list, requestUrl: Astro.url })}>
+	<Page size="narrow" padding="even" class="gap-6">
+		{failure && (
+			<TonalNotice tone="error" role="alert">
+				{failure.message}
+			</TonalNotice>
+		)}
+		{page.kind === 'radio' ? (
+			<EmptyState
+				level={1}
+				class="mt-10"
+				title="Not supported yet"
+				description="YouTube radio mixes are not supported."
+			>
+				<RadioIcon slot="icon" aria-hidden="true" />
+			</EmptyState>
+		) : page.kind === 'youtube' ? (
+			<>
+				<section class="flex flex-col gap-3">
+					<header class="flex min-w-0 flex-col gap-1 text-foreground">
+						<h1 class="text-page-title wrap-break-word">{page.header.title}</h1>
+						<div class="text-body leading-[1.4] text-muted-foreground">
+							<p>
+								{page.header.author && <span>{page.header.author} &middot; </span>}
+								{page.header.videoCount} video{page.header.videoCount !== 1 ? 's' : ''}
+							</p>
+						</div>
+					</header>
+					{page.videos.length > 0 && (
+						<div class="flex flex-wrap items-center gap-2">
+							<Button href={playHref} disabled={!playHref} size="sm">
+								<PlayIcon aria-hidden="true" class="size-4.5" />
+								Play
+							</Button>
+							<Button href={shuffleHref} disabled={!shuffleHref} variant="secondary" size="sm">
+								<ShuffleIcon aria-hidden="true" class="size-4.5" />
+								Shuffle
+							</Button>
+							{user && (
+								<>
+									<Separator orientation="vertical" class="mx-1 h-5 self-center" />
+									<form method="post" action={viewUrl} class="contents">
+										<input type="hidden" name="intent" value="copy" />
+										<Button type="submit" size="sm" variant="secondary">
+											Copy to my playlists
+										</Button>
+									</form>
+								</>
+							)}
+						</div>
+					)}
+				</section>
+				{page.videos.length === 0 ? (
+					<EmptyState title="This playlist is empty." class="mt-10">
+						<GalleryVerticalEndIcon slot="icon" aria-hidden="true" class="-scale-y-100" />
+					</EmptyState>
+				) : (
+					<ul class="space-y-3">
+						{page.videos.map((video) => (
+							<li>
+								<VideoListItem video={video} />
+							</li>
+						))}
+					</ul>
+				)}
+			</>
+		) : (
+			<>
+				<section class="flex flex-col gap-3">
+					<header class="flex min-w-0 flex-col gap-1 text-foreground">
+						<h1 class="text-page-title wrap-break-word">{page.title}</h1>
+						<div class="text-body leading-[1.4] text-muted-foreground">
+							<p>
+								{page.videoCount} video{page.videoCount !== 1 ? 's' : ''}
+								{page.updatedAt && (
+									<>
+										{' '}
+										&middot; Updated{' '}
+										{page.updatedAt.toLocaleDateString('en-US', {
+											month: 'short',
+											day: 'numeric',
+											year: 'numeric',
+											timeZone: 'UTC',
+										})}
+									</>
+								)}
+								{page.canEdit && !isSystem && (
+									<>
+										{' '}
+										&middot; <span class="capitalize">{page.privacy}</span>
+									</>
+								)}
+							</p>
+						</div>
+					</header>
+					{!editing && !isSystem && (page.videos.length > 0 || page.canEdit) && (
+						<div class="flex flex-wrap items-center gap-2">
+							{page.videos.length > 0 && (
+								<>
+									<Button href={playHref} disabled={!playHref} size="sm">
+										<PlayIcon aria-hidden="true" class="size-4.5" />
+										Play
+									</Button>
+									<Button href={shuffleHref} disabled={!shuffleHref} variant="secondary" size="sm">
+										<ShuffleIcon aria-hidden="true" class="size-4.5" />
+										Shuffle
+									</Button>
+								</>
+							)}
+							{page.canEdit && (
+								<>
+									{page.videos.length > 0 && (
+										<Separator orientation="vertical" class="mx-1 h-5 self-center" />
+									)}
+									<Button href={`${viewUrl}&edit=1`} variant="secondary" size="sm">
+										Edit
+									</Button>
+									<Button
+										size="sm"
+										variant="ghost"
+										class="text-destructive"
+										id="delete-playlist-btn"
+									>
+										<TrashIcon aria-hidden="true" />
+										Delete playlist
+									</Button>
+								</>
+							)}
+						</div>
+					)}
+				</section>
+
+				{editing && (
+					<form
+						id="playlist-edit-form"
+						method="post"
+						action={`${viewUrl}&edit=1`}
+						aria-label="Edit playlist"
+						class="max-w-xl"
+					>
+						<input type="hidden" name="intent" value="edit" />
+						<FieldGroup>
+							<Field>
+								<FieldLabel for="pl-title" required>
+									Title
+								</FieldLabel>
+								<Input
+									id="pl-title"
+									name="title"
+									value={failure?.values.title ?? page.title}
+									maxlength={150}
+									required
+								/>
+							</Field>
+							<Field>
+								<FieldLabel for="pl-desc">Description</FieldLabel>
+								<Textarea
+									id="pl-desc"
+									name="description"
+									rows={3}
+									maxlength={500}
+									value={failure?.values.description ?? page.description}
+								/>
+							</Field>
+							<Field>
+								<span class="text-label text-foreground">Privacy</span>
+								<PlaylistPrivacy
+									options={PLAYLIST_PRIVACY}
+									value={failure?.values.privacy ?? page.privacy}
+									client:load
+								/>
+							</Field>
+							<div class="flex gap-2">
+								<Button type="submit">Save</Button>
+								<Button href={viewUrl} variant="ghost">
+									Cancel
+								</Button>
+							</div>
+						</FieldGroup>
+					</form>
+				)}
+
+				{page.videos.length === 0 ? (
+					<EmptyState title="This playlist is empty." class="mt-10">
+						<GalleryVerticalEndIcon slot="icon" aria-hidden="true" class="-scale-y-100" />
+					</EmptyState>
+				) : (
+					<ul
+						id="playlist-list"
+						class="space-y-3"
+						data-playlist-id={page.id}
+						data-more-above={Astro.url.searchParams.has('cursor') ? '' : undefined}
+						data-can-reorder={page.canEdit ? '1' : undefined}
+					>
+						{page.videos.map((row, i) => {
+							if (isSystem) {
+								return <RemovableVideoRow row={row} playlistId={page.id} label="Remove" />
+							}
+
+							const stub = isStubRow(row)
+							return (
+								<ListRow
+									tone={row.unavailable ? 'dimmed' : 'default'}
+									class="items-center gap-0.5 data-dragging:relative data-dragging:z-10 data-dragging:rounded-xl data-dragging:bg-surface data-dragging:shadow-md"
+									data-video-id={row.videoId}
+								>
+									{page.canEdit && (
+										<Button
+											slot="leading"
+											variant="ghost"
+											size="sm"
+											icon
+											class="size-6 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+											aria-label={`Reorder ${row.title ?? 'video'}`}
+											aria-describedby="playlist-reorder-hint"
+											data-drag-handle
+										>
+											<GripVerticalIcon aria-hidden="true" class="size-4.5" />
+										</Button>
+									)}
+									<PlaylistVideoRow row={row} stub={stub} narrowThumbWidth={128} />
+									{page.canEdit && (
+										<form
+											slot="trailing"
+											data-remove-form
+											data-playlist-id={page.id}
+											data-video-id={row.videoId}
+										>
+											<Button
+												type="button"
+												variant="ghost"
+												size="sm"
+												icon
+												aria-label="Remove"
+												title="Remove"
+												data-remove-btn
+											>
+												<TrashIcon aria-hidden="true" class="size-4.5" />
+											</Button>
+										</form>
+									)}
+								</ListRow>
+							)
+						})}
+					</ul>
+				)}
+
+				{page.canEdit && page.videos.length > 0 && (
+					<>
+						<p id="playlist-reorder-hint" class="sr-only">
+							Drag to reorder, or press the up and down arrow keys.
+						</p>
+						<p id="playlist-live" role="status" class="sr-only" />
+					</>
+				)}
+
+				{page.olderUrl && (
+					<div class="flex justify-center">
+						<a href={page.olderUrl} class="text-label hover:text-muted-foreground">
+							Older &rarr;
+						</a>
+					</div>
+				)}
+			</>
+		)}
+	</Page>
+
+	{page.kind === 'local' && page.canEdit && (
+		<Dialog
+			id="delete-playlist-dialog"
+			aria-labelledby="delete-playlist-title"
+			aria-describedby="delete-playlist-description"
+		>
+			<DialogContent>
+				<DialogTitle id="delete-playlist-title">Delete "{page.title}"?</DialogTitle>
+				<DialogDescription id="delete-playlist-description">
+					This cannot be undone.
+				</DialogDescription>
+				<DialogFooter>
+					<Button id="delete-cancel-btn" variant="secondary">
+						Cancel
+					</Button>
+					<form method="post" action={viewUrl} class="contents">
+						<input type="hidden" name="intent" value="delete" />
+						<Button type="submit" variant="destructive">
+							Delete
+						</Button>
+					</form>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	)}
+</Layout>
+
+<script>
+	import { bindReorder } from '#/features/library/client/playlist-reorder'
+
+	function bind() {
+		// ---- Remove video ----
+		const list = document.querySelector<HTMLElement>('#playlist-list')
+
+		if (list && !list.dataset.bound) {
+			list.dataset.bound = '1'
+
+			list.addEventListener('click', async (e) => {
+				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+				const target = e.target as Element
+
+				// Remove button
+				const removeBtn = target.closest('[data-remove-btn]')
+
+				if (removeBtn) {
+					// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+					const form = removeBtn.closest('[data-remove-form]') as HTMLElement | null
+
+					if (!form) {
+						return
+					}
+
+					const { playlistId, videoId } = form.dataset
+
+					if (!playlistId || !videoId) {
+						return
+					}
+
+					removeBtn.setAttribute('disabled', '')
+
+					try {
+						const res = await fetch(`/api/playlists/${playlistId}/videos/${videoId}`, {
+							method: 'DELETE',
+						})
+
+						if (res.ok) {
+							form.closest('li[data-video-id]')?.remove()
+						}
+					} finally {
+						removeBtn.removeAttribute('disabled')
+					}
+				}
+			})
+
+			bindReorder(list)
+		}
+
+		// ---- Delete playlist ----
+		// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+		const dialog = document.querySelector('#delete-playlist-dialog') as HTMLDialogElement | null
+		const deleteBtn = document.querySelector<HTMLElement>('#delete-playlist-btn')
+		const cancelBtn = document.querySelector<HTMLElement>('#delete-cancel-btn')
+
+		if (deleteBtn && !deleteBtn.dataset.bound) {
+			deleteBtn.dataset.bound = '1'
+			deleteBtn.addEventListener('click', () => dialog?.showModal())
+		}
+
+		if (cancelBtn && !cancelBtn.dataset.bound) {
+			cancelBtn.dataset.bound = '1'
+			cancelBtn.addEventListener('click', () => dialog?.close())
+		}
+	}
+
+	document.addEventListener('astro:page-load', bind)
+</script>

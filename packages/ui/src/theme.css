@@ -1,0 +1,868 @@
+/* The package's components and shared styles; examples, stories and specs stay out of the app's CSS. */
+@source './components';
+@source './styles';
+@source not './**/*.example.*';
+@source not './**/*.stories.ts';
+@source not './**/*.spec.ts';
+
+/*
+ * Design tokens. `data-scheme="light|dark|system"` on <html> picks the color scheme. Every role
+ * below is written once with `light-dark(light, dark)`; the root's `color-scheme` (set from the
+ * attribute, or from the OS when the scheme is `system`) resolves it, so the server renders the
+ * right scheme with no script.
+ */
+
+/* Scheme: the attribute wins; without one (or with `system`) the OS decides. */
+:root {
+	color-scheme: light;
+}
+:root[data-scheme='dark'] {
+	color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-scheme='light']):not([data-scheme='dark']) {
+		color-scheme: dark;
+	}
+}
+
+/* `dark:` mirrors the rules above for the few utilities that still need a per-scheme class. */
+@custom-variant dark {
+	&:where([data-scheme='dark'], [data-scheme='dark'] *) {
+		@slot;
+	}
+	@media (prefers-color-scheme: dark) {
+		&:where(
+			:root:not([data-scheme='light']):not([data-scheme='dark']),
+			:root:not([data-scheme='light']):not([data-scheme='dark']) *
+		) {
+			@slot;
+		}
+	}
+}
+
+/* Range input parts. WebKit and Firefox need separate rules: one unknown pseudo-element would drop a combined selector list. */
+@custom-variant slider-thumb {
+	&::-webkit-slider-thumb {
+		@slot;
+	}
+	&::-moz-range-thumb {
+		@slot;
+	}
+}
+
+@custom-variant slider-track {
+	&::-webkit-slider-runnable-track {
+		@slot;
+	}
+	&::-moz-range-track {
+		@slot;
+	}
+}
+
+/*
+ * Color roles. Components read these from plain CSS (`var(--accent)`), so they live at :root and
+ * are always emitted; the `@theme inline` block below maps them to utilities. A role that shares
+ * another's value aliases it, so each value is written once.
+ */
+:root {
+	/* Brand: the logo gradient, top to bottom; the dark pair is lighter for dark backgrounds. */
+	--brand-pink: light-dark(oklch(0.64 0.256 9.3), oklch(0.664 0.241 2.3));
+	--brand-violet: light-dark(oklch(0.504 0.294 285.4), oklch(0.601 0.248 296.5));
+
+	/* Canvas, cards, raised panels and tonal fills. */
+	--background: light-dark(oklch(1 0 0), oklch(0.168416 0 0));
+	--foreground: light-dark(oklch(0.168416 0 0), oklch(0.961151 0 0));
+	--surface: var(--background);
+	--surface-raised: light-dark(oklch(1 0 0), oklch(0.247759 0 0));
+	--surface-raised-edge: light-dark(oklch(0.92494 0 0), oklch(0.301184 0 0));
+	--surface-raised-edge-width: 1px;
+	--surface-sunken: light-dark(oklch(0.961151 0 0), oklch(0.272741 0 0));
+	--muted: var(--surface-sunken);
+	--muted-foreground: light-dark(oklch(0.481931 0 0), oklch(0.731595 0 0));
+	/* The status numerals of the 404 and 500 pages: the same neutral gradient in both schemes. */
+	--status-code: linear-gradient(180deg, oklch(0.613431 0 0), oklch(0.814089 0 0));
+
+	/* Monochrome primary. Brand colors belong only to the logo. */
+	--accent: light-dark(oklch(0.168416 0 0), oklch(0.961151 0 0));
+	--accent-foreground: light-dark(oklch(1 0 0), oklch(0.168416 0 0));
+	--accent-hover: light-dark(oklch(0.285017 0 0), oklch(0.88837 0 0));
+
+	/* Interaction fills: `hover` and `pressed` on tonal and clear controls, the lighter pair on menu rows. */
+	--hover: light-dark(oklch(0.921906 0 0), oklch(0.34846 0 0));
+	--pressed: light-dark(oklch(0.885305 0 0), oklch(0.386654 0 0));
+	/* The clear fill a ghost control takes on hover. */
+	--ghost-hover: var(--muted);
+	--menu-hover: light-dark(oklch(0.930999 0 0), oklch(0.34846 0 0));
+	--menu-pressed: light-dark(oklch(0.89449 0 0), oklch(0.397927 0 0));
+
+	/* Edges and focus. These subtle edges are not 3:1 boundaries; filled fields carry the cue. */
+	--border: light-dark(oklch(0.946105 0 0), oklch(1 0 0 / 0.08));
+	--input: light-dark(oklch(0.869944 0 0), oklch(0.360023 0 0));
+	--check-edge: light-dark(oklch(0.640087 0 0), oklch(0.57951 0 0));
+	--ring: light-dark(oklch(0.168416 0 0 / 0.1), oklch(1 0 0 / 0.14));
+	--ring-strong: light-dark(oklch(0.168416 0 0 / 0.18), oklch(1 0 0 / 0.22));
+	--field-focus-edge: light-dark(oklch(0.168416 0 0 / 0.3), oklch(1 0 0 / 0.3));
+	--field-focus-fill: var(--background);
+	--field-focus-inset: inset 0 0 0 1px var(--field-focus-edge);
+
+	/* Controls with their own material: the range track, skeletons, the search field and the toggle thumb. */
+	--track: light-dark(oklch(0.869944 0 0), oklch(0.40912 0 0));
+	--skeleton: light-dark(oklch(0.946105 0 0), oklch(0.256153 0 0));
+	--search: var(--surface-sunken);
+	--search-fill: linear-gradient(var(--search), var(--search));
+	--search-go: light-dark(oklch(1 0 0), oklch(0.34846 0 0));
+	--toggle-thumb: light-dark(oklch(1 0 0), oklch(0.40912 0 0));
+	--toggle-thumb-edge: light-dark(oklch(0 0 0 / 0.08), oklch(0 0 0 / 0));
+	--toggle-rim: linear-gradient(var(--toggle-thumb-edge), var(--toggle-thumb-edge));
+	--chrome: light-dark(oklch(1 0 0 / 0.62), oklch(0.168416 0 0 / 0.62));
+	--chrome-backdrop: blur(24px) saturate(1.8);
+
+	/* Placeholder thumbnails: six steps of the canvas, and the icon drawn over them. */
+	--thumbnail-1: light-dark(oklch(0.930999 0 0), oklch(0.28908 0 0));
+	--thumbnail-2: light-dark(oklch(0.915831 0 0), oklch(0.305191 0 0));
+	--thumbnail-3: light-dark(oklch(0.900601 0 0), oklch(0.321093 0 0));
+	--thumbnail-4: light-dark(oklch(0.885305 0 0), oklch(0.336799 0 0));
+	--thumbnail-5: light-dark(oklch(0.869944 0 0), oklch(0.352325 0 0));
+	--thumbnail-6: light-dark(oklch(0.851419 0 0), oklch(0.371495 0 0));
+	--thumbnail-icon: light-dark(oklch(0.168416 0 0 / 0.32), oklch(1 0 0 / 0.34));
+
+	/* Status intents. */
+	--destructive: light-dark(oklch(0.575832 0.20883 29.481962), oklch(0.708639 0.169922 26.470691));
+	--destructive-foreground: light-dark(oklch(1 0 0), oklch(0.168416 0 0));
+	--success: light-dark(oklch(0.498745 0.11676 157.070442), oklch(0.758499 0.152719 157.18468));
+	--success-foreground: light-dark(oklch(1 0 0), oklch(0.168416 0 0));
+	--success-background: light-dark(
+		oklch(0.978773 0.022144 160.244342),
+		oklch(0.758499 0.152719 157.18468 / 0.14)
+	);
+	--warning: light-dark(oklch(0.55 0.13 70), oklch(0.82 0.15 80));
+	--info: light-dark(oklch(0.52 0.17 255), oklch(0.72 0.14 255));
+
+	/* Scrims. `overlay` sits behind dialogs; `scrim` is the dark layer under on-media text (use with an opacity modifier). */
+	--overlay: light-dark(oklch(0 0 0 / 0.36), oklch(0 0 0 / 0.56));
+	--scrim: oklch(0 0 0);
+
+	/*
+	 * Media roles sit on video and thumbnails, so they are the same in both schemes: the text on
+	 * media, its tooltip fill, the two badge hues, the played part of a seek bar and the segment
+	 * highlight laid on its track.
+	 */
+	--on-media: oklch(1 0 0);
+	--media-ink: oklch(0.168416 0 0);
+	--media-tooltip: oklch(0.226449 0 0 / 0.9);
+	--media-red: oklch(0.592296 0.224334 28.720234);
+	--media-blue: oklch(0.546 0.245 262.881);
+	--media-green: oklch(0.627 0.194 149.214);
+	/* A scheduled stream or premiere over a thumbnail. */
+	--upcoming: oklch(0 0 0 / 0.72);
+	--upcoming-foreground: var(--on-media);
+	--watched: oklch(0.630669 0.254872 23.614479);
+	--segment: oklch(0.88 0.13 95 / 0.75);
+
+	/* Shadows and press states. light-dark() belongs on the colors inside each layer. */
+	--panel-lift:
+		0 1px 3px light-dark(oklch(0 0 0 / 0.08), oklch(0 0 0 / 0.4)),
+		0 12px 32px -8px light-dark(oklch(0 0 0 / 0.24), oklch(0 0 0 / 0.7));
+	--hover-shadow: 0 2px 6px -2px oklch(0 0 0 / 0.18);
+	--press-shadow: 0 1px 2px oklch(0 0 0 / 0.2);
+	--press-inset:
+		inset 0 2px 5px light-dark(oklch(0 0 0 / 0.22), oklch(0 0 0 / 0.45)),
+		inset 0 1px 1px light-dark(oklch(0 0 0 / 0.12), oklch(0 0 0 / 0.3));
+
+	/* Page gutter: the side padding every page shares. */
+	--gutter: 1rem;
+}
+
+@media (min-width: 48rem) {
+	:root {
+		--gutter: 1.5rem;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	:root {
+		--chrome: var(--background);
+		--chrome-backdrop: none;
+	}
+}
+
+/* Only these roles exist: Tailwind's palette and shadows are cleared, so `bg-red-600` or `shadow-sm` compile to nothing. */
+@theme {
+	--color-*: initial;
+	--shadow-*: initial;
+	--drop-shadow-*: initial;
+	/* Above 600 px phone layouts open up (two-line titles, larger notices). */
+	--breakpoint-tablet: 37.5rem;
+	/* The same 600 px as a container query (`@tablet:`), for cards that open up with their container. */
+	--container-tablet: 37.5rem;
+	/* The desktop layout (push sidebar, one-row watch actions) starts at 1000 px; rem keeps media-query order right. */
+	--breakpoint-desktop: 62.5rem;
+	/* Below 426 px the header search folds into an icon. */
+	--breakpoint-xs: 26.625rem;
+}
+
+@theme inline {
+	--font-sans:
+		-apple-system, BlinkMacSystemFont, 'Inter', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+		'Segoe UI Symbol', 'Noto Color Emoji';
+
+	--color-brand-pink: var(--brand-pink);
+	--color-brand-violet: var(--brand-violet);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-surface: var(--surface);
+	--color-surface-raised: var(--surface-raised);
+	--color-surface-sunken: var(--surface-sunken);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-accent-hover: var(--accent-hover);
+	--color-hover: var(--hover);
+	--color-pressed: var(--pressed);
+	--color-menu-hover: var(--menu-hover);
+	--color-ghost-hover: var(--ghost-hover);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-check-edge: var(--check-edge);
+	--color-ring: var(--ring);
+	--color-ring-strong: var(--ring-strong);
+	--color-field-focus-edge: var(--field-focus-edge);
+	--color-field-focus-fill: var(--field-focus-fill);
+	--color-track: var(--track);
+	--color-skeleton: var(--skeleton);
+	--color-search: var(--search);
+	--color-search-go: var(--search-go);
+	--color-toggle-thumb: var(--toggle-thumb);
+	--color-chrome: var(--chrome);
+	--color-thumbnail-1: var(--thumbnail-1);
+	--color-thumbnail-2: var(--thumbnail-2);
+	--color-thumbnail-3: var(--thumbnail-3);
+	--color-thumbnail-4: var(--thumbnail-4);
+	--color-thumbnail-5: var(--thumbnail-5);
+	--color-thumbnail-6: var(--thumbnail-6);
+	--color-thumbnail-icon: var(--thumbnail-icon);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-success: var(--success);
+	--color-success-foreground: var(--success-foreground);
+	--color-success-background: var(--success-background);
+	--color-warning: var(--warning);
+	--color-info: var(--info);
+	--color-overlay: var(--overlay);
+	--color-scrim: var(--scrim);
+	--color-on-media: var(--on-media);
+	--color-media-ink: var(--media-ink);
+	--color-upcoming: var(--upcoming);
+	--color-upcoming-foreground: var(--upcoming-foreground);
+	--color-media-tooltip: var(--media-tooltip);
+	--color-media-red: var(--media-red);
+	--color-media-blue: var(--media-blue);
+	--color-media-green: var(--media-green);
+	--color-segment: var(--segment);
+	--color-hover-neutral: light-dark(oklch(0.945 0 0), oklch(0.235 0 0));
+
+	/*
+	 * Thumbnail tints. They read --tint ("r g b", a sampled color, set only together with data-tint) at
+	 * the element, so they live here, inline, rather than at :root, and they have no fallback: without a
+	 * sampled --tint the card keeps the neutral backdrop. The hue is kept; lightness and chroma are
+	 * normalised per scheme so every thumbnail lands at the same brightness, then mixed into the page
+	 * background to stay opaque and quiet behind text. Chroma is boosted by at most 1.3x, up to a cap, and the cap drops
+	 * towards yellow-green (hue 115) where a dark mix turns olive, and towards cyan (hue 195), which reads loudest in the light scheme. hover-tint is the card backdrop and row
+	 * hover; hover-tint-strong is darker, for pressed rows and controls sitting on the backdrop.
+	 */
+	--color-hover-tint: light-dark(
+		color-mix(
+			in oklab,
+			oklch(
+					from rgb(var(--tint)) 0.74
+						min(
+							calc(
+								0.16 - 0.08 * max(0, cos(calc((h - 195) * 1deg))) - 0.05 *
+									max(0, cos(calc((h - 115) * 1deg)))
+							),
+							calc(c * 1.3)
+						)
+						h
+				)
+				23%,
+			var(--background)
+		),
+		color-mix(
+			in oklab,
+			oklch(
+					from rgb(var(--tint)) 0.56
+						min(calc(0.15 - 0.07 * max(0, cos(calc((h - 115) * 1deg)))), calc(c * 1.3)) h
+				)
+				16%,
+			var(--background)
+		)
+	);
+	--color-hover-tint-strong: light-dark(
+		color-mix(
+			in oklab,
+			oklch(
+					from rgb(var(--tint)) 0.66
+						min(
+							calc(
+								0.16 - 0.08 * max(0, cos(calc((h - 195) * 1deg))) - 0.05 *
+									max(0, cos(calc((h - 115) * 1deg)))
+							),
+							calc(c * 1.3)
+						)
+						h
+				)
+				36%,
+			var(--background)
+		),
+		color-mix(
+			in oklab,
+			oklch(
+					from rgb(var(--tint)) 0.28
+						min(calc(0.15 - 0.07 * max(0, cos(calc((h - 115) * 1deg)))), calc(c * 1.3)) h
+				)
+				20%,
+			var(--background)
+		)
+	);
+
+	/*
+	 * A stacked playlist sheet: the same recipe, with a per-sheet hue offset (--sheet-hue, degrees), a
+	 * lightness offset (--sheet-lightness) and a mix scale (--sheet-fade, 0 to 1) read at the element.
+	 */
+	--color-sheet-tint: light-dark(
+		color-mix(
+			in oklab,
+			oklch(
+					from rgb(var(--tint)) calc(0.64 + var(--sheet-lightness, 0))
+						min(
+							calc(
+								0.16 - 0.08 * max(0, cos(calc((h - 195) * 1deg))) - 0.05 *
+									max(0, cos(calc((h - 115) * 1deg)))
+							),
+							calc(c * 1.3)
+						)
+						calc(h + var(--sheet-hue, 0))
+				)
+				calc(64% * var(--sheet-fade, 1)),
+			var(--background)
+		),
+		color-mix(
+			in oklab,
+			oklch(
+					from rgb(var(--tint)) calc(0.64 + var(--sheet-lightness, 0))
+						min(calc(0.15 - 0.07 * max(0, cos(calc((h - 115) * 1deg)))), calc(c * 1.3))
+						calc(h + var(--sheet-hue, 0))
+				)
+				calc(50% * var(--sheet-fade, 1)),
+			var(--background)
+		)
+	);
+
+	--background-image-search-fill: var(--search-fill);
+	--background-image-toggle-thumb-fill:
+		linear-gradient(var(--toggle-thumb), var(--toggle-thumb)), var(--toggle-rim);
+	--background-image-status-code: var(--status-code);
+
+	/* Material and state shadows. */
+	--shadow-md: var(--panel-lift);
+	--shadow-lg: var(--panel-lift);
+	--shadow-hover: var(--hover-shadow);
+	--shadow-press: var(--press-shadow);
+	--shadow-press-inset: var(--press-inset);
+	--shadow-tab: inset 0 -2px 0 var(--foreground);
+	/* Fixed media relief in both schemes. */
+	--shadow-media-knob: 0 1px 3px oklch(0 0 0 / 0.35);
+	--shadow-watched-edge: 0 -1px 0 oklch(1 0 0 / 0.16);
+	/* A media cover lifting off a hovered card's backdrop. */
+	--shadow-cover: 0 3px 6px -2px light-dark(oklch(0 0 0 / 0.16), oklch(0 0 0 / 0.5));
+	--drop-shadow-media: 0 1px 6px oklch(0 0 0 / 0.6);
+
+	--spacing-gutter: var(--gutter);
+}
+
+@theme {
+	--font-tabs: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+
+	/* Spacing rhythm. */
+	--spacing-section: 2rem;
+	--spacing-stack: 1rem;
+	--spacing-stack-sm: 0.5rem;
+
+	--shadow-media-pill: inset 0 0 0 1px oklch(1 0 0 / 0.16);
+	--text-shadow-media-notice: 0 1px 12px oklch(0 0 0 / 0.45);
+
+	/* Dialogs and multi-line fields; the rest of the radii come from Tailwind's scale. */
+	--radius-panel: 1.25rem;
+	/* Smooth corners: a media cover and its hover backdrop, concentric across the 8px gap (spacing 2). */
+	--radius-thumbnail: 10px;
+	--radius-card-backdrop: calc(var(--radius-thumbnail) + var(--spacing) * 2);
+
+	/* Motion: durations with roles, the curves in use, and the shared keyframes. */
+	--duration-fast: 100ms;
+	--duration-normal: 200ms;
+	--duration-slow: 300ms;
+	--duration-slower: 500ms;
+	--duration-hover: 150ms;
+	--duration-press: 80ms;
+	--duration-button: 220ms;
+	--duration-reveal: 180ms;
+	/* Popover panel: the fade runs for three quarters of the transform's time, in and out. */
+	--duration-turn: 300ms;
+	--duration-exit: 170ms;
+	--duration-fade: calc(var(--duration-turn) * 0.75);
+	--duration-fade-out: calc(var(--duration-exit) * 0.75);
+	--duration-tooltip: 120ms;
+	--duration-pulse: 1.4s;
+	--ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-emphasized: cubic-bezier(0.05, 0.8, 0.2, 1);
+	--ease-interaction: cubic-bezier(0.2, 0.7, 0.3, 1);
+	--ease-hover: cubic-bezier(0.4, 0, 1, 1);
+	--ease-layout: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+	/* Type scale: size, line height and (for headings and labels) weight in one class. */
+	--text-display: 4.5rem;
+	--text-display--line-height: 1;
+	--text-display--font-weight: 700;
+	--text-display--letter-spacing: -0.02em;
+	--text-title: 1.5rem;
+	--text-title--line-height: 2rem;
+	--text-title--font-weight: 700;
+	--text-title--letter-spacing: -0.01em;
+	--text-page-title: 1.75rem;
+	--text-page-title--line-height: 1.2;
+	--text-page-title--font-weight: 700;
+	--text-page-title--letter-spacing: -0.01em;
+	--text-section-title: 1.25rem;
+	--text-section-title--line-height: 1.3;
+	--text-section-title--font-weight: 700;
+	--text-section-title--letter-spacing: -0.01em;
+	--text-heading: 1.125rem;
+	--text-heading--line-height: 1.75rem;
+	--text-heading--font-weight: 600;
+	--text-empty-title: 1.375rem;
+	--text-empty-title--line-height: 1.3;
+	--text-empty-title--font-weight: 600;
+	--text-empty-title--letter-spacing: -0.01em;
+	--text-status-code: 7rem;
+	--text-status-code--line-height: 1;
+	--text-status-code--font-weight: 700;
+	--text-status-code--letter-spacing: -0.04em;
+	--text-status-code-lg: 10.5rem;
+	--text-status-code-lg--line-height: 1;
+	--text-status-code-lg--font-weight: 700;
+	--text-status-code-lg--letter-spacing: -0.04em;
+	--text-card-title: 0.9375rem;
+	--text-card-title--line-height: 1.35;
+	--text-card-title--font-weight: 600;
+	--text-card-meta: 0.8125rem;
+	--text-card-meta--line-height: 1.4;
+	--text-body-lg: 1rem;
+	--text-body-lg--line-height: 1.5rem;
+	--text-body: 0.875rem;
+	--text-body--line-height: 1.25rem;
+	--text-label: 0.875rem;
+	--text-label--line-height: 1.25rem;
+	--text-label--font-weight: 500;
+	--text-label-sm: 0.8125rem;
+	--text-label-sm--line-height: normal;
+	--text-label-sm--font-weight: 500;
+	--text-tab: 0.9375rem;
+	--text-tab--line-height: normal;
+	--text-tab--font-weight: 500;
+	/* Compact selector and slider copy. */
+	--text-control: 0.8125rem;
+	--text-control--line-height: normal;
+	--text-control-sm: 0.8125rem;
+	--text-control-sm--line-height: 1;
+	--text-caption: 0.75rem;
+	--text-caption--line-height: 1rem;
+	--text-field-note: 0.8125rem;
+	--text-field-note--line-height: 1.4;
+	/* The compact required marker is the 11 px exception; general UI type stays at least 12 px. */
+	--text-field-required: 0.6875rem;
+	--text-field-required--line-height: 1;
+	--text-field-required--font-weight: 600;
+	--text-field-required--letter-spacing: 0.02em;
+	--text-menu-heading: 0.9375rem;
+	--text-menu-heading--line-height: 1.2;
+	--text-menu-heading--font-weight: 600;
+	--text-menu-meta: 0.8125rem;
+	--text-menu-meta--line-height: 1.3;
+
+	/* Type and frost on media are identical in both schemes. */
+	--text-media-label: 0.8125rem;
+	--text-media-label--line-height: 1.4;
+	--text-media-detail: 0.9375rem;
+	--text-media-detail--line-height: 1.4;
+	--text-media-notice-sm: 1.375rem;
+	--text-media-notice-sm--line-height: 1.1;
+	--text-media-notice-sm--font-weight: 700;
+	--text-media-notice-sm--letter-spacing: -0.02em;
+	--text-media-notice-md: 1.75rem;
+	--text-media-notice-md--line-height: 1.1;
+	--text-media-notice-md--font-weight: 700;
+	--text-media-notice-md--letter-spacing: -0.02em;
+	--text-media-notice-lg: 2.25rem;
+	--text-media-notice-lg--line-height: 1.1;
+	--text-media-notice-lg--font-weight: 700;
+	--text-media-notice-lg--letter-spacing: -0.02em;
+	--text-media-tooltip: 0.8125rem;
+	--text-media-tooltip--line-height: 1.2;
+	--text-media-tooltip--font-weight: 500;
+	--blur-media: 12px;
+
+	--animate-rise-in: rise-in var(--duration-reveal) var(--ease-interaction);
+	--animate-fade-scale-in: fade-scale-in var(--duration-slow) ease-out;
+	--animate-fade-scale-out: fade-scale-out var(--duration-slow) ease-out forwards;
+	--animate-seek-nudge: seek-nudge var(--duration-normal) var(--ease-interaction);
+	--animate-glow-pulse: glow-pulse var(--duration-pulse) ease-in-out infinite;
+
+	@keyframes rise-in {
+		from {
+			opacity: 0;
+			transform: translateY(4px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@keyframes fade-scale-in {
+		from {
+			opacity: 0;
+			transform: scale(1.5);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1);
+		}
+	}
+	@keyframes fade-scale-out {
+		from {
+			opacity: 1;
+			transform: scale(1);
+		}
+		to {
+			opacity: 0;
+			transform: scale(1.5);
+		}
+	}
+	@keyframes seek-nudge {
+		from {
+			transform: translateX(0) scale(1);
+		}
+		40% {
+			transform: translateX(var(--nudge, 0)) scale(1.25);
+		}
+		to {
+			transform: translateX(0) scale(1);
+		}
+	}
+	/* The navigation bar's tip glow breathing in and out; only the shadow's opacity changes. */
+	@keyframes glow-pulse {
+		0%,
+		100% {
+			opacity: 0.65;
+		}
+		50% {
+			opacity: 1;
+		}
+	}
+}
+
+/* Reduced motion collapses every duration to one frame; transitions still fire their end events. */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--duration-fast: 1ms;
+		--duration-normal: 1ms;
+		--duration-slow: 1ms;
+		--duration-slower: 1ms;
+		--duration-hover: 1ms;
+		--duration-press: 1ms;
+		--duration-button: 1ms;
+		--duration-reveal: 1ms;
+		--duration-turn: 1ms;
+		--duration-exit: 1ms;
+		--duration-fade: 1ms;
+		--duration-fade-out: 1ms;
+		--duration-tooltip: 1ms;
+		--duration-pulse: 1ms;
+	}
+}
+
+/* Menu row fills: a tinted card sets --menu-item-hover and --menu-item-pressed on its menu; every other menu keeps the neutral ones. */
+@utility bg-menu-item-hover {
+	background-color: var(--menu-item-hover, var(--menu-hover));
+}
+
+@utility bg-menu-item-pressed {
+	background-color: var(--menu-item-pressed, var(--menu-pressed));
+}
+
+/*
+ * The watched part of a progress line (thumbnails, the seek bar): brand violet warming to pink at
+ * its leading edge, as the iOS client draws it. `--fill` is the unitless 0-100 share of the whole
+ * bar and the element's own width is that share, so 100% of the gradient is the leading edge. The
+ * pink spans at most the last 20 of the bar and is faint until 20 are watched; at full strength
+ * the edge is 60% pink, so the brand pink never shows at full brightness. `bg-watched-edge` is
+ * that edge color alone, for the seek knob; keep the two color mixes the same.
+ */
+@utility bg-watched-fill {
+	background-image: linear-gradient(
+		to right,
+		var(--brand-violet) calc((var(--fill) - min(var(--fill), 20)) / max(var(--fill), 0.01) * 100%),
+		color-mix(in oklab, var(--brand-pink) calc(60% * min(var(--fill) / 20, 1)), var(--brand-violet))
+	);
+}
+
+@utility bg-watched-edge {
+	background-color: color-mix(
+		in oklab,
+		var(--brand-pink) calc(60% * min(var(--fill) / 20, 1)),
+		var(--brand-violet)
+	);
+}
+
+/* `duration-fast` … `duration-slower` next to Tailwind's numeric `duration-*`. */
+@utility duration-* {
+	transition-duration: --value(--duration-*);
+}
+
+/* Bars that blur what scrolls beneath them; reduced transparency turns it off. */
+@utility backdrop-chrome {
+	-webkit-backdrop-filter: var(--chrome-backdrop);
+	backdrop-filter: var(--chrome-backdrop);
+}
+
+/* The toggle thumb's fill over its rim, which `bg-toggle-thumb-fill` paints as two layers. */
+@utility bg-toggle-thumb-fill {
+	background-origin: padding-box, border-box;
+	background-clip: padding-box, border-box;
+}
+
+@utility border-raised {
+	border-width: var(--surface-raised-edge-width);
+	border-color: var(--surface-raised-edge);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring;
+	}
+
+	html {
+		@apply h-full;
+	}
+
+	body {
+		@apply bg-background font-sans text-foreground;
+	}
+
+	/* The boards draw every icon at 1.75; lucide defaults to 2. Explicit widths on an icon stay. */
+	:where(svg.lucide[stroke-width='2']) {
+		stroke-width: 1.75;
+	}
+}
+
+/*
+ * Component classes: markup-only components the app writes on its own elements. Utilities come
+ * after this layer, so `class="card p-4"` or `class="badge font-semibold"` adjusts one without
+ * overrides; within a component, modifiers follow the base so they win over it.
+ */
+@layer components {
+	/*
+	 * A surface on the canvas, outlined by default. `card-plain` has no edge, for cards whose content
+	 * draws its own (like a thumbnail). Padding is the caller's: a media card wants none, a text card `p-4`.
+	 */
+	.card {
+		display: block;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-xl);
+		background: var(--surface);
+		color: var(--foreground);
+	}
+
+	.card-plain {
+		border-width: 0;
+	}
+
+	/*
+	 * A small label on media: a dark frosted rectangle at the default size. `badge-pill` rounds it
+	 * fully, `badge-count` makes a number circle (with `badge-lg`), `badge-<color>` recolors it and
+	 * `badge-sm` shrinks it.
+	 */
+	.badge {
+		box-sizing: border-box;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		gap: calc(var(--spacing) * 1);
+		height: calc(var(--spacing) * 4.5);
+		padding-inline: calc(var(--spacing) * 1);
+		border-radius: var(--radius-sm);
+		background: color-mix(in oklab, var(--scrim) 72%, transparent);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs--line-height);
+		color: var(--on-media);
+		cursor: default;
+		pointer-events: none;
+		user-select: none;
+		-webkit-backdrop-filter: blur(var(--blur-media));
+		backdrop-filter: blur(var(--blur-media));
+
+		@media (prefers-reduced-transparency: reduce) {
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+		}
+
+		& svg {
+			flex-shrink: 0;
+			width: calc(var(--spacing) * 3);
+			height: calc(var(--spacing) * 3);
+		}
+	}
+
+	.badge-pill {
+		padding-inline: calc(var(--spacing) * 1.75);
+		border-radius: calc(infinity * 1px);
+	}
+
+	.badge-count {
+		padding-inline: calc(var(--spacing) * 1);
+		border-radius: calc(infinity * 1px);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.badge-white {
+		background: var(--on-media);
+		color: var(--media-ink);
+	}
+
+	.badge-red {
+		background: var(--media-red);
+	}
+
+	.badge-blue {
+		background: var(--media-blue);
+	}
+
+	.badge-green {
+		background: var(--media-green);
+	}
+
+	.badge-muted {
+		background: var(--muted);
+		color: var(--foreground);
+	}
+
+	.badge-sm {
+		gap: calc(var(--spacing) * 0.5);
+		height: calc(var(--spacing) * 3.5);
+		padding-inline: calc(var(--spacing) * 1);
+
+		& svg {
+			width: calc(var(--spacing) * 2.5);
+			height: calc(var(--spacing) * 2.5);
+		}
+	}
+
+	.badge-lg {
+		min-width: calc(var(--spacing) * 5);
+		height: calc(var(--spacing) * 5);
+	}
+}
+
+/*
+ * The value is the round corner the design asks for. A squircle cut at the same radius looks about
+ * half that size, so where corner-shape is supported the radius is scaled by 1.84: that puts the
+ * curve where the round one is on the 45° diagonal, so the corner reads the same size and a corner
+ * r + gap stays concentric with r. Other browsers keep the round corner.
+ */
+@utility smooth-corner-* {
+	--smooth-radius: --value(--radius-*, [length]);
+	border-radius: var(--smooth-radius);
+	@supports (corner-shape: squircle) {
+		border-radius: calc(var(--smooth-radius) * 1.84);
+		corner-shape: squircle;
+	}
+}
+
+/* A scroller whose content fades out at the edge it can still scroll towards. */
+@property --scroll-fade-t {
+	syntax: '<length-percentage>';
+	inherits: false;
+	initial-value: 0px;
+}
+@property --scroll-fade-b {
+	syntax: '<length-percentage>';
+	inherits: false;
+	initial-value: 0px;
+}
+
+@theme inline {
+	@keyframes scroll-fade-reveal-t {
+		from {
+			--scroll-fade-t: 0px;
+		}
+		to {
+			--scroll-fade-t: var(
+				--_scroll-fade-size-t,
+				var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10)))
+			);
+		}
+	}
+	@keyframes scroll-fade-reveal-b {
+		from {
+			--scroll-fade-b: var(
+				--_scroll-fade-size-b,
+				var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10)))
+			);
+		}
+		to {
+			--scroll-fade-b: 0px;
+		}
+	}
+}
+
+@utility scroll-fade {
+	--_scroll-fade-size-t: var(
+		--scroll-fade-t-size,
+		var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10)))
+	);
+	--_scroll-fade-size-b: var(
+		--scroll-fade-b-size,
+		var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10)))
+	);
+	--scroll-fade-block: linear-gradient(
+		to bottom,
+		transparent 0,
+		#000 var(--scroll-fade-t, 0px),
+		#000 calc(100% - var(--scroll-fade-b, 0px)),
+		transparent 100%
+	);
+	-webkit-mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+	mask-image: var(--scroll-fade-mask, var(--scroll-fade-block));
+	-webkit-mask-composite: source-in;
+	mask-composite: intersect;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+
+	@supports (animation-timeline: scroll()) {
+		animation:
+			scroll-fade-reveal-t 1ms ease-in-out,
+			scroll-fade-reveal-b 1ms ease-in-out;
+		animation-timeline: scroll(self y), scroll(self y);
+		animation-range:
+			0 var(--scroll-fade-reveal, calc(var(--spacing) * 24)),
+			calc(100% - var(--scroll-fade-reveal, calc(var(--spacing) * 24))) 100%;
+		animation-fill-mode: both;
+	}
+
+	@supports not (animation-timeline: scroll()) {
+		--scroll-fade-t: var(--_scroll-fade-size-t);
+		--scroll-fade-b: var(--_scroll-fade-size-b);
+	}
+}

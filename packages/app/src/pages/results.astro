@@ -1,0 +1,6 @@
+---
+import { resultsRedirect } from '#/features/channel/server/redirects'
+
+// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter supports early responses.
+return resultsRedirect(Astro.url)
+---

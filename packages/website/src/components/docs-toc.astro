@@ -1,0 +1,77 @@
+---
+import { ChevronDownIcon, ListIcon } from '@lucide/svelte'
+
+import { t, type Locale } from '../i18n'
+
+/*
+ * "On this page". The column variant is the sticky list beside the article; the disclosure variant
+ * is the collapsed list under the page's lead for widths where there is no column. A scroll-spy
+ * marks the heading in view in whichever one is shown.
+ */
+interface Props {
+	locale: Locale
+	headings: readonly { depth: number; slug: string; text: string }[]
+	variant: 'column' | 'disclosure'
+	class?: string
+}
+
+const { locale, headings, variant, class: className } = Astro.props
+
+const entries = headings.filter((heading) => heading.depth === 2 || heading.depth === 3)
+
+const link =
+	'block border-l-2 border-transparent py-1.5 pr-2 pl-3.5 text-[0.8125rem] leading-snug text-muted-foreground no-underline hover:text-foreground aria-[current=location]:border-accent aria-[current=location]:font-semibold aria-[current=location]:text-foreground focus-visible:-outline-offset-2'
+---
+
+{entries.length > 0 && variant === 'column' && (
+	<nav aria-label={t(locale, 'docs.onThisPage')} class={className} data-toc>
+		<h2 class="mb-3 flex items-center gap-2 text-caption font-semibold text-muted-foreground">
+			<ListIcon aria-hidden="true" class="size-4" />
+			{t(locale, 'docs.onThisPage')}
+		</h2>
+		<ul class="m-0 list-none border-l p-0">
+			{entries.map((heading) => (
+				<li>
+					<a href={`#${heading.slug}`} class:list={[link, '-ml-px', heading.depth === 3 && 'pl-7']}>
+						{heading.text}
+					</a>
+				</li>
+			))}
+		</ul>
+	</nav>
+)}
+{entries.length > 0 && variant === 'disclosure' && (
+	<details class:list={['group/toc', className]} data-toc>
+		<summary class="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl bg-surface-sunken px-3.5 text-label shadow-[inset_0_0_0_1px_var(--border)] select-none [&::-webkit-details-marker]:hidden">
+			<ListIcon aria-hidden="true" class="size-4.5 text-muted-foreground" />
+			{t(locale, 'docs.onThisPage')}
+			<ChevronDownIcon
+				aria-hidden="true"
+				class="ml-auto size-4.5 text-muted-foreground transition-[rotate] duration-hover group-open/toc:rotate-180"
+			/>
+		</summary>
+		<nav aria-label={t(locale, 'docs.onThisPage')} class="mt-2">
+			<ul class="m-0 list-none p-0">
+				{entries.map((heading) => (
+					<li>
+						<a
+							href={`#${heading.slug}`}
+							class:list={[
+								'flex min-h-11 items-center rounded-lg px-3.5 text-body text-muted-foreground no-underline aria-[current=location]:bg-surface-sunken aria-[current=location]:font-semibold aria-[current=location]:text-foreground',
+								heading.depth === 3 && 'pl-7',
+							]}
+						>
+							{heading.text}
+						</a>
+					</li>
+				))}
+			</ul>
+		</nav>
+	</details>
+)}
+
+<script>
+	import { initTocSpy } from './docs-toc'
+
+	initTocSpy()
+</script>

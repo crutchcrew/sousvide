@@ -1,0 +1,241 @@
+---
+import { ImageIcon, ListVideoIcon, RadioIcon } from '@lucide/svelte'
+import type { HTMLAttributes } from 'astro/types'
+import { getImage } from 'astro:assets'
+
+import { PLAYLIST_THUMBNAIL_WIDTHS } from '#/lib/image-widths'
+import { seedHash } from '#/lib/seed-hash'
+
+const card =
+	'group relative isolate flex min-w-0 flex-col gap-3 text-foreground transition-transform duration-slow ease-layout motion-reduce:transform-none motion-reduce:transition-none [&:active:not(:has([data-slot=playlist-card-list]:active,[data-slot=playlist-card-actions]:active))]:scale-[.99] [&:active:not(:has([data-slot=playlist-card-list]:active,[data-slot=playlist-card-actions]:active))]:duration-press'
+
+/*
+ * The untinted backdrop is a step off the empty cover (bg-hover), so the two don't merge into one grey block.
+ * `will-change` is Safari only: a permanent layer keeps the card's content from jumping 1-2px when the hover
+ * transition starts and ends.
+ */
+const backdrop =
+	'pointer-events-none absolute -inset-2 -z-1 scale-[.94] smooth-corner-card-backdrop bg-hover-neutral opacity-0 supports-[font:-apple-system-body]:will-change-[scale,opacity] transition-[opacity,scale] duration-hover ease-hover group-[:is(:hover,:active,:focus-within,[data-hover])]:scale-100 group-[:is(:hover,:active,:focus-within,[data-hover])]:opacity-100 group-[:is(:hover,:active,:focus-within,[data-hover])]:duration-hover group-[:is(:hover,:active,:focus-within,[data-hover])]:ease-hover group-data-tint:bg-hover-tint motion-reduce:scale-100 motion-reduce:transition-none'
+
+type Props = Omit<HTMLAttributes<'article'>, 'title' | 'style'> & {
+	title: string
+	count?: number | string | null
+	visibility?: 'Private' | 'Public' | 'Unlisted' | '' | null
+	updated?: string | null
+	src?: string | null
+	/** Stable id (the playlist id) that seeds the stacked sheets' color variation. */
+	seed?: string | null
+	tint?: string | null
+	playHref?: string | null
+	playlistHref: string
+	live?: boolean
+	hover?: boolean
+	eager?: boolean
+}
+
+const {
+	title,
+	count = 0,
+	visibility,
+	updated,
+	src,
+	seed,
+	tint,
+	playHref,
+	playlistHref,
+	live = false,
+	hover = false,
+	eager = false,
+	class: className,
+	...rest
+} = Astro.props
+
+const countValue = String(count ?? 0).trim()
+
+const countText = /^\d[\d,.]*[KkMm]?$/u.test(countValue)
+	? `${countValue} ${countValue === '1' ? 'video' : 'videos'}`
+	: countValue
+
+const meta = [visibility, updated].filter(Boolean).join(' · ')
+
+const image = src
+	? await getImage({
+			src,
+			width: 640,
+			height: 360,
+			widths: PLAYLIST_THUMBNAIL_WIDTHS,
+			sizes: '(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw',
+		})
+	: null
+
+/* Seeded, so a playlist's sheets keep their colors across renders and navigations. */
+const hash = seedHash(seed || title)
+
+/* Hue offsets are in degrees and read by bg-sheet-tint; the back sheet is lighter and fainter than the front. */
+const stacks = [
+	{
+		name: 'back',
+		className: 'bottom-0 inset-x-6 opacity-55',
+		style: { '--sheet-hue': (hash % 61) - 30, '--sheet-lightness': 0.03, '--sheet-fade': 0.6 },
+	},
+	{
+		name: 'front',
+		className: 'bottom-1.5 inset-x-3',
+		style: {
+			'--sheet-hue': (Math.floor(hash / 256) % 61) - 30,
+			'--sheet-lightness': -0.02,
+			'--sheet-fade': 1,
+		},
+	},
+]
+---
+
+<article
+	{...rest}
+	data-slot="playlist-card"
+	data-hover={hover || undefined}
+	data-tint={tint ? '' : undefined}
+	style={tint ? { '--tint': tint } : undefined}
+	class:list={[card, className]}
+>
+	<span aria-hidden="true" data-slot="playlist-card-backdrop" class={backdrop} />
+	<a href={playHref ?? undefined} aria-hidden="true" tabindex="-1" class="absolute inset-0 z-0" />
+	<div class="relative z-1 pb-3">
+		{stacks.map((stack) => (
+			<span
+				aria-hidden="true"
+				data-slot={`playlist-card-stack-${stack.name}`}
+				style={stack.style}
+				class:list={[
+					'pointer-events-none absolute h-10 smooth-corner-[6px] bg-pressed group-data-tint:bg-sheet-tint group-data-tint:opacity-100',
+					stack.className,
+				]}
+			/>
+		))}
+		<div class="relative">
+			<div
+				data-slot="playlist-card-cover"
+				class:list={[
+					'relative block aspect-video overflow-hidden smooth-corner-thumbnail',
+					image ? 'bg-muted' : 'bg-hover',
+				]}
+			>
+				{image ? (
+					<img
+						src={image.src}
+						srcset={image.srcSet.attribute}
+						sizes={image.options.sizes}
+						width="640"
+						height="360"
+						alt=""
+						loading={eager ? 'eager' : 'lazy'}
+						class="size-full object-cover"
+					/>
+				) : (
+					<span
+						class="absolute inset-0 flex items-center justify-center text-muted-foreground"
+						aria-hidden="true"
+					>
+						<ImageIcon class="aspect-square h-auto w-[clamp(20px,14%,48px)]" strokeWidth={1.75} />
+					</span>
+				)}
+				<a
+					href={playHref ?? undefined}
+					tabindex="-1"
+					aria-hidden="true"
+					class="absolute inset-0"
+				></a>
+			</div>
+			{live && (
+				<span class="pointer-events-none absolute top-1.5 left-1.5 flex">
+					<span class="badge badge-pill badge-red font-semibold uppercase">
+						<RadioIcon />
+						Live
+					</span>
+				</span>
+			)}
+			<span class="pointer-events-none absolute right-1.5 bottom-1.5 flex">
+				<span class="badge badge-pill tabular-nums">
+					<ListVideoIcon />
+					{countText}
+				</span>
+			</span>
+		</div>
+	</div>
+	<div class="flex items-start gap-2">
+		<div class="flex min-w-0 flex-1 flex-col gap-1">
+			<h3 class="relative z-1 m-0 line-clamp-2 text-body-lg leading-[1.375] font-semibold">
+				<a
+					href={playHref ?? undefined}
+					title={title}
+					aria-disabled={!playHref || undefined}
+					class="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring"
+				>
+					{title}
+				</a>
+			</h3>
+			<div class="flex flex-col text-body text-muted-foreground">
+				{meta && <span>{meta}</span>}
+				<a
+					data-slot="playlist-card-list"
+					href={playlistHref}
+					class="relative z-1 mt-0.5 self-start rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
+				>
+					View full playlist
+				</a>
+			</div>
+		</div>
+		{Astro.slots.has('actions') && (
+			<span
+				data-slot="playlist-card-actions"
+				class="pointer-events-none relative z-1 -mt-1 flex shrink-0 opacity-0 transition-opacity duration-reveal ease-interaction group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 group-data-hover:pointer-events-auto group-data-hover:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100 motion-reduce:transition-none [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
+			>
+				<slot name="actions" />
+			</span>
+		)}
+	</div>
+</article>
+
+<script>
+	import { tintCard } from '#/lib/image-tint'
+
+	/** Sample the cover and tint the card, its backdrop and its stacked sheets, or leave it on the neutral backdrop. */
+	function tintCover(image: HTMLImageElement) {
+		const article = image.closest<HTMLElement>('[data-slot="playlist-card"]')
+
+		if (article) {
+			tintCard(article, image)
+		}
+	}
+
+	function coverImages() {
+		return document.querySelectorAll<HTMLImageElement>(
+			'[data-slot="playlist-card"] [data-slot="playlist-card-cover"] img',
+		)
+	}
+
+	document.addEventListener(
+		'load',
+		({ target }) => {
+			if (
+				target instanceof HTMLImageElement &&
+				target.closest('[data-slot="playlist-card-cover"]')
+			) {
+				tintCover(target)
+			}
+		},
+		true,
+	)
+
+	function tintLoadedCovers() {
+		for (const image of coverImages()) {
+			if (image.complete) {
+				tintCover(image)
+			}
+		}
+	}
+
+	tintLoadedCovers()
+
+	document.addEventListener('astro:page-load', tintLoadedCovers)
+</script>

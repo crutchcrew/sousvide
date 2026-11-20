@@ -1,0 +1,68 @@
+import { env } from 'bun'
+
+import { expect, type Page } from '@playwright/test'
+
+import { credentialsFactory } from './factories'
+
+// oxlint-disable-next-line typescript/explicit-module-boundary-types
+export async function register(
+	page: Page,
+	testUser = credentialsFactory.build({ displayName: 'Test user' }),
+) {
+	await page.goto('/signup')
+	/* The reveal buttons are labelled "Show password" and "Show repeat password", so match the labels exactly. */
+	await page.getByLabel('Username').fill(testUser.username)
+	await page.getByLabel('Password', { exact: true }).fill(testUser.password)
+	await page.getByLabel('Repeat password', { exact: true }).fill(testUser.password)
+	await page.getByRole('button', { name: 'Create account', exact: true }).click()
+	// A new account lands on the onboarding page (ACUX-5).
+	await expect(page).toHaveURL(/\/welcome\/name$/u)
+	await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible()
+}
+
+// Fixed prerecorded video id (no live discovery).
+export const videoId = 'DLOQOUWmRpI'
+
+/** Signs in as the admin that global setup registered. */
+// oxlint-disable-next-line typescript/explicit-module-boundary-types
+export async function signInAsAdmin(page: Page) {
+	await page.goto('/signin')
+	await page.getByLabel('Username').fill(env.E2E_ADMIN_USERNAME ?? '')
+	await page
+		.getByLabel('Password')
+		.and(page.locator('input'))
+		.fill(env.E2E_ADMIN_PASSWORD ?? '')
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+	await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible()
+}
+
+/** The status of a GET with the page's cookies, for endpoints that aren't pages. */
+export async function statusOf(page: Page, path: string): Promise<number> {
+	const response = await page.request.get(path)
+
+	return response.status()
+}
+
+/** Headers that vary per response and say nothing about how the instance answers. */
+const VOLATILE_HEADERS = new Set(['date', 'content-length', 'etag', 'set-cookie'])
+
+/*
+ * The headers of a GET with the page's cookies, without the ones that differ on every response. The script
+ * hashes in the CSP differ too: Astro hashes inline island scripts that carry a random id per request.
+ */
+export async function headersOf(page: Page, path: string): Promise<Record<string, string>> {
+	const response = await page.request.get(path)
+
+	return Object.fromEntries(
+		Object.entries(response.headers())
+			.filter(([name]) => !VOLATILE_HEADERS.has(name))
+			.map(([name, value]) => [name, value.replaceAll(/'sha256-[^']*'/gu, "'sha256-…'")]),
+	)
+}
+
+/** The `Cache-Control` of a GET with the page's cookies. */
+export async function cacheControlOf(page: Page, path: string): Promise<string | undefined> {
+	const headers = await headersOf(page, path)
+
+	return headers['cache-control']
+}

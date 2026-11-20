@@ -1,0 +1,97 @@
+# Contributing to sousvide
+
+Thanks for helping. This guide covers the repository layout, setup, the checks a change has to pass
+and how review works. For questions, use [GitHub Discussions](https://github.com/crutchcrew/sousvide/discussions);
+for a bug or a feature, start with an [issue](https://github.com/crutchcrew/sousvide/issues/new/choose)
+so the change can be agreed on before you write it.
+
+## The repository
+
+A Bun workspace, one lockfile (`bun.lock`) at the root:
+
+| Package            | What it is                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `packages/app`     | The sousvide server: Astro on the Node adapter, run with Bun, one SQLite database   |
+| `packages/ui`      | Shared Astro and Svelte components and the theme, with an Astrobook story site      |
+| `packages/website` | The website and the documentation every instance serves at `/docs`                  |
+| `packages/aislist` | The list of AI-generated channels kept out of recommendations, and its loader       |
+| `packages/shaka`   | Builds and publishes `@crutchcrew/shaka`, the Shaka Player build the app plays with |
+| `skills/`          | Agent Skills for operating an instance                                              |
+
+Each package has a README with its own commands.
+
+## Setup
+
+Use the Bun version in the root [package.json](package.json) (`packageManager`). Everything runs on
+Bun; you don't need Node.
+
+```sh
+bun install
+cd packages/app
+cp .env.example .env    # optional: local settings
+bun run dev             # http://localhost:7676
+```
+
+`bun run dev` in `packages/ui` starts the Astrobook story site on <http://localhost:6006>, and in
+`packages/website` the website. The
+[environment variables reference](packages/website/content/en/reference/environment-variables.md)
+lists every setting.
+
+## Checks
+
+The repository uses Vite+ (`vp`) for formatting (oxfmt), linting (oxlint,
+type-aware through tsrs) and cached tasks. Run these from the root before you open a pull request:
+
+```sh
+bun run check   # type checks (astro check, svelte-check), then format, lint and the type-aware rules
+bun run test    # every package's unit tests
+bun run build   # app, website and Shaka builds
+bun run fix     # formats and applies safe lint fixes; review the diff before committing
+```
+
+For a change to the app, also run its end-to-end suite, which builds first and needs Playwright's
+Chromium (`bun --bun playwright install chromium` once):
+
+```sh
+cd packages/app
+bun run e2e
+```
+
+A change to the database schema needs a migration from `bun run db:generate --name <change>` in
+`packages/app`. Migrations that shipped in a release never change. A dependency change regenerates
+`THIRD_PARTY_NOTICES.md` with `bun run notices` in `packages/app`.
+
+Lint and format rules come from the `@configg/bases` presets, configured in the root
+[vite.config.ts](vite.config.ts). Every diagnostic fails the check. Fix the code rather than
+silencing a rule; where a rule is genuinely wrong for a line, disable it for that line only, with a
+reason: `// oxlint-disable-next-line <rule> -- <why>`. A suppression that no longer matches anything
+fails the check too.
+
+For a user-facing change, try the affected flow in a browser and say what you checked.
+
+## Conventions
+
+- **Runtime:** TypeScript on Bun. Import Bun's APIs from `'bun'` rather than the `Bun` global, and
+  prefer them to Node's.
+- **Layers:** the app's folders have import rules (`packages/app/boundaries.ts`): features don't
+  reach into each other, shared code doesn't import runtime built-ins, and so on. Lint enforces them.
+- **Components:** Astro for anything that renders on the server, Svelte for interaction. Shared parts
+  live in `packages/ui`; its [README](packages/ui/README.md) describes the folder layout and stories.
+- **Styling:** semantic theme tokens from `packages/ui/src/theme.css`, never raw colors. Component
+  variants are data attributes styled in the component's own CSS.
+- **Tests:** next to the code they test (`*.spec.ts`), on `bun:test`, with one top-level `describe`
+  per file. Use the Fishery factories in `packages/app/tests/factories` and one test database per file.
+- **Comments** explain why, not what, and start with a capital letter.
+
+## Pull requests
+
+Keep a pull request focused on one change, and fill in the template: what changed and why, the
+linked issue, and the checks you ran. Every pull request runs the Checks workflow (type checks,
+format, lint, unit tests, build, migration and notices checks). Maintainers review for performance,
+simplicity, modularity and readability, in that order. Answer each review comment, fix valid
+findings and explain any suggestion you decline.
+
+## Licensing of contributions
+
+Contributions are accepted under the project's [license](LICENSE), AGPL-3.0-only. There is no
+contributor license agreement (CLA) and no sign-off requirement.

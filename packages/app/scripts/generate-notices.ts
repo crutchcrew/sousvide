@@ -1,0 +1,224 @@
+/*
+ * Generates THIRD_PARTY_NOTICES.md at the repository root from the production dependencies of the app
+ * and the UI package. `bun run notices` writes the file; `--check` fails when it is stale.
+ */
+
+import { argv, file, write } from 'bun'
+import { realpath } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import { exit } from 'node:process'
+
+import { invariant } from '@crutchcrew/invariant'
+import { type } from 'arktype'
+
+const check = argv.includes('--check')
+
+const root = new URL('../../../', import.meta.url).pathname
+
+const webDir = join(root, 'packages', 'app')
+
+const uiDir = join(root, 'packages', 'ui')
+
+const outPath = join(root, 'THIRD_PARTY_NOTICES.md')
+
+const packageJson = type({
+	'[string]': 'unknown',
+	'version?': 'string',
+	'license?': 'string',
+	'dependencies?': type({ '[string]': 'string' }).narrow((value) => !type.Array.allows(value)),
+}).narrow((value) => !type.Array.allows(value))
+
+const projectPackageJson = packageJson.required()
+
+async function readPkg(dir: string) {
+	const pkg = packageJson(await file(join(dir, 'package.json')).json())
+	invariant(!(pkg instanceof type.errors), () => `Invalid package.json in ${dir}`)
+
+	return pkg
+}
+
+async function readFile(path: string): Promise<string | null> {
+	try {
+		return await file(path).text()
+	} catch {
+		return null
+	}
+}
+
+async function findFile(dir: string, names: string[]): Promise<string | null> {
+	for (const name of names) {
+		// oxlint-disable-next-line eslint/no-await-in-loop
+		const text = await readFile(join(dir, name))
+
+		if (text !== null) {
+			return text
+		}
+	}
+
+	return null
+}
+
+interface Entry {
+	name: string
+	version: string
+	license: string
+	licenseText: string | null
+	noticeText: string | null
+}
+
+async function isDirectory(path: string): Promise<boolean> {
+	try {
+		const stats = await file(path).stat()
+
+		return stats.isDirectory()
+	} catch {
+		return false
+	}
+}
+
+/* Finds a package the way Node resolves it from `dir`, which also works in an isolated install. */
+async function packageDirectory(name: string, dir: string): Promise<string | null> {
+	const candidate = join(dir, 'node_modules', name)
+
+	if (basename(dir) !== 'node_modules' && (await isDirectory(candidate))) {
+		return realpath(candidate)
+	}
+
+	const parent = dirname(dir)
+
+	return parent === dir ? null : packageDirectory(name, parent)
+}
+
+async function collectEntry(name: string, from: string): Promise<Entry | null> {
+	const nmDir = await packageDirectory(name, from)
+
+	if (nmDir === null) {
+		return null
+	}
+
+	const pkg = await readPkg(nmDir)
+	const licenseText = await findFile(nmDir, ['LICENSE', 'LICENSE.txt', 'LICENSE.md'])
+	const noticeText = await findFile(nmDir, ['NOTICE', 'NOTICE.txt', 'NOTICE.md'])
+
+	return {
+		name,
+		version: pkg.version ?? 'unknown',
+		license: pkg.license ?? 'unknown',
+		licenseText,
+		noticeText,
+	}
+}
+
+const webPkg = projectPackageJson.assert(await readPkg(webDir))
+
+const uiPkg = await readPkg(uiDir)
+
+invariant(uiPkg.dependencies !== undefined, 'The UI package must declare its runtime dependencies')
+
+const uiDependencies = uiPkg.dependencies
+
+const directDeps = new Map(
+	[...Object.entries(webPkg.dependencies), ...Object.entries(uiDependencies)].flatMap(
+		([name, version]) =>
+			version.startsWith('workspace:') ? [] : [[name, name in uiDependencies ? uiDir : webDir]],
+	),
+)
+
+const entries: Entry[] = []
+
+for (const [dep, packageDir] of [...directDeps].toSorted(([a], [b]) => a.localeCompare(b))) {
+	// oxlint-disable-next-line eslint/no-await-in-loop
+	const entry = await collectEntry(dep, packageDir)
+
+	if (entry) {
+		entries.push(entry)
+	}
+}
+
+// Include ArkType's runtime dependencies. Never list platform-specific packages: each machine installs only its own.
+const transitiveDeps = ['@ark/schema', '@ark/util', 'arkregex']
+
+const arktypeDir = await packageDirectory('arktype', webDir)
+
+invariant(arktypeDir !== null, 'arktype is not installed')
+
+for (const dep of transitiveDeps) {
+	if (!entries.some((e) => e.name === dep)) {
+		// oxlint-disable-next-line eslint/no-await-in-loop
+		const entry = await collectEntry(dep, arktypeDir)
+
+		if (entry) {
+			entries.push(entry)
+		}
+	}
+}
+
+// Bundled data files: not npm packages, so they carry their own license file.
+const passwordLicense = await readFile(join(webDir, 'src/server/common-passwords.LICENSE'))
+
+entries.push({
+	name: 'SecLists xato-net-10-million-passwords-1000 (bundled data, src/server/common-passwords.txt)',
+	version:
+		'https://github.com/danielmiessler/SecLists/blob/master/Passwords/Common-Credentials/xato-net-10-million-passwords-1000.txt',
+	license: 'MIT',
+	licenseText: passwordLicense,
+	noticeText: null,
+})
+
+// Sort for determinism.
+entries.sort((a, b) => a.name.localeCompare(b.name))
+
+function section(e: Entry): string {
+	const lines: string[] = [
+		`## ${e.name}`,
+		'',
+		`**Version:** ${e.version}  `,
+		`**License:** ${e.license}`,
+		'',
+	]
+
+	// oxlint-disable-next-line typescript/strict-boolean-expressions
+	if (e.licenseText) {
+		lines.push('### License text', '', '```', e.licenseText.trimEnd())
+		// oxlint-disable-next-line unicorn/prefer-single-call
+		lines.push('```', '')
+	}
+
+	// oxlint-disable-next-line typescript/strict-boolean-expressions
+	if (e.noticeText) {
+		lines.push('### NOTICE', '', '```', e.noticeText.trimEnd())
+		// oxlint-disable-next-line unicorn/prefer-single-call
+		lines.push('```', '')
+	}
+
+	return lines.join('\n')
+}
+
+const body = [
+	'# Third-Party Notices',
+	'',
+	'sousvide uses the following third-party packages.',
+	'Apache-2.0 packages include their full LICENSE text; those that also ship a NOTICE file include it below.',
+	'Generated by `bun run notices` in `packages/app`. Do not edit by hand.',
+	'',
+	...entries.map((e) => section(e)),
+].join('\n')
+
+if (check) {
+	const committed = await readFile(outPath)
+
+	if (committed === null) {
+		invariant.error('THIRD_PARTY_NOTICES.md does not exist. Run `bun run notices` in packages/app')
+		exit(1)
+	}
+
+	if (committed !== body) {
+		invariant.error('THIRD_PARTY_NOTICES.md is stale. Run `bun run notices` in packages/app')
+		exit(1)
+	}
+
+	invariant.log('THIRD_PARTY_NOTICES.md is up to date.')
+} else {
+	await write(outPath, body)
+	invariant.log('Wrote THIRD_PARTY_NOTICES.md')
+}

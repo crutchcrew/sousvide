@@ -1,0 +1,51 @@
+---
+import { ArrowLeftIcon, ArrowRightIcon } from '@lucide/svelte'
+
+import { t, type Locale } from '../i18n'
+
+interface Link {
+	href: string
+	title: string
+}
+
+/* Previous and next page, in sidebar order. The first and last pages leave one side out. */
+interface Props {
+	locale: Locale
+	previous?: Link
+	next?: Link
+}
+
+const { locale, previous, next } = Astro.props
+
+const pagerLink =
+	'flex min-h-18 flex-col justify-center gap-0.5 px-5 py-3.5 no-underline transition-[background-color,box-shadow] duration-hover hover:bg-surface-sunken hover:shadow-hover'
+---
+
+{(previous || next) && (
+	<nav aria-label={t(locale, 'docs.pagination')} class="mt-16 grid gap-4 md:grid-cols-2">
+		{previous ? (
+			<a href={previous.href} rel="prev" class:list={['card', pagerLink]}>
+				<span class="inline-flex items-center gap-1 text-caption text-muted-foreground">
+					<ArrowLeftIcon aria-hidden="true" class="size-4" />
+					{t(locale, 'docs.previous')}
+				</span>
+				<span class="text-card-title">{previous.title}</span>
+			</a>
+		) : (
+			<span class="max-md:hidden" />
+		)}
+		{next && (
+			<a
+				href={next.href}
+				rel="next"
+				class:list={['card', pagerLink, 'items-end text-right md:col-start-2']}
+			>
+				<span class="inline-flex items-center gap-1 text-caption text-muted-foreground">
+					{t(locale, 'docs.next')}
+					<ArrowRightIcon aria-hidden="true" class="size-4" />
+				</span>
+				<span class="text-card-title">{next.title}</span>
+			</a>
+		)}
+	</nav>
+)}

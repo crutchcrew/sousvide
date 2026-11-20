@@ -1,0 +1,62 @@
+---
+title: Bibliothek
+description: Wiedergabeverlauf, gelikte Videos, Watch Later, Playlists und ausgeblendete Inhalte.
+---
+
+Die Seitenleiste verlinkt auf deine Bibliothek: **Playlists**, **Watch later** und **History**.
+**Liked** steht auf der Playlists-Seite ganz vorn, neben Watch later. Dafür brauchst du ein Konto.
+
+## Verlauf
+
+**History** listet die Videos, die du gesehen hast, nach Tag gruppiert. Das Suchfeld über der Liste
+findet Videos nach Titel oder Kanalname. **Mark as watched** im Menü eines Videos fügt ein Video
+hinzu, das du woanders gesehen hast. Entferne ein einzelnes Video mit seiner Entfernen-Schaltfläche,
+oder nutze **Clear all history**. Der Player merkt sich deine Position, sodass ein Video dort
+weiterläuft, wo du aufgehört hast.
+Wie du den Verlauf aus einer anderen App mitbringst, steht unter
+[Deine Daten importieren](subscriptions.md#deine-daten-importieren). Eine Instanz behält höchstens 50.000
+Verlaufseinträge pro Benutzer, und zwar die neuesten; siehe
+[Rate- und Größenlimits](../operate/limits.md).
+
+## Likes und Watch Later
+
+Like ein Video mit der Like-Schaltfläche unter dem Player. Gelikte Videos stehen unter **Liked**.
+Speichere ein Video für später mit **Save to Watch later** auf der Videoseite oder im Menü eines
+Videos; es steht dann unter **Watch later**. Beide öffnen sich auf einer Playlist-Seite, auf der du
+Videos entfernen kannst.
+
+## Playlists
+
+Speichere ein Video mit **Save to playlist** auf der Videoseite oder im Menü eines Videos in einer
+Playlist. Derselbe Dialog legt auch eine neue Playlist an. Unter **Playlists** zeigt jede Playlist
+ihre Videoanzahl, ihre Sichtbarkeit und ihre letzte Aktualisierung.
+
+Auf einer Playlist-Seite kannst du:
+
+- Sie mit **Play** abspielen oder mit **Shuffle** gemischt abspielen.
+- Ihren Namen und ihre Beschreibung bearbeiten.
+- Ihre Sichtbarkeit auf **private**, **unlisted** oder **public** setzen. Neue Playlists sind privat.
+- Videos per Drag-and-drop oder mit den Pfeiltasten hoch und runter umsortieren.
+- Videos entfernen oder die Playlist löschen.
+
+Eine private Playlist bleibt in jedem Zugriffsmodus privat. Öffentliche und nicht gelistete
+Playlists sind für anonyme Zuschauer nur sichtbar, wenn die Instanz im öffentlichen Zugriffsmodus
+läuft.
+
+Du kannst eine YouTube-Playlist auch mit **Copy to my playlists** in deine eigenen Playlists
+kopieren. YouTube-Radio-Mixe werden nicht unterstützt.
+
+## Ausgeblendete Inhalte
+
+Blende ein Video oder einen Kanal über das Menü eines Videos aus. Unter
+**Settings → Hidden content** stehen ausgeblendete Kanäle und Videos, jeweils mit einer Aktion, um
+sie zurückzuholen.
+
+- Ein ausgeblendeter Kanal verschwindet aus deinem Abo-Feed und aus den Empfehlungen. Du bleibst
+  Abonnent, und seine neuen Videos erscheinen auf dem Tab **Hidden** des
+  [Abo-Feeds](subscriptions.md#abo-feed).
+- Ein ausgeblendetes Video verschwindet aus deinen Feeds und Listen. Ein Video auszublenden ändert
+  deine Empfehlungen nicht.
+
+**Not interested** und **Don't recommend channel** sind etwas anderes: Sie wirken sich nur auf die
+Empfehlungen aus. Siehe [Empfehlungseinstellungen](settings.md#empfehlungen).

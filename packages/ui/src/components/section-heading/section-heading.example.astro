@@ -1,0 +1,16 @@
+---
+import type { ComponentProps } from 'astro/types'
+
+import SectionHeading from './section-heading.astro'
+
+type Props = Pick<ComponentProps<typeof SectionHeading>, 'variant'>
+
+const { variant } = Astro.props
+---
+
+<div class="space-y-stack">
+	<SectionHeading {variant}>Live now</SectionHeading>
+	<SectionHeading {variant} level={3}>
+		Earlier this week
+	</SectionHeading>
+</div>

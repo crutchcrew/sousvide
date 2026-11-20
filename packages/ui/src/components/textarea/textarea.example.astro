@@ -1,0 +1,26 @@
+---
+import type { ComponentProps } from 'svelte'
+
+import Textarea from './textarea.svelte'
+
+type TextareaProps = ComponentProps<typeof Textarea>
+
+interface Props {
+	textareas: (Omit<TextareaProps, 'children'> & { label?: string })[]
+}
+
+const { textareas } = Astro.props
+---
+
+<div class="flex w-full max-w-lg flex-col gap-stack">
+	{textareas.map(({ label, ...props }) => (
+		<>
+			{label && (
+				<label for={props.id} class="text-label">
+					{label}
+				</label>
+			)}
+			<Textarea {...props} />
+		</>
+	))}
+</div>

@@ -1,0 +1,93 @@
+---
+import { Page } from '@sousvide/ui/page'
+
+import AppearanceSettings from '#/features/account/client/appearance-settings.svelte'
+import HiddenSettings from '#/features/account/client/hidden-settings.astro'
+import ProfileSettings from '#/features/account/client/profile-settings.astro'
+import RecommendationSettings from '#/features/account/client/recommendation-settings.astro'
+import SecuritySettings from '#/features/account/client/security-settings.astro'
+import SettingsNav from '#/features/account/client/settings-nav.astro'
+import type { SettingsRender } from '#/features/account/settings-form'
+import type { SettingsTab } from '#/features/account/tabs'
+import ImportFile from '#/features/import/client/import-file.svelte'
+import PlayerSettings from '#/features/player/client/player-settings.svelte'
+import Layout from '#/layouts/layout.astro'
+import { config } from '#/server/config'
+import type { User } from '#/server/user'
+
+interface Props {
+	user: User
+	tab: SettingsTab
+	/** A form post that was refused: the problem and what was typed, for the form it belongs to. */
+	render: SettingsRender | null
+	/** The form a redirect says was just saved (`?saved=`). */
+	saved: string | null
+}
+
+const { user, tab, render, saved } = Astro.props
+
+const { preferences } = user
+---
+
+<Layout title="Settings">
+	<Page class="max-w-250 gap-6 pt-6 pb-10 tablet:pb-12 lg:pb-16">
+		<header class="flex min-w-0 flex-col gap-1 text-foreground">
+			<h1 class="text-page-title wrap-break-word">Settings</h1>
+			<div class="text-body leading-[1.4] text-muted-foreground">
+				Manage your profile and account.
+			</div>
+		</header>
+		<div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 tablet:grid-cols-[12.5rem_minmax(0,1fr)] tablet:gap-x-10">
+			<SettingsNav tab={tab} />
+			<div class="flex min-w-0 flex-col gap-6">
+				{render !== null && render.intent === null && (
+					<p role="alert" class="text-body text-destructive">
+						{render.error}
+					</p>
+				)}
+				{tab === 'profile' && <ProfileSettings user={user} render={render} saved={saved} />}
+				{tab === 'appearance' && (
+					<AppearanceSettings client:load variant="page" scheme={preferences.colorScheme} />
+				)}
+				{tab === 'player' && (
+					<PlayerSettings
+						client:load
+						playbackDiagnostics={preferences.playbackDiagnostics}
+						seekStep={preferences.seekStep}
+						quality={preferences.quality}
+						cellularQuality={preferences.cellularQuality}
+						minimumQuality={preferences.minimumQuality}
+						sponsorblock={preferences.sponsorblock}
+						sponsorblockSegmentsOnHover={preferences.sponsorblockSegmentsOnHover}
+						sponsorblockCategories={preferences.sponsorblockCategories}
+						sponsorblockAvailable={config.sponsorblockUrl !== ''}
+						showDislikes={preferences.showDislikes}
+						dislikesAvailable={config.youtubeDislikesEnabled}
+						saved={saved === 'player'}
+					/>
+				)}
+				{tab === 'security' && <SecuritySettings user={user} render={render} saved={saved} />}
+				{tab === 'data' && (
+					<section aria-labelledby="data-heading" class="flex max-w-xl flex-col gap-4">
+						<div class="flex flex-col gap-1">
+							<h2 id="data-heading" class="text-body-lg font-medium">
+								Your data
+							</h2>
+							<p class="text-body leading-normal text-muted-foreground">
+								Import subscriptions, playlists and watch history from YouTube or another app: a
+								one-time copy. Nothing is synced back.
+							</p>
+						</div>
+						<ImportFile client:load />
+					</section>
+				)}
+				{tab === 'recommendations' && <RecommendationSettings user={user} />}
+				{tab === 'hidden' && <HiddenSettings user={user} />}
+			</div>
+		</div>
+	</Page>
+</Layout>
+
+<script>
+	import '../../features/account/client/list-actions'
+</script>

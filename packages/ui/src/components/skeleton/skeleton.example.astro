@@ -1,0 +1,14 @@
+---
+import type { ComponentProps } from 'svelte'
+
+import Skeleton from './skeleton.svelte'
+
+type Props = ComponentProps<typeof Skeleton> & { loadingLabel?: string }
+
+const { loadingLabel, ...skeleton } = Astro.props
+---
+
+<div class="w-full" role={loadingLabel ? 'status' : undefined}>
+	{loadingLabel && <span class="sr-only">{loadingLabel}</span>}
+	<Skeleton {...skeleton} />
+</div>

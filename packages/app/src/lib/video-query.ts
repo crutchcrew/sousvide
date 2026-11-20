@@ -1,0 +1,138 @@
+export interface VideoTarget {
+	id: string
+	/** Start time in seconds. */
+	t?: number
+}
+
+/**
+ * Video ids are 64-bit numbers in URL-safe base64: 11 chars, and since 11 × 6 = 66 bits the
+ * last char carries 2 zero padding bits, which leaves only 16 possible values.
+ */
+// oxlint-disable-next-line eslint/require-unicode-regexp
+const VIDEO_ID = /^[A-Za-z0-9_-]{10}[AEIMQUYcgkosw048]$/
+
+const VIDEO_HOSTS = new Set([
+	'youtube.com',
+	'www.youtube.com',
+	'm.youtube.com',
+	'music.youtube.com',
+	'youtube-nocookie.com',
+	'www.youtube-nocookie.com',
+])
+
+const CHANNEL_HOSTS = new Set(VIDEO_HOSTS)
+
+/** Path roots followed by the video id, e.g. `/shorts/<id>`. */
+const ID_PATH_ROOTS = new Set(['shorts', 'embed', 'live', 'v', 'e'])
+
+export function isVideoId(value: string): boolean {
+	return VIDEO_ID.test(value)
+}
+
+/**
+ * Recognizes a search query that points at a single video: a YouTube video URL or a bare
+ * video id. Returns null for anything else, including queries escaped with a leading `\`.
+ * Cheap checks run first so ordinary search text never reaches URL parsing.
+ */
+export function parseVideoQuery(query: string): VideoTarget | null {
+	const text = query.trim()
+
+	if (text.length < 11 || text.startsWith('\\')) {
+		return null
+	}
+
+	if (text.length === 11) {
+		return looksLikeBareId(text) ? { id: text } : null
+	}
+
+	// oxlint-disable-next-line eslint/require-unicode-regexp
+	if (!/youtu/i.test(text)) {
+		return null
+	}
+
+	// oxlint-disable-next-line eslint/require-unicode-regexp
+	const url = URL.parse(/^https?:\/\//i.test(text) ? text : `https://${text}`)
+
+	if (!url) {
+		return null
+	}
+
+	const host = url.hostname.toLowerCase()
+	const [root, second] = url.pathname.split('/').filter(Boolean)
+	let id: string | null | undefined
+
+	if (host === 'youtu.be') {
+		id = root
+	} else if (VIDEO_HOSTS.has(host)) {
+		id =
+			// oxlint-disable-next-line eslint/no-nested-ternary
+			root === 'watch' ? url.searchParams.get('v') : root && ID_PATH_ROOTS.has(root) ? second : null
+	}
+
+	// oxlint-disable-next-line typescript/strict-boolean-expressions
+	if (!id || !isVideoId(id)) {
+		return null
+	}
+
+	const t = parseTimestamp(url.searchParams.get('t') ?? url.searchParams.get('start'))
+
+	// oxlint-disable-next-line typescript/strict-boolean-expressions
+	return t ? { id, t } : { id }
+}
+
+export function watchUrl({ id, t }: VideoTarget): string {
+	// oxlint-disable-next-line typescript/strict-boolean-expressions
+	return t ? `/watch?v=${id}&t=${t}` : `/watch?v=${id}`
+}
+
+/** Recognizes a YouTube channel handle URL and returns the handle without `@`. */
+export function parseChannelQuery(query: string): string | null {
+	const text = query.trim()
+
+	// oxlint-disable-next-line eslint/require-unicode-regexp
+	if (!text || text.startsWith('\\') || !/youtu/i.test(text)) {
+		return null
+	}
+
+	// oxlint-disable-next-line eslint/require-unicode-regexp
+	const url = URL.parse(/^https?:\/\//i.test(text) ? text : `https://${text}`)
+
+	if (!url || !CHANNEL_HOSTS.has(url.hostname.toLowerCase())) {
+		return null
+	}
+
+	// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
+	const match = /^\/@([\w.-]{3,30})\/?$/.exec(url.pathname)
+
+	return match?.[1] ?? null
+}
+
+/**
+ * A valid id can still be an ordinary word ("programming" fits the pattern), so a bare id also
+ * needs a digit, `-`, `_`, or an uppercase letter after the first char. Real ids fail that only
+ * when they are all lowercase letters apart from the first, roughly 1 in 10 000.
+ */
+function looksLikeBareId(text: string): boolean {
+	// oxlint-disable-next-line eslint/require-unicode-regexp
+	return isVideoId(text) && /[0-9_-]|.[A-Z]/.test(text)
+}
+
+/** Accepts `90`, `90s`, `1m30s`, `1h2m3s`. */
+function parseTimestamp(value: string | null): number | undefined {
+	// oxlint-disable-next-line typescript/strict-boolean-expressions
+	if (!value) {
+		return undefined
+	}
+
+	// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
+	const match = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(value)
+
+	if (!match) {
+		return undefined
+	}
+
+	const [, h = 0, m = 0, s = 0] = match
+	const seconds = Number(h) * 3600 + Number(m) * 60 + Number(s)
+
+	return seconds > 0 ? seconds : undefined
+}

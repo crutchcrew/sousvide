@@ -1,0 +1,60 @@
+---
+import { Avatar } from '@sousvide/ui/avatar'
+import { Button } from '@sousvide/ui/button'
+import { ListRow } from '@sousvide/ui/list-row'
+
+import type { ListedChannel } from '#/server/hidden'
+import { userPictureUrl } from '#/server/proxy-url'
+
+/*
+ * One channel in a settings list ("Hidden" or "Don't recommend"): the channel and a single action,
+ * a `DELETE` of the channel under `endpoint` that `list-actions.ts` sends before removing the row.
+ */
+interface Props {
+	channel: ListedChannel
+	/** Text before the date on the meta line, e.g. "Hidden ·" or "Don't recommend since". */
+	status: string
+	/** Put the channel's handle first on the meta line. */
+	showHandle?: boolean
+	actionLabel: string
+	/** The list's API path, `/api/hidden` or `/api/feed/feedback`. */
+	endpoint: string
+}
+
+const { channel, status, showHandle = false, actionLabel, endpoint } = Astro.props
+
+const name = channel.name ?? channel.id
+
+const href = channel.handle ? `/@${channel.handle}` : `/channel/${channel.id}`
+
+const date = channel.addedAt.toLocaleDateString('en', { month: 'short', day: 'numeric' })
+---
+
+<ListRow data-row class="items-center rounded-xl p-1.5">
+	<Avatar
+		slot="leading"
+		src={userPictureUrl(channel.avatarUrl) ?? undefined}
+		name={name}
+		href={href}
+	/>
+	<div class="flex min-w-0 flex-col">
+		<a href={href} class="truncate text-body leading-[1.3] font-semibold">
+			{name}
+		</a>
+		<span class="truncate text-caption leading-[1.4] text-muted-foreground">
+			{showHandle && channel.handle ? `@${channel.handle} · ` : ''}
+			{status} {date}
+		</span>
+	</div>
+	<Button
+		slot="trailing"
+		variant="secondary"
+		size="sm"
+		data-list-action
+		data-method="DELETE"
+		data-url={`${endpoint}/channels/${channel.id}`}
+		aria-label={`${actionLabel} ${name}`}
+	>
+		{actionLabel}
+	</Button>
+</ListRow>

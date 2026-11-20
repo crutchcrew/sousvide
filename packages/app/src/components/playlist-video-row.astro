@@ -1,0 +1,21 @@
+---
+import type { PlaylistVideoRow } from '#/server/library'
+import { fromPlaylistVideoRow } from '#/server/video-card'
+
+import VideoListItem from './video-list-item.astro'
+
+interface Props {
+	row: PlaylistVideoRow
+	stub: boolean
+	narrowThumbWidth?: number | null
+}
+
+const { row, stub, narrowThumbWidth } = Astro.props
+---
+
+<VideoListItem
+	video={stub || row.unavailable ? null : fromPlaylistVideoRow(row)}
+	loading={stub}
+	unavailable={!stub && row.unavailable}
+	narrowThumbWidth={narrowThumbWidth}
+/>

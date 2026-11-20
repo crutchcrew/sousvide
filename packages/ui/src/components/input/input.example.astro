@@ -1,0 +1,26 @@
+---
+import type { ComponentProps } from 'svelte'
+
+import Input from './input.svelte'
+
+type InputProps = ComponentProps<typeof Input>
+
+interface Props {
+	inputs: (Omit<InputProps, 'children'> & { label?: string })[]
+}
+
+const { inputs } = Astro.props
+---
+
+<div class="flex w-full max-w-lg flex-col gap-stack">
+	{inputs.map(({ label, ...props }) => (
+		<>
+			{label && (
+				<label for={props.id} class="text-label">
+					{label}
+				</label>
+			)}
+			{props.type === 'password' ? <Input {...props} client:load /> : <Input {...props} />}
+		</>
+	))}
+</div>

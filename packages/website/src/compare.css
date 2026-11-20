@@ -1,0 +1,695 @@
+/*
+ * The /compare page: a landing-style layout over the comparison text (pages/[...locale]/compare.astro).
+ * It builds on the landing page's bands, rails, bento cells and product shot.
+ */
+
+/* ---------- rhythm ---------- */
+
+.cmp-band {
+	padding: 64px var(--rail-pad);
+}
+.cmp-band--flush {
+	padding-bottom: 0;
+}
+.cmp-band .section-head + * {
+	margin-top: 28px;
+}
+.cmp-band .bento {
+	margin-top: 32px;
+}
+
+/* ---------- hero ---------- */
+
+.cmp-heroband {
+	overflow: hidden;
+}
+.cmp-hero {
+	display: grid;
+	grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+	gap: 48px;
+	align-items: center;
+	padding: 72px var(--rail-pad) 64px;
+}
+.cmp-hero > *:not(.dotgrid) {
+	position: relative;
+}
+.cmp-hero__text {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 20px;
+}
+.cmp-hero h1 {
+	margin: 0;
+	word-spacing: 0.04em;
+	@apply text-hero;
+	text-wrap: balance;
+}
+.cmp-lead {
+	max-width: 32em;
+	margin: 0;
+	color: var(--muted-foreground);
+	font-size: 1.25rem;
+	line-height: 1.55;
+}
+
+/* The compact product shot: a whole frame, not one cut by the band's edge. */
+.frame3--compact {
+	height: auto;
+	-webkit-mask-image: none;
+	mask-image: none;
+	border-bottom: var(--surface-raised-edge-width) solid var(--surface-raised-edge);
+	border-radius: 20px;
+}
+.frame3--compact .app__body {
+	grid-template-columns: minmax(0, 1fr);
+}
+.frame3--compact .app__grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20px 16px;
+	padding: 16px;
+}
+.frame3--compact .app__search {
+	width: auto;
+	min-width: 0;
+}
+.frame3--compact .app__bar {
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: 16px;
+}
+
+/* ---------- prose inside cards ---------- */
+
+.cmp-prose {
+	overflow-wrap: anywhere;
+	color: var(--muted-foreground);
+	@apply text-body;
+	line-height: 1.6;
+}
+.cmp-prose > * {
+	margin: 0;
+}
+.cmp-prose > * + * {
+	margin-top: 12px;
+}
+.cmp-prose a,
+.cmp-claim a,
+.cmp-notes__method a {
+	color: var(--foreground);
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+.cmp-prose a:hover {
+	color: var(--muted-foreground);
+}
+.cmp-prose strong {
+	color: var(--foreground);
+	font-weight: 600;
+}
+.cmp-prose code {
+	padding: 1px 5px;
+	border-radius: 5px;
+	background: var(--muted);
+	font: 400 0.8125rem/1 var(--font-mono);
+}
+.cmp-prose ul,
+.cmp-prose ol {
+	padding-left: 1.25em;
+}
+.cmp-prose li + li {
+	margin-top: 6px;
+}
+.cmp-prose--lead {
+	font-size: 1.0625rem;
+}
+
+/* ---------- key differences ---------- */
+
+.cmp-bento .cell h3 {
+	margin: 4px 0 0;
+}
+.cmp-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 14px;
+	background: var(--accent);
+	color: var(--accent-foreground);
+}
+.cmp-icon svg.i {
+	width: 22px;
+	height: 22px;
+}
+/* Each difference is a row: its label on top, the claim as the headline, the detail beside it. */
+.cmp-diffs {
+	grid-template-columns: minmax(0, 1fr);
+}
+.cmp-diff {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	gap: 16px 56px;
+	align-items: start;
+	padding-block: 40px;
+}
+.cmp-diff__label {
+	display: flex;
+	grid-column: 1 / -1;
+	align-items: center;
+	gap: 12px;
+}
+.cmp-diff .cmp-icon {
+	width: 32px;
+	height: 32px;
+	border-radius: 10px;
+}
+.cmp-diff .cmp-icon svg.i {
+	width: 18px;
+	height: 18px;
+}
+.cmp-bento .cmp-diff h3 {
+	margin: 0;
+	color: var(--muted-foreground);
+	@apply text-label;
+}
+/* `.cell p` on the landing page would otherwise win. */
+.cmp-bento .cell .cmp-claim {
+	max-width: 22em;
+	margin: 0;
+	color: var(--foreground);
+	font: 600 1.5rem/1.3 var(--font-sans);
+	letter-spacing: -0.02em;
+	text-wrap: pretty;
+}
+.cmp-diff .cmp-prose {
+	padding-top: 4px;
+	font-size: 1rem;
+	line-height: 1.65;
+}
+.cmp-diff .cmp-prose p {
+	max-width: 62ch;
+}
+
+/* ---------- the matrix ---------- */
+
+.cmp-matrixband {
+	background: var(--surface-sunken);
+}
+.cmp-matrixband .rail {
+	background: var(--surface-sunken);
+}
+#compare-overview {
+	scroll-margin-block-start: 5rem;
+}
+.cmp-matrix .table-wrap {
+	/* Keep positioned cell content within the scrolling region. */
+	position: relative;
+	overflow-x: auto;
+	border-radius: 20px;
+	background: var(--surface-raised);
+	box-shadow:
+		var(--shadow-md),
+		inset 0 0 0 1px var(--surface-raised-edge);
+	outline-offset: 3px;
+}
+/* The site's solid focus ring; the theme's soft ring is too faint on a large region. */
+.cmp-matrix .table-wrap:focus-visible {
+	outline: 2px solid var(--accent);
+}
+.cmp-matrix table {
+	width: 100%;
+	min-width: 1180px;
+	table-layout: fixed;
+	border-collapse: collapse;
+	@apply text-body;
+}
+.cmp-matrix :where(th, td) {
+	padding: 14px 12px;
+	text-align: left;
+	vertical-align: top;
+	line-height: 1.5;
+	overflow-wrap: break-word;
+	hyphens: auto;
+	/* Only long words hyphenate: a nine-letter word wraps whole. */
+	hyphenate-limit-chars: 10 4 4;
+}
+.cmp-matrix thead :where(th, td) {
+	background: var(--surface-sunken);
+	font-weight: 600;
+	white-space: nowrap;
+}
+.cmp-matrix tbody :where(th, td) {
+	border-top: 1px solid var(--border);
+	transition:
+		background-color var(--duration-hover),
+		color var(--duration-normal);
+}
+/* Rival column header toggle: plain selectable text when disabled (no-JS or ≤389px), dashed-underlined toggle when enabled. */
+.cmp-rival-btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: -4px -8px;
+	padding: 4px 8px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-hover),
+		color var(--duration-hover),
+		text-decoration-color var(--duration-hover);
+}
+.cmp-rival-btn:not(:disabled, [aria-pressed='true']) {
+	text-decoration: underline dashed;
+	text-decoration-color: color-mix(in oklab, var(--foreground) 45%, transparent);
+	text-underline-offset: 3px;
+}
+.cmp-rival-btn:disabled {
+	text-decoration: none;
+	cursor: text;
+	user-select: text;
+}
+@media (hover: hover) {
+	.cmp-rival-btn:hover:not(:disabled, [aria-pressed='true']) {
+		background: var(--hover);
+		text-decoration-color: var(--foreground);
+	}
+}
+.cmp-rival-btn[aria-pressed='true'] {
+	background: var(--accent);
+	color: var(--accent-foreground);
+	text-decoration: none;
+}
+/*
+ * Below 1200px the matrix scrolls and a focused rival can sit flush against the sticky sousvide
+ * column: draw the focus ring inward so it never touches or slips under it. Drawn inward, the ring
+ * sits on the pressed fill, so it switches to the fill's foreground there.
+ */
+@media (max-width: 1199px) {
+	.cmp-rival-btn:focus-visible {
+		outline-offset: -2px;
+	}
+	/* Inset further so fill shows on both sides of the ring; at the cell edge it would read as a shrink. */
+	.cmp-rival-btn[aria-pressed='true']:focus-visible {
+		outline-color: var(--accent-foreground);
+		outline-offset: -4px;
+	}
+}
+/* On phones the cell padding is 6px: keep the fill 2px inside the cell, clear of the sousvide header. */
+@media (max-width: 599px) {
+	.cmp-rival-btn {
+		margin-inline: -4px;
+		padding-inline: 4px;
+	}
+	/* The 4px padding leaves room for a -3px inset only. */
+	.cmp-rival-btn[aria-pressed='true']:focus-visible {
+		outline-offset: -3px;
+	}
+}
+@media (max-width: 599px), (pointer: coarse) {
+	.cmp-rival-btn:not(:disabled)::before {
+		content: '';
+		position: absolute;
+		inset-inline: -4px;
+		top: 50%;
+		height: 44px;
+		transform: translateY(-50%);
+	}
+}
+/* When a rival is spotlighted, keep all cells opaque: mute unselected rivals' text and tint the selected column. */
+.cmp-matrix[data-spotlight] tbody td:not(.is-us),
+.cmp-matrix[data-spotlight] .cmp-rival-btn[aria-pressed='false'] {
+	color: var(--muted-foreground);
+}
+.cmp-matrix[data-spotlight='3'] tbody td:nth-child(3),
+.cmp-matrix[data-spotlight='4'] tbody td:nth-child(4),
+.cmp-matrix[data-spotlight='5'] tbody td:nth-child(5),
+.cmp-matrix[data-spotlight='6'] tbody td:nth-child(6),
+.cmp-matrix[data-spotlight='7'] tbody td:nth-child(7),
+.cmp-matrix[data-spotlight='8'] tbody td:nth-child(8) {
+	color: var(--foreground);
+	background: color-mix(in oklab, var(--surface-sunken) 55%, var(--surface-raised));
+}
+/* At tablet widths where the matrix scrolls sideways, keep sousvide sticky beside the row labels. */
+@media (min-width: 600px) and (max-width: 1199px) {
+	.cmp-matrix .table-wrap {
+		scroll-padding-left: 320px;
+	}
+	.cmp-matrix .is-us {
+		position: sticky;
+		left: 120px;
+		z-index: 1;
+	}
+}
+.cmp-matrix :where(thead td, tbody th) {
+	width: 120px;
+}
+.cmp-matrix .is-us {
+	width: 17%;
+}
+/* The row labels stay in view while the table scrolls sideways. */
+.cmp-matrix tbody th,
+.cmp-matrix thead td {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: var(--surface-raised);
+	color: var(--muted-foreground);
+	@apply text-caption;
+	font-weight: 600;
+	box-shadow: inset -1px 0 0 var(--border);
+}
+.cmp-matrix thead td {
+	background: var(--surface-sunken);
+}
+/*
+ * sousvide's column: a tinted band between hairline edges under a header in the accent, a step
+ * apart from the row labels in both schemes. The tint is opaque, so the column also covers the
+ * rivals scrolling under it on phones.
+ */
+.cmp-matrix td.is-us {
+	--us-edge: light-dark(
+		color-mix(in oklab, var(--foreground) 14%, transparent),
+		color-mix(in oklab, var(--foreground) 22%, transparent)
+	);
+	background: light-dark(
+		color-mix(in oklab, var(--foreground) 6%, var(--surface-raised)),
+		color-mix(in oklab, var(--foreground) 9%, var(--surface-raised))
+	);
+	color: var(--foreground);
+	font-weight: 500;
+	box-shadow:
+		inset 1px 0 0 var(--us-edge),
+		inset -1px 0 0 var(--us-edge);
+}
+.cmp-matrix tbody tr:last-child td.is-us {
+	box-shadow:
+		inset 1px 0 0 var(--us-edge),
+		inset -1px 0 0 var(--us-edge),
+		inset 0 -1px 0 var(--us-edge);
+}
+.cmp-matrix th.is-us {
+	background: var(--accent);
+	color: var(--accent-foreground);
+}
+.cmp-platforms {
+	display: inline-flex;
+	flex-wrap: nowrap;
+	gap: 5px;
+}
+.cmp-platforms svg.i {
+	width: 18px;
+	height: 18px;
+}
+/* Filled brand marks look heavier than the outline icons beside them. */
+.cmp-platforms svg[fill='currentColor'] {
+	scale: 0.88;
+}
+.cmp-unverified {
+	display: inline-flex;
+	padding: 1px 8px;
+	border: 1px dashed var(--border);
+	border-radius: 999px;
+	color: var(--muted-foreground);
+	@apply text-caption;
+	font-style: normal;
+}
+.cmp-unverified em {
+	font-style: normal;
+}
+/* Shown only below the width where the whole table fits, so it scrolls sideways. */
+.cmp-scrollhint {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 12px;
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1rem var(--font-mono);
+	letter-spacing: 0.02em;
+}
+.cmp-scrollhint svg.i {
+	width: 16px;
+	height: 16px;
+}
+/* Wide enough to show the whole table: its header stays in view while the rows scroll by. */
+@media (min-width: 1200px) {
+	.cmp-scrollhint {
+		display: none;
+	}
+	.cmp-matrix .table-wrap {
+		overflow: clip;
+	}
+	.cmp-matrix table {
+		min-width: 0;
+	}
+	.cmp-matrix thead :where(th, td) {
+		position: sticky;
+		top: 64px;
+		z-index: 2;
+	}
+}
+
+/* The method, the two notes and the sources sit under the table they annotate. */
+.cmp-notes {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 32px 56px;
+	padding: 40px var(--rail-pad) 56px;
+}
+.cmp-notes__method {
+	grid-column: 1 / -1;
+	max-width: 60em;
+	margin: 0;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+	line-height: 1.6;
+}
+.cmp-notes h3 {
+	margin: 0 0 10px;
+	@apply text-heading;
+}
+.cmp-sources {
+	grid-column: 1 / -1;
+}
+.cmp-sources summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	cursor: pointer;
+	list-style: none;
+	@apply text-label;
+}
+@media (pointer: coarse) {
+	.cmp-sources summary {
+		min-height: 44px;
+	}
+}
+.cmp-sources summary::-webkit-details-marker {
+	display: none;
+}
+.cmp-sources summary svg.i {
+	width: 16px;
+	height: 16px;
+	transition: rotate var(--duration-hover);
+}
+.cmp-sources[open] summary svg.i {
+	rotate: 180deg;
+}
+.cmp-sources .cmp-prose {
+	margin-top: 16px;
+}
+
+/* ---------- trade-offs: the heading stays beside the list ---------- */
+
+.cmp-trades {
+	display: grid;
+	/* The heading column never squeezes a translated "Trade-offs" into two lines. */
+	grid-template-columns: minmax(max-content, 3fr) minmax(0, 9fr);
+	gap: 56px;
+	align-items: start;
+}
+.cmp-band.cmp-trades .section-head + * {
+	margin-top: 0;
+}
+.cmp-trades .section-head {
+	position: sticky;
+	top: 96px;
+}
+.cmp-trades__list article {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+	align-items: baseline;
+	gap: 24px;
+	padding: 24px 0;
+	border-top: 1px solid var(--border);
+}
+.cmp-trades__list article:last-of-type {
+	border-bottom: 1px solid var(--border);
+}
+.cmp-trades__note {
+	max-width: 46rem;
+	margin: 28px 0 0;
+	color: var(--foreground);
+	font-weight: 500;
+	@apply text-body;
+	line-height: 1.6;
+}
+.cmp-trades__list h3 {
+	margin: 0;
+	@apply text-heading;
+	text-wrap: balance;
+}
+
+/* ---------- why we built it ---------- */
+
+.cmp-reasons {
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	padding: 0;
+	list-style: none;
+}
+.cmp-reasons > .cell {
+	grid-column: span 2;
+}
+.cmp-reasons > .cell:nth-child(-n + 2) {
+	grid-column: span 3;
+}
+.cmp-num {
+	color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+	font: 700 2.25rem/1 var(--font-sans);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.03em;
+}
+.cmp-reasons > .cell:nth-child(-n + 2) .cmp-prose p {
+	max-width: 58ch;
+}
+
+@media (max-width: 999px) {
+	.cmp-hero,
+	.cmp-trades,
+	.cmp-notes {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 40px;
+	}
+	.cmp-trades .section-head {
+		position: static;
+	}
+	.cmp-diff {
+		grid-template-columns: minmax(0, 1fr);
+		padding-block: 28px;
+	}
+	.cmp-bento .cell .cmp-claim {
+		font-size: 1.25rem;
+	}
+	.cmp-reasons {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.cmp-reasons > .cell,
+	.cmp-reasons > .cell:nth-child(-n + 2) {
+		grid-column: auto;
+	}
+}
+
+@media (max-width: 599px) {
+	.cmp-band {
+		padding-block: 40px;
+	}
+	.cmp-band--flush {
+		padding-bottom: 0;
+	}
+	.cmp-hero {
+		padding-block: 40px;
+	}
+	.cmp-band .section-head + * {
+		margin-top: 20px;
+	}
+	.cmp-reasons {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.cmp-trades__list article {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+	/* The home page's phone rules widen the frame to peek off the edge; the compact one fits the rail. */
+	.frame3--compact {
+		width: auto;
+		height: auto;
+		border-radius: 16px;
+	}
+	.frame3--compact .app__body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.frame3--compact .app__grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.frame3--compact .app__bar {
+		gap: 10px;
+	}
+	.frame3--compact .urlpill {
+		display: none;
+	}
+	.frame3--compact .vcard:nth-child(n + 2) {
+		display: none;
+	}
+	/* sousvide stays beside the row labels; one rival at a time fills most of the rest. */
+	.cmp-matrix .table-wrap {
+		container-type: inline-size;
+		scroll-snap-type: x mandatory;
+		scroll-padding-left: 224px;
+	}
+	/* Each rival is 24px narrower than the room left, so the next one peeks in and shows there is more. */
+	.cmp-matrix table {
+		--rival-width: max(120px, calc(100cqi - 248px));
+		width: calc(224px + var(--rivals, 6) * var(--rival-width));
+		min-width: 0;
+	}
+	.cmp-matrix :where(th, td) {
+		padding: 12px 8px;
+		font-size: 0.8125rem;
+	}
+	.cmp-matrix thead td,
+	.cmp-matrix tbody th {
+		width: 100px;
+	}
+	.cmp-matrix .is-us {
+		position: sticky;
+		left: 100px;
+		z-index: 1;
+		width: 124px;
+	}
+	.cmp-matrix td.is-us {
+		padding-inline: 6px;
+	}
+	.cmp-matrix tbody td:not(.is-us),
+	.cmp-matrix thead th:not(.is-us) {
+		width: var(--rival-width);
+		padding-inline: 6px;
+		scroll-snap-align: start;
+	}
+}
+
+/*
+ * On the narrowest phones a CJK title's longest unbreakable phrase (ja "フロントエンド。", eight
+ * glyphs) is wider than the column at the hero's 40 px minimum, and would break before its full
+ * stop. One step smaller keeps it whole.
+ */
+@media (max-width: 359px) {
+	:is(:lang(ja), :lang(zh)) .cmp-hero h1 {
+		font-size: 2.125rem;
+	}
+}
+
+@media (max-width: 389px) {
+	.cmp-matrix .table-wrap {
+		scroll-padding-left: 100px;
+	}
+	.cmp-matrix .is-us {
+		position: static;
+		scroll-snap-align: start;
+	}
+}

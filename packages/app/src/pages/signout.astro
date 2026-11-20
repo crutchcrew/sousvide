@@ -1,0 +1,15 @@
+---
+import { endSession } from '#/server/auth/session'
+
+/*
+ * Signing out is a form post to this page: the middleware's cross-site check covers it, and a link,
+ * a prefetch or an image tag (all GET) can't sign anybody out. Either way the visitor lands on the
+ * home page.
+ */
+if (Astro.request.method === 'POST') {
+	endSession(Astro.cookies, Astro.locals.sessionId)
+}
+
+// oxlint-disable-next-line unicorn/prefer-module
+return Astro.redirect('/', 303)
+---

@@ -1,0 +1,99 @@
+---
+import AuthCard from '#/features/account/client/auth-card.astro'
+import InvitationGate from '#/features/account/client/invitation-gate.svelte'
+import RegistrationForm from '#/features/account/client/registration-form.svelte'
+import Layout from '#/layouts/layout.astro'
+import { registrationState } from '#/server/auth'
+import { authPageUrl, safeNextPath } from '#/server/auth/next-path'
+import { submitSignUpForm, type SignUpRender } from '#/server/auth/signup-form'
+
+let next = safeNextPath(Astro.url.searchParams.get('next'))
+
+const state = registrationState()
+
+/* An invite-only instance first asks for the invitation code and checks it without spending it;
+every instance then asks for a username and a password. */
+let view: Pick<SignUpRender, 'phase' | 'invitation' | 'error' | 'retryAfter' | 'username'> = {
+	phase: state === 'invite' ? 'gate' : 'register',
+	invitation: '',
+	error: null,
+	username: '',
+}
+
+/* Both forms post back to this page, so a refusal renders here with what was typed (never a password)
+and the accepted code stays out of the address. Only a created account redirects, so a reload never
+registers twice. */
+if (Astro.request.method === 'POST') {
+	const result = await submitSignUpForm({
+		request: Astro.request,
+		cookies: Astro.cookies,
+		clientAddress: Astro.clientAddress,
+	})
+
+	if ('redirect' in result) {
+		// oxlint-disable-next-line unicorn/prefer-module
+		return Astro.redirect(result.redirect, 303)
+	}
+
+	view = result.render
+	next = result.render.next ?? next
+	Astro.response.status = result.render.status
+	Astro.response.headers.set('Cache-Control', 'no-store')
+
+	if (result.render.retryAfter !== undefined) {
+		Astro.response.headers.set('Retry-After', String(result.render.retryAfter))
+	}
+} else if (Astro.locals.user) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(next)
+}
+
+// An invitation link carries its code, which only the browser reads: the page learns that one is there, not what it is.
+const linked = Astro.url.searchParams.has('invitation') || Astro.url.searchParams.has('invite')
+
+const action = authPageUrl('/signup', next)
+---
+
+<Layout title="Register">
+	{state === 'closed' ? (
+		<AuthCard title="Create an account" subtitle="Registration is closed on this instance.">
+			<p class="m-0 text-center text-body text-muted-foreground">
+				Ask the administrator for an account.
+			</p>
+			<Fragment slot="footer">
+				Already have an account?{' '}
+				<a
+					class="font-medium text-foreground hover:text-muted-foreground"
+					href={authPageUrl('/signin', next)}
+				>
+					Sign in
+				</a>
+			</Fragment>
+		</AuthCard>
+	) : (
+		<AuthCard>
+			{view.phase === 'gate' ? (
+				<InvitationGate
+					client:load
+					action={action}
+					next={next}
+					linked={linked && view.error === null}
+					error={view.error}
+					retryAfter={view.retryAfter ?? null}
+				/>
+			) : (
+				<RegistrationForm
+					client:load
+					action={action}
+					next={next}
+					initialUsername={view.username.slice(0, 30)}
+					invitation={view.invitation}
+					invitationOnly={state === 'invite'}
+					error={view.error}
+					retryAfter={view.retryAfter ?? null}
+					signInHref={authPageUrl('/signin', next)}
+				/>
+			)}
+		</AuthCard>
+	)}
+</Layout>

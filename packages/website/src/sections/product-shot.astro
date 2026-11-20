@@ -1,0 +1,135 @@
+---
+import {
+	BookmarkIcon,
+	ChevronRightIcon,
+	GalleryVerticalEndIcon,
+	HouseIcon,
+	LayersIcon,
+	LockIcon,
+	MenuIcon,
+	RadioIcon,
+	RotateCcwClockIcon,
+	SearchIcon,
+} from '@lucide/svelte'
+import { Logo } from '@sousvide/ui/logo'
+import { ViewsGlyph } from '@sousvide/ui/views-glyph'
+
+import { t, type Locale } from '#/i18n/index'
+
+import { sampleVideos } from './sample-videos'
+
+/*
+ * The home feed drawn from kit markup instead of a screenshot, so it follows the scheme and the
+ * style. It mirrors the app's layout (header, sidebar from features/sidebar, video cards from
+ * components/video-card.astro). It is decorative: one image role, inert children, and placeholder
+ * titles that name no real channel or video.
+ */
+interface Props {
+	locale: Locale
+	/** Header and four cards without the sidebar, for a half-width slot such as the /compare hero. */
+	compact?: boolean
+	class?: string
+	/** The landing page's entrance order. */
+	'data-i'?: string
+}
+
+const { locale, compact = false, class: className, 'data-i': order } = Astro.props
+
+/* The compact shot's four cards: the samples without the two widest meta lines, so every one fits a half-width card. */
+const compactVideos = [1, 2, 4, 6].flatMap((n) => sampleVideos.filter((video) => video.n === n))
+
+const sidebar = [
+	{ icon: HouseIcon, label: 'Home', current: true },
+	{ icon: RadioIcon, label: 'Live', count: '2' },
+	{ icon: GalleryVerticalEndIcon, label: 'Playlists', flip: true },
+	{ icon: BookmarkIcon, label: 'Watch later' },
+	{ icon: RotateCcwClockIcon, label: 'History' },
+]
+
+const channels = [
+	{ initials: 'CK', name: 'Catalog Kitchen' },
+	{ initials: 'FN', name: 'Field Notes' },
+	{ initials: 'GC', name: 'Green Corner' },
+	{ initials: 'WH', name: 'Workbench Hours' },
+]
+---
+
+<figure
+	class:list={['frame3', compact && 'frame3--compact', className]}
+	data-i={order}
+	role="img"
+	aria-label={t(locale, 'home.shot.label')}
+>
+	<div class="frame3__bar">
+		<span class="dots">
+			<i></i>
+			<i></i>
+			<i></i>
+		</span>
+		<span class="urlpill">
+			<LockIcon aria-hidden="true" class="i" />
+			localhost:7676
+		</span>
+	</div>
+	<div class="app__bar">
+		<span class="app__brand">
+			<MenuIcon aria-hidden="true" class="i" />
+			<span class="logo">
+				<Logo />
+			</span>
+		</span>
+		<span class="app__search">
+			<SearchIcon aria-hidden="true" class="i" />
+			Search
+		</span>
+		<span class="avatar app__avatar">P</span>
+	</div>
+	<div class="app__body">
+		{!compact && (
+			<div class="app__side">
+				{sidebar.map((row) => (
+					<span class="row" aria-current={row.current ? 'page' : undefined}>
+						<row.icon aria-hidden="true" class:list={['i', row.flip && 'flip']} />
+						<span class="row__label">{row.label}</span>
+						{row.count && <span class="row__count">{row.count}</span>}
+					</span>
+				))}
+				<hr />
+				<span class="row row--heading">
+					<LayersIcon aria-hidden="true" class="i" />
+					<span class="row__label">Subscriptions</span>
+					<ChevronRightIcon aria-hidden="true" class="i row__chevron" />
+				</span>
+				{channels.map((channel) => (
+					<span class="row">
+						<span class="avatar avatar--xs">{channel.initials}</span>
+						<span class="row__label">{channel.name}</span>
+					</span>
+				))}
+			</div>
+		)}
+		<div class="app__grid">
+			{(compact ? compactVideos : sampleVideos).map((card) => (
+				<div class="vcard">
+					<div class={`thumb ph-${card.n}`}>
+						<span class="duration">{card.duration}</span>
+						{card.watched && (
+							<span class="watched">
+								<span />
+							</span>
+						)}
+					</div>
+					<div class="vcard__row">
+						<span class="avatar avatar--sm">{card.initials}</span>
+						<div>
+							<div class="vcard__title">{card.title}</div>
+							<p>
+								{card.channel} · {card.views} <ViewsGlyph /> · {card.age}
+							</p>
+						</div>
+					</div>
+				</div>
+			))}
+		</div>
+	</div>
+</figure>

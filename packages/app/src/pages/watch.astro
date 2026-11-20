@@ -1,0 +1,260 @@
+---
+import { ClockIcon, LockIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import { ErrorState } from '@sousvide/ui/error-state'
+import { formatCountdown } from '@sousvide/ui/format'
+import { Page } from '@sousvide/ui/page'
+import { PlayerNotice } from '@sousvide/ui/player-notice'
+
+import CommentsSection from '#/features/comments/client/comments-section.astro'
+import { loadQueue } from '#/features/library/server/queue'
+import Player from '#/features/player/client/player.svelte'
+import QueuePanel from '#/features/player/client/queue-panel.svelte'
+import WatchActions from '#/features/player/client/watch-actions.astro'
+import WatchDescription from '#/features/player/client/watch-description.astro'
+import WatchHeader from '#/features/player/client/watch-header.astro'
+import { watchShareMeta } from '#/features/player/server/share-meta'
+import { mintTicket } from '#/features/player/server/ticket-gate'
+import { loadWatchDocument } from '#/features/player/server/watch-document'
+import Layout from '#/layouts/layout.astro'
+import { isListId, relatedItem } from '#/lib/queue'
+import { isVideoId, watchUrl } from '#/lib/video-query'
+import { siteOrigin } from '#/server/csrf'
+import { hiddenIds } from '#/server/hidden'
+import { thumbnailUrl, userPictureUrl } from '#/server/proxy-url'
+
+import { watchLookups } from './api/watch/_lookups'
+
+const videoId = Astro.url.searchParams.get('v')
+
+if (videoId === null) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect('/')
+}
+
+const user = Astro.locals.user ?? null
+
+/* Why the page can't play, as the copy the ErrorState shows. */
+const ERRORS = {
+	link: {
+		title: "That's not a video link",
+		description: 'Check the link and try again. A YouTube video id is 11 characters long.',
+	},
+	list: {
+		title: "That's not a playlist link",
+		description: 'Check the link and try again.',
+	},
+	time: {
+		title: 'Invalid start time',
+		description: 'The start time in the link must be a number of seconds.',
+	},
+	blocked: {
+		title: 'YouTube is blocking this server',
+		description:
+			"YouTube asked this server to prove it isn't a bot, so videos can't load right now. This usually clears up on its own within a few hours.",
+	},
+	unavailable: {
+		title: 'Video unavailable',
+		description:
+			"YouTube didn't return this video. It may be private, removed, or unreachable right now.",
+	},
+} as const
+
+let error: keyof typeof ERRORS | null = null
+
+// Validate videoId before use — bad input → 400, never NaN or silent empty page.
+if (!isVideoId(videoId)) {
+	Astro.response.status = 400
+	error = 'link'
+}
+
+const startTime = Astro.url.searchParams.get('t')
+
+if (startTime !== null && (startTime.trim() === '' || !Number.isFinite(Number(startTime)))) {
+	Astro.response.status = 400
+	error = 'time'
+}
+
+const list = Astro.url.searchParams.get('list')
+
+if (list !== null && !isListId(list)) {
+	Astro.response.status = 400
+	error = 'list'
+}
+
+/*
+ * The page's parts of the watch document. The player asks for `playback` and `segments` itself,
+ * in one request, so neither delays the page; the comments section loads its own. `related` costs
+ * no request: it is read from the video document that `video` and `channel` load anyway.
+ */
+const result = error
+	? null
+	: await loadWatchDocument(videoId, user, {
+			parts: ['video', 'channel', 'counts', 'viewer', 'preferences', 'related'],
+			origin: siteOrigin(Astro.request),
+			/* Server-rendered HTML keeps the session-gated `/img/` paths. */
+			images: {
+				avatar: (url) => userPictureUrl(url),
+				thumbnail: (id, name) => thumbnailUrl(id, `${name}.jpg`),
+			},
+			lookups: watchLookups,
+		})
+
+if (result === 'blocked') {
+	Astro.response.status = 503
+	error = 'blocked'
+}
+
+const watch = result === 'blocked' || result === 'upstream' ? null : result
+
+const video = watch?.video
+
+const preferences = watch?.preferences
+
+if (!error && !video) {
+	error = 'unavailable'
+}
+
+const queue = video && list ? await loadQueue(user, list) : null
+
+/* What Autoplay plays when the queue and the playlist have nothing next. */
+const related = watch
+	? relatedItem(watch.related ?? [], {
+			currentId: watch.id,
+			hidden: user ? hiddenIds(user.id) : null,
+		})
+	: null
+
+if (
+	!error &&
+	startTime !== null &&
+	Number(startTime) < 0 &&
+	video?.type !== 'livestream' &&
+	video?.type !== 'station'
+) {
+	Astro.response.status = 400
+	error = 'time'
+}
+
+/* What stands in for the player when there is nothing to play yet. */
+const scheduledAt =
+	video?.type === 'livestream' && video.live?.upcoming === true && video.live.scheduledAt !== null
+		? Date.parse(video.live.scheduledAt)
+		: null
+
+const membersOnly = video?.playability.status === 'members_only'
+
+const plays = !error && !membersOnly && scheduledAt === null
+
+/* Public mode, anonymous: minted only for a page that renders a player, under the player rate limit. */
+const ticket = plays
+	? mintTicket({ request: Astro.request, user, clientAddress: Astro.clientAddress }, videoId)
+	: null
+---
+
+<Layout
+	title={video?.title}
+	share={!error && watch && video ? watchShareMeta({ ...watch, video }, Astro.url) : null}
+>
+	{error ? (
+		<Page>
+			<ErrorState level={1} title={ERRORS[error].title} description={ERRORS[error].description}>
+				<Button slot="actions" size="lg" variant="outline" href="/">
+					Go home
+				</Button>
+			</ErrorState>
+		</Page>
+	) : (
+		watch &&
+		video &&
+		preferences && (
+			<Page
+				size="full"
+				class="relative gap-0 p-0 [--header:3.5rem] md:pb-12 md:[--header:4rem] lg:pb-16"
+				data-header-tone="media"
+			>
+				{/* The black band the header sits on, behind the ambient glow (-z-10). It only appears in the light theme; the dark theme shows the page background. It stops at the video's bottom edge, above the 3px strip, so the seek bar sits on the page. Stations keep the strip too, with nothing in it. */}
+				<div
+					aria-hidden="true"
+					class="pointer-events-none absolute inset-x-0 -top-(--header) -z-20 h-[calc(var(--header)_+_min(100vh_-_200px,56.25vw_+_3px)_-_3px)] bg-scrim dark:hidden"
+				></div>
+				{membersOnly ? (
+					<PlayerNotice
+						title="Members only"
+						headline="Join this channel to watch"
+						description="This video is available to channel members only."
+						poster={video.thumbnails.maxresdefault}
+					>
+						<LockIcon slot="icon" class="size-3.5 stroke-2" aria-hidden="true" />
+					</PlayerNotice>
+				) : scheduledAt !== null ? (
+					<PlayerNotice
+						title="Upcoming stream"
+						headline={formatCountdown(scheduledAt)}
+						description={
+							new Intl.DateTimeFormat('en-US', {
+								dateStyle: 'full',
+								timeStyle: 'short',
+								timeZone: 'UTC',
+							}).format(scheduledAt) + ' UTC'
+						}
+						poster={video.thumbnails.maxresdefault}
+					>
+						<ClockIcon slot="icon" class="size-3.5 stroke-2" aria-hidden="true" />
+					</PlayerNotice>
+				) : (
+					<div class="relative h-[min(calc(100vh-200px),calc(56.25vw+3px))] w-full shrink-0">
+						{/* The client-only player renders nothing on the server, so this wrapper reserves its box. */}
+						<Player
+							client:only="svelte"
+							videoId={watch.id}
+							type={video.type}
+							title={video.title}
+							poster={video.thumbnails.maxresdefault}
+							recordHistory={user?.preferences.watchHistory ?? false}
+							isAuthenticated={user !== null}
+							ticket={ticket}
+							savePosition={
+								user ? user.preferences.watchHistory && user.preferences.savePlayerPosition : true
+							}
+							progress={watch.viewer?.progress ?? null}
+							chapters={video.chapters}
+							storyboard={video.storyboard}
+							captions={video.captions}
+							seekStep={preferences.seekStep}
+							autoplay={preferences.autoplay}
+							quality={preferences.quality}
+							cellularQuality={preferences.cellularQuality}
+							minimumQuality={preferences.minimumQuality}
+							playbackDiagnostics={user?.preferences.playbackDiagnostics ?? false}
+							sponsorblock={preferences.sponsorblock ? preferences.sponsorblockCategories : null}
+							segmentsOnHover={preferences.sponsorblockSegmentsOnHover}
+						/>
+					</div>
+				)}
+
+				<div class="relative z-1 mx-auto w-full max-w-5xl px-gutter pb-6">
+					<WatchHeader watch={{ ...watch, video }} ticket={ticket} />
+					<WatchActions watch={watch} shareUrl={watchUrl({ id: watch.id })} user={user} />
+					<QueuePanel
+						client:load
+						videoId={watch.id}
+						list={queue ? list : null}
+						title={queue?.title ?? null}
+						items={queue?.items ?? []}
+						autoplay={preferences.autoplay}
+						related={related}
+						isAuthenticated={user !== null}
+						shuffleOnStart={Astro.url.searchParams.get('shuffle') === '1'}
+					/>
+					<WatchDescription video={video} />
+					<CommentsSection
+						videoId={watch.id}
+						channelName={watch.channel?.name ?? ''}
+						live={video.live?.now === true}
+					/>
+				</div>
+			</Page>
+		)
+	)}
+</Layout>

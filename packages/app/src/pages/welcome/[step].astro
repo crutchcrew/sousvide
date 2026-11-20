@@ -1,0 +1,132 @@
+---
+import WelcomeAvatarStep from '#/features/account/client/welcome-avatar-step.astro'
+import WelcomeImportStep from '#/features/account/client/welcome-import-step.astro'
+import WelcomeNameStep from '#/features/account/client/welcome-name-step.svelte'
+import WelcomePlayerStep from '#/features/account/client/welcome-player-step.svelte'
+import WelcomeRecommendationsStep from '#/features/account/client/welcome-recommendations-step.svelte'
+import WelcomeShell from '#/features/account/client/welcome-shell.astro'
+import { getOnboardingProgress } from '#/features/account/onboarding'
+import { submitWelcomeStep } from '#/features/account/welcome-form'
+import type { WelcomeRender } from '#/features/account/welcome-types'
+import ImportFile from '#/features/import/client/import-file.svelte'
+import Layout from '#/layouts/layout.astro'
+import { isStepId, stepUrl } from '#/lib/welcome-steps'
+import { safeNextPath, signInUrl } from '#/server/auth/next-path'
+import { config } from '#/server/config'
+
+/*
+ * One step of the first-sign-in flow. The step is a plain form: a post saves (or skips) it and
+ * redirects to the next step, a refused post renders this step again with the problem, so nothing
+ * here needs JavaScript. The progress lives on the account, so a reload resumes where it left off.
+ */
+const { user } = Astro.locals
+
+if (!user) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(signInUrl(Astro.url))
+}
+
+const next = safeNextPath(Astro.url.searchParams.get('next'))
+
+if (user.preferences.onboarded) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(next)
+}
+
+const { step } = Astro.params
+
+if (!isStepId(step)) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(next === '/' ? '/welcome' : `/welcome?next=${encodeURIComponent(next)}`)
+}
+
+let render: WelcomeRender = {
+	status: 200,
+	fieldErrors: {},
+	message: null,
+	values: {},
+	gravatar: { status: 'idle' },
+}
+
+if (Astro.request.method === 'POST') {
+	const result = await submitWelcomeStep({ request: Astro.request, user, step, next })
+
+	if ('redirect' in result) {
+		// oxlint-disable-next-line unicorn/prefer-module
+		return Astro.redirect(result.redirect, 303)
+	}
+
+	;({ render } = result)
+	Astro.response.status = render.status
+	Astro.response.headers.set('Cache-Control', 'no-store')
+
+	if (render.gravatar.status === 'limited') {
+		Astro.response.headers.set('Retry-After', String(render.gravatar.retryAfter))
+	}
+}
+
+const { fieldErrors, message, values, gravatar } = render
+
+const { outcomes } = getOnboardingProgress(user.id)
+
+const { preferences } = user
+---
+
+<Layout title="Welcome">
+	<div class="flex grow px-gutter py-6 md:pb-16">
+		<WelcomeShell
+			step={step}
+			outcomes={outcomes}
+			next={next}
+			message={message}
+			enctype={step === 'avatar' ? 'multipart/form-data' : undefined}
+		>
+			{step === 'name' && (
+				<WelcomeNameStep
+					client:load
+					username={user.username}
+					initialName={values.displayName ?? user.displayName ?? ''}
+					avatarSrc={user.avatarUrl}
+					error={fieldErrors.displayName ?? null}
+				/>
+			)}
+			{step === 'avatar' && (
+				<WelcomeAvatarStep
+					shownName={user.displayName ?? user.username}
+					avatarUrl={user.avatarUrl}
+					error={fieldErrors.avatar ?? null}
+					gravatar={gravatar}
+					gravatarFormId="welcome-gravatar"
+				/>
+			)}
+			{step === 'import' && (
+				<WelcomeImportStep>
+					<ImportFile client:load />
+				</WelcomeImportStep>
+			)}
+			{step === 'player' && (
+				<WelcomePlayerStep
+					client:load
+					quality={preferences.quality}
+					seekStep={preferences.seekStep}
+					sponsorblock={preferences.sponsorblock}
+					sponsorblockAvailable={config.sponsorblockUrl !== ''}
+				/>
+			)}
+			{step === 'recommendations' && (
+				<WelcomeRecommendationsStep
+					client:load
+					recommendLive={preferences.recommendLive}
+					recommendVods={preferences.recommendVods}
+					recommendStations={preferences.recommendStations}
+					watchHistory={preferences.watchHistory}
+					savePlayerPosition={preferences.savePlayerPosition}
+				/>
+			)}
+		</WelcomeShell>
+		{/* The Gravatar buttons and email field sit in the card but post on their own: Enter looks up, it doesn't continue. */}
+		{step === 'avatar' && (
+			<form id="welcome-gravatar" method="post" action={stepUrl(step, next)} data-astro-reload />
+		)}
+	</div>
+</Layout>

@@ -1,0 +1,185 @@
+---
+import { invariant } from '@crutchcrew/invariant'
+import { InboxIcon, SearchXIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import { EmptyState } from '@sousvide/ui/empty-state'
+import { ErrorState } from '@sousvide/ui/error-state'
+
+import { withWatchProgress } from '#/server/library'
+
+import PlaylistCardMenu from '#/components/playlist-card-menu.svelte'
+import PlaylistCard from '#/components/playlist-card.astro'
+import VideoCard from '#/components/video-card.astro'
+
+import { isChannelTab, loadChannelSearch, loadChannelTab } from '../load'
+import { CHANNEL_SEARCH_MAX, type ChannelProfile } from '../server'
+
+interface Props {
+	profile: ChannelProfile
+}
+
+const { tab = 'videos' } = Astro.params
+
+const { profile } = Astro.props
+
+invariant(isChannelTab(tab), 'Tab is required')
+
+const data = await loadChannelTab(profile, tab)
+
+if ('statusCode' in data) {
+	Astro.response.status = data.statusCode
+
+	// oxlint-disable-next-line unicorn/prefer-module
+	return
+}
+
+/* These tabs list albums, podcasts, shows and courses as playlists. */
+const playlistTab = ['playlists', 'podcasts', 'releases', 'shows', 'courses'].includes(tab)
+
+const videos = playlistTab ? [] : await withWatchProgress(Astro.locals.user, data.videos)
+
+/* The channel search field submits `?q=` to the search tab; its results replace the grid. */
+const searchText = tab === 'search' ? (Astro.url.searchParams.get('q') ?? '').trim() : ''
+
+if (searchText.length > CHANNEL_SEARCH_MAX) {
+	Astro.response.status = 400
+}
+
+const searchResults =
+	searchText && searchText.length <= CHANNEL_SEARCH_MAX
+		? await loadChannelSearch(
+				profile,
+				searchText,
+				Astro.url.searchParams.get('cursor') || undefined,
+			)
+		: { videos: [], nextCursor: null }
+
+const searchVideos = searchResults
+	? await withWatchProgress(Astro.locals.user, searchResults.videos)
+	: []
+
+const moreUrl = searchResults?.nextCursor
+	? `${Astro.url.pathname}?${new URLSearchParams({ q: searchText, cursor: searchResults.nextCursor }).toString()}`
+	: null
+
+const TAB_NAMES: Record<typeof tab, string> = {
+	videos: 'videos',
+	streams: 'live streams',
+	shorts: 'shorts',
+	playlists: 'playlists',
+	podcasts: 'podcasts',
+	releases: 'releases',
+	shows: 'shows',
+	courses: 'courses',
+	posts: 'community posts',
+	search: 'channel search',
+}
+---
+
+{tab === 'search' ? (
+	searchText.length > CHANNEL_SEARCH_MAX ? (
+		<EmptyState
+			class="mt-6 py-24"
+			title="Search is too long"
+			description={`Use ${CHANNEL_SEARCH_MAX} characters or fewer.`}
+		>
+			<SearchXIcon slot="icon" aria-hidden="true" />
+		</EmptyState>
+	) : !searchText ? (
+		<EmptyState
+			class="mt-6 py-24"
+			title="Search this channel"
+			description="Type a word or phrase to find its videos."
+		>
+			<SearchXIcon slot="icon" aria-hidden="true" />
+		</EmptyState>
+	) : searchResults === null ? (
+		<ErrorState
+			role="alert"
+			title="Search is unavailable"
+			description="Request didn't go all the way through. Try again in a moment."
+		/>
+	) : searchVideos.length ? (
+		<>
+			<p class="mt-2 text-body text-muted-foreground">
+				{searchVideos.length}
+				{moreUrl ? '+' : ''}
+				{searchVideos.length === 1 && !moreUrl ? ' video' : ' videos'} matching “{searchText}”
+			</p>
+			<div class="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+				{searchVideos.map((video) => (
+					<VideoCard video={video} showChannel={false} />
+				))}
+			</div>
+			{moreUrl && (
+				<Button href={moreUrl} variant="outline" size="lg" class="mt-8 w-full">
+					More results
+				</Button>
+			)}
+		</>
+	) : (
+		<EmptyState
+			class="mt-6 py-24"
+			title="No results"
+			description={`No videos on this channel match “${searchText}”.`}
+		>
+			<SearchXIcon slot="icon" aria-hidden="true" />
+		</EmptyState>
+	)
+) : tab === 'posts' ? (
+	<slot />
+) : playlistTab ? (
+	data.playlists.length ? (
+		<div class="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+			{data.playlists.map((playlist) => (
+				<PlaylistCard
+					seed={playlist.id}
+					title={playlist.title}
+					count={playlist.videoCount}
+					src={playlist.thumbnailUrl}
+					playlistHref={`/playlist?list=${encodeURIComponent(playlist.id)}`}
+				>
+					<PlaylistCardMenu
+						slot="actions"
+						client:idle
+						playlistId={playlist.id}
+						title={playlist.title}
+						playlistHref={`/playlist?list=${encodeURIComponent(playlist.id)}`}
+						own={false}
+						isAuthenticated={!!Astro.locals.user}
+					/>
+				</PlaylistCard>
+			))}
+		</div>
+	) : (
+		<EmptyState
+			class="mt-6 py-24"
+			title={`No ${TAB_NAMES[tab]}`}
+			description={`This channel hasn't published any ${TAB_NAMES[tab]}.`}
+		>
+			<InboxIcon slot="icon" aria-hidden="true" />
+		</EmptyState>
+	)
+) : videos.length ? (
+	tab === 'shorts' ? (
+		<div class="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+			{videos.map((video) => (
+				<VideoCard video={video} showChannel={false} orientation="portrait" />
+			))}
+		</div>
+	) : (
+		<div class="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+			{videos.map((video) => (
+				<VideoCard video={video} showChannel={false} />
+			))}
+		</div>
+	)
+) : (
+	<EmptyState
+		class="mt-6 py-24"
+		title={`No ${TAB_NAMES[tab]}`}
+		description={`This channel hasn't posted any ${TAB_NAMES[tab]} yet.`}
+	>
+		<InboxIcon slot="icon" aria-hidden="true" />
+	</EmptyState>
+)}

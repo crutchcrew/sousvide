@@ -1,0 +1,41 @@
+groups:
+  - name: sousvide
+    rules:
+      - alert: SousvideCircuitOpen
+        expr: sousvide_circuit_state == 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Sousvide upstream {{ $labels.upstream }} has been open for 5 minutes'
+      - alert: SousvideJobFailing
+        expr: sousvide_job_consecutive_failures >= 3
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Sousvide job {{ $labels.job }} failed at least 3 consecutive runs'
+      - alert: SousvidePoTokenFailures
+        expr: increase(sousvide_po_token_mint_failures_total[5m]) > 0 or increase(sousvide_po_minter_create_failures_total[5m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Sousvide PO token minting or minter creation is failing'
+      - alert: SousvideWalLarge
+        expr: sousvide_sqlite_wal_bytes > 536870912
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Sousvide SQLite WAL exceeds 512 MiB'
+      - alert: SousvideCanaryFailing
+        expr: sousvide_canary_check_ok == 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Sousvide canary check {{ $labels.check }} is failing'
+      - alert: SousvideSlowRequests
+        expr: histogram_quantile(0.95, sum by (instance, job, route, le) (rate(sousvide_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Sousvide route {{ $labels.route }} p95 exceeds 1 second for 10 minutes'

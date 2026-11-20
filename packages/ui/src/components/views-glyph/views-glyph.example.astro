@@ -1,0 +1,20 @@
+---
+import ViewsGlyph from './views-glyph.astro'
+
+interface Props {
+	textClasses?: string[]
+}
+
+const { textClasses = ['text-card-meta', 'text-caption', 'text-base'] } = Astro.props
+---
+
+<div class="flex flex-col gap-4">
+	{textClasses.map((textClass) => (
+		<p class={`${textClass} text-muted-foreground`}>
+			<span class="whitespace-nowrap">
+				17K<span class="sr-only"> views</span> <ViewsGlyph />
+			</span>
+			<span aria-hidden="true">·</span> 3d ago
+		</p>
+	))}
+</div>

@@ -1,0 +1,207 @@
+---
+import { UploadIcon } from '@lucide/svelte'
+import { AvatarPreview } from '@sousvide/ui/avatar'
+import { Button } from '@sousvide/ui/button'
+import { Input } from '@sousvide/ui/input'
+
+import { AVATAR_TYPES } from '#/lib/welcome-steps'
+
+import TonalNotice from '#/components/tonal-notice.svelte'
+
+import type { GravatarView } from '../welcome-types'
+import { waitText } from './wait-text'
+
+/*
+ * Step 2: the picture. The avatar is a passive preview; the ways in are a file field (a "Choose a
+ * photo" button once script runs), a file dropped anywhere on the page, and a Gravatar lookup. A
+ * chosen file is uploaded by Continue; the Gravatar buttons belong to a form of their own
+ * (`gravatarFormId`) so Enter in the email field looks up instead of continuing. Script only adds
+ * the instant preview and the drop target (see `welcome-avatar.ts`).
+ */
+interface Props {
+	/** The name under the picture: the saved display name, or the username. */
+	shownName: string
+	/** The stored picture, or null. */
+	avatarUrl: string | null
+	/** What is wrong with the posted picture. */
+	error: string | null
+	gravatar: GravatarView
+	/** The id of the page's separate form for the Gravatar buttons. */
+	gravatarFormId: string
+}
+
+const { shownName, avatarUrl, error, gravatar, gravatarFormId } = Astro.props
+---
+
+<div data-welcome-avatar class="contents">
+	<div class="grid gap-5">
+		<div class="flex flex-col items-center gap-2.5 text-center">
+			<div data-avatar-preview>
+				<AvatarPreview name={shownName} src={avatarUrl} size="xl" />
+			</div>
+			<strong class="text-field-note">{shownName}</strong>
+			<div class="flex flex-wrap items-center justify-center gap-2">
+				<span hidden data-js-only>
+					<Button type="button" variant="secondary" data-avatar-choose>
+						<UploadIcon class="size-4.5" aria-hidden="true" />
+						Choose a photo
+					</Button>
+				</span>
+				{avatarUrl !== null && (
+					<Button type="submit" variant="ghost" name="intent" value="remove" formnovalidate>
+						Remove
+					</Button>
+				)}
+			</div>
+			<p hidden data-js-only class="m-0 text-field-note text-muted-foreground">
+				or drag an image anywhere on this page
+			</p>
+			<p class="m-0 text-caption text-muted-foreground">
+				JPEG, PNG, WebP, GIF or AVIF · up to 2 MB
+			</p>
+			{/* With script, "Choose a photo" opens this field; without it, the next one is the picker. */}
+			<input
+				type="file"
+				name="avatar"
+				accept={AVATAR_TYPES.join(',')}
+				class="sr-only"
+				tabindex="-1"
+				aria-hidden="true"
+				data-avatar-file
+			/>
+			<noscript>
+				<Input
+					type="file"
+					name="avatar"
+					accept={AVATAR_TYPES.join(',')}
+					aria-label="Choose a photo"
+				/>
+			</noscript>
+		</div>
+		<section aria-label="Gravatar" class="flex flex-col gap-3 border-t pt-5">
+			<div class="flex flex-wrap items-end gap-2">
+				<div class="flex min-w-0 flex-1 flex-col gap-1.5">
+					<label for="welcome-gravatar-email" class="text-label">
+						Gravatar Email
+					</label>
+					<Input
+						id="welcome-gravatar-email"
+						name="email"
+						form={gravatarFormId}
+						type="email"
+						autocomplete="email"
+						inputmode="email"
+						aria-describedby="welcome-gravatar-hint"
+					/>
+				</div>
+				<Button
+					type="submit"
+					variant="outline"
+					class="shrink-0"
+					form={gravatarFormId}
+					name="intent"
+					value="gravatar-lookup"
+					formnovalidate
+					aria-label="Look up Gravatar"
+				>
+					Look up
+				</Button>
+				<p id="welcome-gravatar-hint" class="m-0 basis-full text-field-note text-muted-foreground">
+					Email is used to find your avatar and won’t be stored.
+				</p>
+			</div>
+			<div aria-live="polite">
+				{gravatar.status === 'found' && (
+					<div
+						role="status"
+						class="flex items-center gap-3 rounded-2xl border p-3 transition-[opacity,translate] duration-normal ease-out-expo motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0"
+					>
+						<AvatarPreview name={shownName} src={gravatar.image} size="md" />
+						<div class="flex min-w-0 flex-1 flex-col">
+							<span class="text-body font-semibold">Is this you?</span>
+							<span class="truncate text-caption text-muted-foreground">{gravatar.email}</span>
+						</div>
+						<input
+							type="hidden"
+							name="gravatarEmail"
+							value={gravatar.email}
+							form={gravatarFormId}
+						/>
+						<div class="flex shrink-0 items-center gap-1">
+							<Button
+								type="submit"
+								size="sm"
+								variant="ghost"
+								form={gravatarFormId}
+								name="intent"
+								value="gravatar-dismiss"
+								formnovalidate
+							>
+								Not mine
+							</Button>
+							<Button
+								type="submit"
+								size="sm"
+								form={gravatarFormId}
+								name="intent"
+								value="gravatar-use"
+								formnovalidate
+							>
+								Use photo
+							</Button>
+						</div>
+					</div>
+				)}
+				{gravatar.status === 'none' && (
+					<TonalNotice tone="warn" role="status">
+						No Gravatar for that address. Upload a picture instead, or skip.
+					</TonalNotice>
+				)}
+				{gravatar.status === 'invalid' && (
+					<TonalNotice tone="error" role="alert">
+						Enter a valid email address.
+					</TonalNotice>
+				)}
+				{gravatar.status === 'limited' && (
+					<TonalNotice tone="warn" role="alert">
+						Too many lookups. Try again in {waitText(gravatar.retryAfter)}, or upload a picture.
+					</TonalNotice>
+				)}
+				{gravatar.status === 'error' && (
+					<TonalNotice tone="error" role="alert">
+						Couldn’t reach Gravatar. Try again in a moment, or upload a picture.
+					</TonalNotice>
+				)}
+			</div>
+		</section>
+	</div>
+	<div aria-live="polite" class="flex flex-col gap-3">
+		{error !== null && (
+			<TonalNotice tone="error" role="alert">
+				{error}
+			</TonalNotice>
+		)}
+		<div data-avatar-problem hidden>
+			<TonalNotice tone="error" role="alert">
+				<span data-avatar-problem-text></span>
+			</TonalNotice>
+		</div>
+		<div data-avatar-unsaved hidden>
+			<TonalNotice>Not saved yet. Press “Continue” to use this picture.</TonalNotice>
+		</div>
+	</div>
+	<div
+		data-avatar-veil
+		role="presentation"
+		class="fixed inset-0 z-100 hidden items-center justify-center bg-background/78 p-6 backdrop-blur-md data-visible:flex"
+	>
+		<div class="flex w-full max-w-105 flex-col items-center gap-2 rounded-[20px] border-2 border-dashed border-foreground bg-background px-5 py-8 text-center">
+			<UploadIcon class="size-10" aria-hidden="true" />
+			<strong class="text-[20px]">Drop to use as your picture</strong>
+		</div>
+	</div>
+</div>
+
+<script>
+	import './welcome-avatar'
+</script>

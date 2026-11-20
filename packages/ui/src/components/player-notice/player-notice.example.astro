@@ -1,0 +1,20 @@
+---
+import { ClockIcon, LockIcon } from '@lucide/svelte'
+import type { ComponentProps } from 'astro/types'
+
+import PlayerNotice from './player-notice.astro'
+
+type Props = ComponentProps<typeof PlayerNotice> & { icon: 'clock' | 'lock' }
+
+const { icon, ...notice } = Astro.props
+---
+
+<div class="w-full">
+	<PlayerNotice {...notice}>
+		{icon === 'clock' ? (
+			<ClockIcon slot="icon" class="size-3.5" strokeWidth={2} aria-hidden="true" />
+		) : (
+			<LockIcon slot="icon" class="size-3.5" strokeWidth={2} aria-hidden="true" />
+		)}
+	</PlayerNotice>
+</div>

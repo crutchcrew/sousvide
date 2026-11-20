@@ -1,0 +1,453 @@
+---
+import {
+	ArrowRightIcon,
+	ClockIcon,
+	PauseIcon,
+	RotateCcwClockIcon,
+	SkipForwardIcon,
+} from '@lucide/svelte'
+
+import { t, type Locale } from '#/i18n/index'
+import { docsRoute } from '#/routes'
+
+import clipious from '../assets/clients/clipious.svg'
+import freetube from '../assets/clients/freetube.svg'
+import libredirect from '../assets/clients/libredirect.svg'
+import yattee from '../assets/clients/yattee.png'
+import { localizedPath } from '../lib/locale-paths'
+import {
+	CHAPTER_GAPS,
+	chapterLabel,
+	CHAPTERS,
+	formatTime,
+	INITIAL_CHAPTER,
+	TIMELINE_MARKERS,
+	timelineFill,
+	timelinePercent,
+	TOTAL_SEC,
+} from '../lib/player-timeline'
+import { releaseVersion } from '../lib/release'
+import Eyebrow from './eyebrow.astro'
+import { sampleVideos } from './sample-videos'
+
+/*
+ * The feature bento: six hairline cells, each with a live fragment of the interface. Playback (01)
+ * and instance access (04) start `aria-hidden="true" inert` so they stay decorative without JS, and
+ * become interactive once `player-demo.ts` and `instance-bridge.ts` attach; the remaining fragments
+ * stay decorative kit markup with placeholder text.
+ */
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+
+/*
+ * The apps card shows each app's own icon, from its repository (AGPL-3.0 or GPL-3.0). Yattee's is a
+ * full app icon and fills its tile; the others are marks on a plain tile.
+ */
+const clients = [
+	{ name: 'Yattee', src: yattee, fill: true },
+	{ name: 'Clipious', src: clipious, fill: true },
+	{ name: 'FreeTube', src: freetube },
+	{ name: 'LibRedirect', src: libredirect },
+]
+
+/*
+ * The feed card's videos, from the product shot's samples: the short channel names first, so the
+ * row that shows on every width reads whole.
+ */
+const feed = [2, 6, 4, 5].flatMap((n) => sampleVideos.filter((video) => video.n === n))
+
+/*
+ * The ops card's sparklines: each line and the height of its last reading, in a 120 × 40 box. The
+ * dot on the last reading is HTML, so the stretched SVG can't squash it.
+ */
+function spark(points: string) {
+	const last = Number(points.split(',').at(-1))
+
+	return { line: points, end: `--end: ${(last / 40) * 100}%` }
+}
+
+const sparks = {
+	requests: spark('0,30 12,26 24,28 36,20 48,24 60,14 72,18 84,10 96,16 108,8 120,12'),
+	streams: spark('0,22 12,24 24,18 36,20 48,12 60,16 72,26 84,22 96,14 108,18 120,10'),
+}
+
+/* The compare link's label ends in a word joiner, so its arrow never wraps onto a line alone. */
+const compareLabel = `${t(locale, 'home.features.compare')}\u2060`
+
+/* Where each card's link leads in the docs. */
+const links = {
+	f1: docsRoute('use/watching', { locale }),
+	f2: docsRoute('use/subscriptions', { locale }),
+	f3: docsRoute('use/library', { locale }),
+	f4: docsRoute('configure/access', { locale }),
+	f5: docsRoute('operate/monitoring', { locale }),
+	f6: docsRoute('use/apps', { locale }),
+}
+
+const initialChapter = CHAPTERS[INITIAL_CHAPTER]
+
+const initialTimeSec = initialChapter.seekSec
+---
+
+<section class="band" id="features" aria-labelledby="features-title">
+	<div class="rail rail--pad rail--flush-bottom">
+		<div class="section-head">
+			<Eyebrow text={t(locale, 'home.features.label')} />
+			<h2 id="features-title">{t(locale, 'home.features.title')}</h2>
+			<p>{t(locale, 'home.features.lead', { version: releaseVersion })}</p>
+			<p class="section-head__link">
+				<a class="text-link text-link--wrap" href={localizedPath(locale, '/compare')}>
+					<span>
+						{compareLabel}
+						<ArrowRightIcon aria-hidden="true" class="i" />
+					</span>
+				</a>
+			</p>
+		</div>
+		<div class="bento">
+			<article class="cell cell--2">
+				<Eyebrow text={t(locale, 'home.f1.label')} />
+				<div class="cell__body">
+					<h3>{t(locale, 'home.f1.title')}</h3>
+					<p>{t(locale, 'home.f1.text')}</p>
+				</div>
+				<a class="text-link" href={links.f1}>
+					<span>{t(locale, 'home.f1.link')}</span>
+					<ArrowRightIcon aria-hidden="true" class="i" />
+				</a>
+				<div
+					class="frag frag--interactive"
+					data-player-demo
+					role="group"
+					aria-label={t(locale, 'home.f1.title')}
+					aria-hidden="true"
+					inert
+				>
+					<div class="frag--player" lang="en">
+						<div class:list={['pl__video', initialChapter.thumb]} data-player-video>
+							<span class="pl__q">1080p</span>
+						</div>
+						{/*
+							The app's seek bar: chapters split by gaps, SponsorBlock runs tinted where they are
+							still ahead, and the played share in the watched gradient, driven by `player-timeline.ts`.
+						*/}
+						<div
+							class="seek"
+							style={`--fill: ${timelineFill(initialTimeSec)}`}
+							data-player-seekbar
+							aria-hidden="true"
+						>
+							{TIMELINE_MARKERS.map((marker) => (
+								<b
+									class="seek__run"
+									style={`--from: ${timelinePercent(marker.startSec)}; --width: ${timelinePercent(marker.endSec - marker.startSec)}`}
+									aria-hidden="true"
+								/>
+							))}
+							<i class="seek__played" aria-hidden="true"></i>
+							{CHAPTER_GAPS.map((gapSec) => (
+								<i
+									class="seek__gap"
+									style={`--at: ${timelinePercent(gapSec)}`}
+									aria-hidden="true"
+								/>
+							))}
+							<i class="seek__knob" aria-hidden="true"></i>
+							{CHAPTERS.map((chapter, index) => (
+								<button
+									type="button"
+									class="seek__seg"
+									style={`--from: ${timelinePercent(chapter.startSec)}; --width: ${timelinePercent(chapter.endSec - chapter.startSec)}`}
+									data-player-seek={String(index)}
+									aria-label={chapterLabel(index, chapter)}
+									aria-current={index === INITIAL_CHAPTER ? 'true' : undefined}
+									tabindex="-1"
+								/>
+							))}
+						</div>
+						<div class="pl__meta">
+							<PauseIcon aria-hidden="true" class="i" />
+							<span data-player-time>
+								{formatTime(initialTimeSec)} / {formatTime(TOTAL_SEC)}
+							</span>
+							<strong data-player-label>{chapterLabel(INITIAL_CHAPTER, initialChapter)}</strong>
+						</div>
+						<div class="pl__aside">
+							<ul class="chlist">
+								{CHAPTERS.map((chapter, index) => (
+									<li>
+										<button
+											type="button"
+											class="chlist__btn"
+											data-player-chapter={String(index)}
+											aria-current={index === INITIAL_CHAPTER ? 'true' : undefined}
+										>
+											<span>{chapter.name}</span>
+											<time>{formatTime(chapter.startSec)}</time>
+										</button>
+									</li>
+								))}
+							</ul>
+							<div class="switch-row">
+								<span id="demo-sponsor-label">Sponsor · Skip button</span>
+								<button
+									type="button"
+									class="switch"
+									role="switch"
+									aria-checked="true"
+									aria-labelledby="demo-sponsor-label"
+									data-player-sponsor
+								>
+									<span class="switch__track" aria-hidden="true"></span>
+								</button>
+							</div>
+						</div>
+						<button type="button" class="pl__skip" data-player-skip hidden>
+							<SkipForwardIcon aria-hidden="true" class="i" />
+							<span data-skip-label>{CHAPTERS[0].sponsor?.label}</span>
+						</button>
+						<p class="sr-only" role="status" aria-live="polite" data-player-status></p>
+					</div>
+				</div>
+			</article>
+			<article class="cell">
+				<Eyebrow text={t(locale, 'home.f2.label')} />
+				<div class="cell__body">
+					<h3>{t(locale, 'home.f2.title')}</h3>
+					<p>{t(locale, 'home.f2.text')}</p>
+				</div>
+				<a class="text-link" href={links.f2}>
+					<span>{t(locale, 'home.f2.link')}</span>
+					<ArrowRightIcon aria-hidden="true" class="i" />
+				</a>
+				<div class="frag frag--feed" aria-hidden="true" inert>
+					<div class="progress-row">
+						<div>
+							<span>Import finished</span>
+							<small>Takeout</small>
+						</div>
+						<div class="pbar pbar--done">
+							<i></i>
+						</div>
+					</div>
+					<div class="minis">
+						{feed.map((video) => (
+							<div class="mini">
+								<div class={`thumb ph-${video.n}`}>
+									<span class="duration">{video.duration}</span>
+								</div>
+								<div class="mini__title">{video.title}</div>
+								<div class="mini__meta">
+									<span>{video.channel}</span>
+									<span class="mini__age">{video.age}</span>
+								</div>
+							</div>
+						))}
+					</div>
+				</div>
+			</article>
+			<article class="cell">
+				<Eyebrow text={t(locale, 'home.f3.label')} />
+				<div class="cell__body">
+					<h3>{t(locale, 'home.f3.title')}</h3>
+					<p>{t(locale, 'home.f3.text')}</p>
+				</div>
+				<a class="text-link" href={links.f3}>
+					<span>{t(locale, 'home.f3.link')}</span>
+					<ArrowRightIcon aria-hidden="true" class="i" />
+				</a>
+				<div class="frag frag--lib" aria-hidden="true" inert>
+					<div class="lib" aria-current="true">
+						<ClockIcon class="i" />
+						<span>Watch later</span>
+						<span>12</span>
+					</div>
+					<div class="lib">
+						<span class="mini-thumb ph-4"></span>
+						<span>Slow mornings</span>
+						<span>24</span>
+					</div>
+					<div class="lib">
+						<span class="mini-thumb ph-6"></span>
+						<span>Queue · up next</span>
+						<span>5</span>
+					</div>
+					<div class="lib">
+						<RotateCcwClockIcon class="i" />
+						<span>History</span>
+						<span>318</span>
+					</div>
+				</div>
+			</article>
+			<article class="cell">
+				<Eyebrow text={t(locale, 'home.f4.label')} />
+				<div class="cell__body">
+					<h3>{t(locale, 'home.f4.title')}</h3>
+					<p>{t(locale, 'home.f4.text')}</p>
+				</div>
+				<a class="text-link" href={links.f4}>
+					<span>{t(locale, 'home.f4.link')}</span>
+					<ArrowRightIcon aria-hidden="true" class="i" />
+				</a>
+				{/* Segmented controls synced with compose.yaml below, and an invite as the admin CLI prints it. */}
+				<div
+					class="frag frag--interactive"
+					data-instance-demo
+					role="group"
+					aria-label={t(locale, 'home.f4.title')}
+					aria-hidden="true"
+					inert
+				>
+					<div class="frag--inst" lang="en">
+						<div class="inst-row">
+							<span id="demo-access-label">Access</span>
+							<div class="seg" role="radiogroup" aria-labelledby="demo-access-label">
+								<button
+									type="button"
+									class="seg__item"
+									role="radio"
+									aria-checked="true"
+									tabindex="0"
+									data-policy-key="access"
+									data-policy-value="private"
+								>
+									Private
+								</button>
+								<button
+									type="button"
+									class="seg__item"
+									role="radio"
+									aria-checked="false"
+									tabindex="-1"
+									data-policy-key="access"
+									data-policy-value="public"
+								>
+									Public
+								</button>
+							</div>
+						</div>
+						<div class="inst-row">
+							<span id="demo-reg-label">Registration</span>
+							<div class="seg" role="radiogroup" aria-labelledby="demo-reg-label">
+								<button
+									type="button"
+									class="seg__item"
+									role="radio"
+									aria-checked="true"
+									tabindex="0"
+									data-policy-key="registration"
+									data-policy-value="invite"
+								>
+									Invite
+								</button>
+								<button
+									type="button"
+									class="seg__item"
+									role="radio"
+									aria-checked="false"
+									tabindex="-1"
+									data-policy-key="registration"
+									data-policy-value="open"
+								>
+									Open
+								</button>
+								<button
+									type="button"
+									class="seg__item"
+									role="radio"
+									aria-checked="false"
+									tabindex="-1"
+									data-policy-key="registration"
+									data-policy-value="closed"
+								>
+									Closed
+								</button>
+							</div>
+						</div>
+						<div class="invite">
+							<span class="invite__cmd">
+								<span class="invite__prompt">$</span> sousvide-admin create-invite
+							</span>
+							<strong class="invite__code" data-invite-code>
+								KXRMQA
+							</strong>
+						</div>
+					</div>
+				</div>
+			</article>
+			<article class="cell">
+				<Eyebrow text={t(locale, 'home.f5.label')} />
+				<div class="cell__body">
+					<h3>{t(locale, 'home.f5.title')}</h3>
+					<p>{t(locale, 'home.f5.text')}</p>
+				</div>
+				<a class="text-link" href={links.f5}>
+					<span>{t(locale, 'home.f5.link')}</span>
+					<ArrowRightIcon aria-hidden="true" class="i" />
+				</a>
+				<div class="frag frag--ops" aria-hidden="true" inert>
+					<div class="tile">
+						Requests / min
+						<strong>
+							128 <small>{t(locale, 'home.f5.sample')}</small>
+						</strong>
+						<span class="spark" style={sparks.requests.end}>
+							<svg viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">
+								<polyline points={sparks.requests.line} />
+							</svg>
+						</span>
+					</div>
+					<div class="tile">
+						Proxy streams
+						<strong>
+							7 <small>{t(locale, 'home.f5.sample')}</small>
+						</strong>
+						<span class="spark" style={sparks.streams.end}>
+							<svg viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">
+								<polyline points={sparks.streams.line} />
+							</svg>
+						</span>
+					</div>
+					<div class="healthy">
+						<i></i>GET /healthz · 200 ok
+					</div>
+				</div>
+			</article>
+			<article class="cell cell--3">
+				<div class="cell__text">
+					<Eyebrow text={t(locale, 'home.f6.label')} />
+					<h3>{t(locale, 'home.f6.title')}</h3>
+					<p>{t(locale, 'home.f6.text')}</p>
+					<a class="text-link" href={links.f6}>
+						<span>{t(locale, 'home.f6.link')}</span>
+						<ArrowRightIcon aria-hidden="true" class="i" />
+					</a>
+				</div>
+				<div class="frag frag--api" aria-hidden="true" inert>
+					<div class="clients">
+						{clients.map((client) => (
+							<span class="client">
+								<span class:list={['client__tile', client.fill && 'client__tile--fill']}>
+									<img src={client.src.src} alt="" width="48" height="48" />
+								</span>
+								<span class="client__name">{client.name}</span>
+							</span>
+						))}
+					</div>
+				</div>
+			</article>
+		</div>
+	</div>
+</section>
+
+<script>
+	import { initInstanceBridge } from '../scripts/instance-bridge'
+	import { initPlayerDemo } from '../scripts/player-demo'
+
+	initPlayerDemo()
+
+	initInstanceBridge()
+</script>

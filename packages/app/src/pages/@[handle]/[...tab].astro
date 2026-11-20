@@ -1,0 +1,43 @@
+---
+import { Page } from '@sousvide/ui/page'
+
+import ChannelHead from '#/features/channel/client/head.astro'
+import ChannelTab from '#/features/channel/client/tab.astro'
+import { isChannelTab, loadChannel } from '#/features/channel/load'
+import CommunityPosts from '#/features/search/client/community-posts.astro'
+import { getCommunityTab } from '#/features/search/server/community.native'
+import Layout from '#/layouts/layout.astro'
+import { siteOrigin } from '#/server/csrf'
+
+const { handle: rawHandle, tab } = Astro.params
+
+if (rawHandle === undefined || (tab !== undefined && !isChannelTab(tab))) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return new Response(null, { status: 404 })
+}
+
+const handle = decodeURIComponent(rawHandle)
+
+const profile = await loadChannel({ handle })
+
+if ('statusCode' in profile) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return new Response(null, { status: profile.statusCode })
+}
+
+const posts =
+	tab === 'posts' && profile.hasPosts
+		? await getCommunityTab(profile.id, siteOrigin(Astro.request)).catch(() => null)
+		: undefined
+
+if (posts === null) {
+	Astro.response.status = 502
+}
+---
+
+<Layout title={profile.displayName}>
+	<Page size="wide" class="gap-stack pt-4 tablet:pt-6">
+		<ChannelHead {profile} />
+		<ChannelTab {profile}>{posts !== undefined && <CommunityPosts page={posts} />}</ChannelTab>
+	</Page>
+</Layout>

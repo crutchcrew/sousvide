@@ -1,0 +1,126 @@
+---
+import { Button } from '@sousvide/ui/button'
+import { Field, FieldLabel } from '@sousvide/ui/field'
+import { Input } from '@sousvide/ui/input'
+import { Separator } from '@sousvide/ui/separator'
+
+import { apiTokens } from '#/server/auth/invidious/api-tokens'
+import { config } from '#/server/config'
+import type { User } from '#/server/user'
+
+import type { SettingsRender } from '../settings-form'
+import ConnectedApps from './connected-apps.svelte'
+import DeleteAccount from './delete-account.svelte'
+
+interface Props {
+	user: Pick<User, 'id' | 'username'>
+	render: SettingsRender | null
+	saved: string | null
+}
+
+const { render, saved } = Astro.props
+
+const { id, username } = Astro.props.user
+
+/* A refused post of the password form, or of the deletion in its dialog. */
+const passwordProblem = render?.intent === 'password' ? render.error : null
+
+const deletion = render?.intent === 'delete' ? render : null
+
+const apps = config.invidiousApi
+	? apiTokens.list(id).map((app) => ({
+			id: app.id,
+			label: app.label,
+			scopes: app.scopes,
+			createdAt: app.createdAt.toISOString(),
+			lastUsedAt: app.lastUsedAt.toISOString(),
+		}))
+	: []
+---
+
+<section aria-labelledby="security-heading" class="flex max-w-xl flex-col gap-8">
+	<div class="flex flex-col gap-3">
+		<h2 id="security-heading" class="text-body-lg font-medium">
+			Change password
+		</h2>
+		<form action="/account/security" method="post" data-astro-reload class="flex flex-col gap-3">
+			<input type="hidden" name="intent" value="password" />
+			<Field>
+				<FieldLabel for="currentPassword" required>
+					Current password
+				</FieldLabel>
+				<Input
+					client:load
+					id="currentPassword"
+					name="currentPassword"
+					type="password"
+					autocomplete="current-password"
+					required
+				/>
+			</Field>
+			<Field>
+				<FieldLabel for="newPassword" required>
+					New password
+				</FieldLabel>
+				<Input
+					client:load
+					id="newPassword"
+					name="newPassword"
+					type="password"
+					autocomplete="new-password"
+					minlength={8}
+					maxlength={128}
+					required
+				/>
+			</Field>
+			<Field>
+				<FieldLabel for="confirmPassword" required>
+					Confirm new password
+				</FieldLabel>
+				<Input
+					client:load
+					id="confirmPassword"
+					name="confirmPassword"
+					type="password"
+					autocomplete="new-password"
+					minlength={8}
+					maxlength={128}
+					required
+				/>
+			</Field>
+			<div class="flex flex-wrap items-center gap-3">
+				<Button type="submit">Change password</Button>
+				{passwordProblem !== null && (
+					<p role="alert" class="text-body text-destructive">
+						{passwordProblem}
+					</p>
+				)}
+				{passwordProblem === null && saved === 'password' && (
+					<p role="status" class="text-body">
+						Password changed. Other signed-in browsers have been signed out.
+					</p>
+				)}
+			</div>
+		</form>
+	</div>
+	{config.invidiousApi && (
+		<>
+			<Separator />
+			<ConnectedApps client:load {apps} />
+		</>
+	)}
+	<Separator />
+	<div class="flex flex-col items-start gap-3">
+		<h2 class="text-body-lg font-medium">Delete account</h2>
+		<p class="text-body leading-normal text-muted-foreground">
+			This permanently deletes your account, subscriptions, playlists, playlist videos, history, and
+			likes.
+		</p>
+		<DeleteAccount
+			client:load
+			username={username}
+			error={deletion?.error ?? null}
+			typed={deletion?.values.username ?? ''}
+		/>
+	</div>
+</section>

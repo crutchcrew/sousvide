@@ -1,0 +1,20 @@
+{
+	"name": "sousvide",
+	"short_name": "sousvide",
+	"description": "A self-hosted YouTube front-end",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"theme_color": "#6600FF",
+	"background_color": "#ffffff",
+	"icons": [
+		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+		{
+			"src": "/icon-maskable-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	]
+}

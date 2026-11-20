@@ -1,0 +1,34 @@
+---
+import { PlusIcon } from '@lucide/svelte'
+
+import Button from './button.svelte'
+import type { ButtonOwnProps } from './button.types'
+
+interface Props {
+	variants?: NonNullable<ButtonOwnProps['variant']>[]
+	sizes?: NonNullable<ButtonOwnProps['size']>[]
+	icon?: boolean
+	href?: string
+	disabled?: boolean
+}
+
+const {
+	variants = ['primary'],
+	sizes = ['sm', 'md', 'lg'],
+	icon = false,
+	href,
+	disabled = false,
+} = Astro.props
+---
+
+<div class="flex flex-col gap-4">
+	{variants.map((variant) => (
+		<div class="flex flex-wrap items-center gap-3">
+			{sizes.map((size) => (
+				<Button {variant} {size} {icon} {href} {disabled} aria-label={icon ? 'Add' : undefined}>
+					{icon ? <PlusIcon aria-hidden="true" class="size-4.5" /> : 'Button'}
+				</Button>
+			))}
+		</div>
+	))}
+</div>

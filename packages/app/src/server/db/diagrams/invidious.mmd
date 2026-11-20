@@ -1,0 +1,78 @@
+erDiagram
+    users ||--o{ session_ids : "email"
+    users ||--o{ playlists : "author = email"
+    playlists ||--o{ playlist_videos : "plid"
+    channels ||--o{ channel_videos : "ucid"
+    users }o--o{ channels : "subscriptions text[]"
+    users }o--o{ channel_videos : "notifications text[]"
+
+    users {
+        text email UK "lower(email) unique idx"
+        text password "bcrypt"
+        text token "legacy API token"
+        text preferences "JSON blob (~36 fields)"
+        text_array subscriptions "channel ucids"
+        text_array watched "video ids"
+        text_array notifications "unseen video ids"
+        timestamptz updated
+        bool feed_needs_update "materialized view flag"
+    }
+    session_ids {
+        text id PK
+        text email FK
+        timestamptz issued
+    }
+    nonces {
+        text nonce UK "CSRF / API token nonces"
+        timestamptz expire
+    }
+    channels {
+        text id UK "ucid"
+        text author
+        timestamptz updated "last refresh"
+        bool deleted
+        timestamptz subscribed "PubSub lease"
+    }
+    channel_videos {
+        text id UK "video id"
+        text ucid "idx"
+        text title
+        text author
+        timestamptz published
+        timestamptz updated
+        int length_seconds
+        bool live_now
+        timestamptz premiere_timestamp
+        bigint views
+    }
+    videos {
+        text id PK "UNLOGGED cache"
+        text info "JSON video info"
+        timestamptz updated
+    }
+    playlists {
+        text id PK "IV + random"
+        text title
+        text author "user email"
+        text description
+        int video_count
+        timestamptz created
+        timestamptz updated
+        privacy privacy "Public|Unlisted|Private"
+        int8_array index "ordering of playlist_videos.index"
+    }
+    playlist_videos {
+        int8 index PK "random id, order via playlists.index"
+        text plid PK,FK
+        text id "video id"
+        text title
+        text author
+        text ucid
+        int length_seconds
+        timestamptz published
+        bool live_now
+    }
+    annotations {
+        text id UK "video id"
+        xml annotations "legacy archive"
+    }

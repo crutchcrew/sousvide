@@ -1,0 +1,39 @@
+---
+interface Props {
+	/** Where the badge sits on the image. */
+	position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+}
+
+const { position = 'bottom-right' } = Astro.props
+
+const placement = {
+	'top-left': 'top-2.5 left-2.5',
+	'top-right': 'top-2.5 right-2.5',
+	'bottom-left': 'bottom-1.5 left-1.5',
+	'bottom-right': 'right-1.5 bottom-1.5',
+}[position]
+---
+
+{/* A story decorator: a video card whose abstract image stands in for a thumbnail under media badges. */}
+<div class="card w-72 overflow-hidden">
+	<div class="media-card-image relative aspect-video">
+		<div class:list={['absolute flex', placement]}>
+			<slot />
+		</div>
+	</div>
+	<div class="space-y-1 p-3">
+		<div class="h-3 w-4/5 rounded-full bg-muted"></div>
+		<div class="h-3 w-1/2 rounded-full bg-muted"></div>
+	</div>
+</div>
+
+<style>
+	/* Light and dark patches, so a badge is checked against both. */
+	.media-card-image {
+		background:
+			radial-gradient(at 18% 28%, oklch(0.82 0.13 70) 0, transparent 48%),
+			radial-gradient(at 82% 18%, oklch(0.62 0.16 250) 0, transparent 52%),
+			radial-gradient(at 70% 88%, oklch(0.9 0.08 150) 0, transparent 42%),
+			radial-gradient(at 30% 92%, oklch(0.45 0.14 20) 0, transparent 50%), oklch(0.32 0.06 280);
+	}
+</style>

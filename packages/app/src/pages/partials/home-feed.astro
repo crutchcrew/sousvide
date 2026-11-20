@@ -1,0 +1,12 @@
+---
+import HomeFeed from '#/features/feed/home-feed.astro'
+
+export const partial = true
+
+if (Astro.locals.user === null) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return new Response(null, { status: 401 })
+}
+---
+
+<HomeFeed />

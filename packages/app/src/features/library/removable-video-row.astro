@@ -1,0 +1,55 @@
+---
+import { Button } from '@sousvide/ui/button'
+import { TrashIcon } from '@sousvide/ui/trash-icon'
+
+import { isStubRow, type PlaylistVideoRow } from '#/server/library'
+import { fromPlaylistVideoRow } from '#/server/video-card'
+
+import VideoListItem from '#/components/video-list-item.astro'
+
+/*
+ * A library list item with a trailing remove button (History, Watch later, Liked), matching the
+ * boards' KitVideoRow with `actions="remove"`. The page's script finds `[data-remove-btn]` inside
+ * `[data-remove-form]` and deletes the row's `<li data-video-id>` once the API call succeeds.
+ */
+interface Props {
+	row: PlaylistVideoRow
+	playlistId: string
+	label: string
+}
+
+const { row, playlistId, label } = Astro.props
+
+const stub = isStubRow(row)
+---
+
+<li data-video-id={row.videoId} class:list={{ 'opacity-50': row.unavailable }}>
+	<VideoListItem
+		video={stub || row.unavailable ? null : fromPlaylistVideoRow(row)}
+		loading={stub}
+		unavailable={!stub && row.unavailable}
+		thumbWidth={168}
+		narrowThumbWidth={144}
+	>
+		<form
+			slot="actions"
+			class="flex shrink-0 self-center"
+			data-remove-form
+			data-playlist-id={playlistId}
+			data-video-id={row.videoId}
+		>
+			<Button
+				type="button"
+				variant="ghost"
+				size="sm"
+				icon
+				class="size-9"
+				aria-label={label}
+				title={label}
+				data-remove-btn
+			>
+				<TrashIcon aria-hidden="true" class="size-4.5" />
+			</Button>
+		</form>
+	</VideoListItem>
+</li>

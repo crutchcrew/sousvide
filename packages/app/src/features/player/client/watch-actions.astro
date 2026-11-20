@@ -1,0 +1,90 @@
+---
+import { Avatar } from '@sousvide/ui/avatar'
+import { formatCompact } from '@sousvide/ui/format'
+import { Toolbar } from '@sousvide/ui/toolbar'
+
+import type { User } from '#/features/player/shared/user'
+import { signInUrl } from '#/server/auth/next-path'
+
+import SaveToPlaylist from '#/components/save-to-playlist.svelte'
+import SubscribeButton from '#/components/subscribe-button.svelte'
+
+import type { WatchDocument } from '../api'
+import LikeButton from './actions/like-button.svelte'
+import MoreButton from './actions/more-button.svelte'
+
+interface Props {
+	/** The watch document's parts this row reads. A part that failed is null. */
+	watch: Pick<WatchDocument, 'id' | 'channel' | 'counts' | 'viewer'>
+	shareUrl: string
+	user: User | null
+}
+
+const { watch, shareUrl, user } = Astro.props
+
+const { id, channel = null, counts = null, viewer = null } = watch
+
+const likes = counts?.likes ?? null
+
+const dislikes = counts?.dislikes ?? null
+
+const signIn = signInUrl(Astro.url)
+---
+
+{/* Phone: the channel row spans the width and the actions take their own row. Tablet: one row. */}
+<div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 tablet:max-desktop:flex-nowrap tablet:max-desktop:gap-x-4">
+	<div class="flex min-w-0 items-center gap-3 max-tablet:basis-full tablet:max-desktop:flex-auto">
+		<Avatar src={channel?.avatarUrl ?? undefined} name={channel?.name ?? undefined} size="sm" />
+		<div class="flex min-w-0 flex-col max-tablet:flex-auto">
+			{channel && (
+				<a
+					href={channel.handle ? `/@${channel.handle}` : `/channel/${channel.id}`}
+					class="truncate text-body-lg font-semibold hover:text-muted-foreground"
+				>
+					{channel.name}
+				</a>
+			)}
+			{channel !== null && channel.subscribers !== null && (
+				<span class="truncate text-label-sm font-normal text-muted-foreground">
+					{formatCompact(channel.subscribers)} subscribers
+				</span>
+			)}
+		</div>
+		{channel && (
+			<SubscribeButton
+				client:load
+				channelId={channel.id}
+				initialSubscribed={viewer?.subscribed ?? false}
+				isAuthenticated={user !== null}
+				signInHref={signIn}
+				class="max-tablet:h-8 max-tablet:px-3"
+			/>
+		)}
+	</div>
+	<Toolbar role="toolbar" aria-label="Video actions" class="flex-nowrap max-tablet:basis-full">
+		<LikeButton
+			client:load
+			videoId={id}
+			initialRating={viewer?.rating ?? 0}
+			likeCount={likes === null ? null : formatCompact(likes)}
+			dislikeCount={dislikes === null ? null : formatCompact(dislikes)}
+			isAuthenticated={user !== null}
+			signInHref={signIn}
+		/>
+		<SaveToPlaylist
+			client:load
+			presentation="menu"
+			videoId={id}
+			initialSaved={viewer?.playlists.includes('WL') ?? false}
+			isAuthenticated={user !== null}
+			signInHref={signIn}
+		/>
+		<MoreButton
+			client:load
+			videoId={id}
+			channelId={channel?.id ?? null}
+			shareUrl={shareUrl}
+			isAuthenticated={user !== null}
+		/>
+	</Toolbar>
+</div>

@@ -1,0 +1,17 @@
+---
+import { isVideoId } from '#/lib/video-query'
+
+/*
+ * Shorts have no player layout yet. Until then a short is a video: send
+ * it to /watch so YouTube's /shorts/<id> links keep working.
+ */
+const { id } = Astro.params
+
+if (id === undefined || !isVideoId(id)) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return new Response(null, { status: 404 })
+}
+
+// oxlint-disable-next-line unicorn/prefer-module
+return Astro.redirect(`/watch?v=${id}`, 302)
+---

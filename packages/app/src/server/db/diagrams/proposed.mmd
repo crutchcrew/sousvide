@@ -1,0 +1,77 @@
+erDiagram
+    users ||--o{ sessions : has
+    users ||--o{ subscriptions : has
+    users ||--o{ playlists : "owns (incl. WL, LL, HL)"
+    channels ||--o{ subscriptions : "subscribed by"
+    channels ||--o{ videos : uploads
+    videos ||--o| video_details : "cached details"
+    videos ||--o{ playlist_videos : "listed in"
+    playlists ||--o{ playlist_videos : contains
+
+    users {
+        text id PK
+        text username UK
+        text passwordHash
+        text avatarUrl
+        json preferences "typed Preferences, populated with default values"
+        int notificationsSeenAt "new; replaces notifications table"
+        int createdAt "new"
+        int updatedAt "new"
+    }
+    sessions {
+        text id PK
+        text userId FK
+        int expiresAt
+        int createdAt "new (Invidious issued)"
+    }
+    channels {
+        text id PK "new (Invidious channels)"
+        text title "moved from subscriptions.title"
+        text handle "nullable"
+        text avatarUrl "nullable"
+        bool deleted "default false"
+        int refreshedAt "nullable; idx"
+        int createdAt
+    }
+    videos {
+        text id PK "new; one row per video, shared by all users"
+        text channelId FK "nullable for stubs; idx(channelId, publishedAt)"
+        text title "nullable for stubs"
+        int duration "nullable"
+        int views "nullable"
+        text type "video|short|livestream|vod|station, default video"
+        int publishedAt "nullable"
+        int scheduledAt "nullable; upcoming premiere or stream"
+        bool membersOnly "default false; playable by channel members only"
+        bool unavailable "default false; deleted, private or taken down"
+        int updatedAt "null = stub; partial idx WHERE updatedAt IS NULL"
+    }
+    video_details {
+        text videoId PK,FK "new (Invidious videos cache), prunable"
+        text description
+        json info "VideoInfo extras"
+        int fetchedAt "idx; pruned past TTL"
+    }
+    subscriptions {
+        text userId PK,FK
+        text channelId PK,FK "idx(channelId)"
+        int createdAt "new; title column dropped"
+    }
+    playlists {
+        text id PK "nanoid, or WL/LL/HL + userId"
+        text userId FK "partial UK(userId, kind) WHERE kind NOT NULL"
+        text kind "watch_later | liked | history | null"
+        text title "UK(userId, title)"
+        text description "new, default ''"
+        text privacy "new: public|unlisted|private"
+        int videoCount "new; maintained by triggers"
+        int createdAt "new"
+        int updatedAt "new"
+    }
+    playlist_videos {
+        text playlistId PK,FK
+        text videoId PK,FK "FK videos; snapshots dropped"
+        int position "new; idx(playlistId, position)"
+        int addedAt "watchedAt for HL, likedAt for LL"
+        int progress "seconds; HL rows only, else null"
+    }

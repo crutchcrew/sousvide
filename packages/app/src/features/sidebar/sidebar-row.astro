@@ -1,0 +1,36 @@
+---
+import { Sidebar } from './sidebar.state'
+
+interface Props {
+	href?: string | null
+	title?: string | null
+	class?: string
+	variant?: 'default' | 'heading'
+}
+
+const { href, title, variant, class: className } = Astro.props
+
+const current = Sidebar.isCurrent(href ?? null, Astro.url)
+---
+
+<a
+	href={href}
+	title={title}
+	aria-current={current ? 'page' : undefined}
+	data-sidebar-link
+	data-variant={variant}
+	class:list={['sidebar-link', className]}
+>
+	<slot />
+</a>
+
+<style>
+	.sidebar-link {
+		@apply flex h-10 items-center gap-4 rounded-lg px-3 text-body whitespace-nowrap text-foreground outline-none hover:bg-muted focus-visible:shadow-[inset_0_0_0_1px_var(--field-focus-edge)] focus-visible:ring-3 focus-visible:ring-ring active:bg-hover aria-[current=page]:bg-muted aria-[current=page]:font-semibold;
+		@apply [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:stroke-[1.75];
+	}
+
+	.sidebar-link[data-variant='heading'] {
+		@apply text-body-lg font-semibold;
+	}
+</style>

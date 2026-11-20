@@ -1,0 +1,94 @@
+---
+import { Button } from '@sousvide/ui/button'
+
+import { stepBefore, STEPS, stepUrl, type StepId, type StepOutcomes } from '#/lib/welcome-steps'
+
+import TonalNotice from '#/components/tonal-notice.svelte'
+
+import WelcomeActions from './welcome-actions.astro'
+import WelcomeProgress from './welcome-progress.astro'
+
+/*
+ * The frame of one step: the progress rail, the card with the step's heading and fields (the
+ * default slot) and the actions, all inside the step's `<form method="post">`. The form works
+ * without JavaScript: Continue and Skip are submit buttons told apart by `intent`.
+ */
+interface Props {
+	step: StepId
+	outcomes: StepOutcomes
+	next: string
+	/** A problem with the step as a whole (a refused body); field problems sit by their fields. */
+	message?: string | null
+	/** `multipart/form-data` for a step that uploads a file. */
+	enctype?: 'multipart/form-data'
+}
+
+const { step, outcomes, next, message = null, enctype } = Astro.props
+
+const title = STEPS.find(({ id }) => id === step) ?? STEPS[0]
+
+const before = stepBefore(step)
+
+const last = step === STEPS.at(-1)?.id
+---
+
+{/* A full page load after submit, as on sign-in: the header shows the name and picture just saved. */}
+<form
+	method="post"
+	action={stepUrl(step, next)}
+	enctype={enctype}
+	data-astro-reload
+	data-welcome-form
+	class="@container m-auto flex w-full max-w-240 flex-col gap-5"
+>
+	{/* Enter in a text field presses the form's first submit button, which must be Continue, not Skip. */}
+	<button
+		type="submit"
+		name="intent"
+		value="continue"
+		tabindex="-1"
+		aria-hidden="true"
+		class="sr-only"
+	></button>
+	<div class="grid gap-5 @min-[820px]:grid-cols-[240px_minmax(0,1fr)] @min-[820px]:items-start">
+		<div class="hidden @min-[820px]:block">
+			<WelcomeProgress variant="rail" current={step} outcomes={outcomes} />
+		</div>
+		<div class="flex w-full max-w-150 flex-col gap-3">
+			<section
+				aria-labelledby="welcome-title"
+				class="flex w-full max-w-150 flex-col gap-5 rounded-xl border bg-surface p-5 @tablet:p-7"
+			>
+				<div class="@min-[820px]:hidden">
+					<WelcomeProgress variant="bar" current={step} outcomes={outcomes} />
+				</div>
+				<header class="flex flex-col gap-1.5">
+					<h1
+						id="welcome-title"
+						class="m-0 text-[26px] leading-[1.2] font-semibold tracking-[-0.01em]"
+					>
+						{title.heading}
+					</h1>
+					<p class="m-0 text-body text-muted-foreground">{title.description}</p>
+				</header>
+				<div class="flex flex-col gap-4">
+					<slot />
+				</div>
+				{message !== null && (
+					<TonalNotice tone="error" role="alert">
+						<strong>We couldn’t save your changes.</strong> {message}
+					</TonalNotice>
+				)}
+				<WelcomeActions
+					backHref={before === null ? null : stepUrl(before, next)}
+					primary={last ? 'Finish setup' : 'Continue'}
+				/>
+			</section>
+			<div class="flex justify-center">
+				<Button type="submit" variant="ghost" name="intent" value="dismiss" formnovalidate>
+					Skip setup
+				</Button>
+			</div>
+		</div>
+	</div>
+</form>

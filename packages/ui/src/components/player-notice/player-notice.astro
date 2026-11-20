@@ -1,0 +1,149 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+/*
+ * Stands in for the player when a video can't play yet (a scheduled stream, a members-only video):
+ * the poster under a scrim, a frosted pill with the title, a headline and a detail line. It fills
+ * the player's 16:9 box, capped so it fits the viewport under the header and the watch actions.
+ */
+type Props = HTMLAttributes<'section'> & {
+	title: string
+	headline: string
+	description?: string | null
+	poster?: string | null
+}
+
+const { title, headline, description, poster, class: className, ...props } = Astro.props
+---
+
+<section
+	data-slot="player-notice"
+	aria-label={title}
+	class:list={['player-notice', className]}
+	{...props}
+>
+	{poster && (
+		<div aria-hidden="true" class="poster">
+			<img src={poster} alt="" />
+		</div>
+	)}
+	<div aria-hidden="true" class="scrim"></div>
+	<div class="body">
+		<span class="pill">
+			<slot name="icon" />
+			{title}
+		</span>
+		<p class="headline">{headline}</p>
+		{description && <p class="detail">{description}</p>}
+	</div>
+</section>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.player-notice {
+			--player-notice-offset: 203px;
+			position: relative;
+			display: flex;
+			flex-shrink: 0;
+			align-items: center;
+			justify-content: center;
+			width: 100%;
+			height: min(calc(100vh - var(--player-notice-offset)), 56.25vw);
+			overflow: hidden;
+			background: var(--scrim);
+		}
+
+		.poster {
+			position: absolute;
+			inset: 0;
+			display: flex;
+			justify-content: center;
+
+			& img {
+				aspect-ratio: 16 / 9;
+				height: 100%;
+				max-width: 100%;
+				object-fit: cover;
+			}
+		}
+
+		.scrim {
+			position: absolute;
+			inset: 0;
+			background: radial-gradient(
+				closest-side,
+				color-mix(in oklab, var(--scrim) 50%, transparent),
+				color-mix(in oklab, var(--scrim) 28%, transparent) 60%,
+				color-mix(in oklab, var(--scrim) 12%, transparent)
+			);
+		}
+
+		.body {
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: calc(var(--spacing) * 2);
+			max-width: 35rem;
+			padding: calc(var(--spacing) * 6);
+			text-align: center;
+			color: var(--on-media);
+			text-shadow: var(--text-shadow-media-notice);
+
+			@variant tablet {
+				gap: calc(var(--spacing) * 3);
+			}
+		}
+
+		.pill {
+			display: inline-flex;
+			flex-shrink: 0;
+			align-items: center;
+			gap: calc(var(--spacing) * 1.5);
+			height: calc(var(--spacing) * 7);
+			padding-inline: calc(var(--spacing) * 3);
+			border-radius: calc(infinity * 1px);
+			background: color-mix(in oklab, var(--on-media) 14%, transparent);
+			box-shadow: var(--shadow-media-pill);
+			font-size: var(--text-media-label);
+			line-height: var(--text-media-label--line-height);
+			font-weight: 600;
+			text-shadow: none;
+			-webkit-backdrop-filter: blur(var(--blur-media));
+			backdrop-filter: blur(var(--blur-media));
+
+			@media (prefers-reduced-transparency: reduce) {
+				-webkit-backdrop-filter: none;
+				backdrop-filter: none;
+			}
+		}
+
+		.headline {
+			font-size: var(--text-media-notice-sm);
+			line-height: var(--text-media-notice-sm--line-height);
+			font-weight: 700;
+			letter-spacing: -0.02em;
+			font-variant-numeric: tabular-nums;
+
+			@variant tablet {
+				font-size: var(--text-media-notice-md);
+			}
+
+			@variant desktop {
+				font-size: var(--text-media-notice-lg);
+			}
+		}
+
+		.detail {
+			font-size: var(--text-media-label);
+			line-height: var(--text-media-label--line-height);
+			color: color-mix(in oklab, var(--on-media) 78%, transparent);
+
+			@variant tablet {
+				font-size: var(--text-media-detail);
+			}
+		}
+	}
+</style>

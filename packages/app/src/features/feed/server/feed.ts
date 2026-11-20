@@ -1,0 +1,1597 @@
+// oxlint-disable eslint/max-lines
+
+import { invariant } from '@crutchcrew/invariant'
+import { type } from 'arktype'
+import {
+	and,
+	desc,
+	eq,
+	exists,
+	gte,
+	inArray,
+	isNull,
+	lt,
+	lte,
+	notExists,
+	or,
+	sql,
+	type SQL,
+} from 'drizzle-orm'
+
+import type { SubscriptionsTab } from '#/features/feed/tabs'
+import type { ImportProgress } from '#/lib/imports'
+import type { VideoCardData } from '#/lib/video-card'
+import { WATCHED_RATIO } from '#/lib/watch-progress'
+import { aislistChannelIds } from '#/server/aislist'
+import { cached, mapLimit, primeCached } from '#/server/cache'
+import {
+	getChannelStreams,
+	getChannelUploads,
+	uploadToVideoInfo,
+	upsertChannelRow,
+} from '#/server/channel'
+import { cursorKind, decodeCursor, encodeCursor, type CursorKind } from '#/server/cursor'
+import { db as defaultDb } from '#/server/db'
+import {
+	feedFeedbackTable,
+	feedRecommendationPoolsTable,
+	feedRecommendationsTable,
+	hiddenChannelsTable,
+	hiddenVideosTable,
+	type FeedSource,
+} from '#/server/db/schema/feed'
+import {
+	playlistVideosTable,
+	subscriptionsTable,
+	systemPlaylistId,
+} from '#/server/db/schema/library'
+import { channelsTable, VIDEO_TYPES, videosTable, type VideoType } from '#/server/db/schema/youtube'
+import type { LibraryDb as Db } from '#/server/db/types'
+import { hiddenIds } from '#/server/hidden'
+import { getHistoryProgress, upsertVideos, watchedIds, type VideoInfo } from '#/server/library'
+import { isYoutubeDegraded } from '#/server/upstream'
+import { getSubscriptions, type User } from '#/server/user'
+import { getRelatedVideos, type RelatedVideo } from '#/server/video'
+import { fromDbRow, fromLockupVideo } from '#/server/video-card'
+
+import { skippedChannels, sourceCtr } from './metrics'
+import { loadRatingSignals, type RatingSignals } from './rating-signals'
+
+const DAY = 86_400_000
+
+const SUBSCRIPTION_MAX_AGE = 30 * DAY
+
+const SEED_MAX_AGE = 14 * DAY
+
+const SEEDS_PER_CHANNEL = 2
+
+/* Most subscription videos `pickSeeds` returns as seeds. */
+const SUBSCRIPTION_SEEDS_TOTAL = 15
+
+/*
+ * Most related-video lookups per build, across liked, watched and subscription seeds. 8 liked + 5
+ * watched seeds still leave room for the subscription picks that keep the pool varied.
+ */
+const RELATED_LOOKUPS_MAX = 18
+
+const RECOMMENDATION_MAX_AGE = 60 * DAY
+
+const RECOMMENDATION_POOL_SIZE = 200
+
+const RECENCY_HALF_LIFE = 3 * DAY
+
+/* The feed grid shows 2, 3 or 4 columns, so a whole number of rows needs a multiple of lcm(2, 3, 4). */
+const FEED_ROW_MULTIPLE = 12
+
+/** Items in the home feed: five whole rows. */
+const FEED_SIZE = 5 * FEED_ROW_MULTIPLE
+
+const subscriptionPools = new Map<
+	string,
+	{ expiresAt: number; signature: string; videos: VideoCardData[]; medians: Map<string, number> }
+>()
+
+interface RecommendationPool {
+	expiresAt: number
+	signature: string
+	videos: Candidate[]
+}
+
+const recommendationPools = new Map<string, RecommendationPool>()
+
+const recommendationBuilds = new Map<string, Promise<void>>()
+
+/*
+ * Bumped by every invalidation. A build started under an older generation is stale: it is
+ * discarded when it finishes, and its key differs, so the next request doesn't wait on it.
+ */
+const poolGenerations = new Map<string, number>()
+
+function poolGeneration(userId: string): number {
+	return poolGenerations.get(userId) ?? 0
+}
+
+const currentSubscriptionSignatures = new Map<string, string>()
+
+interface Candidate {
+	video: VideoCardData
+	score: number
+}
+
+/** A home-feed item tagged with its source (subscription or recommendation). */
+export interface FeedItem {
+	video: VideoCardData
+	source: FeedSource
+}
+
+/**
+ * Predicate: a video is eligible for the subscriptions page (no shorts, live or upcoming).
+ * Exported for testing.
+ */
+export function isSubscriptionsEligible(video: { type: VideoType }): boolean {
+	return video.type === 'video'
+}
+
+/**
+ * Predicate: a video is eligible for the home feed and recommendation seeds
+ * (videos and VODs, but not shorts, live or upcoming).
+ * Exported for testing.
+ */
+export function isFeedEligible(video: { type: VideoType }): boolean {
+	return video.type === 'video' || video.type === 'vod'
+}
+
+/**
+ * Whether the user's "Show in recommendations" settings allow a recommended video of this kind.
+ * Videos always pass; shorts never do. `vod` is a finished live stream, `livestream` a live one and
+ * `station` a 24/7 stream (the lockup's STATION badge, see `VideoType`).
+ */
+export function isRecommendable(
+	video: { type: VideoType },
+	preferences: Pick<User['preferences'], 'recommendVods' | 'recommendLive' | 'recommendStations'>,
+): boolean {
+	if (video.type === 'video') {
+		return true
+	}
+
+	if (video.type === 'vod') {
+		return preferences.recommendVods
+	}
+
+	if (video.type === 'livestream') {
+		return preferences.recommendLive
+	}
+
+	return video.type === 'station' && preferences.recommendStations
+}
+
+/* The shared pool holds every kind; each request filters it by its user's settings. */
+const ALL_KINDS = { recommendVods: true, recommendLive: true, recommendStations: true }
+
+const SUBSCRIPTIONS_PAGE_SIZE = 60
+
+/** Candidate pool size for the home feed's subscription half — read-only, DB-backed. */
+const FEED_CANDIDATE_LIMIT = 500
+
+/** The `videos.type` values eligible for the subscriptions page — derived from
+ * `isSubscriptionsEligible` so the DB query and the in-memory predicate can't drift apart. */
+const SUBSCRIPTION_TYPES: VideoType[] = VIDEO_TYPES.filter((videoType) =>
+	isSubscriptionsEligible({ type: videoType }),
+)
+
+/** The `videos.type` values eligible for the home feed and recommendation seeds — derived from
+ * `isFeedEligible` so the DB query and the in-memory predicate can't drift apart. */
+const FEED_TYPES: VideoType[] = VIDEO_TYPES.filter((videoType) =>
+	isFeedEligible({ type: videoType }),
+)
+
+/*
+ * `sourceCtr` and `skippedChannels` are ranking signals over 30 days of impressions, so a 10 minute
+ * old answer ranks the same. Caching them keeps two aggregates over `feed_events` off every render.
+ */
+const SIGNAL_TTL_MS = 10 * 60_000
+
+/*
+ * Related videos with the AiSList channels kept in: `fetchFeedFull` leaves them out of the user's
+ * recommendations itself, per `hideAiChannels`, so a pool built for an opted-out user still has them.
+ */
+function fetchRelatedForFeed(db: Db): (videoId: string) => Promise<RelatedVideo[]> {
+	// oxlint-disable-next-line typescript/promise-function-async -- Forwards the promise unchanged.
+	return (videoId) => getRelatedVideos(videoId, db, { hideAiChannels: false })
+}
+
+/**
+ * Home feed for the current user: popular recent uploads from subscriptions mixed with
+ * recommendations related to the most popular of them. Pools are cached; every call samples
+ * a fresh random selection from them.
+ *
+ * Returns tagged `FeedItem[]` so callers can record impressions with source info.
+ * `fetchFeed` is a backward-compatible wrapper returning only `VideoCardData[]`.
+ *
+ * `db` is injectable for testing without touching the network.
+ */
+// oxlint-disable-next-line eslint/complexity, eslint/max-lines-per-function, eslint/max-statements
+export async function fetchFeedFull(
+	user: User,
+	db: Db = defaultDb,
+	fetchRelated: (videoId: string) => Promise<RelatedVideo[]> = fetchRelatedForFeed(db),
+): Promise<FeedItem[]> {
+	const subscriptions = [...new Set(await getSubscriptions(user, db))].toSorted()
+
+	if (subscriptions.length === 0) {
+		return []
+	}
+
+	const key = user.id
+	const signature = subscriptions.join(',')
+	currentSubscriptionSignatures.set(key, signature)
+	let candidates = subscriptionPools.get(key)
+
+	if (!candidates || candidates.signature !== signature || candidates.expiresAt <= Date.now()) {
+		if (candidates?.signature !== signature) {
+			recommendationPools.delete(key)
+		}
+
+		const { videos } = await listSubscriptionVideos(
+			user,
+			{
+				types: FEED_TYPES,
+				since: new Date(Date.now() - SUBSCRIPTION_MAX_AGE),
+				limit: FEED_CANDIDATE_LIMIT,
+				candidatePool: true,
+				hidden: 'ignore',
+			},
+			db,
+		)
+
+		const eligible = videos
+
+		const medians = await channelMedianViews(
+			[...new Set(eligible.map((video) => video.channel.id).filter(Boolean))],
+			db,
+		)
+
+		candidates = { videos: eligible, medians, signature, expiresAt: Date.now() + 30 * 60_000 }
+		subscriptionPools.set(key, candidates)
+	}
+
+	let scored: Candidate[] = candidates.videos.map((video) => ({
+		video,
+		score: relativeScore(video, candidates.medians.get(video.channel.id ?? '') ?? 1),
+	}))
+
+	// The one history read per request: the candidates and the cached recommendation pool together.
+	let pooled = recommendationPools.get(key)
+
+	if (pooled?.signature !== signature) {
+		pooled = await loadStoredRecommendationPool(key, signature, db)
+
+		if (pooled) {
+			recommendationPools.set(key, pooled)
+		}
+	}
+
+	const history = await getHistoryProgress(
+		user,
+		[...candidates.videos, ...(pooled?.videos.map(({ video }) => video) ?? [])].map(
+			(video) => video.id,
+		),
+		db,
+	)
+
+	scored = excludeWatched(scored, watchedIds(candidates.videos, history))
+
+	// Fetch feedback exclusions (applied at sample time so caches aren't invalidated).
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+	const feedbackRows = await (db as typeof defaultDb)
+		.select({ kind: feedFeedbackTable.kind, targetId: feedFeedbackTable.targetId })
+		.from(feedFeedbackTable)
+		.where(eq(feedFeedbackTable.userId, user.id))
+
+	/*
+	 * Hidden videos and channels leave the feed too, but they are read here only to filter: hiding
+	 * is never a recommendation signal.
+	 */
+	const hidden = hiddenIds(user.id, db)
+
+	/*
+	 * Ratings steer the feed at fetch time, so a new rating takes effect without rebuilding the
+	 * cached pools: dislikes leave every pool and channel affinity rescales the scores below.
+	 */
+	const ratings = loadRatingSignals(user.id, db)
+
+	const excludedVideoIds = new Set([
+		...feedbackRows.filter((r) => r.kind === 'video').map((r) => r.targetId),
+		...hidden.videos,
+		...ratings.dislikedVideoIds,
+	])
+
+	const excludedChannelIds = new Set([
+		...feedbackRows.filter((r) => r.kind === 'channel').map((r) => r.targetId),
+		...hidden.channels,
+	])
+
+	scored = scored.filter(
+		(c) => !excludedVideoIds.has(c.video.id) && !excludedChannelIds.has(c.video.channel.id ?? ''),
+	)
+
+	/*
+	 * AiSList channels stay out of recommendations only: a subscription to one still shows up, so
+	 * this set is kept apart from the per-user exclusions that also filter the subscription pool.
+	 */
+	const recommendationExcludedChannelIds = new Set([
+		...excludedChannelIds,
+		...(user.preferences.hideAiChannels ? aislistChannelIds(db) : []),
+	])
+
+	scored = withChannelAffinity(scored, ratings)
+
+	let rec = pooled
+
+	if (rec) {
+		rec = {
+			...rec,
+			videos: excludeWatched(
+				rec.videos,
+				watchedIds(
+					rec.videos.map(({ video }) => video),
+					history,
+				),
+			),
+		}
+	}
+
+	if (!rec || rec.expiresAt <= Date.now()) {
+		const generation = poolGeneration(key)
+		const buildKey = `${key}\0${signature}\0${generation}`
+
+		if (!isYoutubeDegraded() && !recommendationBuilds.has(buildKey)) {
+			const build = loadRecommendations(
+				scored,
+				new Set(subscriptions),
+				user,
+				db,
+				fetchRelated,
+				excludedVideoIds,
+				recommendationExcludedChannelIds,
+				ratings,
+			)
+				.then((videos) => {
+					publishRecommendationPool(key, signature, videos, db, generation)
+				})
+				// oxlint-disable-next-line typescript/strict-void-return
+				.finally(() => recommendationBuilds.delete(buildKey))
+
+			recommendationBuilds.set(buildKey, build)
+		}
+	}
+
+	// Apply feedback + skipped-channel exclusions to recommendations.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+	const signalsDb = db as typeof defaultDb
+
+	const skipped = await cached(`feed:skipped-channels:${user.id}`, SIGNAL_TTL_MS, async () => {
+		const channels = await skippedChannels(user.id, signalsDb)
+
+		return channels
+	})
+
+	const recCandidates = withChannelAffinity(
+		(rec?.videos ?? []).filter(
+			(c) =>
+				!excludedVideoIds.has(c.video.id) &&
+				!recommendationExcludedChannelIds.has(c.video.channel.id ?? '') &&
+				!skipped.has(c.video.channel.id ?? '') &&
+				isRecommendable(c.video, user.preferences),
+		),
+		ratings,
+	)
+
+	// Adaptive subscription:recommendation ratio (default 0.4 rec share = 3:2).
+	const { subImpressions, recImpressions, subCTR, recCTR } = await cached(
+		`feed:source-ctr:${user.id}`,
+		SIGNAL_TTL_MS,
+		async () => {
+			const ctr = await sourceCtr(user.id, signalsDb)
+
+			return ctr
+		},
+	)
+
+	let recShare = 0.4
+
+	if (subImpressions >= 50 && recImpressions >= 50 && subCTR > 0) {
+		recShare = Math.max(0.2, Math.min(0.6, 0.4 * (recCTR / subCTR)))
+	}
+
+	// Pools are shared and cached: copy each video to attach this account's progress.
+	// `pickFeed` creates these wrappers; only the cached video needs a per-request copy.
+	return fillLastRow(
+		pickFeed(
+			weightedSample(scored, scored.length),
+			weightedSample(recCandidates, recCandidates.length),
+			recShare,
+		),
+	).map((item) =>
+		Object.assign(item, {
+			video: { ...item.video, progress: history.get(item.video.id) ?? null },
+		}),
+	)
+}
+
+/**
+ * Backward-compatible wrapper: returns `VideoCardData[]` (source info stripped).
+ * Existing tests and any other callers that don't need source info use this.
+ */
+export async function fetchFeed(
+	user: User,
+	db: Db = defaultDb,
+	fetchRelated: (videoId: string) => Promise<RelatedVideo[]> = fetchRelatedForFeed(db),
+): Promise<VideoCardData[]> {
+	// oxlint-disable-next-line unicorn/no-await-expression-member
+	return (await fetchFeedFull(user, db, fetchRelated)).map((item) => item.video)
+}
+
+/**
+ * Marks the user's recommendation pool stale, because a rating changed the seeds the pool was
+ * built from (likes, and dislikes that filter watched and subscription seeds). The stale pool
+ * keeps serving (minus current exclusions) until the rebuild the next feed request starts replaces
+ * it, so a rating never leaves Home without recommendations. Builds already in flight are
+ * discarded, and the next request starts a fresh one. Affinity and dislikes also apply to the
+ * cached pools at fetch time, so they take effect before the rebuild finishes.
+ */
+export function invalidateRecommendationPool(userId: string, db: Db = defaultDb): void {
+	poolGenerations.set(userId, poolGeneration(userId) + 1)
+
+	const pool = recommendationPools.get(userId)
+
+	if (pool) {
+		pool.expiresAt = 0
+	}
+
+	// A build that started with the old seeds must not publish over the next one.
+	currentSubscriptionSignatures.delete(userId)
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion -- Both LibraryDb variants support synchronous writes.
+	const database = db as typeof defaultDb
+
+	database
+		.update(feedRecommendationPoolsTable)
+		.set({ builtAt: new Date(0) })
+		.where(eq(feedRecommendationPoolsTable.userId, userId))
+		.run()
+}
+
+/**
+ * Publish a completed background build only while its subscription snapshot and rating
+ * generation are still current.
+ */
+// oxlint-disable-next-line eslint/max-params -- The optional DB keeps the existing pool arguments injectable for background builds and tests.
+export function publishRecommendationPool(
+	userId: string,
+	signature: string,
+	videos: Candidate[],
+	db: Db = defaultDb,
+	generation = poolGeneration(userId),
+): void {
+	if (
+		currentSubscriptionSignatures.get(userId) !== signature ||
+		generation !== poolGeneration(userId)
+	) {
+		return
+	}
+
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion -- Both LibraryDb variants support synchronous transactions.
+	const database = db as typeof defaultDb
+	const builtAt = new Date()
+	recommendationPools.set(userId, { signature, videos, expiresAt: builtAt.getTime() + 60 * 60_000 })
+	database.transaction((tx) => {
+		upsertVideos(
+			videos.map(({ video }) => recommendationVideoInfo(video)),
+			tx,
+		)
+		persistRecommendationChannels(videos, tx)
+		tx.insert(feedRecommendationPoolsTable)
+			.values({ userId, signature, builtAt })
+			.onConflictDoUpdate({
+				target: feedRecommendationPoolsTable.userId,
+				set: { signature, builtAt },
+			})
+			.run()
+		tx.delete(feedRecommendationsTable).where(eq(feedRecommendationsTable.userId, userId)).run()
+
+		if (videos.length > 0) {
+			tx.insert(feedRecommendationsTable)
+				.values(
+					videos.map((candidate) => ({
+						userId,
+						videoId: candidate.video.id,
+						score: candidate.score,
+					})),
+				)
+				.run()
+		}
+	})
+}
+
+function recommendationVideoInfo(video: VideoCardData): VideoInfo {
+	invariant(video.channel.id !== null, 'recommendations must have a channel id')
+
+	return {
+		id: video.id,
+		channelId: video.channel.id,
+		channelTitle: video.channel.displayName || undefined,
+		title: video.title,
+		type: video.type,
+		duration: video.duration,
+		views: video.views,
+		publishedAt: video.publishedAt === null ? null : new Date(video.publishedAt),
+		scheduledAt: video.scheduledAt === null ? null : new Date(video.scheduledAt),
+		membersOnly: video.membersOnly,
+		dateExact: false,
+	}
+}
+
+function persistRecommendationChannels(videos: Candidate[], db: Db): void {
+	const channels = new Map(videos.map(({ video }) => [video.channel.id, video.channel]))
+
+	for (const [id, channel] of channels) {
+		if (id === null) {
+			continue
+		}
+
+		/* Cards already proxy avatars; the DB stores upstream URLs for fromDbRow to proxy once. */
+		const avatarUrl =
+			channel.avatarUrl?.startsWith('/img/usr/') === true
+				? `https://yt3.ggpht.com${channel.avatarUrl.slice('/img/usr'.length)}`
+				: channel.avatarUrl
+
+		upsertChannelRow(
+			{
+				id,
+				title: channel.displayName || undefined,
+				handle: channel.handle ?? undefined,
+				avatarUrl: avatarUrl ?? undefined,
+			},
+			db,
+		)
+	}
+}
+
+async function loadStoredRecommendationPool(
+	userId: string,
+	signature: string,
+	db: Db,
+): Promise<RecommendationPool | undefined> {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion -- Both LibraryDb variants support the same select queries.
+	const database = db as typeof defaultDb
+
+	const pools = await database
+		.select()
+		.from(feedRecommendationPoolsTable)
+		.where(eq(feedRecommendationPoolsTable.userId, userId))
+
+	const pool = pools.at(0)
+
+	if (!pool || pool.signature !== signature) {
+		return undefined
+	}
+
+	const rows = await database
+		.select({ video: videosTable, channel: channelsTable, score: feedRecommendationsTable.score })
+		.from(feedRecommendationsTable)
+		.innerJoin(videosTable, eq(feedRecommendationsTable.videoId, videosTable.id))
+		.leftJoin(channelsTable, eq(videosTable.channelId, channelsTable.id))
+		.where(eq(feedRecommendationsTable.userId, userId))
+
+	return {
+		signature,
+		expiresAt: pool.builtAt.getTime() + 60 * 60_000,
+		videos: rows.map((row) => ({
+			video: fromDbRow(row.video, row.channel ?? undefined),
+			score: row.score,
+		})),
+	}
+}
+
+/** Simulates a cold process without changing persisted pools. Pending builds retain their guards. */
+export function resetFeedPoolsForTests(): void {
+	subscriptionPools.clear()
+	recommendationPools.clear()
+	currentSubscriptionSignatures.clear()
+}
+
+/** Test hook for simulating a newer subscription snapshot while an older build is pending. */
+export function setCurrentSubscriptionSignature(userId: string, signature: string): void {
+	currentSubscriptionSignatures.set(userId, signature)
+}
+
+export function recommendationPoolSignature(userId: string): string | undefined {
+	return recommendationPools.get(userId)?.signature
+}
+
+export interface SubscriptionVideosCursor {
+	publishedAt: number
+	id: string
+}
+
+export interface SubscriptionVideosPage {
+	videos: VideoCardData[]
+	/** Pass as `cursor` to fetch the next page; null when there isn't one. */
+	nextCursor: SubscriptionVideosCursor | null
+}
+
+/** The `NOT EXISTS`/`EXISTS` filters that apply the user's hidden videos and channels. */
+function hiddenConditions(userId: string, mode: 'exclude' | 'only', database: Db): SQL[] {
+	const videoHidden = database
+		.select({ one: sql`1` })
+		.from(hiddenVideosTable)
+		.where(and(eq(hiddenVideosTable.userId, userId), eq(hiddenVideosTable.videoId, videosTable.id)))
+
+	const channelHidden = database
+		.select({ one: sql`1` })
+		.from(hiddenChannelsTable)
+		.where(
+			and(
+				eq(hiddenChannelsTable.userId, userId),
+				eq(hiddenChannelsTable.channelId, videosTable.channelId),
+			),
+		)
+
+	return [
+		notExists(videoHidden),
+		mode === 'only' ? exists(channelHidden) : notExists(channelHidden),
+	]
+}
+
+/**
+ * Keeps a video unless it counts as watched: a history row exists and `isWatched` holds for it.
+ * With positions not saved every history row means watched (`getHistoryProgress`). Written as the
+ * keep side with every operand non-null, so a NULL never drops a row. Needs the history join.
+ */
+function unwatchedCondition(user: User): SQL {
+	const noHistory = isNull(playlistVideosTable.videoId)
+
+	if (!(user.preferences.watchHistory && user.preferences.savePlayerPosition)) {
+		return noHistory
+	}
+
+	// A null progress or an unknown/zero duration counts as watched, so only a real position short of the ratio stays.
+	return sql`(${noHistory}) OR (${playlistVideosTable.progress} IS NOT NULL AND ${videosTable.duration} > 0 AND ${playlistVideosTable.progress} < ${videosTable.duration} * ${WATCHED_RATIO})`
+}
+
+/**
+ * Builds the `subscriptions ⨝ videos` range query (PLAN.md "Subscription feed" row) without
+ * awaiting it, so a test can call `.toSQL()` on it for an `EXPLAIN QUERY PLAN` check. Driving from
+ * `subscriptions` (indexed by `userId`) and joining into `videos(channelId, publishedAt)` avoids a
+ * full `videos` table scan; the final `ORDER BY` may still need a temp b-tree to merge across
+ * channels. Exported for testing.
+ */
+// oxlint-disable-next-line typescript/explicit-module-boundary-types
+export function subscriptionVideosQuery(
+	user: User,
+	opts: {
+		types: VideoType[]
+		since: Date
+		limit: number
+		offset?: number
+		cursor?: SubscriptionVideosCursor
+		withProgress?: boolean
+		/**
+		 * Which hidden content to show: `exclude` (default) drops hidden videos and hidden channels,
+		 * `only` keeps just the hidden channels' videos, `ignore` skips both (the home feed filters
+		 * its cached pools per request instead).
+		 */
+		hidden?: 'exclude' | 'only' | 'ignore'
+		/** Leave out what the account has watched, mirroring `isWatched`; applies before the limit. */
+		hideWatched?: boolean
+	},
+	database: Db,
+) {
+	const conditions = [
+		eq(subscriptionsTable.userId, user.id),
+		inArray(videosTable.type, opts.types),
+		eq(videosTable.membersOnly, false),
+		eq(videosTable.unavailable, false),
+		gte(videosTable.publishedAt, opts.since),
+	]
+
+	const hidden = opts.hidden ?? 'exclude'
+
+	if (hidden !== 'ignore') {
+		conditions.push(...hiddenConditions(user.id, hidden, database))
+	}
+
+	if (opts.cursor) {
+		const cursorDate = new Date(opts.cursor.publishedAt)
+		const cursorId = opts.cursor.id
+		conditions.push(
+			// oxlint-disable-next-line typescript/no-non-null-assertion
+			or(
+				lt(videosTable.publishedAt, cursorDate),
+				// oxlint-disable-next-line unicorn/max-nested-calls
+				and(eq(videosTable.publishedAt, cursorDate), lt(videosTable.id, cursorId)),
+			)!,
+		)
+	}
+
+	const withProgress = opts.withProgress ?? true
+	const hideWatched = opts.hideWatched === true
+	const joinHistory = withProgress || hideWatched
+
+	if (hideWatched) {
+		conditions.push(unwatchedCondition(user))
+	}
+
+	let query = database
+		.select({
+			video: videosTable,
+			channel: channelsTable,
+			progress: sql<
+				number | null
+			>`${withProgress ? playlistVideosTable.progress : sql`NULL`}`.mapWith(Number),
+		})
+		.from(subscriptionsTable)
+		.innerJoin(videosTable, eq(videosTable.channelId, subscriptionsTable.channelId))
+		.leftJoin(channelsTable, eq(channelsTable.id, videosTable.channelId))
+		.$dynamic()
+
+	if (joinHistory) {
+		// A primary-key probe per row for the account's watch progress.
+		query = query.leftJoin(
+			playlistVideosTable,
+			and(
+				// oxlint-disable-next-line unicorn/max-nested-calls
+				eq(playlistVideosTable.playlistId, systemPlaylistId(user.id, 'history')),
+				eq(playlistVideosTable.videoId, videosTable.id),
+			),
+		)
+	}
+
+	return query
+		.where(and(...conditions))
+		.orderBy(desc(videosTable.publishedAt), desc(videosTable.id))
+		.limit(opts.limit + 1)
+		.offset(opts.offset ?? 0)
+}
+
+interface SubscriptionTabQuery {
+	types: VideoType[]
+	since: Date
+	limit: number
+	hidden?: 'only'
+}
+
+/**
+ * What each tab of the subscriptions page lists, as `listSubscriptionVideos` options: the page and
+ * `GET /api/feed/subscriptions` share it, so the app shows the page's tabs. Hidden is the hidden
+ * channels' videos of both kinds, newest first.
+ */
+export function subscriptionTabQuery(tab: SubscriptionsTab): SubscriptionTabQuery {
+	const base = {
+		since: new Date(Date.now() - SUBSCRIPTION_MAX_AGE),
+		limit: SUBSCRIPTIONS_PAGE_SIZE,
+	}
+
+	if (tab === 'latest') {
+		return { ...base, types: ['video'] }
+	}
+
+	return { ...base, types: ['video', 'vod'], hidden: 'only' }
+}
+
+/**
+ * What the Live page's "Past streams" lists: the finished streams (VODs) of subscribed channels,
+ * newest first. `GET /api/feed/live` shares it with the page.
+ */
+export function pastStreamsQuery(): SubscriptionTabQuery {
+	return {
+		since: new Date(Date.now() - SUBSCRIPTION_MAX_AGE),
+		limit: SUBSCRIPTIONS_PAGE_SIZE,
+		types: ['vod'],
+	}
+}
+
+/** A list that pages subscription videos by keyset: a subscriptions tab, or the Live page's past streams. */
+export type SubscriptionVideoList = SubscriptionsTab | 'live'
+
+const keysetSchema = type({ publishedAt: 'number.integer >= 0', id: 'string > 0' })
+
+/*
+ * Every list pages the same query over `(publishedAt, id)`, so one list's keyset would decode on
+ * another and answer a page of the wrong list. Each list has its own kind instead (R8).
+ */
+function subscriptionsCursor(list: SubscriptionVideoList): CursorKind<typeof keysetSchema> {
+	return cursorKind(list === 'live' ? 'feed-live' : `feed-subscriptions:${list}`, keysetSchema)
+}
+
+/** A page's `nextCursor` as the opaque string API clients send back; null on the last page. */
+export function encodeSubscriptionCursor(
+	list: SubscriptionVideoList,
+	cursor: SubscriptionVideosCursor | null,
+): string | null {
+	return cursor === null ? null : encodeCursor(subscriptionsCursor(list), cursor)
+}
+
+/** Inverse of `encodeSubscriptionCursor`; 400 `INVALID_CURSOR` when `value` is not a cursor of this list. */
+export function decodeSubscriptionCursor(
+	list: SubscriptionVideoList,
+	value: string,
+): SubscriptionVideosCursor {
+	return decodeCursor(subscriptionsCursor(list), value)
+}
+
+/**
+ * The DB-backed subscription feed (PLAN.md Step 3): `subscriptions ⨝ videos`, newest first,
+ * excluding `membersOnly` and `unavailable`, with a keyset cursor on `(publishedAt, id)`.
+ * Exported for the subscriptions page and for testing the query plan/performance directly.
+ */
+export async function listSubscriptionVideos(
+	user: User,
+	opts: {
+		types?: VideoType[]
+		/** Internal home-feed pool may exceed the user-facing pagination cap. */
+		candidatePool?: boolean
+		/** Required: an unbounded scan takes 178ms at 600k rows. Callers pass a cutoff (30d). */
+		since: Date
+		limit?: number
+		offset?: number
+		cursor?: SubscriptionVideosCursor
+		hidden?: 'exclude' | 'only' | 'ignore'
+		hideWatched?: boolean
+	},
+	db: Db = defaultDb,
+): Promise<SubscriptionVideosPage> {
+	const types = opts.types ?? SUBSCRIPTION_TYPES
+
+	const limit = Math.min(
+		Math.max(opts.limit ?? SUBSCRIPTIONS_PAGE_SIZE, 1),
+		// oxlint-disable-next-line typescript/strict-boolean-expressions
+		opts.candidatePool ? FEED_CANDIDATE_LIMIT : 100,
+	)
+
+	const withProgress =
+		// oxlint-disable-next-line typescript/strict-boolean-expressions
+		!opts.candidatePool && user.preferences.watchHistory && user.preferences.savePlayerPosition
+
+	const rows = await subscriptionVideosQuery(
+		user,
+		{
+			types,
+			since: opts.since,
+			limit,
+			offset: opts.offset,
+			cursor: opts.cursor,
+			withProgress,
+			hidden: opts.hidden,
+			hideWatched: opts.hideWatched,
+		},
+		db,
+	)
+
+	const hasMore = rows.length > limit
+	const page = hasMore ? rows.slice(0, limit) : rows
+
+	const videos = page.map(({ video, channel, progress }) => {
+		const card = fromDbRow(video, channel ?? undefined)
+
+		return { ...card, progress: withProgress ? progress : null }
+	})
+
+	const last = page.at(-1)
+
+	const nextCursor =
+		hasMore && last?.video.publishedAt
+			? { publishedAt: last.video.publishedAt.getTime(), id: last.video.id }
+			: null
+
+	return { videos, nextCursor }
+}
+
+/**
+ * Fetches live only for subscribed channels never seen before (`channels.refreshedAt IS NULL` or
+ * the row doesn't exist yet). Already-refreshed channels are left for DATA-2's refresh job — this
+ * is what makes a warm subscriptions page render with zero YouTube requests. `seedChannel` is
+ * injectable for testing without touching the network. Exported for testing.
+ */
+// oxlint-disable-next-line eslint/max-params
+export async function ensureChannelsSeeded(
+	channelIds: string[],
+	db: Db,
+	// oxlint-disable-next-line anti-slop/no-unknown-returns
+	seedChannel: (id: string) => Promise<unknown> = getChannelUploads,
+	onSeeded?: (done: number, total: number) => void,
+	signal?: AbortSignal,
+): Promise<void> {
+	if (channelIds.length === 0 || isYoutubeDegraded()) {
+		return
+	}
+
+	const rows = await db
+		.select({ id: channelsTable.id, refreshedAt: channelsTable.refreshedAt })
+		.from(channelsTable)
+		.where(inArray(channelsTable.id, channelIds))
+
+	const seen = new Set(rows.filter((row) => row.refreshedAt !== null).map((row) => row.id))
+	const unseen = channelIds.filter((id) => !seen.has(id))
+	let done = 0
+	onSeeded?.(done, unseen.length)
+
+	if (unseen.length > 0) {
+		await mapLimit(unseen, 8, async (id) => {
+			/* A cancelled warm-up lets the fetches in flight finish and skips the rest. */
+			if (signal?.aborted === true) {
+				return null
+			}
+
+			try {
+				return await seedChannel(id)
+			} finally {
+				// oxlint-disable-next-line eslint/no-plusplus
+				onSeeded?.(++done, unseen.length)
+			}
+		})
+	}
+}
+
+/**
+ * Does ahead of time what the first Home and Subscriptions renders would otherwise do inline, e.g.
+ * right after a subscriptions import: seeds never-refreshed subscribed channels (which also fills in
+ * the sidebar's channel info), then rebuilds the home feed's pools, waiting for recommendations.
+ * Seeding is shared with concurrent page renders through `cached`, so nothing is fetched twice.
+ */
+// oxlint-disable-next-line eslint/max-params -- the signal joins the long-standing (user, progress, db) arguments
+export async function warmFeeds(
+	user: User,
+	onProgress: (progress: ImportProgress) => void,
+	db: Db = defaultDb,
+	signal?: AbortSignal,
+): Promise<void> {
+	const subscriptions = [...new Set(await getSubscriptions(user, db))]
+	await ensureChannelsSeeded(
+		subscriptions,
+		db,
+		getChannelUploads,
+		(done, total) => {
+			onProgress({ phase: 'channels', done, total })
+		},
+		signal,
+	)
+
+	/*
+	 * A Home visit while channels were still seeding cached pools built from partial data, so they
+	 * go even when the warm-up was cancelled and doesn't rebuild them.
+	 */
+	subscriptionPools.delete(user.id)
+	recommendationPools.delete(user.id)
+
+	if (signal?.aborted === true) {
+		return
+	}
+
+	onProgress({ phase: 'feed' })
+	await fetchFeedFull(user, db)
+	await settleRecommendationBuilds(user.id)
+}
+
+/** Resolves once the user's background recommendation builds have published or failed. */
+export async function settleRecommendationBuilds(userId: string): Promise<void> {
+	await Promise.allSettled(
+		// oxlint-disable-next-line anti-slop/no-array-filter-map
+		[...recommendationBuilds]
+			.filter(([key]) => key.startsWith(`${userId}\0`))
+			// oxlint-disable-next-line typescript/promise-function-async
+			.map(([, build]) => build),
+	)
+}
+
+/**
+ * Whether any subscribed channel can have a live stream. `hasStreams` is null until a refresh
+ * learns it, so unknown counts as "may be live"; only a channel known never to stream is skipped.
+ */
+async function anySubscribedChannelMayStream(userId: string, database: Db): Promise<boolean> {
+	const mayStream = or(isNull(channelsTable.hasStreams), eq(channelsTable.hasStreams, true))
+
+	const rows = await database
+		.select({ one: sql`1` })
+		.from(subscriptionsTable)
+		.innerJoin(channelsTable, eq(channelsTable.id, subscriptionsTable.channelId))
+		.where(and(eq(subscriptionsTable.userId, userId), mayStream))
+		.limit(1)
+
+	return rows.length > 0
+}
+
+/** Whether the user hid any channel, so the hidden-only tab can have rows at all. */
+async function hasHiddenChannels(userId: string, database: Db): Promise<boolean> {
+	const rows = await database
+		.select({ one: sql`1` })
+		.from(hiddenChannelsTable)
+		.where(eq(hiddenChannelsTable.userId, userId))
+		.limit(1)
+
+	return rows.length > 0
+}
+
+/**
+ * Reads live candidates from SQLite and confirms only their channels, so an ended stream
+ * doesn't stay live until the next refresh job pass. Upstream failures keep the stored cards.
+ */
+async function liveSubscriptionVideos(
+	user: User,
+	database: Db,
+	fetchStreams: typeof getChannelStreams,
+): Promise<VideoCardData[]> {
+	const rows = await database
+		.select({ video: videosTable, channel: channelsTable })
+		.from(subscriptionsTable)
+		.innerJoin(videosTable, eq(videosTable.channelId, subscriptionsTable.channelId))
+		.innerJoin(channelsTable, eq(channelsTable.id, videosTable.channelId))
+		.where(
+			and(
+				eq(subscriptionsTable.userId, user.id),
+				eq(videosTable.type, 'livestream'),
+				isNull(videosTable.scheduledAt),
+				...hiddenConditions(user.id, 'exclude', database),
+			),
+		)
+		.orderBy(desc(videosTable.startedAt))
+
+	const cards = rows.map(({ video, channel }) => fromDbRow(video, channel))
+
+	if (isYoutubeDegraded()) {
+		return cards.map((card) => ({ ...card, liveViewers: null }))
+	}
+
+	const channelIds = [...new Set(rows.map(({ channel }) => channel.id))]
+
+	const confirmations = await mapLimit(channelIds, 4, async (id) => {
+		try {
+			const uploads = await fetchStreams(id, database)
+			upsertVideos(
+				uploads.map((upload) => uploadToVideoInfo(upload)),
+				database,
+			)
+
+			return {
+				id,
+				/* Each live stream's viewers, which only this fresh listing knows: `videos.views` is the total. */
+				viewers: new Map(
+					uploads
+						.filter((upload) => upload.type === 'livestream' && upload.scheduledAt === null)
+						.map((upload) => [upload.id, upload.liveViewers ?? null]),
+				),
+			}
+		} catch (error) {
+			invariant.warn(`[feed] live confirmation failed for ${id}:`, error)
+
+			return { id, viewers: null }
+		}
+	})
+
+	const viewersByChannel = new Map(confirmations.map(({ id, viewers }) => [id, viewers]))
+
+	return cards.flatMap((card) => {
+		const viewers = viewersByChannel.get(card.channel.id ?? '') ?? null
+
+		/* An unconfirmed channel keeps its stored cards, with no count to show. */
+		if (viewers === null) {
+			return [{ ...card, liveViewers: null }]
+		}
+
+		return viewers.has(card.id) ? [{ ...card, liveViewers: viewers.get(card.id) ?? null }] : []
+	})
+}
+
+/**
+ * The "Live now" strip: the user's subscribed channels' live streams. A scan that cannot return rows
+ * still walks the user's subscription videos, so it is skipped when no channel may stream.
+ */
+async function loadLiveSubscriptionVideos(
+	user: User,
+	db: Db = defaultDb,
+	fetchStreams: typeof getChannelStreams = getChannelStreams,
+): Promise<VideoCardData[]> {
+	if (!(await anySubscribedChannelMayStream(user.id, db))) {
+		return []
+	}
+
+	return liveSubscriptionVideos(user, db, fetchStreams)
+}
+
+/** The Live page's list, which also hands its count to the sidebar badge's memo. */
+export async function listLiveSubscriptionVideos(
+	user: User,
+	db: Db = defaultDb,
+	fetchStreams: typeof getChannelStreams = getChannelStreams,
+): Promise<VideoCardData[]> {
+	const live = await loadLiveSubscriptionVideos(user, db, fetchStreams)
+
+	/* The list is upstream-confirmed just now, so the badge must not keep serving an older count. */
+	primeCached(liveCountKey(user), LIVE_COUNT_TTL, liveChannelCount(live))
+
+	return live
+}
+
+/**
+ * Whether a list's first page is empty only because "Hide watched" removed every recent video in it,
+ * which the page shows as "All caught up". `page` is the first page of `query` as listed with the
+ * filter.
+ */
+export async function isCaughtUp(
+	user: User,
+	{ query, page }: { query: SubscriptionTabQuery; page: SubscriptionVideosPage },
+	db: Db = defaultDb,
+): Promise<boolean> {
+	if (!user.preferences.hideWatched || page.videos.length > 0) {
+		return false
+	}
+
+	const unfiltered = await listSubscriptionVideos(user, { ...query, limit: 1 }, db)
+
+	return unfiltered.videos.length > 0
+}
+
+/**
+ * Subscription uploads read from the DB for the subscriptions page. Live streams and VODs moved to
+ * the Live page (`fetchLiveVideos`), so this does no per-channel live check.
+ */
+export async function fetchSubscriptionVideos(
+	user: User,
+	db: Db = defaultDb,
+): Promise<{
+	latestVideos: VideoCardData[]
+	hiddenVideos: VideoCardData[]
+	/** Tabs that are empty only because "Hide watched" removed every recent video. */
+	caughtUp: Record<SubscriptionsTab, boolean>
+}> {
+	const subscriptions = [...new Set(await getSubscriptions(user, db))].toSorted()
+
+	if (subscriptions.length === 0) {
+		return {
+			latestVideos: [],
+			hiddenVideos: [],
+			caughtUp: { latest: false, hidden: false },
+		}
+	}
+
+	await ensureChannelsSeeded(subscriptions, db)
+
+	const { hideWatched } = user.preferences
+	const latestQuery = subscriptionTabQuery('latest')
+	const hiddenQuery = subscriptionTabQuery('hidden')
+
+	const noHiddenVideos: SubscriptionVideosPage = { videos: [], nextCursor: null }
+	const hasHidden = await hasHiddenChannels(user.id, db)
+
+	const [latest, hiddenFeed] = await Promise.all([
+		listSubscriptionVideos(user, { ...latestQuery, hideWatched }, db),
+		hasHidden ? listSubscriptionVideos(user, { ...hiddenQuery, hideWatched }, db) : noHiddenVideos,
+	])
+
+	const [latestCaughtUp, hiddenCaughtUp] = await Promise.all([
+		isCaughtUp(user, { query: latestQuery, page: latest }, db),
+		isCaughtUp(user, { query: hiddenQuery, page: hiddenFeed }, db),
+	])
+
+	return {
+		latestVideos: latest.videos,
+		hiddenVideos: hiddenFeed.videos,
+		caughtUp: { latest: latestCaughtUp, hidden: hiddenCaughtUp },
+	}
+}
+
+/**
+ * The Live page's data: the live streams of subscribed channels, the first page of past streams and
+ * whether Hide watched emptied that page. Channels never seen before are seeded first, as on the
+ * subscriptions page, so their finished streams are in the DB.
+ */
+export async function fetchLiveVideos(
+	user: User,
+	db: Db = defaultDb,
+	fetchStreams: typeof getChannelStreams = getChannelStreams,
+): Promise<{ liveVideos: VideoCardData[]; pastStreams: VideoCardData[]; caughtUp: boolean }> {
+	const subscriptions = [...new Set(await getSubscriptions(user, db))].toSorted()
+
+	if (subscriptions.length === 0) {
+		return { liveVideos: [], pastStreams: [], caughtUp: false }
+	}
+
+	await ensureChannelsSeeded(subscriptions, db)
+
+	/* Live first: confirming a channel persists the streams that just ended, which the past list then includes. */
+	const liveVideos = await listLiveSubscriptionVideos(user, db, fetchStreams)
+
+	const past = await listSubscriptionVideos(
+		user,
+		{ ...pastStreamsQuery(), hideWatched: user.preferences.hideWatched },
+		db,
+	)
+
+	return {
+		liveVideos,
+		pastStreams: past.videos,
+		caughtUp: await isCaughtUp(user, { query: pastStreamsQuery(), page: past }, db),
+	}
+}
+
+const LIVE_COUNT_TTL = 60_000
+
+function liveCountKey(user: User): string {
+	return `feed:live-count:${user.id}`
+}
+
+/** How many distinct channels the live videos belong to. */
+export function liveChannelCount(videos: VideoCardData[]): number {
+	return new Set(videos.flatMap(({ channel }) => (channel.id === null ? [] : [channel.id]))).size
+}
+
+/**
+ * How many subscribed channels are live right now, for the sidebar's Live badge. Memoized per user
+ * for a minute (`cached` also serves a stale count while it refreshes), because the sidebar asks on
+ * every page and counting confirms each live channel upstream. The Live page primes the same memo
+ * with its own fresh list.
+ */
+export async function countLiveChannels(
+	user: User,
+	db: Db = defaultDb,
+	fetchStreams: typeof getChannelStreams = getChannelStreams,
+): Promise<number> {
+	/* Loads without priming: the memo is about to store this result itself. */
+	const count = await cached(liveCountKey(user), LIVE_COUNT_TTL, async () =>
+		liveChannelCount(await loadLiveSubscriptionVideos(user, db, fetchStreams)),
+	)
+
+	return count
+}
+
+// oxlint-disable-next-line eslint/max-params
+async function loadRecommendations(
+	candidates: Candidate[],
+	subscribed: Set<string>,
+	user: User,
+	db: Db,
+	fetchRelated: (videoId: string) => Promise<RelatedVideo[]> = fetchRelatedForFeed(db),
+	excludedVideoIds = new Set<string>(),
+	excludedChannelIds = new Set<string>(),
+	ratings: RatingSignals = loadRatingSignals(user.id, db),
+): Promise<Candidate[]> {
+	const now = Date.now()
+
+	// Watch seeds come from the history; liked seeds from the user's +1 ratings.
+	const watches = await db
+		.select({ videoId: playlistVideosTable.videoId, addedAt: playlistVideosTable.addedAt })
+		.from(playlistVideosTable)
+		.where(eq(playlistVideosTable.playlistId, systemPlaylistId(user.id, 'history')))
+		.orderBy(desc(playlistVideosTable.addedAt))
+		.limit(5)
+
+	const likes = ratings.likedSeeds.map(({ videoId, ratedAt }) => ({ videoId, addedAt: ratedAt }))
+
+	// Seed weights: like/history seeds decay by 0.5^(ageDays/7); subscription-pick seeds = 1.
+	function seedWeight(addedAt: Date | null): number {
+		if (!addedAt) {
+			return 0.5
+		}
+
+		const ageDays = (now - addedAt.getTime()) / DAY
+
+		return 0.5 ** (ageDays / 7)
+	}
+
+	interface SeedWithWeight {
+		videoId: string
+		weight: number
+	}
+
+	const topSeeds = pickSeeds(candidates)
+
+	const seedsWithWeights: SeedWithWeight[] = [
+		...likes.map((row) => ({ videoId: row.videoId, weight: seedWeight(row.addedAt) })),
+		...watches.map((row) => ({ videoId: row.videoId, weight: seedWeight(row.addedAt) })),
+		// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+		...topSeeds.map((video) => ({ videoId: video.id, weight: 1 as number })),
+	]
+		// A disliked video never seeds, whichever way it got here (watched, or picked from a subscription).
+		.filter((seed) => !ratings.dislikedVideoIds.has(seed.videoId))
+		.slice(0, RELATED_LOOKUPS_MAX)
+
+	const likedIds = new Set(likes.map((row) => row.videoId))
+	// oxlint-disable-next-line typescript/promise-function-async
+	const related = await mapLimit(seedsWithWeights, 4, (seed) => fetchRelated(seed.videoId))
+
+	const cutoff = now - RECOMMENDATION_MAX_AGE
+
+	const merged = new Map<
+		string,
+		{
+			video: (typeof related)[number][number]
+			hits: number
+			likedHits: number
+			maxSeedWeight: number
+		}
+	>()
+
+	const relatedVideos = related.flat()
+
+	const watched = watchedIds(
+		relatedVideos.map((video) => ({ id: video.id, duration: video.durationSeconds })),
+		await getHistoryProgress(
+			user,
+			relatedVideos.map((video) => video.id),
+			db,
+		),
+	)
+
+	for (const [seedIndex, seedRelated] of related.entries()) {
+		for (const video of seedRelated) {
+			if (
+				subscribed.has(video.channelId) ||
+				video.uploadedAt < cutoff ||
+				!isRecommendable({ type: video.type }, ALL_KINDS) ||
+				excludedVideoIds.has(video.id) ||
+				excludedChannelIds.has(video.channelId)
+			) {
+				continue
+			}
+
+			if (watched.has(video.id)) {
+				continue
+			}
+
+			const entry = merged.get(video.id)
+			const likedHit = likedIds.has(seedsWithWeights[seedIndex].videoId) ? 1 : 0
+			const { weight } = seedsWithWeights[seedIndex]
+
+			if (entry) {
+				entry.hits += 1
+				entry.likedHits += likedHit
+				entry.maxSeedWeight = Math.max(entry.maxSeedWeight, weight)
+			} else {
+				merged.set(video.id, { video, hits: 1, likedHits: likedHit, maxSeedWeight: weight })
+			}
+		}
+	}
+
+	return [...merged.values()]
+		.map(({ video, hits, likedHits, maxSeedWeight }) => ({
+			// Seed decay × like-seed bonus; channel affinity is applied per request, not cached here.
+			score:
+				applyLikeSeedBonus(
+					score(video.views, video.uploadedAt) * (1 + 0.5 * (hits - 1)),
+					likedHits,
+				) * maxSeedWeight,
+			video: fromLockupVideo(video),
+		}))
+		.toSorted((a, b) => b.score - a.score)
+		.slice(0, RECOMMENDATION_POOL_SIZE)
+}
+
+/*
+ * Copies of the candidates scored by the user's affinity for their channels; the pools' own are
+ * untouched. Users without ratings get the same array back, with no per-candidate allocation.
+ */
+function withChannelAffinity(candidates: Candidate[], ratings: RatingSignals): Candidate[] {
+	const { channelMultipliers } = ratings
+
+	if (channelMultipliers.size === 0) {
+		return candidates
+	}
+
+	return candidates.map((candidate) => ({
+		video: candidate.video,
+		score: candidate.score * (channelMultipliers.get(candidate.video.channel.id ?? '') ?? 1),
+	}))
+}
+
+export function relativeScore(video: VideoCardData, median: number): number {
+	const age = Math.max(0, Date.now() - (video.publishedAt ?? 0))
+
+	return Math.log1p(video.views / Math.max(median, 1)) * 0.5 ** (age / RECENCY_HALF_LIFE)
+}
+
+export async function channelMedianViews(
+	channelIds: string[],
+	db: Db,
+): Promise<Map<string, number>> {
+	if (channelIds.length === 0) {
+		return new Map()
+	}
+
+	const ranked = db
+		.select({
+			channelId: videosTable.channelId,
+			views: videosTable.views,
+			rank: sql<number>`row_number() over (partition by ${videosTable.channelId} order by ${videosTable.publishedAt} desc)`.as(
+				'rank',
+			),
+		})
+		.from(videosTable)
+		.where(
+			and(
+				inArray(videosTable.channelId, channelIds),
+				inArray(videosTable.type, FEED_TYPES),
+				eq(videosTable.unavailable, false),
+				eq(videosTable.membersOnly, false),
+				sql`${videosTable.views} is not null`,
+			),
+		)
+		.as('ranked_channel_videos')
+
+	const rows = await db
+		.select({ channelId: ranked.channelId, views: ranked.views })
+		.from(ranked)
+		.where(lte(ranked.rank, 30))
+
+	const grouped = new Map<string, number[]>()
+
+	for (const row of rows) {
+		// oxlint-disable-next-line typescript/strict-boolean-expressions
+		if (row.channelId && row.views !== null) {
+			const values = grouped.get(row.channelId) ?? []
+
+			if (values.length < 30) {
+				values.push(row.views)
+			}
+
+			grouped.set(row.channelId, values)
+		}
+	}
+
+	return new Map(
+		[...grouped].map(([id, values]) => {
+			const sorted = values.toSorted((a, b) => a - b),
+				middle = Math.floor(sorted.length / 2)
+
+			return [
+				id,
+				sorted.length % 2
+					? sorted[middle]
+					: ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2,
+			]
+		}),
+	)
+}
+
+/* Keeps one channel from filling the top of the feed: at most 2 entries in the first 24, 4 after. */
+function withinChannelCap(count: number, position: number): boolean {
+	return count < (position < 24 ? 2 : 4)
+}
+
+export function diversify(items: VideoCardData[]): VideoCardData[] {
+	const result: VideoCardData[] = [],
+		counts = new Map<string, number>()
+
+	for (const video of items) {
+		const id = video.channel.id ?? '',
+			count = counts.get(id) ?? 0
+
+		if (!withinChannelCap(count, result.length)) {
+			continue
+		}
+
+		counts.set(id, count + 1)
+		result.push(video)
+	}
+
+	return result
+}
+
+/*
+ * Drops the trailing items that would leave a partial grid row. Only a feed that exhausted both
+ * pools is short of `FEED_SIZE` (few subscriptions, per-channel caps, duplicates), and a feed under
+ * one row stays as it is.
+ */
+export function fillLastRow<T>(items: T[]): T[] {
+	return items.length < FEED_ROW_MULTIPLE
+		? items
+		: items.slice(0, items.length - (items.length % FEED_ROW_MULTIPLE))
+}
+
+/**
+ * Most viewed recent candidates: up to SEEDS_PER_CHANNEL per channel, SUBSCRIPTION_SEEDS_TOTAL overall.
+ * `candidates` are already type-filtered by the DB query (`FEED_TYPES`); only recency is
+ * re-checked here against the narrower `SEED_MAX_AGE` window.
+ */
+export function pickSeeds(candidates: Candidate[]): VideoCardData[] {
+	const cutoff = Date.now() - SEED_MAX_AGE
+
+	const byChannel = Map.groupBy(
+		candidates.filter(({ video }) => video.publishedAt !== null && video.publishedAt >= cutoff),
+		({ video }) => video.channel.id ?? '',
+	)
+
+	return [...byChannel.values()]
+		.flatMap((channelVideos) =>
+			channelVideos.toSorted((a, b) => b.score - a.score).slice(0, SEEDS_PER_CHANNEL),
+		)
+		.toSorted((a, b) => b.score - a.score)
+		.slice(0, SUBSCRIPTION_SEEDS_TOTAL)
+		.map(({ video }) => video)
+}
+
+export function excludeWatched<T extends { video: VideoCardData }>(
+	items: T[],
+	watched: Set<string>,
+): T[] {
+	return items.filter(({ video }) => !watched.has(video.id))
+}
+
+export function applyLikeSeedBonus(scoreValue: number, likedSeedHits: number): number {
+	return scoreValue * (likedSeedHits > 0 ? 1.1 : 1)
+}
+
+function score(views: number, uploadedAt: number): number {
+	const age = Math.max(0, Date.now() - uploadedAt)
+
+	return Math.log10(views + 10) * 0.5 ** (age / RECENCY_HALF_LIFE)
+}
+
+/**
+ * Weighted random sampling without replacement (Efraimidis–Spirakis), result ordered by key.
+ */
+export function weightedSample(
+	candidates: Candidate[],
+	count: number,
+	rng = Math.random,
+): VideoCardData[] {
+	return candidates
+		.map((candidate) => ({
+			video: candidate.video,
+			key: rng() ** (1 / Math.max(candidate.score, 1e-9)),
+		}))
+		.toSorted((a, b) => b.key - a.key)
+		.slice(0, count)
+		.map(({ video }) => video)
+}
+
+/**
+ * Mixes recommendations into subscriptions and keeps picking until `FEED_SIZE` items are chosen or both
+ * pools run out. Both lists are ordered by sampling key. A duplicate video or a channel over its cap
+ * is skipped and the next candidate of the same source takes its place, so dropped items never
+ * leave the feed short. `recShare` is the fraction of picks that are recommendations (default 0.4 =
+ * 3 sub : 2 rec); once one source runs out, the other fills the remaining places. Returns tagged
+ * FeedItem[] so impressions can be recorded with source info.
+ */
+function pickFeed(
+	subscriptions: VideoCardData[],
+	recommendations: VideoCardData[],
+	recShare = 0.4,
+): FeedItem[] {
+	const result: FeedItem[] = []
+	const seen = new Set<string>()
+	const counts = new Map<string, number>()
+
+	const pools = {
+		subscription: { videos: subscriptions, next: 0, picked: 0 },
+		recommendation: { videos: recommendations, next: 0, picked: 0 },
+	}
+
+	while (
+		result.length < FEED_SIZE &&
+		(pools.subscription.next < subscriptions.length ||
+			pools.recommendation.next < recommendations.length)
+	) {
+		const takeSubscription =
+			pools.recommendation.next >= recommendations.length ||
+			(pools.subscription.next < subscriptions.length &&
+				pools.subscription.picked * recShare <= pools.recommendation.picked * (1 - recShare))
+
+		const source: FeedSource = takeSubscription ? 'subscription' : 'recommendation'
+		const pool = pools[source]
+		const video = pool.videos[pool.next]
+		pool.next += 1
+		const channel = video.channel.id ?? ''
+		const count = counts.get(channel) ?? 0
+
+		if (seen.has(video.id) || !withinChannelCap(count, result.length)) {
+			continue
+		}
+
+		seen.add(video.id)
+		counts.set(channel, count + 1)
+		pool.picked += 1
+		result.push({ video, source })
+	}
+
+	return result
+}

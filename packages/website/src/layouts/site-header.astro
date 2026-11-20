@@ -1,0 +1,166 @@
+---
+import { ExternalLinkIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import { Chip } from '@sousvide/ui/chip'
+import { Logo } from '@sousvide/ui/logo'
+
+import { LANGUAGE_TAGS, t, type Locale } from '#/i18n/index'
+import { docsRoute } from '#/routes'
+import { repositoryUrl } from '#/site'
+
+import DocsMobileNav from '../components/docs-mobile-nav.svelte'
+import DocsSearch from '../components/docs-search.svelte'
+
+import { localizedPath } from '../lib/locale-paths'
+import LocaleMenu from './locale-menu.svelte'
+
+interface Props {
+	hasSheet: boolean
+	locale: Locale
+	current?: 'home' | 'docs' | 'compare'
+	languages: readonly { locale: Locale; name: string; href: string }[]
+}
+
+const { locale, current, languages, hasSheet } = Astro.props
+
+const docs = docsRoute('index', { locale })
+
+const skills =
+	current === 'home' ? `${localizedPath(locale, '/')}#ai` : docsRoute('ai/skills', { locale })
+
+const quickStart = docsRoute('getting-started/quick-start', { locale })
+
+const home = localizedPath(locale, '/')
+
+const compare = localizedPath(locale, '/compare')
+
+const searchIndex = `${docsRoute('index', { locale })}/search.json`
+
+const link =
+	'inline-flex h-9 items-center gap-1 rounded-full px-3 text-label text-muted-foreground no-underline transition-colors duration-hover hover:bg-ghost-hover hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground'
+
+const sheetLink = `${link} flex h-11 w-full rounded-lg text-[0.9375rem]`
+---
+
+<header class="site-header sticky top-0 z-40 border-b bg-chrome backdrop-chrome">
+	<div
+		class:list={[
+			'mx-auto flex h-14 items-center gap-1 px-2 md:h-16 md:gap-2 md:px-(--rail-pad)',
+			current === 'docs' ? 'max-w-[1760px]' : 'max-w-[1280px]',
+		]}
+	>
+		<DocsMobileNav
+			client:load
+			locale={locale}
+			class={current === 'docs' ? 'desktop:hidden' : 'md:hidden'}
+			title={t(locale, 'docs.menu')}
+		>
+			<span
+				slot="brand"
+				class="inline-flex items-center gap-2.5 text-heading tracking-tight [&>svg]:w-9"
+			>
+				<Logo />
+				<span class="text-base">sousvide</span>
+			</span>
+			<nav
+				aria-label={t(locale, 'site.mainNavigation')}
+				class:list={['py-2', hasSheet && 'border-b']}
+			>
+				<a href={docs} class={sheetLink}>
+					{t(locale, 'site.docs')}
+				</a>
+				<a href={compare} class={sheetLink}>
+					{t(locale, 'site.compare')}
+				</a>
+				<a href={skills} class={sheetLink}>
+					{t(locale, 'site.skills')}
+				</a>
+				<a href={repositoryUrl} class={sheetLink}>
+					{t(locale, 'site.github')}
+					<ExternalLinkIcon aria-hidden="true" class="size-3.5" />
+				</a>
+			</nav>
+			{hasSheet && <slot name="sheet" />}
+			<div class="border-t py-2">
+				<p class="px-3 pt-2 pb-1 text-caption font-semibold text-muted-foreground">
+					{t(locale, 'site.language')}
+				</p>
+				<div class="px-3 py-1">
+					<nav aria-label={t(locale, 'site.language')} class="flex flex-wrap gap-2">
+						{languages.map((language) => (
+							<Chip
+								href={language.href}
+								selected={language.locale === locale}
+								hreflang={LANGUAGE_TAGS[language.locale]}
+								lang={LANGUAGE_TAGS[language.locale]}
+								class="max-md:h-11 pointer-coarse:h-11"
+							>
+								{language.name}
+							</Chip>
+						))}
+					</nav>
+				</div>
+			</div>
+		</DocsMobileNav>
+		<a
+			href={home}
+			aria-label={t(locale, 'site.home')}
+			class="inline-flex min-h-11 items-center gap-2.5 rounded-lg px-1 text-heading tracking-tight text-foreground no-underline md:px-0"
+		>
+			<span class="inline-flex [&>svg]:w-9 md:[&>svg]:w-10">
+				<Logo />
+			</span>
+			<span class="text-base">sousvide</span>
+		</a>
+		<nav
+			aria-label={t(locale, 'site.mainNavigation')}
+			class:list={[
+				'ml-4 hidden items-center gap-0.5',
+				// Docs pages have the search field in the header: below `desktop` the links live in the menu sheet.
+				current === 'docs' ? 'desktop:flex' : 'md:flex',
+			]}
+		>
+			<a href={docs} class={link} aria-current={current === 'docs' ? 'page' : undefined}>
+				{t(locale, 'site.docs')}
+			</a>
+			<a href={compare} class={link} aria-current={current === 'compare' ? 'page' : undefined}>
+				{t(locale, 'site.compare')}
+			</a>
+			<a href={skills} class={link}>
+				{t(locale, 'site.skills')}
+			</a>
+		</nav>
+		<div class="ml-auto flex items-center gap-1">
+			{current === 'docs' && (
+				<DocsSearch
+					client:load
+					locale={locale}
+					indexUrl={searchIndex}
+					popular={[
+						'getting-started/quick-start',
+						'install/docker',
+						'reference/environment-variables',
+					]}
+					discussionsUrl={`${repositoryUrl}/discussions`}
+					class="md:mr-2"
+				/>
+			)}
+			<div class="max-md:hidden">
+				<LocaleMenu client:load locale={locale} links={languages} />
+			</div>
+			<a
+				href={repositoryUrl}
+				aria-label={t(locale, 'site.github')}
+				class="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-hover hover:bg-ghost-hover hover:text-foreground max-md:hidden"
+			>
+				{/* The GitHub mark (Octicons, MIT). */}
+				<svg viewBox="0 0 16 16" aria-hidden="true" class="size-5" fill="currentColor">
+					<path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
+				</svg>
+			</a>
+			<Button href={quickStart} class="ml-2 max-md:hidden">
+				{t(locale, 'site.cta')}
+			</Button>
+		</div>
+	</div>
+</header>

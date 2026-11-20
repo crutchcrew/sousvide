@@ -1,0 +1,87 @@
+---
+import { Button } from '@sousvide/ui/button'
+
+import { LANGUAGE_TAGS, LOCALES, t } from '#/i18n/index'
+
+import SiteLayout from '../layouts/site-layout.astro'
+import { localizedPath } from '../lib/locale-paths'
+import Eyebrow from '../sections/eyebrow.astro'
+
+/* There is one 404 page for every locale, so the language menu leads to each locale's home page. */
+const switcherPaths = Object.fromEntries(
+	LOCALES.map((locale) => [locale, localizedPath(locale, '/')]),
+)
+
+/*
+ * GitHub Pages serves this one file for every missing path. It renders in English, and the script
+ * below switches the text to the locale of the path's prefix (`/de/…`), so a German reader gets German.
+ */
+const messages = Object.fromEntries(
+	LOCALES.map((locale) => [
+		locale,
+		{
+			lang: LANGUAGE_TAGS[locale],
+			title: t(locale, 'site.notFound.title'),
+			body: t(locale, 'site.notFound.body'),
+			home: t(locale, 'site.notFound.home'),
+			docs: t(locale, 'docs.title'),
+			homeHref: localizedPath(locale, '/'),
+			docsHref: localizedPath(locale, '/docs'),
+		},
+	]),
+)
+---
+
+<SiteLayout
+	title={t('en', 'site.notFound.title')}
+	description={t('en', 'site.notFound.body')}
+	locale="en"
+	switcherPaths={switcherPaths}
+	noindex
+>
+	<main id="main" class="nf">
+		<section class="band band--flush nf__band" aria-labelledby="not-found-title">
+			<div class="rail nf__rail">
+				<div class="dotgrid" aria-hidden="true"></div>
+				<Eyebrow text="404" />
+				<h1 id="not-found-title" data-not-found="title">
+					{t('en', 'site.notFound.title')}
+				</h1>
+				<p data-not-found="body">{t('en', 'site.notFound.body')}</p>
+				<div class="hero2__cta">
+					<Button href="/" size="lg" data-not-found-link="home">
+						<span data-not-found="home">{t('en', 'site.notFound.home')}</span>
+					</Button>
+					<Button href="/docs" variant="secondary" size="lg" data-not-found-link="docs">
+						<span data-not-found="docs">{t('en', 'docs.title')}</span>
+					</Button>
+				</div>
+			</div>
+		</section>
+	</main>
+	<script type="application/json" id="not-found-messages" set:html={JSON.stringify(messages)} />
+	<script is:inline>
+		const [, prefix] = location.pathname.split('/')
+
+		const messages = JSON.parse(document.querySelector('#not-found-messages')?.textContent ?? '{}')
+
+		const message =
+			prefix && prefix !== 'en' && Object.hasOwn(messages, prefix) ? messages[prefix] : undefined
+
+		if (message) {
+			document.querySelector('#main')?.setAttribute('lang', message.lang)
+			document.title = message.title
+
+			for (const key of ['title', 'body', 'home', 'docs']) {
+				const node = document.querySelector(`[data-not-found="${key}"]`)
+
+				if (node) {
+					node.textContent = message[key]
+				}
+			}
+
+			document.querySelector('[data-not-found-link="home"]')?.setAttribute('href', message.homeHref)
+			document.querySelector('[data-not-found-link="docs"]')?.setAttribute('href', message.docsHref)
+		}
+	</script>
+</SiteLayout>

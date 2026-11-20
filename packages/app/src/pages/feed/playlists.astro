@@ -1,0 +1,94 @@
+---
+import { ListVideoIcon } from '@lucide/svelte'
+import { EmptyState } from '@sousvide/ui/empty-state'
+import { formatShortAge } from '@sousvide/ui/format'
+import { Page } from '@sousvide/ui/page'
+
+import { listPlaylists } from '#/features/library/server/playlist'
+import Layout from '#/layouts/layout.astro'
+import { queueWatchUrl } from '#/lib/queue'
+import { watchUrl } from '#/lib/video-query'
+import { signInUrl } from '#/server/auth/next-path'
+import { systemPlaylistPrefix } from '#/server/db/schema/library'
+import { getThumbnailUrl } from '#/server/image'
+
+import PlaylistCardMenu from '#/components/playlist-card-menu.svelte'
+import PlaylistCard from '#/components/playlist-card.astro'
+
+const { user } = Astro.locals
+
+if (!user) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(signInUrl(Astro.url))
+}
+
+/* Watch later and Liked videos lead, then the user's own playlists in creation order. */
+const systemOrder = ['watch_later', 'liked']
+
+function rank(kind: string | null): number {
+	return kind === null ? systemOrder.length : systemOrder.indexOf(kind)
+}
+
+const allPlaylists = listPlaylists(user)
+
+const playlists = allPlaylists.toSorted((a, b) => rank(a.kind) - rank(b.kind))
+
+/* Built-in playlists link by prefix alone, so the URL doesn't carry the user id. */
+function playlistList(p: (typeof playlists)[number]): string {
+	return p.kind === null ? p.id : systemPlaylistPrefix(p.kind)
+}
+
+function playlistUrl(p: (typeof playlists)[number]): string {
+	return `/playlist?list=${encodeURIComponent(playlistList(p))}`
+}
+
+const visibility = { private: 'Private', public: 'Public', unlisted: 'Unlisted' } as const
+---
+
+<Layout title="Playlists">
+	<Page size="wide" padding="even">
+		<header class="text-foreground">
+			<h1 class="text-page-title wrap-break-word">Playlists</h1>
+		</header>
+		{playlists.length === 0 ? (
+			<div class="py-12">
+				<EmptyState title="You have no playlists yet.">
+					<ListVideoIcon slot="icon" aria-hidden="true" />
+				</EmptyState>
+			</div>
+		) : (
+			<ul class="grid grid-cols-1 gap-x-4 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
+				{playlists.map((p) => (
+					<li class="min-w-0">
+						<PlaylistCard
+							seed={p.id}
+							title={p.title}
+							count={p.videoCount}
+							visibility={visibility[p.privacy]}
+							updated={`Updated ${formatShortAge(p.updatedAt.getTime())}`}
+							src={
+								p.firstVideoId
+									? getThumbnailUrl({ id: p.firstVideoId, filename: 'hqdefault.jpg' }).href
+									: null
+							}
+							playHref={p.firstVideoId ? watchUrl({ id: p.firstVideoId }) : playlistUrl(p)}
+							playlistHref={playlistUrl(p)}
+						>
+							<PlaylistCardMenu
+								slot="actions"
+								client:idle
+								playlistId={p.id}
+								title={p.title}
+								playlistHref={playlistUrl(p)}
+								playHref={p.firstVideoId ? queueWatchUrl(p.firstVideoId, playlistList(p)) : null}
+								own
+								deletable={p.kind === null}
+								isAuthenticated
+							/>
+						</PlaylistCard>
+					</li>
+				))}
+			</ul>
+		)}
+	</Page>
+</Layout>

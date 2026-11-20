@@ -1,0 +1,124 @@
+---
+import { LANGUAGE_TAGS, LOCALE_NAMES, LOCALES, OG_LOCALES, t, type Locale } from '#/i18n/index'
+import { siteUrl } from '#/site'
+
+import '../main.css'
+import { switchLocalePath } from '../lib/locale-paths'
+import appearanceInit from '../scripts/appearance-init.ts?raw'
+import SiteFooter from './site-footer.astro'
+import SiteHeader from './site-header.astro'
+
+interface Props {
+	title: string
+	description: string
+	locale: Locale
+	/** The path of the page whose content this is, for the canonical link. Defaults to the current one. */
+	canonicalPath?: string
+	/** Locales that have this page, with their paths. Omit for a page that exists in every locale. */
+	alternates?: Partial<Record<Locale, string>>
+	/** Where the language menu sends each locale. Defaults to the same path under each locale's prefix. */
+	switcherPaths?: Partial<Record<Locale, string>>
+	/** The Markdown version of the page, if it has one. */
+	markdownPath?: string
+	/** Which part of the site this is, for the header's current link. */
+	current?: 'home' | 'docs' | 'compare'
+	/** Keeps the page out of search results and leaves out its canonical and language links (the 404 page). */
+	noindex?: boolean
+}
+
+const {
+	title,
+	description,
+	locale,
+	canonicalPath,
+	alternates,
+	switcherPaths,
+	markdownPath,
+	current,
+	noindex = false,
+} = Astro.props
+
+const currentPath = Astro.url.pathname
+
+// GitHub Pages serves a page as a directory, so the canonical URL has the trailing slash the sitemap uses.
+function absolute(path: string) {
+	return `${siteUrl}${/\.\w+$|\/$/u.test(path) ? path : `${path}/`}`
+}
+
+const canonical = absolute(canonicalPath ?? currentPath)
+
+const languageLinks = noindex
+	? []
+	: LOCALES.flatMap((target) => {
+			const path = alternates ? alternates[target] : switchLocalePath(currentPath, LOCALES, target)
+
+			return path === undefined ? [] : [{ locale: target, path, href: absolute(path) }]
+		})
+
+/* The language menu offers every locale: a page without a translation still has a route that shows the English original. */
+const switcherLinks = LOCALES.map((target) => {
+	const path = switcherPaths?.[target] ?? switchLocalePath(currentPath, LOCALES, target)
+
+	return { locale: target, path }
+})
+
+const defaultLink = languageLinks.find((link) => link.locale === 'en')
+
+const socialPreview = `${siteUrl}/social-preview.png`
+---
+
+<html lang={LANGUAGE_TAGS[locale]}>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="generator" content={Astro.generator} />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		{noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		{languageLinks.map((link) => (
+			<link rel="alternate" hreflang={LANGUAGE_TAGS[link.locale]} href={link.href} />
+		))}
+		{defaultLink && <link rel="alternate" hreflang="x-default" href={defaultLink.href} />}
+		{markdownPath && (
+			<link rel="alternate" type="text/markdown" href={markdownPath} title={title} />
+		)}
+		<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="sousvide" />
+		<meta property="og:locale" content={OG_LOCALES[locale]} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:image" content={socialPreview} />
+		<meta property="og:image:width" content="1280" />
+		<meta property="og:image:height" content="640" />
+		<meta property="og:image:alt" content={t(locale, 'site.socialPreviewAlt')} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:image" content={socialPreview} />
+		<script is:inline set:html={appearanceInit}></script>
+	</head>
+	<body class="min-h-full bg-background font-sans text-foreground antialiased">
+		<a
+			href="#main"
+			class="fixed top-[-4rem] left-4 z-100 rounded-full bg-accent px-4 py-3.5 text-label text-accent-foreground no-underline focus:top-3"
+		>
+			{t(locale, 'site.skipToContent')}
+		</a>
+		{/* Forwarding creates a sheet slot even when the caller supplied none. */}
+		<SiteHeader
+			hasSheet={Astro.slots.has('sheet')}
+			locale={locale}
+			current={current}
+			languages={switcherLinks.map((link) => ({
+				locale: link.locale,
+				name: LOCALE_NAMES[link.locale],
+				href: link.path,
+			}))}
+		>
+			<slot name="sheet" slot="sheet" />
+		</SiteHeader>
+		<slot />
+		<SiteFooter locale={locale} wideLayout={current === 'docs'} />
+	</body>
+</html>

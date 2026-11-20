@@ -1,0 +1,28 @@
+services:
+  sousvide:
+    # Set SOUSVIDE_VERSION in .env: `latest` (newest release), `nightly` (newest build of main) or a release version without the v prefix.
+    image: ghcr.io/crutchcrew/sousvide:${SOUSVIDE_VERSION:?set SOUSVIDE_VERSION in .env to latest, nightly or a release version without the v prefix}
+    restart: unless-stopped
+    ports:
+      # Keep startup local until the first admin exists. Set SOUSVIDE_BIND_IP for LAN access.
+      - '${SOUSVIDE_BIND_IP:-127.0.0.1}:7676:7676'
+    volumes:
+      - sousvide:/data
+    environment:
+      # Exact browser-facing URL, including scheme and non-default port, without a trailing slash.
+      # Required behind a reverse proxy: form posts are checked against this origin.
+      SOUSVIDE_PUBLIC_ORIGIN: ${SOUSVIDE_PUBLIC_ORIGIN:-http://localhost:7676}
+      # private requires sign-in; public permits anonymous browsing and playback.
+      SOUSVIDE_ACCESS: ${SOUSVIDE_ACCESS:-private}
+      # invite, open or closed; the first account can register in every mode and becomes admin.
+      SOUSVIDE_REGISTRATION: ${SOUSVIDE_REGISTRATION:-invite}
+      # Behind a proxy, set only its connecting IP/CIDR so client IP rate limits work correctly.
+      SOUSVIDE_TRUST_PROXY: ${SOUSVIDE_TRUST_PROXY:-}
+      # Their names before 0.1, passed on only so an instance whose .env still sets them stops at
+      # startup and says what to rename, instead of running on the defaults above.
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+    # Inherit the image's /healthz healthcheck, non-root user and SOUSVIDE_DATABASE_PATH=/data/sousvide.db.
+
+volumes:
+  sousvide:

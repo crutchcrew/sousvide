@@ -1,0 +1,203 @@
+---
+import { ChevronRightIcon, SearchIcon, XIcon } from '@lucide/svelte'
+import type { HTMLAttributes } from 'astro/types'
+
+/* The header's search (`md`, folded below 426 px) or the search page's (`lg`). */
+type Props = Omit<HTMLAttributes<'form'>, 'action'> & {
+	size?: 'md' | 'lg'
+	/**
+	 * Where the form submits. The field shows the URL's `q` only on this path, and the default,
+	 * the site search, also takes the view-transition name and a required query.
+	 */
+	action?: string
+	/** The accessible name, and the placeholder unless `placeholder` is set. */
+	label?: string
+	placeholder?: string
+	maxlength?: number
+	/**
+	 * The page navigates as the user types, so a navigation never overwrites the text in the
+	 * focused field.
+	 */
+	live?: boolean
+}
+
+const {
+	size = 'md',
+	action = '/search',
+	label = 'Search',
+	placeholder = label,
+	maxlength,
+	live = false,
+	class: className,
+	...rest
+} = Astro.props
+
+// Two elements with one view-transition-name break view transitions, so only the site search carries it.
+const siteWide = action === '/search'
+
+const lg = size === 'lg'
+
+const { pathname, searchParams } = Astro.url
+
+const query = pathname === action ? (searchParams.get('q') ?? '') : ''
+---
+
+<form
+	{...rest}
+	data-slot="search"
+	role="search"
+	action={action}
+	data-search-live={live ? '' : undefined}
+	data-site-wide={siteWide ? '' : undefined}
+	data-size={size}
+	class:list={['search group', className]}
+>
+	<SearchIcon
+		aria-hidden="true"
+		class:list={['-mt-px ml-2 shrink-0 text-muted-foreground', lg ? 'size-5' : 'size-4.5']}
+	/>
+	<input
+		type="search"
+		name="q"
+		value={query}
+		data-slot="search:input"
+		{placeholder}
+		aria-label={label}
+		{maxlength}
+		required={siteWide}
+		class:list={[
+			'peer h-full min-w-0 grow bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none',
+			lg && 'text-body-lg',
+		]}
+	/>
+	<button
+		type="button"
+		data-slot="search:clear-button"
+		aria-label="Clear search"
+		class="-mr-1.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none peer-placeholder-shown:hidden hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring active:bg-hover active:shadow-press-inset"
+	>
+		<XIcon aria-hidden="true" class="pointer-events-none size-5 stroke-2" />
+	</button>
+	<button
+		type="submit"
+		aria-label={label}
+		class:list={[
+			'flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-search-go text-foreground transition-[background-color,box-shadow,color] duration-fast outline-none group-has-focus-visible:bg-muted hover:bg-accent hover:text-accent-foreground hover:shadow-hover focus-visible:bg-search-go focus-visible:text-foreground focus-visible:shadow-[0_1px_2px_oklch(0_0_0/0.12),0_0_0_3px_var(--ring-strong)] active:bg-search-go active:text-foreground active:shadow-press group-has-focus-visible:active:bg-muted',
+			lg ? 'size-10' : 'size-8.5',
+		]}
+	>
+		<ChevronRightIcon aria-hidden="true" class="ml-0.5 size-5" />
+	</button>
+</form>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.search {
+			position: relative;
+			box-sizing: border-box;
+			display: flex;
+			align-items: center;
+			gap: calc(var(--spacing) * 2.5);
+			padding: 0 calc(var(--spacing) * 1);
+			border-radius: calc(infinity * 1px);
+			background: var(--search-fill);
+			transition-property: background-color, box-shadow;
+			transition-duration: var(--duration-fast);
+
+			&[data-site-wide] {
+				view-transition-name: site-search;
+			}
+
+			&:has(:focus-visible) {
+				background: var(--field-focus-fill);
+				box-shadow:
+					var(--field-focus-inset),
+					0 0 0 3px var(--ring-strong);
+			}
+
+			&[data-size='md'] {
+				display: none;
+				width: calc(var(--spacing) * 60);
+				height: calc(var(--spacing) * 10);
+
+				@variant xs {
+					display: flex;
+				}
+
+				@variant md {
+					width: calc(var(--spacing) * 85);
+				}
+
+				@variant lg {
+					width: calc(var(--spacing) * 115);
+				}
+			}
+
+			&[data-size='lg'] {
+				width: 100%;
+				max-width: var(--container-xl);
+				height: calc(var(--spacing) * 12);
+			}
+		}
+	}
+</style>
+
+<script>
+	import { invariant } from '@crutchcrew/invariant'
+
+	/**
+	 * The header persists across client-side navigations (see layouts/layout.astro), so it never
+	 * re-renders with a page's server-computed props. Re-sync the search input from the URL
+	 * after every navigation, including back/forward, so it doesn't show a stale query. A field
+	 * shows the URL's `q` only on its form's own path.
+	 */
+	function syncSearchForms() {
+		for (const form of document.querySelectorAll<HTMLFormElement>('[data-slot=search]')) {
+			const input = form.querySelector<HTMLInputElement>('[data-slot="search:input"]')
+
+			invariant(input, 'Search: Input element is missing')
+
+			setSearchValue(form, input)
+
+			if (Object.hasOwn(form.dataset, 'searchBound')) {
+				continue
+			}
+
+			const clearButton = form.querySelector<HTMLButtonElement>('[data-slot="search:clear-button"]')
+
+			invariant(clearButton, 'Search: Clear button element is missing')
+
+			bindClearButton(input, clearButton)
+			form.dataset.searchBound = ''
+		}
+	}
+
+	document.addEventListener('astro:after-swap', syncSearchForms)
+
+	document.addEventListener('astro:page-load', syncSearchForms)
+
+	function setSearchValue(form: HTMLFormElement, input: HTMLInputElement) {
+		// A live field is mid-typing while its own navigation lands: leave its text alone.
+		if (Object.hasOwn(form.dataset, 'searchLive') && input === document.activeElement) {
+			return
+		}
+
+		const { pathname, search } = globalThis.location
+
+		if (new URL(form.action, globalThis.location.href).pathname === pathname && search.length > 1) {
+			input.value = new URLSearchParams(search).get('q') ?? ''
+
+			return
+		}
+
+		input.value = ''
+	}
+
+	function bindClearButton(input: HTMLInputElement, clearButton: HTMLButtonElement) {
+		clearButton.addEventListener('click', () => {
+			input.value = ''
+		})
+	}
+</script>

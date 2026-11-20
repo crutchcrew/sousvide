@@ -1,0 +1,140 @@
+/* Copied from src/invidious/jsonify/api_v1/video_json.cr at UPSTREAM.sha (57cc097).
+ * Signed local media and the live-only HLS rule follow the compatibility plan. */
+import { type } from 'arktype'
+
+const thumbnail = type({ '+': 'reject', url: 'string', width: 'number', height: 'number' })
+
+const videoThumbnail = type({
+	'+': 'reject',
+	url: 'string',
+	width: 'number',
+	height: 'number',
+	quality: 'string',
+})
+
+export const storyboardContract = type({
+	'+': 'reject',
+	url: 'string',
+	templateUrl: 'string',
+	width: 'number',
+	height: 'number',
+	count: 'number',
+	interval: 'number',
+	storyboardWidth: 'number',
+	storyboardHeight: 'number',
+	storyboardCount: 'number',
+})
+
+const stream = {
+	'+': 'reject',
+	url: 'string',
+	itag: 'string',
+	type: 'string',
+	'bitrate?': 'string',
+	'fps?': 'number',
+	'size?': 'string',
+	'resolution?': 'string',
+	'qualityLabel?': 'string',
+	'container?': 'string',
+	'encoding?': 'string',
+} as const
+
+export const adaptiveFormatContract = type({
+	...stream,
+	clen: 'string',
+	lmt: 'string',
+	projectionType: 'string',
+	'init?': 'string',
+	'index?': 'string',
+	'targetDurationSec?': 'number',
+	'maxDvrDurationSec?': 'number',
+	'audioQuality?': 'string',
+	'audioSampleRate?': 'number.integer',
+	'audioChannels?': 'number',
+	'colorInfo?': {
+		'+': 'reject',
+		'primaries?': 'string',
+		'transferCharacteristics?': 'string',
+		'matrixCoefficients?': 'string',
+	},
+	'captionTrack?': {
+		'+': 'reject',
+		'displayName?': 'string',
+		'vssId?': 'string',
+		'languageCode?': 'string',
+		'kind?': 'string',
+		'id?': 'string',
+	},
+})
+
+export const formatStreamContract = type({ ...stream, quality: 'string' })
+
+export const videoContract = type({
+	'+': 'reject',
+	type: '"video" | "livestream" | "scheduled"',
+	title: 'string',
+	videoId: 'string',
+	'error?': 'string',
+	videoThumbnails: videoThumbnail.array(),
+	storyboards: storyboardContract.array(),
+	description: 'string',
+	descriptionHtml: 'string',
+	published: 'number',
+	publishedText: 'string',
+	keywords: 'string[]',
+	viewCount: 'number',
+	likeCount: 'number',
+	dislikeCount: '0',
+	paid: 'boolean',
+	premium: 'boolean',
+	isFamilyFriendly: 'boolean',
+	allowedRegions: 'string[]',
+	genre: 'string',
+	genreUrl: 'string',
+	author: 'string',
+	authorId: 'string',
+	authorUrl: 'string',
+	authorVerified: 'boolean',
+	authorThumbnails: thumbnail.array(),
+	subCountText: 'string',
+	lengthSeconds: 'number',
+	allowRatings: 'boolean',
+	rating: '0',
+	isListed: 'boolean',
+	liveNow: 'boolean',
+	isPostLiveDvr: 'boolean',
+	isUpcoming: 'boolean',
+	'premiereTimestamp?': 'number',
+	'hlsUrl?': 'string',
+	dashUrl: 'string',
+	adaptiveFormats: adaptiveFormatContract.array(),
+	formatStreams: formatStreamContract.array(),
+	captions: type({
+		'+': 'reject',
+		label: 'string',
+		language_code: 'string',
+		url: 'string',
+	}).array(),
+	'musicTracks?': type({
+		'+': 'reject',
+		song: 'string',
+		artist: 'string',
+		album: 'string',
+		license: 'string',
+	}).array(),
+	recommendedVideos: type({
+		'+': 'reject',
+		videoId: 'string',
+		title: 'string',
+		videoThumbnails: videoThumbnail.array(),
+		author: 'string',
+		authorId: 'string | null',
+		authorUrl: 'string',
+		authorVerified: 'boolean',
+		'authorThumbnails?': thumbnail.array(),
+		lengthSeconds: 'number | null',
+		viewCountText: 'string | null',
+		published: 'string | null',
+		publishedText: 'string',
+	}).array(),
+})

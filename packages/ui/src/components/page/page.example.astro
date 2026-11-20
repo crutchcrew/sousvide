@@ -1,0 +1,23 @@
+---
+import type { ComponentProps } from 'astro/types'
+
+import { SectionHeading } from '../section-heading'
+import Page from './page.astro'
+
+type Props = Pick<ComponentProps<typeof Page>, 'size'>
+
+const { size = 'default' } = Astro.props
+---
+
+<div class="w-full">
+	<Page {size}>
+		<header class="flex flex-col gap-1">
+			<h1 class="text-page-title">{'Page · ' + size}</h1>
+			<p class="text-body text-muted-foreground">Shared page width, gutters and rhythm.</p>
+		</header>
+		<section class="space-y-stack">
+			<SectionHeading>A section</SectionHeading>
+			<div class="card p-4 text-body">Content stays inside the page gutters.</div>
+		</section>
+	</Page>
+</div>

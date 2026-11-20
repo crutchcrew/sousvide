@@ -1,0 +1,56 @@
+{
+	"name": "@sousvide/website",
+	"version": "0.1.0",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"imports": {
+		"#/*": "./src/*"
+	},
+	"exports": {
+		"./site": "./src/site.ts",
+		"./sidebar": "./src/sidebar.ts",
+		"./pages": "./src/content.ts",
+		"./routes": "./src/routes.ts",
+		"./schema": "./src/schema.ts",
+		"./i18n": "./src/i18n/index.ts",
+		"./markdown": "./src/markdown.ts",
+		"./llms": "./src/llms.ts",
+		"./search": "./src/search.ts",
+		"./content/*": "./content/*",
+		"./code-blocks": "./src/code-blocks.ts",
+		"./prose.css": "./src/components/docs-prose.css",
+		"./components/*": "./src/components/*"
+	},
+	"scripts": {
+		"dev": "bun --bun astro dev",
+		"preview": "bun --bun astro preview"
+	},
+	"dependencies": {
+		"@astrojs/markdown-remark": "^7.4.0",
+		"@astrojs/sitemap": "^3.7.7",
+		"@astrojs/svelte": "^9.1.7",
+		"@lucide/svelte": "^1.89.0",
+		"@sousvide/ui": "workspace:*",
+		"@tailwindcss/vite": "^4.3.5",
+		"astro": "^7.5.0",
+		"github-slugger": "^2.0.0",
+		"shiki": "^4.6.1",
+		"svelte": "^5.60.2",
+		"tailwindcss": "^4.3.5",
+		"unist-util-visit": "^5.2.0"
+	},
+	"devDependencies": {
+		"@astrojs/check": "^0.9.12",
+		"@types/hast": "^3.0.5",
+		"@types/mdast": "^4.0.4",
+		"rehype-stringify": "^10.0.1",
+		"remark-parse": "^11.0.0",
+		"remark-rehype": "^11.1.2",
+		"sharp": "^0.35.6",
+		"svelte-check": "^4.7.9",
+		"typescript": "^6.0.3",
+		"unified": "^11.0.5",
+		"vfile": "^6.0.3"
+	}
+}

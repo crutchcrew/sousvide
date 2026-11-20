@@ -1,0 +1,159 @@
+<script>
+	declare global {
+		/* Set by astro-theme-toggle's inline script in Astrobook's layout; parsed before use. */
+		var astroThemeToggle: unknown
+	}
+
+	/* Appearance demos use the real persistence helpers. Discard their cookie writes in frames. */
+	const cookie = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')
+
+	Object.defineProperty(document, 'cookie', {
+		get() {
+			return cookie?.get?.call(document) ?? ''
+		},
+		set(value: string) {
+			const name = value.split('=')[0]?.trim() ?? ''
+
+			if (name === 'sousvide:scheme') {
+				return
+			}
+
+			cookie?.set?.call(document, value)
+		},
+	})
+
+	/* Frames render real components with fixture ids: answer their mutating requests locally
+	   so clicking around never changes a signed-in account. */
+	const realFetch = globalThis.fetch
+
+	globalThis.fetch = Object.assign(
+		(input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+			const method = (
+				init?.method ?? (input instanceof Request ? input.method : 'GET')
+			).toUpperCase()
+
+			return method === 'GET' || method === 'HEAD'
+				? realFetch(input, init)
+				: Promise.resolve(
+						new Response('{}', {
+							status: 200,
+							headers: { 'content-type': 'application/json' },
+						}),
+					)
+		},
+		{ preconnect: realFetch.preconnect },
+	)
+
+	HTMLFormElement.prototype.submit = () => null
+
+	document.addEventListener('submit', (event) => event.preventDefault(), true)
+
+	/* Fixture links cannot leave the story; fragments and Astrobook sidebar navigation stay available. */
+	document.addEventListener(
+		'click',
+		(event) => {
+			const link =
+				event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null
+
+			if (
+				link &&
+				!link.closest('#astrobook-sidebar') &&
+				!link.getAttribute('href')?.startsWith('#')
+			) {
+				event.preventDefault()
+			}
+		},
+		true,
+	)
+
+	;(() => {
+		function applyAppearance() {
+			const root = document.documentElement
+			const params = new URLSearchParams(location.search)
+			const scheme = params.get('scheme')
+
+			/* A `?scheme=` beats the toggle's inline `color-scheme`; otherwise the toggle decides. */
+			if (scheme === 'light' || scheme === 'dark') {
+				root.dataset.scheme = scheme
+				root.style.colorScheme = scheme
+			} else {
+				const toggled = getToggle()?.getTheme()
+
+				if (toggled) {
+					root.dataset.scheme = toggled
+				} else {
+					delete root.dataset.scheme
+				}
+			}
+		}
+
+		/*
+		 * Astrobook's light/dark toggle (astro-theme-toggle) writes a `dark` class, an inline
+		 * `color-scheme` and `data-theme="light|dark"` on <html>. The kit reads the scheme from
+		 * `data-scheme`, so the scheme is mirrored from the toggle after every toggle.
+		 */
+		type Scheme = 'light' | 'dark'
+
+		interface ThemeToggle {
+			getTheme: () => Scheme | undefined
+			setTheme: (theme: Scheme) => void
+		}
+
+		/* The toggle is a foreign global, so its shape is checked here, once, before anything calls it. */
+		function getToggle(): ThemeToggle | undefined {
+			const toggle = globalThis.astroThemeToggle
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- parse boundary for Astrobook's global
+			const isObject = typeof toggle === 'object' && toggle !== null
+
+			if (!isObject || !('getTheme' in toggle) || !('setTheme' in toggle)) {
+				return undefined
+			}
+
+			const { getTheme, setTheme } = toggle
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- parse boundary for Astrobook's global
+			const isCallable = typeof getTheme === 'function' && typeof setTheme === 'function'
+
+			if (!isCallable) {
+				return undefined
+			}
+
+			return {
+				getTheme: () => {
+					const theme = getTheme()
+
+					return theme === 'dark' || theme === 'light' ? theme : undefined
+				},
+				setTheme: (theme) => setTheme(theme),
+			}
+		}
+
+		/* The toggle's callers read `window.astroThemeToggle` on every call, so a wrapped copy takes over. */
+		function followToggle() {
+			const toggle = getToggle()
+
+			if (!toggle) {
+				return
+			}
+
+			Object.assign(globalThis, {
+				astroThemeToggle: {
+					getTheme: toggle.getTheme,
+					setTheme: (theme: Scheme) => {
+						toggle.setTheme(theme)
+						applyAppearance()
+					},
+				},
+			})
+		}
+
+		followToggle()
+		applyAppearance()
+		document.addEventListener('astro:after-swap', applyAppearance)
+	})()
+</script>
+
+<style is:global>
+	astro-dev-toolbar {
+		display: none;
+	}
+</style>

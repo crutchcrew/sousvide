@@ -1,0 +1,22 @@
+---
+import type { ComponentProps } from 'svelte'
+
+import { Button, type ButtonOwnProps } from '../button'
+import ErrorState from './error-state.svelte'
+
+type Props = Omit<ComponentProps<typeof ErrorState>, 'icon' | 'actions'> & {
+	actions: (Pick<ButtonOwnProps, 'variant'> & { label: string; href?: string })[]
+}
+
+const { actions, ...props } = Astro.props
+---
+
+<div class="w-full">
+	<ErrorState {...props}>
+		{actions.map(({ label, variant, href }) => (
+			<Button slot="actions" size="lg" {variant} {href}>
+				{label}
+			</Button>
+		))}
+	</ErrorState>
+</div>

@@ -1,0 +1,39 @@
+---
+import type { ComponentProps } from 'astro/types'
+import type * as Svelte from 'svelte'
+
+import { Avatar } from '../avatar'
+import { Button } from '../button'
+import { Checkbox } from '../checkbox'
+import ListRow from './list-row.astro'
+
+interface Props {
+	rows: (Pick<ComponentProps<typeof ListRow>, 'tone'> & {
+		title: string
+		description?: string
+		avatar?: ComponentProps<typeof Avatar>
+		checkbox?: Svelte.ComponentProps<typeof Checkbox>
+		action?: string
+	})[]
+}
+
+const { rows } = Astro.props
+---
+
+<ul class="flex w-full max-w-xl flex-col gap-stack">
+	{rows.map(({ title, description, avatar, checkbox, action, tone }) => (
+		<ListRow {tone}>
+			{avatar && <Avatar slot="leading" {...avatar} />}
+			{checkbox && <Checkbox slot="leading" {...checkbox} />}
+			<p class:list={[avatar ? 'truncate text-label' : 'text-body', checkbox && 'truncate']}>
+				{title}
+			</p>
+			{description && <p class="text-caption text-muted-foreground">{description}</p>}
+			{action && (
+				<Button slot="trailing" variant="ghost" size="sm">
+					{action}
+				</Button>
+			)}
+		</ListRow>
+	))}
+</ul>

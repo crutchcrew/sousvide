@@ -1,0 +1,24 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+type Props = HTMLAttributes<'div'>
+
+const { class: className, ...props } = Astro.props
+---
+
+<div data-slot="field-group" class:list={['field-group', className]} {...props}>
+	<slot />
+</div>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.field-group {
+			display: flex;
+			flex-direction: column;
+			gap: calc(var(--spacing) * 4);
+			width: 100%;
+		}
+	}
+</style>

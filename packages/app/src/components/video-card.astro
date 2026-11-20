@@ -1,0 +1,256 @@
+---
+import { EllipsisVerticalIcon } from '@lucide/svelte'
+import { Avatar } from '@sousvide/ui/avatar'
+import { Button } from '@sousvide/ui/button'
+import { formatDuration, formatShortAge, formatWatchers } from '@sousvide/ui/format'
+import type { ComponentProps } from 'astro/types'
+import { getImage } from 'astro:assets'
+
+import { FALLBACK_THUMBNAIL_WIDTHS } from '#/lib/image-widths'
+import type { VideoCardData } from '#/lib/video-card'
+import { watchUrl } from '#/lib/video-query'
+import { getThumbnailUrl } from '#/server/image'
+
+import Thumbnail from './thumbnail.astro'
+import VideoCardSkeleton from './video-card-skeleton.astro'
+import ViewCount from './view-count.astro'
+
+interface Props {
+	video?: VideoCardData | null
+	eager?: boolean
+	showChannel?: boolean
+	loading?: boolean
+	hover?: boolean
+	menuOpen?: boolean
+	/** Thumbnail RGB triplet; otherwise sampled from the loaded image, with a tonal fallback. */
+	tint?: string | null
+	orientation?: ComponentProps<typeof Thumbnail>['orientation']
+}
+
+const {
+	video,
+	eager = false,
+	showChannel = true,
+	loading = false,
+	hover = false,
+	menuOpen = false,
+	tint,
+	orientation,
+} = Astro.props
+
+const portrait = orientation === 'portrait'
+
+const loaded = Boolean(video) && !loading
+
+const href = video ? watchUrl({ id: video.id }) : undefined
+
+const channel = video?.channel
+
+function channelPath(target: typeof channel) {
+	if (target?.handle) {
+		return `/@${target.handle}`
+	}
+
+	return target?.id ? `/channel/${target.id}` : undefined
+}
+
+const channelHref = channelPath(channel)
+
+/* A short's oardefault is its upright 720x1280 frame; hq720 crops it to landscape. */
+const thumbnailSrc =
+	loaded && video
+		? getThumbnailUrl({ id: video.id, filename: portrait ? 'oardefault.jpg' : 'hq720.jpg' }).href
+		: undefined
+
+/* Portrait cards sit in the shorts grid: two to six a row. */
+const thumbnailSizes = portrait
+	? '(min-width: 1280px) calc((100vw - 8rem) / 6), (min-width: 1024px) calc((100vw - 7rem) / 5), (min-width: 768px) calc((100vw - 6rem) / 4), (min-width: 640px) calc((100vw - 5rem) / 3), calc((100vw - 3rem) / 2)'
+	: '(min-width: 1280px) calc((100vw - 4rem) / 3), (min-width: 768px) calc((100vw - 3rem) / 2), calc(100vw - 2rem)'
+
+/* Hq720 only exists for uploads of 720p and up; hqdefault (480x360) exists for every video.
+   The client script swaps to it when hq720 fails to load. A short's hqdefault pillarboxes its
+   frame, so the portrait crop shows the frame alone. */
+const fallbackThumbnail =
+	loaded && video
+		? await getImage({
+				src: getThumbnailUrl({ id: video.id, filename: 'hqdefault.jpg' }).href,
+				width: 480,
+				height: 360,
+				widths: FALLBACK_THUMBNAIL_WIDTHS,
+				sizes: thumbnailSizes,
+			})
+		: undefined
+
+const isLive = video?.type === 'livestream' || video?.type === 'station'
+
+const isPremiere = video?.type === 'video' && video.scheduledAt !== null
+
+const isUpcoming = video?.type === 'livestream' && video.scheduledAt !== null
+
+const progress =
+	!isLive && video?.duration && Number.isFinite(video.progress)
+		? Math.min(100, Math.max(0, ((video.progress ?? 0) / video.duration) * 100))
+		: 0
+---
+
+<article
+	data-slot="video-card"
+	data-hover={loaded && (hover || menuOpen) ? '' : undefined}
+	data-tint={loaded && tint ? '' : undefined}
+	style={loaded && tint ? { '--tint': tint } : undefined}
+	class="group/card relative isolate flex min-w-0 flex-col gap-3 transition-transform duration-slow ease-layout data-open:z-30 motion-reduce:transform-none motion-reduce:transition-none [&:active:not(:has([data-card-control]:active))]:scale-[.99] [&:active:not(:has([data-card-control]:active))]:duration-press"
+>
+	{loaded && video && thumbnailSrc ? (
+		<>
+			{/* Safari only: a permanent layer keeps the card's content from jumping 1-2px when the hover transition starts and ends. */}
+			<span
+				aria-hidden="true"
+				data-slot="card-tint"
+				class="pointer-events-none absolute -inset-2 -z-1 scale-[.94] smooth-corner-card-backdrop bg-hover-neutral opacity-0 transition-[opacity,scale] duration-hover ease-hover group-data-tint/card:bg-hover-tint group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:scale-100 group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:opacity-100 group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:duration-hover group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:ease-hover supports-[font:-apple-system-body]:will-change-[scale,opacity] motion-reduce:scale-100 motion-reduce:transition-none"
+			/>
+			<div data-slot="card-cover" class="relative">
+				<span
+					aria-hidden="true"
+					data-slot="card-cover-shadow"
+					class="pointer-events-none absolute inset-0 -z-1 -translate-y-0.5 smooth-corner-thumbnail opacity-0 shadow-cover transition-[opacity,translate] duration-hover ease-hover group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:translate-y-0 group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:opacity-100 group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:duration-hover group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:ease-hover supports-[font:-apple-system-body]:will-change-[translate,opacity] motion-reduce:translate-y-0 motion-reduce:transition-none"
+				/>
+				<Thumbnail
+					src={thumbnailSrc}
+					href={href}
+					seed={video.id}
+					eager={eager}
+					sizes={thumbnailSizes}
+					fallbackSrc={fallbackThumbnail?.src}
+					fallbackSrcset={fallbackThumbnail?.srcSet.attribute}
+					duration={video.duration ? formatDuration(video.duration) : null}
+					badge={isUpcoming ? 'upcoming' : isLive ? 'live' : isPremiere ? 'premiere' : null}
+					progress={progress}
+					orientation={orientation}
+				/>
+			</div>
+			<div class="flex items-start gap-3">
+				{showChannel &&
+					channel &&
+					(channelHref ? (
+						<a
+							href={channelHref}
+							data-channel-link
+							data-card-control
+							aria-label={channel.displayName}
+							class="relative z-2 mt-0.5 flex shrink-0 rounded-full transition-shadow duration-button ease-interaction hover:ring-3 hover:ring-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground active:scale-[.94] motion-reduce:transform-none motion-reduce:transition-none"
+						>
+							<Avatar src={channel.avatarUrl ?? undefined} name={channel.displayName} />
+						</a>
+					) : (
+						<Avatar
+							src={channel.avatarUrl ?? undefined}
+							name={channel.displayName}
+							class="mt-0.5"
+						/>
+					))}
+				<div class="flex min-w-0 flex-1 flex-col gap-1">
+					<h3 class="line-clamp-2 text-card-title">
+						<a
+							href={href}
+							aria-label={video.title}
+							class="after:absolute after:-inset-2 after:z-1 after:smooth-corner-card-backdrop focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring"
+						>
+							{video.title}
+						</a>
+					</h3>
+					{/* One line: a long channel name truncates so the views and age always stay readable. */}
+					<div class="flex min-w-0 text-card-meta text-muted-foreground">
+						{showChannel && channel && (
+							<>
+								{channelHref ? (
+									<a
+										href={channelHref}
+										data-channel-link
+										data-card-control
+										class="relative z-2 -mx-1.5 -my-px min-w-0 truncate rounded-md px-1.5 py-px transition-colors duration-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+									>
+										{channel.displayName}
+									</a>
+								) : (
+									<span class="min-w-0 truncate">{channel.displayName}</span>
+								)}
+								<span class="shrink-0 whitespace-pre">{' · '}</span>
+							</>
+						)}
+						<span class="shrink-0 whitespace-nowrap">
+							{isLive && !isUpcoming ? (
+								`${formatWatchers(video.liveViewers ?? video.views)}${video.startedAt ? ' · Started ' + formatShortAge(video.startedAt) : ''}`
+							) : (
+								<>
+									<ViewCount count={video.views} />
+									{video.publishedAt ? ` · ${formatShortAge(video.publishedAt)}` : ''}
+								</>
+							)}
+						</span>
+					</div>
+				</div>
+				<Button
+					variant="ghost"
+					size="sm"
+					icon
+					class="pointer-events-none relative z-2 -mt-1 opacity-0 [transition:opacity_var(--duration-normal)_var(--ease-interaction),background-color_var(--duration-hover)_var(--ease-interaction),box-shadow_var(--duration-hover)_var(--ease-interaction)] group-focus-within/card:pointer-events-auto group-focus-within/card:opacity-100 group-hover/card:pointer-events-auto group-hover/card:opacity-100 group-has-[[data-channel-link]:hover]/card:pointer-events-none group-has-[[data-channel-link]:hover]/card:opacity-0 group-data-hover/card:pointer-events-auto group-data-hover/card:opacity-100 group-data-open/card:pointer-events-auto group-data-open/card:opacity-100 group-[:is(:hover,:focus-within,[data-hover],[data-open]):not(:has([data-channel-link]:hover))]/card:[transition:opacity_var(--duration-slow)_var(--ease-out-expo),background-color_var(--duration-hover)_var(--ease-interaction),box-shadow_var(--duration-hover)_var(--ease-interaction)] group-data-tint/card:before:duration-hover not-group-data-tint/card:hover:bg-ghost-hover group-data-tint/card:hover:before:bg-hover-tint-strong active:translate-y-0 not-group-data-tint/card:active:bg-ghost-hover group-data-tint/card:active:before:bg-hover-tint-strong group-data-tint/card:aria-expanded:before:bg-hover-tint-strong group-data-tint/card:data-menu-open:before:bg-hover-tint-strong motion-reduce:transition-none [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
+					aria-haspopup="menu"
+					aria-expanded="false"
+					aria-label="More options"
+					data-card-control
+					data-menu-btn
+					data-menu-open={menuOpen ? '' : undefined}
+					data-video-id={video.id}
+					data-channel-id={channel?.id}
+					data-watch-url={href}
+					data-title={video.title}
+					data-channel-name={channel?.displayName}
+					data-duration={isLive ? undefined : video.duration}
+				>
+					<EllipsisVerticalIcon class="size-4.5" strokeWidth={1.75} />
+				</Button>
+			</div>
+		</>
+	) : (
+		<VideoCardSkeleton />
+	)}
+</article>
+
+<script>
+	import { tintCard } from '#/lib/image-tint'
+
+	/* The thumbnail's own script reveals the image and swaps to the fallback; the card only samples its color. */
+
+	/** Sample the visible 16:9 crop and tint the card with its most vivid color, or leave it on the neutral backdrop. */
+	function tintThumbnail(image: HTMLImageElement) {
+		const article = image.closest<HTMLElement>('[data-slot="video-card"]')
+
+		if (article) {
+			tintCard(article, image)
+		}
+	}
+
+	document.addEventListener(
+		'load',
+		({ target }) => {
+			if (target instanceof HTMLImageElement && target.dataset.slot === 'image') {
+				tintThumbnail(target)
+			}
+		},
+		true,
+	)
+
+	function tintLoadedImages() {
+		for (const image of document.querySelectorAll<HTMLImageElement>(
+			'[data-slot="video-card"] [data-slot="thumbnail"] [data-slot="image"]',
+		)) {
+			if (image.complete) {
+				tintThumbnail(image)
+			}
+		}
+	}
+
+	tintLoadedImages()
+
+	document.addEventListener('astro:page-load', tintLoadedImages)
+</script>

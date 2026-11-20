@@ -1,0 +1,16 @@
+---
+import TrashIcon from './trash-icon.svelte'
+
+interface Props {
+	/** Each size in px. */
+	sizes: number[]
+}
+
+const { sizes } = Astro.props
+---
+
+<div class="flex items-center gap-6 text-foreground">
+	{sizes.map((size) => (
+		<TrashIcon {size} aria-hidden="true" />
+	))}
+</div>

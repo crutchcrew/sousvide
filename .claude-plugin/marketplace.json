@@ -1,0 +1,17 @@
+{
+	"name": "sousvide",
+	"description": "Agent Skills for deploying, configuring, operating and troubleshooting a self-hosted sousvide instance.",
+	"owner": {
+		"name": "crutchcrew",
+		"url": "https://github.com/crutchcrew"
+	},
+	"plugins": [
+		{
+			"name": "sousvide",
+			"source": "./",
+			"description": "Deploy, configure, operate and troubleshoot your own sousvide instance.",
+			"category": "devops",
+			"tags": ["sousvide", "self-hosted", "docker", "youtube"]
+		}
+	]
+}

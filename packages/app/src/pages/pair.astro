@@ -1,0 +1,134 @@
+---
+import { TvIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@sousvide/ui/field'
+import { Input } from '@sousvide/ui/input'
+
+import AuthCard from '#/features/account/client/auth-card.astro'
+import Layout from '#/layouts/layout.astro'
+import { pairPage } from '#/server/auth/pair-page'
+
+const ENTER_ERRORS = {
+	invalid: 'That isn’t a code from the TV. Check it and try again.',
+	limited: 'Too many attempts. Wait a bit and try again.',
+}
+
+const RESULTS = {
+	approved: { title: 'TV signed in', text: 'Your TV is signed in. You can close this page.' },
+	denied: {
+		title: 'TV not signed in',
+		text: 'The TV won’t be signed in. You can close this page.',
+	},
+	expired: { title: 'Code expired', text: 'This code has expired. Get a new one on the TV.' },
+	used: {
+		title: 'Code already used',
+		text: 'This code was already used. Get a new one on the TV.',
+	},
+}
+
+Astro.response.headers.set('Cache-Control', 'no-store')
+
+const result = await pairPage({
+	request: Astro.request,
+	url: Astro.url,
+	user: Astro.locals.user,
+	clientAddress: Astro.clientAddress,
+})
+
+if ('redirect' in result) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter returns an HTTP response.
+	return Astro.redirect(result.redirect, result.status)
+}
+
+const { view, status } = result
+
+Astro.response.status = status
+
+const { user } = Astro.locals
+
+const account = user?.displayName ? `${user.displayName} (@${user.username})` : `@${user?.username}`
+---
+
+<Layout title="Sign in a TV">
+	{view.kind === 'enter' && (
+		<AuthCard title="Sign in a TV" subtitle="Enter the code your TV shows.">
+			<form method="get" action="/pair" class="m-0">
+				<FieldGroup>
+					<Field>
+						<FieldLabel for="code">Code</FieldLabel>
+						<Input
+							id="code"
+							name="code"
+							value={view.code}
+							placeholder="XXXX-XXXX"
+							autocomplete="off"
+							autocapitalize="characters"
+							spellcheck="false"
+							class="font-mono tracking-[0.08em] uppercase"
+							required
+							maxlength={12}
+							autofocus
+						/>
+					</Field>
+					{view.message && <FieldError>{ENTER_ERRORS[view.message]}</FieldError>}
+					<Button type="submit" size="lg" class="mt-2 self-start">
+						Continue
+					</Button>
+				</FieldGroup>
+			</form>
+		</AuthCard>
+	)}
+	{view.kind === 'confirm' && (
+		<AuthCard>
+			<header class="flex flex-col items-center gap-3 text-center">
+				<TvIcon class="size-12" aria-hidden="true" />
+				<h1 id="auth-title" class="m-0 text-page-title font-semibold">
+					Sign in a TV?
+				</h1>
+				<p class="m-0 text-body [overflow-wrap:anywhere] text-muted-foreground">
+					It calls itself “{view.pairing.deviceName}”.
+				</p>
+				<p class="m-0 text-body text-muted-foreground">
+					Signed in as {account}. Only confirm if the TV in front of you shows this code:
+				</p>
+			</header>
+			<p class="m-0 text-center font-mono text-page-title tracking-[0.08em]" aria-label="Code">
+				{view.pairing.userCode}
+			</p>
+			<form method="post" action="/pair" data-astro-reload class="m-0 flex flex-col gap-3">
+				<input type="hidden" name="code" value={view.pairing.userCode} />
+				<Button type="submit" name="decision" value="approve" size="lg">
+					Sign in the TV
+				</Button>
+				{view.appLink && (
+					<Button
+						href={view.appLink.href}
+						variant="secondary"
+						size="lg"
+						hidden={view.appLink.touchOnly}
+						data-touch-only={view.appLink.touchOnly ? '' : undefined}
+					>
+						Open in the sousvide app
+					</Button>
+				)}
+				<Button type="submit" name="decision" value="deny" variant="ghost" size="lg">
+					Not me
+				</Button>
+			</form>
+		</AuthCard>
+	)}
+	{view.kind !== 'enter' && view.kind !== 'confirm' && (
+		<AuthCard title={RESULTS[view.kind].title} subtitle={RESULTS[view.kind].text} />
+	)}
+</Layout>
+
+<script>
+	/* Safari on iPadOS asks for desktop pages with a Mac user agent; a touch screen is what gives it away. */
+	document.addEventListener('astro:page-load', () => {
+		if (navigator.maxTouchPoints > 1) {
+			for (const link of document.querySelectorAll<HTMLElement>('[data-touch-only]')) {
+				link.hidden = false
+			}
+		}
+	})
+</script>

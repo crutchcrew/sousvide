@@ -1,0 +1,79 @@
+erDiagram
+    users ||--o{ sessions : has
+    users ||--o{ subscriptions : has
+    users ||--o{ playlists : owns
+    playlists ||--o{ playlist_videos : contains
+    channels ||--o{ subscriptions : "subscribed by"
+    channels ||--o{ videos : "has"
+    videos ||--o| video_details : "details"
+    videos ||--o{ playlist_videos : "in"
+
+    users {
+        text id PK "nanoid(16)"
+        text username UK
+        text passwordHash
+        text displayName "nullable"
+        text avatarUrl "nullable"
+        json preferences "Preferences"
+        int notificationsSeenAt "timestamp_ms, nullable"
+        int createdAt "timestamp_ms"
+        int updatedAt "timestamp_ms"
+    }
+    sessions {
+        text id PK "sha256(cookie token)"
+        text userId FK
+        int expiresAt "timestamp_ms"
+        int createdAt "timestamp_ms"
+    }
+    channels {
+        text id PK "YouTube UC id"
+        text title
+        text handle "nullable, @handle without @"
+        text avatarUrl "nullable"
+        int deleted "boolean"
+        int hasStreams "boolean, nullable = unknown"
+        int refreshedAt "timestamp_ms, nullable"
+        int createdAt "timestamp_ms"
+    }
+    subscriptions {
+        text userId PK,FK
+        text channelId PK,FK
+        int createdAt "timestamp_ms"
+    }
+    videos {
+        text id PK "YouTube video id"
+        text channelId FK "nullable for stubs"
+        text title "nullable for stubs"
+        int duration "seconds, nullable"
+        int views "nullable"
+        text type "video|short|livestream|vod|station"
+        int publishedAt "timestamp_ms, nullable"
+        int scheduledAt "timestamp_ms, nullable"
+        int membersOnly "boolean"
+        int unavailable "boolean"
+        int updatedAt "timestamp_ms, null = stub"
+    }
+    video_details {
+        text videoId PK,FK
+        text description
+        json info "nullable"
+        int fetchedAt "timestamp_ms"
+    }
+    playlists {
+        text id PK "nanoid(16) or WL/LL/HL+userId"
+        text userId FK
+        text kind "watch_later|liked|history|null"
+        text title "UK(userId,title)"
+        text description
+        text privacy "public|unlisted|private"
+        int videoCount "trigger-maintained"
+        int createdAt "timestamp_ms"
+        int updatedAt "timestamp_ms"
+    }
+    playlist_videos {
+        text playlistId PK,FK "WITHOUT ROWID"
+        text videoId PK,FK
+        int position "sort key, defaults to addedAt ms"
+        int addedAt "timestamp_ms"
+        int progress "seconds, nullable (history only)"
+    }

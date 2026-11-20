@@ -1,0 +1,226 @@
+---
+import { Clock4Icon, ImageIcon, RadioIcon } from '@lucide/svelte'
+import { Image } from 'astro:assets'
+
+import { SHORT_THUMBNAIL_WIDTHS, THUMBNAIL_WIDTHS } from '#/lib/image-widths'
+
+interface Props {
+	/** Shorts are 9:16; every other video is 16:9. */
+	orientation?: 'landscape' | 'portrait'
+	src?: string | null
+	href?: string | null
+	seed?: string | null
+	duration?: string | null
+	badge?: 'live' | 'upcoming' | 'premiere' | null
+	badgeText?: string | null
+	progress?: number | null
+	eager?: boolean
+	sizes?: string
+	fallbackSrc?: string | null
+	fallbackSrcset?: string | null
+	size?: 'sm' | 'lg'
+	placeholder?: 'image' | 'icon'
+	loading?: boolean
+	class?: string
+}
+
+const {
+	src,
+	href,
+	seed,
+	duration,
+	badge: kind,
+	badgeText,
+	progress,
+	eager = false,
+	sizes = '100vw',
+	fallbackSrc,
+	fallbackSrcset,
+	size = 'lg',
+	placeholder = 'image',
+	loading = false,
+	orientation,
+	class: className,
+} = Astro.props
+
+const portrait = orientation === 'portrait'
+
+/* Seeded FNV-1a so missing images get a stable, varied tonal fill. */
+const key = seed || `|${duration ?? ''}|${kind ?? ''}`
+
+let hash = 2_166_136_261
+
+for (const char of key) {
+	// oxlint-disable-next-line eslint/no-bitwise
+	hash ^= char.codePointAt(0) ?? 0
+	hash = Math.imul(hash, 16_777_619)
+}
+
+// oxlint-disable-next-line eslint/no-bitwise
+const unsigned = hash >>> 0
+
+const tones = [1, 2, 3, 4, 5, 6] as const
+
+const tone = tones[unsigned % tones.length]
+
+const percentage = Math.max(0, Math.min(100, Number(progress) || 0))
+---
+
+<figure
+	data-slot="thumbnail"
+	data-size={size}
+	data-tone={loading ? undefined : tone}
+	aria-busy={loading}
+	class:list={[
+		orientation === 'portrait' ? 'aspect-9/16' : 'aspect-video',
+		'relative block w-full overflow-hidden aria-busy:animate-pulse aria-busy:bg-skeleton data-[size=lg]:smooth-corner-thumbnail data-[size=lg]:[--badge-inset:6px] data-[size=sm]:smooth-corner-xl data-[size=sm]:[--badge-inset:8px] data-[tone=1]:bg-thumbnail-1 data-[tone=2]:bg-thumbnail-2 data-[tone=3]:bg-thumbnail-3 data-[tone=4]:bg-thumbnail-4 data-[tone=5]:bg-thumbnail-5 data-[tone=6]:bg-thumbnail-6 motion-reduce:aria-busy:animate-none',
+		className,
+	]}
+>
+	{!loading && (
+		<>
+			<a href={href ?? undefined} tabindex="-1" aria-hidden="true" class="absolute inset-0 block">
+				{!src && placeholder === 'icon' ? (
+					<span class="pointer-events-none absolute inset-0 flex items-center justify-center text-thumbnail-icon">
+						<ImageIcon
+							strokeWidth={1.75}
+							class="aspect-square h-auto w-[clamp(20px,14%,48px)] shrink-0 [&_circle]:[vector-effect:non-scaling-stroke] [&_path]:[vector-effect:non-scaling-stroke]"
+						/>
+					</span>
+				) : null}
+				{src && (
+					<Image
+						src={src}
+						alt=""
+						width={portrait ? 720 : 1280}
+						height={portrait ? 1280 : 720}
+						widths={portrait ? SHORT_THUMBNAIL_WIDTHS : THUMBNAIL_WIDTHS}
+						sizes={sizes}
+						loading={eager ? 'eager' : 'lazy'}
+						data-slot="image"
+						data-fallback-src={fallbackSrc}
+						data-fallback-srcset={fallbackSrcset}
+						class="absolute inset-0 block size-full object-cover opacity-0 data-loaded:opacity-100"
+					/>
+				)}
+			</a>
+			<span class="pointer-events-none absolute bottom-(--badge-inset) left-(--badge-inset) flex">
+				<slot name="left">
+					{kind === 'premiere' && (
+						<span class="badge badge-blue font-semibold">{badgeText || 'Premiere'}</span>
+					)}
+				</slot>
+			</span>
+			<span class="pointer-events-none absolute right-(--badge-inset) bottom-(--badge-inset) flex">
+				<slot name="right">
+					{kind === 'live' ? (
+						<span class="badge badge-pill badge-red font-semibold uppercase">
+							<RadioIcon />
+							{badgeText || 'Live'}
+						</span>
+					) : kind === 'upcoming' ? (
+						<span class="badge badge-pill badge-blue font-semibold uppercase">
+							<Clock4Icon />
+							{badgeText || 'Upcoming'}
+						</span>
+					) : (
+						duration && <span class="badge badge-pill font-medium tabular-nums">{duration}</span>
+					)}
+				</slot>
+			</span>
+			{percentage > 0 && (
+				<span
+					role="progressbar"
+					aria-label="Watch progress"
+					aria-valuenow={percentage}
+					aria-valuemin="0"
+					aria-valuemax="100"
+					class="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-scrim/32 shadow-watched-edge"
+				>
+					<span
+						class="block h-full w-[calc(var(--fill)*1%)] bg-watched-fill"
+						style={'--fill: ' + percentage}
+					/>
+				</span>
+			)}
+		</>
+	)}
+</figure>
+<script>
+	/** Swaps to the fallback source once; returns false when there is none left to try. */
+	// oxlint-disable-next-line eslint/no-implicit-globals
+	function applyFallback(image: HTMLImageElement) {
+		const { fallbackSrc, fallbackSrcset } = image.dataset
+
+		if (!fallbackSrc) {
+			return false
+		}
+
+		delete image.dataset.fallbackSrc
+		delete image.dataset.fallbackSrcset
+
+		if (fallbackSrcset) {
+			image.srcset = fallbackSrcset
+		} else {
+			image.removeAttribute('srcset')
+		}
+
+		image.src = fallbackSrc
+
+		return true
+	}
+
+	// oxlint-disable-next-line eslint/no-implicit-globals
+	function reveal({ type, target }: Event) {
+		if (
+			!(target instanceof HTMLImageElement) ||
+			target.dataset.slot !== 'image' ||
+			!target.closest('[data-slot="thumbnail"]') ||
+			target.dataset.loaded !== undefined
+		) {
+			return
+		}
+
+		if (type === 'error') {
+			applyFallback(target)
+
+			return
+		}
+
+		if (target.naturalWidth === 0) {
+			return
+		}
+
+		target.dataset.loaded = ''
+	}
+
+	document.addEventListener('load', reveal, true)
+
+	document.addEventListener('error', reveal, true)
+
+	// oxlint-disable-next-line eslint/no-implicit-globals
+	function ensureLoadedImages() {
+		document
+			.querySelectorAll<HTMLImageElement>(
+				'[data-slot="thumbnail"] [data-slot="image"]:not([data-loaded])',
+			)
+			.forEach((image) => {
+				if (!image.complete) {
+					return
+				}
+
+				// Failed before this script ran: complete, but nothing decoded.
+				if (image.naturalWidth === 0 && applyFallback(image)) {
+					return
+				}
+
+				if (image.naturalWidth > 0) {
+					image.dataset.loaded = ''
+				}
+			})
+	}
+
+	ensureLoadedImages()
+
+	document.addEventListener('astro:page-load', ensureLoadedImages)
+</script>

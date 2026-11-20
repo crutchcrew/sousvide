@@ -1,0 +1,59 @@
+---
+import { CheckIcon, CopyIcon, FileIcon, TerminalIcon } from '@lucide/svelte'
+import type { ComponentProps } from 'astro/types'
+import { Code } from 'astro:components'
+
+import { t, type Locale } from '#/i18n/index'
+import { codeHighlighting } from '#/markdown'
+
+/*
+ * A highlighted code block with a caption and a copy button, for pages that are not Markdown (the
+ * landing page). It uses Astro's Code component and Shiki, so it stays out of the components the app reuses. It renders the same markup and classes as a fenced block in a docs page, so
+ * docs-prose.css styles both.
+ */
+interface Props {
+	code: string
+	lang: ComponentProps<typeof Code>['lang']
+	locale: Locale
+	/** The caption: a file name, or "Terminal". */
+	title: string
+	icon?: 'file' | 'terminal'
+	class?: string
+}
+
+const { code, lang, locale, title, icon = 'terminal', class: className } = Astro.props
+---
+
+<figure class:list={['code', className]}>
+	<figcaption class="code-head">
+		{icon === 'terminal' ? (
+			<TerminalIcon aria-hidden="true" class="code-icon" />
+		) : (
+			<FileIcon aria-hidden="true" class="code-icon" />
+		)}
+		<span class="code-title">{title}</span>
+		<button
+			type="button"
+			class="code-copy"
+			data-copy
+			data-copy-text={code}
+			data-copied-message={t(locale, 'docs.copiedToClipboard')}
+			aria-label={t(locale, 'docs.copyCode', { title })}
+		>
+			<CopyIcon aria-hidden="true" class="code-copy-icon" />
+			<CheckIcon aria-hidden="true" class="code-copied-icon" />
+		</button>
+	</figcaption>
+	<Code
+		code={code}
+		lang={lang}
+		theme={codeHighlighting.shikiConfig.theme}
+		transformers={codeHighlighting.shikiConfig.transformers}
+	/>
+</figure>
+
+<script>
+	import { initCopyButtons } from '../components/docs-copy'
+
+	initCopyButtons()
+</script>

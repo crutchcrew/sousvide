@@ -1,0 +1,17 @@
+aislist.csv
+
+The list of channels in aislist.csv is derived from AiSList by Override92
+(https://github.com/Override92/AiSList, homepage https://aisloplist.com),
+licensed under Creative Commons Attribution-NonCommercial 4.0 International
+(CC BY-NC 4.0): https://creativecommons.org/licenses/by-nc/4.0/
+
+Changes: the entries are kept in upstream order; each handle is paired with its
+resolved YouTube channel id, and unresolved handles have an empty id. Only the
+high-confidence blocklist (aislist_blocklist.txt) is used.
+
+Many channel ids were resolved with the help of the mirror
+https://github.com/theSiegs/aislist-channel-ids (code under MIT, lists under
+CC BY-NC 4.0); the rest were resolved through YouTube channel pages.
+
+The list may be used for non-commercial purposes only. The repository licence
+does not apply to this file.

@@ -1,0 +1,28 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+/*
+ * A row of related controls (the watch page actions) that wraps instead of clipping. Children
+ * keep their own sizes; mixed heights line up on the center.
+ */
+type Props = HTMLAttributes<'div'>
+
+const { class: className, ...props } = Astro.props
+---
+
+<div data-slot="toolbar" class:list={['toolbar', className]} {...props}>
+	<slot />
+</div>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.toolbar {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: calc(var(--spacing) * 2);
+		}
+	}
+</style>

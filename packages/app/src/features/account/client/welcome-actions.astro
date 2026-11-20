@@ -1,0 +1,39 @@
+---
+import { ArrowLeftIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+
+/* Back, Skip and the primary button of a step. Skip and the primary button submit the step's form. */
+interface Props {
+	/** The previous step's address, or null on the first step. */
+	backHref: string | null
+	/** The primary button's text, which names what pressing it does. */
+	primary: string
+}
+
+const { backHref, primary } = Astro.props
+---
+
+<div class="flex flex-col-reverse gap-2 pt-1 @tablet:flex-row @tablet:items-center @tablet:justify-between">
+	<div class="flex justify-between gap-2 @tablet:justify-end">
+		{backHref === null ? (
+			<span />
+		) : (
+			<Button
+				variant="ghost"
+				href={backHref}
+				class="data-locked:opacity-45"
+				data-welcome-back
+				data-astro-reload
+			>
+				<ArrowLeftIcon class="size-4.5" aria-hidden="true" />
+				Back
+			</Button>
+		)}
+		<Button type="submit" variant="secondary" name="intent" value="skip" formnovalidate>
+			Skip
+		</Button>
+	</div>
+	<Button type="submit" name="intent" value="continue">
+		{primary}
+	</Button>
+</div>

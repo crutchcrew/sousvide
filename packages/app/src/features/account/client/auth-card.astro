@@ -1,0 +1,69 @@
+---
+import { Logo } from '@sousvide/ui/logo'
+
+import { needsSignIn } from '#/server/policy'
+
+/*
+ * The sign-in and sign-up card: a centred heading and subtitle, the form in the default slot and
+ * the link to the other page in `footer`. It centres itself in the page and keeps the bottom
+ * breathing room the canvas shows on desktop. A page whose steps change the heading and footer
+ * (sign-up) omits `title` and `footer` and renders its own `h1#auth-title` in the slot.
+ */
+interface Props {
+	/** `md` widens the card for longer forms (sign-up). */
+	size?: 'sm' | 'md'
+	title?: string
+	subtitle?: string
+}
+
+const { title, subtitle, size = 'sm' } = Astro.props
+
+// The header with the brand is hidden for visitors who need to sign in.
+const showLogo = needsSignIn(Astro.locals.user)
+---
+
+<div class="flex grow px-gutter py-6 md:pb-16">
+	<div class="m-auto flex w-full flex-col items-center gap-6">
+		{showLogo && <Logo />}
+		<section aria-labelledby="auth-title" class="card auth-card" data-size={size}>
+			{title !== undefined && (
+				<header class="flex flex-col gap-1.5 text-center">
+					<h1 id="auth-title" class="m-0 text-page-title font-semibold">
+						{title}
+					</h1>
+					<p class="m-0 text-body text-muted-foreground">{subtitle}</p>
+				</header>
+			)}
+			<slot />
+			{Astro.slots.has('footer') && (
+				<p class="m-0 text-center text-body text-muted-foreground">
+					<slot name="footer" />
+				</p>
+			)}
+		</section>
+	</div>
+</div>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.auth-card {
+			display: flex;
+			flex-direction: column;
+			gap: calc(var(--spacing) * 6);
+			width: 100%;
+			max-width: calc(var(--spacing) * 96);
+			margin: auto;
+			padding: calc(var(--spacing) * 6) calc(var(--spacing) * 5);
+
+			@variant md {
+				padding: calc(var(--spacing) * 6);
+			}
+
+			&[data-size='md'] {
+				max-width: var(--container-xl);
+			}
+		}
+	}
+</style>

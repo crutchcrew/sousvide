@@ -1,0 +1,66 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+/*
+ * One row of a list: `leading` (a handle, a checkbox), the content, and `trailing` (the row's
+ * actions: text buttons or a menu trigger). The content column takes the remaining width and
+ * truncates; the trailing column never shrinks, so actions stay reachable at 375 px.
+ */
+type Props = HTMLAttributes<'li'> & {
+	/** `dimmed` fades a row whose item is unavailable. */
+	tone?: 'default' | 'dimmed'
+}
+
+const { tone = 'default', class: className, ...props } = Astro.props
+---
+
+<li data-slot="list-row" data-tone={tone} class:list={['list-row', className]} {...props}>
+	{Astro.slots.has('leading') && (
+		<div class="leading">
+			<slot name="leading" />
+		</div>
+	)}
+	<div class="content">
+		<slot />
+	</div>
+	{Astro.slots.has('trailing') && (
+		<div class="trailing">
+			<slot name="trailing" />
+		</div>
+	)}
+</li>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.list-row {
+			display: flex;
+			align-items: flex-start;
+			gap: calc(var(--spacing) * 3);
+
+			&[data-tone='dimmed'] {
+				opacity: 0.5;
+			}
+		}
+
+		.leading {
+			display: flex;
+			flex-shrink: 0;
+			align-items: center;
+			align-self: stretch;
+		}
+
+		.content {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.trailing {
+			display: flex;
+			flex-shrink: 0;
+			align-items: center;
+			gap: calc(var(--spacing) * 1);
+		}
+	}
+</style>

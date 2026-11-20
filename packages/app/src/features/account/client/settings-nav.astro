@@ -1,0 +1,36 @@
+---
+import { Tab, Tabs } from '@sousvide/ui/tabs'
+
+import { SETTINGS_TABS, settingsTabHref, type SettingsTab } from '#/features/account/tabs'
+
+/*
+ * The section menu: a vertical list beside the content from 600 px up, underline tabs that scroll
+ * (current tab kept in view) above it on phones.
+ */
+interface Props {
+	tab: SettingsTab
+}
+
+const { tab } = Astro.props
+---
+
+<nav aria-label="Settings" class="sticky top-22 hidden flex-col gap-0.5 self-start tablet:flex">
+	{SETTINGS_TABS.map(({ id, label }) => (
+		<a
+			href={settingsTabHref(id)}
+			aria-current={id === tab ? 'page' : undefined}
+			class="flex h-10 items-center rounded-[10px] px-3 text-body text-muted-foreground no-underline transition-colors duration-hover outline-none hover:bg-ghost-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+		>
+			{label}
+		</a>
+	))}
+</nav>
+<div class="-mx-gutter border-b border-border px-gutter tablet:hidden">
+	<Tabs label="Settings" variant="underline" class="border-b-0" client:load>
+		{SETTINGS_TABS.map(({ id, label }) => (
+			<Tab href={settingsTabHref(id)} selected={id === tab}>
+				{label}
+			</Tab>
+		))}
+	</Tabs>
+</div>

@@ -1,0 +1,13 @@
+---
+import type { ComponentProps } from 'svelte'
+
+import Progress from './progress.svelte'
+
+type Props = ComponentProps<typeof Progress>
+
+const { ...props } = Astro.props
+---
+
+<div class="w-full">
+	<Progress client:load {...props} class="max-w-xl" />
+</div>

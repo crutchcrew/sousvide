@@ -1,0 +1,57 @@
+---
+title: Library
+description: Watch history, liked videos, Watch Later, playlists and hidden content.
+---
+
+The sidebar links to your library: **Playlists**, **Watch later** and **History**. **Liked** leads
+the Playlists page, next to Watch later. They need an account.
+
+## History
+
+**History** lists the videos you watched, grouped by day. The search box above the list finds videos
+by title or channel name. **Mark as watched** in a video's menu adds a video you saw elsewhere.
+Remove one video with its remove button, or use **Clear all history**. The player remembers your
+position so a video resumes where you left it.
+To bring in history from another app, see [import your data](subscriptions.md#import-your-data). An
+instance keeps at most 50,000 history entries per user, keeping the newest; see
+[rate and size limits](../operate/limits.md).
+
+## Likes and Watch Later
+
+Like a video with the like button below the player. Liked videos are listed under **Liked**.
+Save a video for later with **Save to Watch later** on the watch page or in a video's menu; it is
+listed under **Watch later**. Both open on a playlist page, where you can remove videos.
+
+## Playlists
+
+Save a video to a playlist with **Save to playlist** on the watch page or in a video's menu. The
+same dialog creates a new playlist. On **Playlists**, each playlist shows its video count, privacy
+and last update.
+
+On a playlist page you can:
+
+- **Play** it, or **Shuffle** it.
+- Edit its name and description.
+- Set its privacy to **private**, **unlisted** or **public**. New playlists are private.
+- Reorder videos by dragging them, or with the up and down arrow keys.
+- Remove videos, or delete the playlist.
+
+A private playlist stays private in every access mode. Public and unlisted playlists are visible to
+anonymous viewers only when the instance is in public access mode.
+
+You can also copy a YouTube playlist to your own playlists with **Copy to my playlists**. YouTube
+radio mixes are not supported.
+
+## Hidden content
+
+Hide a video or a channel from a video's menu. In **Settings → Hidden content**, hidden channels
+and videos are listed, each with an action to bring it back.
+
+- A hidden channel disappears from your subscription feed and from recommendations. You stay
+  subscribed, and its recent videos appear on the **Hidden** tab of the
+  [subscription feed](subscriptions.md#subscription-feed).
+- A hidden video disappears from your feeds and lists. Hiding a video does not change your
+  recommendations.
+
+**Not interested** and **Don't recommend channel** are separate: they only affect recommendations.
+See [recommendation settings](settings.md#recommendations).

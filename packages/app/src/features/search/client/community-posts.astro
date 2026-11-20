@@ -1,0 +1,164 @@
+---
+import { InboxIcon, MessageSquareIcon, ThumbsUpIcon } from '@lucide/svelte'
+import { Avatar } from '@sousvide/ui/avatar'
+import { EmptyState } from '@sousvide/ui/empty-state'
+import { ErrorState } from '@sousvide/ui/error-state'
+import { formatCompact } from '@sousvide/ui/format'
+
+import { linkify } from '#/lib/linkify'
+
+import PlaylistCard from '#/components/playlist-card.astro'
+import VideoCard from '#/components/video-card.astro'
+
+import type { CommunityTabPage, NativeImage } from '../server/community.native'
+
+/* The route loads the posts and sets the status: a nested component renders after the response streams. */
+interface Props {
+	/** Null when the upstream request failed. */
+	page: CommunityTabPage | null
+}
+
+const { page } = Astro.props
+
+/* The native shape signs absolute URLs on this origin; the page loads them by path. */
+function localPath(url: string): string
+function localPath(url: string | null): string | null
+function localPath(url: string | null): string | null {
+	if (url === null || url === '') {
+		return null
+	}
+
+	const { pathname, search } = new URL(url)
+
+	return pathname + search
+}
+
+function postImage(image: NativeImage | null) {
+	return image === null ? null : { ...image, url: localPath(image.url) }
+}
+---
+
+{page === null ? (
+	<ErrorState
+		role="alert"
+		title="Posts are unavailable"
+		description="Request didn't go all the way through. Try again in a moment."
+	/>
+) : page.items.length ? (
+	<div class="mx-auto mt-6 flex w-full max-w-3xl flex-col gap-4">
+		{page.items.map((post) => (
+			<article class="card p-4">
+				<header class="flex items-center gap-3">
+					<Avatar size="xs" src={localPath(post.authorImage)} name={post.author} />
+					<div class="min-w-0">
+						<p class="truncate text-label">{post.author}</p>
+						<p class="text-caption text-muted-foreground">{post.publishedText}</p>
+					</div>
+				</header>
+				{post.content && (
+					<div
+						class="mt-3 text-body whitespace-pre-wrap [&_a]:underline [&_a]:underline-offset-2"
+						set:html={linkify(post.content)}
+					/>
+				)}
+				{post.attachment?.kind === 'image' && post.attachment.image && (
+					<img
+						src={postImage(post.attachment.image)?.url}
+						width={post.attachment.image.width}
+						height={post.attachment.image.height}
+						alt=""
+						loading="lazy"
+						class="mt-3 h-auto max-h-128 w-auto max-w-full rounded-lg bg-muted"
+					/>
+				)}
+				{post.attachment?.kind === 'multiImage' && (
+					<div class="mt-3 grid grid-cols-2 gap-2">
+						{post.attachment.images
+							.map(postImage)
+							.map(
+								(image) =>
+									image && (
+										<img
+											src={image.url}
+											width={image.width}
+											height={image.height}
+											alt=""
+											loading="lazy"
+											class="aspect-square size-full rounded-lg bg-muted object-cover"
+										/>
+									),
+							)}
+					</div>
+				)}
+				{(post.attachment?.kind === 'poll' || post.attachment?.kind === 'quiz') && (
+					<div class="mt-3 flex flex-col gap-2">
+						{post.attachment.choices.map((choice) => {
+							const image = postImage(choice.image)
+
+							return (
+								<div class="flex items-center gap-3 rounded-lg border px-3 py-2 text-body">
+									{image && (
+										<img
+											src={image.url}
+											width={image.width}
+											height={image.height}
+											alt=""
+											loading="lazy"
+											class="size-16 shrink-0 rounded-md bg-muted object-cover"
+										/>
+									)}
+									<p>{choice.text}</p>
+								</div>
+							)
+						})}
+						<p class="text-caption text-muted-foreground">{post.attachment.totalVotes}</p>
+					</div>
+				)}
+				{post.attachment?.kind === 'video' && (
+					<div class="mt-3 max-w-md">
+						<VideoCard
+							video={{
+								...post.attachment.item,
+								channel: {
+									...post.attachment.item.channel,
+									avatarUrl: localPath(post.attachment.item.channel.avatarUrl),
+								},
+							}}
+						/>
+					</div>
+				)}
+				{post.attachment?.kind === 'playlist' && (
+					<div class="mt-3 max-w-md">
+						<PlaylistCard
+							seed={post.attachment.item.id}
+							title={post.attachment.item.title}
+							count={post.attachment.item.videoCount}
+							src={localPath(post.attachment.item.thumbnailUrl)}
+							playlistHref={`/playlist?list=${encodeURIComponent(post.attachment.item.id)}`}
+						/>
+					</div>
+				)}
+				<footer class="mt-3 flex items-center gap-4 text-caption text-muted-foreground">
+					<span class="inline-flex items-center gap-1.5">
+						<ThumbsUpIcon aria-hidden="true" class="size-4" />
+						<span class="sr-only">Likes:</span>
+						{formatCompact(post.likeCount)}
+					</span>
+					<span class="inline-flex items-center gap-1.5">
+						<MessageSquareIcon aria-hidden="true" class="size-4" />
+						<span class="sr-only">Comments:</span>
+						{formatCompact(post.commentCount)}
+					</span>
+				</footer>
+			</article>
+		))}
+	</div>
+) : (
+	<EmptyState
+		class="mt-6 py-24"
+		title="No community posts"
+		description="This channel hasn't posted anything to its community yet."
+	>
+		<InboxIcon slot="icon" aria-hidden="true" />
+	</EmptyState>
+)}

@@ -1,0 +1,18 @@
+---
+/* Rendered Markdown with the docs typography (docs-prose.css) and working copy buttons on its code blocks. */
+interface Props {
+	class?: string
+}
+
+const { class: className } = Astro.props
+---
+
+<div class:list={['docs-prose', className]}>
+	<slot />
+</div>
+
+<script>
+	import { initCopyButtons } from './docs-copy'
+
+	initCopyButtons()
+</script>

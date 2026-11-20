@@ -1,0 +1,51 @@
+---
+import { invariant } from '@crutchcrew/invariant'
+import { InboxIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import { EmptyState } from '@sousvide/ui/empty-state'
+
+import VideoCard from '#/components/video-card.astro'
+
+import FeedGrid from './feed-grid.astro'
+import { fetchFeedFull } from './server/feed'
+import { recordImpressions } from './server/metrics'
+
+/*
+ * The signed-in home feed, rendered by /partials/home-feed and swapped in by the home page's
+ * script: fetching it can take seconds, so the page paints at once with a skeleton grid.
+ */
+const { user } = Astro.locals
+
+const feedItems = user ? await fetchFeedFull(user) : []
+
+// Fire-and-forget: record impressions without delaying the render.
+if (user && feedItems.length > 0) {
+	// oxlint-disable-next-line unicorn/prefer-top-level-await
+	recordImpressions(user, feedItems).catch((error) =>
+		invariant.error('[feed] recordImpressions failed:', error),
+	)
+}
+---
+
+{feedItems.length > 0 ? (
+	<FeedGrid data-feed-grid>
+		{feedItems.map((item, i) => (
+			<VideoCard video={item.video} eager={i < 6} />
+		))}
+	</FeedGrid>
+) : (
+	<div class="flex grow flex-col items-center justify-center pb-6 md:pb-16">
+		<EmptyState
+			title="Nothing new to recommend"
+			description="You've seen everything recent from your subscriptions. Check back later or search for something new."
+		>
+			<InboxIcon slot="icon" aria-hidden="true" />
+			<Button slot="actions" size="lg" variant="secondary" href="#search">
+				Search
+			</Button>
+			<Button slot="actions" size="lg" href="/feed/subscriptions">
+				Browse subscriptions
+			</Button>
+		</EmptyState>
+	</div>
+)}

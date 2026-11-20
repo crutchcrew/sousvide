@@ -1,0 +1,61 @@
+# Refreshes packages/aislist/data/aislist.csv from the upstream AiSList every day and keeps one pull
+# request open with the changes. Opening it needs "Allow GitHub Actions to create and approve pull
+# requests" in the repository's Actions settings.
+name: AiSList refresh
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: aislist
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'crutchcrew/sousvide'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Refresh data/aislist.csv
+        id: update
+        run: |
+          set -euo pipefail
+          bun packages/aislist/scripts/update.ts | tee "$RUNNER_TEMP/summary.txt"
+          echo "summary=$(tail -n 1 "$RUNNER_TEMP/summary.txt")" >> "$GITHUB_OUTPUT"
+      - name: Test the package
+        working-directory: packages/aislist
+        run: bun test
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.update.outputs.summary }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- packages/aislist/data/aislist.csv; then
+            echo "aislist.csv is unchanged"
+            exit 0
+          fi
+          git switch -c aislist/refresh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packages/aislist/data/aislist.csv
+          git commit -m "chore(aislist): refresh channel list" -m "$SUMMARY"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" aislist/refresh
+          body="$(printf 'Refreshes `packages/aislist/data/aislist.csv` from the upstream AiSList blocklist.\n\n%s\n\nChecks on pull requests created with `GITHUB_TOKEN` do not run, which is why the workflow runs the package tests itself before pushing. Review the diff, then merge.' "$SUMMARY")"
+          if [ -n "$(gh pr list --head aislist/refresh --json number --jq '.[].number')" ]; then
+            gh pr edit aislist/refresh --body "$body"
+          else
+            gh pr create --head aislist/refresh --base main --title "chore(aislist): refresh channel list" --body "$body"
+          fi

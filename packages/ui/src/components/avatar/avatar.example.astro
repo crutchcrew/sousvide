@@ -1,0 +1,26 @@
+---
+import type { ComponentProps } from 'astro/types'
+import type * as Svelte from 'svelte'
+
+import AvatarPreview from './avatar-preview.svelte'
+import Avatar from './avatar.astro'
+
+type AvatarProps = ComponentProps<typeof Avatar>
+
+interface Props {
+	/** Each avatar is drawn once per size. */
+	avatars?: Omit<AvatarProps, 'size'>[]
+	sizes?: NonNullable<AvatarProps['size']>[]
+	/** `AvatarPreview`s, for pictures held in the browser before they are saved. */
+	previews?: Svelte.ComponentProps<typeof AvatarPreview>[]
+}
+
+const { avatars = [], sizes = ['xs', 'sm', 'md', 'lg', 'xl'], previews = [] } = Astro.props
+---
+
+<div class="flex flex-wrap items-center gap-6">
+	{avatars.map((avatar) => sizes.map((size) => <Avatar {...avatar} size={size} />))}
+	{previews.map((preview) => (
+		<AvatarPreview {...preview} />
+	))}
+</div>

@@ -1,0 +1,75 @@
+---
+import { ArrowRightIcon, CheckIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+
+import { STEPS, type StepOutcomes } from '#/lib/welcome-steps'
+
+import TonalNotice from '#/components/tonal-notice.svelte'
+
+/* The summary after setup: what was saved and what was skipped, and where to go next. */
+interface Props {
+	name: string
+	outcomes: StepOutcomes
+	/** The import is still fetching feeds, so the feed may fill in slowly. */
+	importing: boolean
+	next: string
+}
+
+const { name, outcomes, importing, next } = Astro.props
+
+const LABELS = { saved: 'Saved', skipped: 'Skipped', todo: 'Not started' } as const
+---
+
+<div class="@container m-auto flex w-full max-w-240 flex-col gap-5">
+	<section
+		aria-labelledby="done-title"
+		class="mx-auto flex w-full max-w-120 flex-col gap-5 rounded-xl border bg-surface p-5 @tablet:p-7"
+	>
+		<header class="flex flex-col items-center gap-1.5 text-center">
+			<h1 id="done-title" class="m-0 text-page-title font-semibold">
+				You’re all set, {name}
+			</h1>
+			<p class="m-0 text-body text-muted-foreground">
+				You can change any of this in Settings, any time. Setup won’t be shown again.
+			</p>
+		</header>
+		<ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+			{STEPS.map((step, index) => {
+				const outcome = outcomes[step.id] ?? 'todo'
+
+				return (
+					<li class="flex items-center gap-2.5 border-b py-2 text-label last:border-b-0">
+						<span
+							aria-hidden="true"
+							data-state={outcome}
+							class="grid size-5.5 flex-none place-content-center rounded-full border-[1.5px] border-check-edge text-field-required font-semibold text-muted-foreground data-[state=saved]:border-success data-[state=saved]:bg-success data-[state=saved]:text-success-foreground data-[state=skipped]:border-track data-[state=skipped]:bg-track data-[state=skipped]:text-foreground"
+						>
+							{outcome === 'saved' ? (
+								<CheckIcon class="size-3.25" strokeWidth={3} />
+							) : outcome === 'skipped' ? (
+								<ArrowRightIcon class="size-3.25" strokeWidth={2.5} />
+							) : (
+								index + 1
+							)}
+						</span>
+						<span>{step.title}</span>
+						<span class="ml-auto text-muted-foreground">{LABELS[outcome]}</span>
+					</li>
+				)
+			})}
+		</ul>
+		{importing && (
+			<TonalNotice role="status">
+				Your import is still running, so the feed may be sparse for a minute.
+			</TonalNotice>
+		)}
+		<div class="flex flex-col gap-2">
+			<Button size="lg" class="w-full" href={next}>
+				Start watching
+			</Button>
+			<Button variant="ghost" class="w-full" href="/account">
+				Review in Settings
+			</Button>
+		</div>
+	</section>
+</div>

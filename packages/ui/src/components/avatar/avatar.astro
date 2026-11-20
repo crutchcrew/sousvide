@@ -1,0 +1,68 @@
+---
+import { UserRoundIcon } from '@lucide/svelte'
+import type { HTMLAttributes } from 'astro/types'
+import { Image } from 'astro:assets'
+
+import './avatar.css'
+import { getHash, getInitials, getPixelSize, type Size } from './avatar.utils'
+
+// With an `href` the avatar renders as a link and takes anchor attributes, otherwise span ones.
+type Props = (
+	| ({ href: string } & HTMLAttributes<'a'>)
+	| ({ href?: never } & HTMLAttributes<'span'>)
+) & {
+	src?: string | null | undefined
+	name?: string | undefined
+	size?: Size | undefined
+	/**
+	 * When the avatar URL points to a stored image, it is served as is, without re-encoding.
+	 */
+	stored?: boolean
+}
+
+const { src, name = '', href, size = 'md', class: className, stored, ...restProps } = Astro.props
+
+const Tag = href ? 'a' : 'span'
+
+const initials = getInitials(name)
+
+const sizePx = getPixelSize(size)
+---
+
+<Tag
+	{...restProps}
+	href={href || undefined}
+	aria-label={href ? name || 'Profile' : undefined}
+	title={href ? name : undefined}
+	aria-hidden={href ? undefined : 'true'}
+	data-slot="avatar"
+	data-size={size}
+	class={className}
+	style={`--avatar-hash:${getHash(name)};`}
+>
+	{src && (
+		<sv-avatar-image>
+			{stored ? (
+				<img
+					src={`${src}?s=64`}
+					srcset={`${src}?s=64 64w, ${src} 256w`}
+					sizes={`${sizePx}px`}
+					alt=""
+					width={sizePx}
+					height={sizePx}
+					decoding="async"
+				/>
+			) : (
+				<Image src={src} alt="" width={sizePx} height={sizePx} densities={[1, 2]} />
+			)}
+		</sv-avatar-image>
+	)}
+	{/* The initials, or a user icon without a name, show under the image until it loads. */}
+	<span aria-hidden="true" data-slot="avatar-fallback">
+		{initials || <UserRoundIcon />}
+	</span>
+</Tag>
+
+<script>
+	import './avatar.component'
+</script>

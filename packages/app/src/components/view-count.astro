@@ -1,0 +1,16 @@
+---
+import { formatCompact } from '@sousvide/ui/format'
+import { ViewsGlyph } from '@sousvide/ui/views-glyph'
+
+interface Props {
+	count: number
+}
+
+const { count } = Astro.props
+---
+
+{/* One nowrap unit so the glyph never wraps off its count; assistive tech reads "17K views". */}
+<span class="whitespace-nowrap">
+	{formatCompact(count)}
+	<span class="sr-only"> views</span> <ViewsGlyph />
+</span>

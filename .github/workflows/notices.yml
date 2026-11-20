@@ -1,0 +1,71 @@
+# THIRD_PARTY_NOTICES.md is generated from the app's dependencies, and a stale copy fails the
+# Checks workflow, which skips the release. This regenerates it on pull requests that change
+# dependencies (Dependabot's, for one) and pushes the result to the PR branch. Fork PRs can't be
+# pushed to, so they only fail when stale.
+#
+# GitHub doesn't run workflows for a push made with GITHUB_TOKEN: the bot's commit shows a
+# failed run with no jobs ("workflow file issue") for each pull_request workflow. That's
+# expected and doesn't block anything; it isn't a loop.
+name: Notices
+
+on:
+  pull_request:
+    paths:
+      - packages/app/package.json
+      - bun.lock
+
+concurrency:
+  group: notices-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  notices:
+    name: Regenerate third-party notices
+    runs-on: ubuntu-latest
+    permissions:
+      # Dependabot runs get a read-only token unless the workflow asks for more.
+      contents: write
+      # To dispatch CI for the pushed commit (last step).
+      actions: write
+    env:
+      SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      # The PR branch, not the merge commit, so the fix can be pushed back to it.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.ref }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # No lifecycle scripts: the generator only reads node_modules
+      - name: Install dependencies (workspace)
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Regenerate notices
+        working-directory: packages/app
+        run: bun run notices
+
+      - name: Push regenerated notices
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- THIRD_PARTY_NOTICES.md; then
+            echo "THIRD_PARTY_NOTICES.md is up to date."
+            exit 0
+          fi
+          if [ "$SAME_REPO" != "true" ]; then
+            echo "::error::THIRD_PARTY_NOTICES.md is stale. Run: cd packages/app && bun run notices"
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore(notices): regenerate third-party notices' -- THIRD_PARTY_NOTICES.md
+          git push origin "HEAD:$HEAD_REF"
+          # A GITHUB_TOKEN push starts no pull_request run, so dispatch the checks for the new head
+          gh workflow run checks.yml --ref "$HEAD_REF"

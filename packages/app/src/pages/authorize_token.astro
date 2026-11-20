@@ -1,0 +1,95 @@
+---
+import { Button } from '@sousvide/ui/button'
+
+import AuthCard from '#/features/account/client/auth-card.astro'
+import Layout from '#/layouts/layout.astro'
+import {
+	prepareConsent,
+	scopeLabel,
+	tokenDestination,
+	tokenLifetime,
+} from '#/server/auth/invidious/consent'
+import { signInUrl } from '#/server/auth/next-path'
+import { resolveSession } from '#/server/auth/session'
+import { config } from '#/server/config'
+import { invidiousJson } from '#/server/invidious/http'
+
+if (!config.invidiousApi) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter returns an HTTP response.
+	return invidiousJson({ error: 'Not found' }, 404)
+}
+
+Astro.response.headers.set('Cache-Control', 'no-store')
+
+// Consent always requires browser cookies, even when an API credential was supplied.
+const session = await resolveSession(Astro.cookies)
+
+if (!session) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter returns an HTTP response.
+	return Astro.redirect(signInUrl(Astro.url), 302)
+}
+
+const consent = prepareConsent(Astro.request, session.user)
+
+if (consent instanceof Response) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter returns an HTTP response.
+	return consent
+}
+
+const { token, parameters } = consent
+
+const destination = tokenDestination(parameters.callback)
+
+const expiry = tokenLifetime(parameters.expiresAt)
+---
+
+<Layout title="Connect an app">
+	<AuthCard
+		title={token ? 'App token created' : 'Connect an app'}
+		subtitle={
+			token
+				? 'Copy this token now. It will only be shown once.'
+				: 'Allow this app to access your account with these permissions?'
+		}
+		size="md"
+	>
+		{token ? (
+			<>
+				<code class="block rounded-lg bg-muted p-3 text-body break-all" aria-label="API token">
+					{token}
+				</code>
+				<a href="/account/security" class="text-body font-medium hover:text-muted-foreground">
+					Manage connected apps
+				</a>
+			</>
+		) : (
+			<>
+				<ul class="m-0 list-outside list-disc pl-5 text-body">
+					{parameters.scopes.map((scope) => (
+						<li class="[overflow-wrap:anywhere]">{scopeLabel(scope)}</li>
+					))}
+				</ul>
+				{destination === null ? (
+					<p class="m-0 text-body">The token will be shown here once.</p>
+				) : (
+					<div class="flex flex-col gap-1">
+						<p class="m-0 text-body">The token will be sent to:</p>
+						<p class="m-0 text-body-lg font-medium break-all">{destination}</p>
+					</div>
+				)}
+				<p class="m-0 text-body text-muted-foreground">{expiry}</p>
+				<form
+					method="post"
+					action={Astro.url.pathname + Astro.url.search}
+					data-astro-reload
+					class="flex flex-wrap items-center gap-3"
+				>
+					<Button type="submit">Authorize app</Button>
+					<a href="/account/security" class="text-body font-medium hover:text-muted-foreground">
+						Cancel
+					</a>
+				</form>
+			</>
+		)}
+	</AuthCard>
+</Layout>

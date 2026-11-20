@@ -1,0 +1,8 @@
+{
+	"home": 150,
+	"latest": 100,
+	"watch": 150,
+	"history": 50,
+	"videos/:id": 50,
+	"auth/feed": 50
+}

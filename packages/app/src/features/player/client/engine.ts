@@ -1,0 +1,3194 @@
+// oxlint-disable eslint/max-lines
+
+import { invariant } from '@crutchcrew/invariant'
+import shaka from '@crutchcrew/shaka'
+import workerUrl from '@crutchcrew/shaka/transmuxer-worker?url'
+import { ReloadPlaybackContext } from 'googlevideo/protos'
+import { SabrStreamingAdapter } from 'googlevideo/sabr-streaming-adapter'
+import * as v from 'valibot'
+
+import { PlayerError, playerInvariant } from '#/features/player/errors'
+import { holdTicket } from '#/lib/playback-ticket'
+import type { SponsorBlockSegment } from '#/lib/sponsorblock'
+import { TICKET_HEADER, ticketExpiry, ticketVideoId } from '#/lib/ticket'
+import { isNearEnd } from '#/lib/watch-progress'
+
+import type { Playback, Protocol, SabrReload, SabrSession, WatchPartError } from '../api'
+import type { DiagnosticEvent } from '../diagnostics'
+import { UpgradeSpliceAbrManager } from './abr-manager'
+import {
+	AIRPLAY_MIME,
+	AIRPLAY_RETURN_DELAY_MS,
+	AIRPLAY_TARGET_EVENT,
+	isWirelessTarget,
+} from './airplay'
+import {
+	BANDWIDTH_SAVE_INTERVAL_MS,
+	connectionKey,
+	estimateToSave,
+	seedEstimate,
+	VOD_DEFAULT_ESTIMATE,
+} from './bandwidth-memory'
+import {
+	BASE_BUFFER_AHEAD_SECS,
+	bufferAheadGoal,
+	grownBufferAhead,
+	STOPPED_CLOCK,
+	updatePlayingClock,
+	type PlayingClock,
+} from './buffer-goal'
+import {
+	afterDecodeTrip,
+	decodeKey,
+	onScreenTrack,
+	storedDecodeCeiling,
+	type DecodeCaps,
+	type DecodeLimits,
+} from './decode-caps'
+import {
+	afterFailedProbe,
+	afterSmoothAtCap,
+	capStep,
+	decodeProbe,
+	nextSmoothRun,
+	recoveredDecodeCaps,
+	recoveredDecodeLimits,
+	type SmoothRun,
+} from './decode-recovery'
+import { PlaybackDiagnostics } from './diagnostics'
+import { frameVerdict, type FrameSample, type FrameVerdict } from './dropped-frames'
+import { extendLiveDvrTimeline, type TXmlNode } from './live-dvr'
+import { addLiveVp9 } from './live-vp9'
+import { holdLiveVp9, LATENCY_SAMPLES } from './live-vp9-latency'
+import {
+	abrRestrictions,
+	mpdFrameSizes,
+	nominalHeight,
+	preferenceHeight,
+	qualityLevels,
+	sameQuality,
+	trackQuality,
+	type QualityLevel,
+	type QualitySelection,
+	type VideoTrack,
+} from './quality'
+import { HIDDEN_AFTER_MS, hiddenCapApplies, qualityBounds, type Viewing } from './quality-caps'
+import { FAST_GOAL_SECS, liveRebufferingGoal, rebufferingGoal } from './rebuffering'
+import { isSabrAttestationStall, isSabrEnforcementError, resetSabrSession } from './sabr-session'
+import { ShakaPlayerAdapter } from './shaka-adapter'
+import { readBandwidth, readDecodeLimits, writeBandwidth, writeDecodeLimits } from './storage'
+import { fetchWatchParts, segmentsOf, WatchPartsError } from './watch-parts'
+
+const PROXY_PATH = '/player/proxy'
+
+let remotePlaybackWrapped = false
+
+/** WebKit can restore a remembered route despite disableRemotePlayback, stopping Shaka's MSE streaming. */
+function respectDisabledRemotePlayback() {
+	if (remotePlaybackWrapped || !('device' in shaka)) {
+		return
+	}
+
+	const { device } = shaka
+
+	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Shaka's untyped runtime namespace needs a capability check.
+	if (typeof device !== 'object' || device === null || !('DeviceFactory' in device)) {
+		return
+	}
+
+	const factory = device.DeviceFactory
+
+	if (
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Shaka exposes DeviceFactory as an untyped class.
+		typeof factory !== 'function' ||
+		!('getDevice' in factory) ||
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Skip the workaround if Shaka removes this untyped method.
+		typeof factory.getDevice !== 'function'
+	) {
+		return
+	}
+
+	// oxlint-disable-next-line typescript/no-unsafe-call -- The untyped Shaka method was checked for callability above.
+	const activeDevice: unknown = factory.getDevice()
+
+	if (
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Check Shaka's untyped singleton before accessing its method.
+		typeof activeDevice !== 'object' ||
+		activeDevice === null ||
+		!('getRemote' in activeDevice) ||
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Skip the workaround if Shaka removes this untyped method.
+		typeof activeDevice.getRemote !== 'function'
+	) {
+		return
+	}
+
+	const original = activeDevice.getRemote
+	activeDevice.getRemote = (video: HTMLVideoElement) => {
+		if (video.disableRemotePlayback) {
+			return null
+		}
+
+		const remote: unknown = original.call(activeDevice, video)
+
+		return remote
+	}
+
+	remotePlaybackWrapped = true
+}
+
+function remotePlaybackFields(video: HTMLVideoElement) {
+	return {
+		disableRemotePlayback: video.disableRemotePlayback,
+		wirelessDisabled:
+			'webkitWirelessVideoPlaybackDisabled' in video &&
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Non-standard WebKit property must be checked at runtime.
+			typeof video.webkitWirelessVideoPlaybackDisabled === 'boolean'
+				? video.webkitWirelessVideoPlaybackDisabled
+				: undefined,
+		wireless: isWirelessTarget(video),
+		sources: video.querySelectorAll('source').length,
+		currentTime: video.currentTime,
+		paused: video.paused,
+	}
+}
+
+/** Probe for mint availability without changing the token bound to a running SABR session. */
+const SABR_PROBE_INTERVAL_MS = 15_000
+
+const SABR_COLD_START_STALL_MS = 15_000
+
+const SABR_ATTESTATION_ERROR =
+	"YouTube stopped this stream because the server couldn't verify itself. Try again later."
+
+/** Renew a playback ticket this long before it expires, and retry this often when that fails. */
+const TICKET_RENEW_LEAD_MS = 120_000
+
+const TICKET_RETRY_MS = 15_000
+
+const PLAYBACK_POSITION_KEY = 'youtube_playback_positions'
+
+const SAVE_POSITION_INTERVAL_MS = 10_000
+
+const WIDEVINE_DRM_SYSTEM = 'com.widevine.alpha'
+
+// Match Shaka's Apple device detection: all iOS browsers and desktop Safari use WebKit.
+const IS_WEBKIT = navigator.vendor.startsWith('Apple')
+
+// Shaka uses ManagedMediaSource whenever it exists (iPhone, iPad, Safari 17+). WebKit then stops buffering about
+// 30 s ahead, so the VOD buffer tuning has nothing to gain there.
+const USES_MANAGED_MEDIA_SOURCE = 'ManagedMediaSource' in globalThis
+
+// The iPhone has no MediaSource at all, and iOS caps each SourceBuffer at about 105 MB: keep variants at the element size.
+const IS_IPHONE_MSE = typeof MediaSource === 'undefined' && USES_MANAGED_MEDIA_SOURCE
+
+/** Auto starts at most at this nominal height and lifts the cap once playback starts. */
+const STARTUP_MAX_HEIGHT = 480
+
+/** A resize settles this long before the size cap follows it: a fullscreen transition resizes per frame. */
+const RESIZE_SETTLE_MS = 250
+
+const DEFAULT_ABR_CONFIG = {
+	enabled: true,
+	// Every load replaces it with its seed (`startupBandwidth`).
+	defaultBandwidthEstimate: VOD_DEFAULT_ESTIMATE,
+	// Reset when playback starts: limiting the resolution initially improves load times.
+	restrictions: { maxHeight: STARTUP_MAX_HEIGHT },
+	// Switch as soon as the restriction above is lifted.
+	switchInterval: 4,
+	// Still unreliable.
+	useNetworkInformation: false,
+	restrictToElementSize: IS_IPHONE_MSE,
+	advanced: { minTotalBytes: 128_000, minBytes: 16_000 },
+	// Replaced by `#checkDroppedFrames`, which blames the frames on screen (dropped-frames.ts).
+	droppedFrames: false,
+}
+
+/** How often decoding is checked for dropped frames (Shaka's own interval). */
+const FRAME_CHECK_MS = 2000
+
+/** Checks in a row that must fall behind before Auto is capped for the rest of the video. */
+const DECODE_CHECKS_BEHIND = 2
+
+/**
+ * Live streams ignore progress reports under 32 KB. Samples are timed from the first byte
+ * (`client/transfer-time.ts`), but a live stream fetches two or three short segments at once, and a
+ * ~100 ms report while they share the link reads a half or a third of it: with Shaka's 16 KB they
+ * held a 3 Mbps link at ~1.1 Mbps. One request alone reports 32 KB or more from ~2.6 Mbps up, so
+ * the estimate tracks the link above that. Measured on `hz86ovNrfTA`. The total is Shaka's default 128 KB.
+ */
+const LIVE_ABR_OVERRIDES = {
+	advanced: { minTotalBytes: 128_000, minBytes: 32_000 },
+}
+
+/**
+ * Load-dependent Shaka settings at their VOD values. HLS live uses them too. `rebufferingGoal` is
+ * chosen per load and per stall (`client/rebuffering.ts`).
+ *
+ * `segmentPrefetchLimit: 1` fetches the next segment while the current one appends. It was 0 from
+ * 2026-11-16 to 2026-11-17: Shaka kept an init-segment prefetch that a seek aborted, so the seek never
+ * ended. Our Shaka build drops aborted prefetches (`packages/shaka/patches/`), and Shaka 5.3 drops
+ * failed ones itself.
+ */
+const VOD_CONFIG = { segmentPrefetchLimit: 1, updatePeriod: -1 }
+
+/** Seconds of media held ahead and behind the playhead, by default and at most. */
+const BASE_BUFFER = { ahead: BASE_BUFFER_AHEAD_SECS, behind: 300 }
+
+const DEFAULT_QUALITY = {
+	preferred: 'auto',
+	cellular: 'auto',
+	minimum: '144p',
+} satisfies QualityPreferences
+
+const DEFAULT_POSITION = { local: true, resume: null } satisfies PlaybackPosition
+
+/** Behind the playhead we keep this much while the buffer ahead is raised, to stay in the budget. */
+const RAISED_BUFFER_BEHIND_SECS = 60
+
+const BUFFER_CHECK_MS = 10_000
+
+/** A live pause longer than this makes the stream stale (the marker stays gray until Go live). */
+const STALE_PAUSE_MS = 2000
+
+/** Shaka's error code when the browser refuses more media in the source buffer. */
+const QUOTA_EXCEEDED_ERROR = 3017
+
+/** Retry a failed stream silently while the buffer covers the retry delay and the next request. */
+const SILENT_RETRY_BUFFER_SECS = 10
+
+const STREAMING_RETRY_DELAYS_MS = [2000, 4000, 8000, 16_000, 30_000]
+
+function secondsBufferedAhead(video: HTMLVideoElement): number {
+	const { buffered, currentTime } = video
+
+	for (let index = 0; index < buffered.length; index += 1) {
+		if (buffered.start(index) <= currentTime && currentTime < buffered.end(index)) {
+			return buffered.end(index) - currentTime
+		}
+	}
+
+	return 0
+}
+
+/** A live stream whose requests keep failing gets a fresh playback at most this often. */
+const LIVE_RECOVERY_INTERVAL_MS = 60_000
+
+/** Refresh signed live URLs before their six-hour expiry interrupts playback. */
+const LIVE_URL_REFRESH_MARGIN_MS = 5 * 60_000
+
+/** The largest delay setTimeout accepts; a longer one fires immediately. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
+
+/** Live manifest refreshes failing for this long (Shaka retries each one) mean the URL is dead. */
+const LIVE_MANIFEST_OUTAGE_MS = 30_000
+
+/** The media routes: proxied googlevideo segments and the IOS VP9 segments of a live stream. */
+const MEDIA_REQUEST_PATH = /^\/player\/(?:proxy\/videoplayback|[^/]+\/live)(?:\/|$)/u
+
+/** The proxied live manifest. */
+const MANIFEST_REQUEST_PREFIX = '/player/proxy/api/manifest/'
+
+/**
+ * The path of a request that failed for good (a bad status, no response, a timeout) after Shaka's
+ * retries; null for any other error. Every network error carries the request URI as its first datum.
+ */
+function failedRequestPath(error: shaka.util.Error): string | null {
+	if (error.category !== shaka.util.Error.Category.NETWORK) {
+		return null
+	}
+
+	// oxlint-disable-next-line typescript/no-unsafe-assignment
+	const [uri] = error.data
+
+	// oxlint-disable-next-line anti-slop/no-runtime-typeof
+	return typeof uri === 'string' ? new URL(uri, location.origin).pathname : null
+}
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters
+function errorMessage(error: unknown) {
+	if (
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof
+		typeof error === 'object' &&
+		error !== null &&
+		'code' in error &&
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof
+		typeof error.code === 'number'
+	) {
+		return `Playback failed (Shaka ${error.code})`
+	}
+
+	return error instanceof Error ? error.message : String(error)
+}
+
+export type PlaybackStatus = 'loading' | 'ready' | 'buffering' | 'error'
+
+/** Seconds behind the seek range end that still count as the live edge, before any stall. */
+const LIVE_EDGE_SLACK_SECS = 10
+
+/** The slack never grows past this, however long playback has stalled. */
+const LIVE_EDGE_MAX_SLACK_SECS = 60
+
+export interface TimeRange {
+	readonly start: number
+	readonly end: number
+}
+
+export interface PlayerEvents {
+	onStatus?: (status: PlaybackStatus) => void
+	onError?: (message: string) => void
+	/** Known once a load resolves: live streams get the live button and a moving seek range. */
+	onLive?: (live: boolean) => void
+	onQualityLevels?: (levels: QualityLevel[], selected: QualitySelection | null) => void
+	/** Fires when the audio languages change. */
+	onTracks?: (tracks: TrackInfo) => void
+	onPlaybackRate?: (rate: number) => void
+	/** The protocol in use and every one the video can be played over. */
+	onProtocol?: (protocol: Protocol, sources: Protocol[]) => void
+	/**
+	 * The video's SponsorBlock segments, which a listener makes the first load ask for in the same
+	 * request as its playback. `late`: the lookup missed the server's time budget; ask again.
+	 */
+	onSegments?: (segments: SponsorBlockSegment[], late: boolean) => void
+}
+
+export interface AudioLanguage {
+	language: string
+	active: boolean
+}
+
+export interface TrackInfo {
+	audioLanguages: AudioLanguage[]
+}
+
+/** The server's saved position for one video; applies to that video only. */
+interface PlaybackPosition {
+	local: boolean
+	resume: ResumePosition | null
+}
+
+export interface ResumePosition {
+	videoId: string
+	seconds: number
+}
+
+/** The viewer's quality settings (`1080p`, `auto`, `max`); `cellular` applies on a cellular connection. */
+export interface QualityPreferences {
+	preferred: string
+	cellular: string
+	minimum: string
+}
+
+function readStorage<T>(key: string, fallback: T): T {
+	try {
+		const value = localStorage.getItem(key)
+
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/strict-boolean-expressions, anti-slop/require-safety-comment-for-type-assertion
+		return value ? (JSON.parse(value) as T) : fallback
+	} catch {
+		return fallback
+	}
+}
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters
+function writeStorage(key: string, value: unknown) {
+	try {
+		localStorage.setItem(key, JSON.stringify(value))
+	} catch {
+		// Storage is only a convenience.
+	}
+}
+
+function getPlaybackPosition(videoId: string): number {
+	return readStorage<Record<string, number>>(PLAYBACK_POSITION_KEY, {})[videoId] ?? 0
+}
+
+function savePlaybackPosition(videoId: string, time: number) {
+	if (!videoId || time < 1) {
+		return
+	}
+
+	const positions = readStorage<Record<string, number>>(PLAYBACK_POSITION_KEY, {})
+	positions[videoId] = time
+	writeStorage(PLAYBACK_POSITION_KEY, positions)
+}
+
+/** Routes requests to Google through our own `/player/proxy`: `https://<host>/<path>?<query>` becomes
+ *  `/player/proxy/<path>?<query>&__host=<host>`, so the browser only ever talks to sousvide. */
+function proxyUrl(input: string | URL): URL {
+	const url = new URL(input)
+	const proxied = new URL(`${PROXY_PATH}${url.pathname}`, location.origin)
+	url.searchParams.forEach((value, key) => {
+		proxied.searchParams.append(key, value)
+	})
+	proxied.searchParams.set('__host', url.host)
+
+	return proxied
+}
+
+const LOAD_FAILED = 'Could not load the video. Try again.'
+
+/** What to show for a `playback` part that came back null. `UNPLAYABLE` and `UPCOMING` carry YouTube's wording. */
+function playbackFailure(error: WatchPartError | undefined): string {
+	if (error?.code === 'UNPLAYABLE' || error?.code === 'UPCOMING') {
+		return error.message === '' ? 'Unplayable video' : error.message
+	}
+
+	return error?.code === 'BLOCKED' ? error.message : LOAD_FAILED
+}
+
+/**
+ * `GET /api/watch/<id>?parts=playback`: the server resolves the streams; a failure carries a
+ * message to show. With `withSegments` the same request brings the SponsorBlock segments.
+ */
+async function fetchPlayback(
+	videoId: string,
+	protocol: Protocol | undefined,
+	{ headers, withSegments }: { headers: Record<string, string>; withSegments: boolean },
+) {
+	const parts = withSegments ? (['playback', 'segments'] as const) : (['playback'] as const)
+
+	try {
+		const document = await fetchWatchParts(videoId, parts, { protocol, headers })
+		const { playback } = document
+		playerInvariant(playback, () => playbackFailure(document.errors.playback))
+
+		return { playback, document }
+	} catch (error) {
+		if (error instanceof PlayerError) {
+			throw error
+		}
+
+		playerInvariant(!(error instanceof WatchPartsError && error.status === 400), 'Invalid video ID')
+		throw new Error(LOAD_FAILED, { cause: error })
+	}
+}
+
+/**
+ * Plays a YouTube video with Shaka Player. The server resolves the streams (the `playback` part:
+ * direct, SABR, live or post-live); this configures Shaka for that mode. Everything that would talk
+ * to Google goes through the `/player/proxy` route.
+ */
+export class Player {
+	readonly #events: PlayerEvents
+	readonly #video: HTMLVideoElement
+
+	#player: shaka.Player | null = null
+	/** The ABR manager Shaka last built (`abrFactory`), to clear the buffer on a decode trip. */
+	#abr: UpgradeSpliceAbrManager | null = null
+	#sabr: SabrStreamingAdapter | null = null
+	readonly #diagnosticsEnabled: boolean
+	#diagnostics: PlaybackDiagnostics | null = null
+	readonly #position: PlaybackPosition
+	#savePositionTimer: ReturnType<typeof setInterval> | null = null
+	#cleanupLiveMonitor: (() => void) | null = null
+
+	#videoId = ''
+	#isLive = false
+	#liveVp9Held = false
+	#liveLatencies: number[] = []
+	#latencyObserver: PerformanceObserver | null = null
+	/** The `playback` part of the watch document for the loaded video. */
+	#playback: Playback | null = null
+	#airplay = false
+	#airplayReturnTimer: ReturnType<typeof setTimeout> | undefined
+	#protocolBeforeAirplay: Protocol | undefined
+	#loadId = 0
+	#loadingId: number | null = null
+	#airplayRequested = false
+	/** Aborted on dispose: the video element outlives the engine. */
+	readonly #listeners = new AbortController()
+	#disposed = false
+	/** Public mode, anonymous: the signed ticket every `/player/*` request carries, renewed before it expires. */
+	#ticket: string | null
+	#ticketTimer: ReturnType<typeof setTimeout> | undefined
+	#manualQuality: QualitySelection | null = null
+	#qualityLevels: QualityLevel[] = []
+	readonly #minimumHeight: number
+	readonly #quality: QualityPreferences
+	/** The ABR restrictions last configured, so an unchanged set costs no `configure()` call. */
+	#appliedRestrictions = ''
+	#qualityRecoveryAttempted = false
+	#lastQualityDiagnostics: string | null = null
+	#startup = true
+	/** A protocol switch kept the manual quality: pick it on the new tracks once they are known. */
+	#reselectManual = false
+	/** Auto stays below this nominal height once decoding fell behind at it (this video only). */
+	#decodeCeiling = Infinity
+	/** What earlier videos showed this device can't decode (decode-caps.ts), read on each load. */
+	#decodeLimits: DecodeLimits = { caps: [], strikes: [], probes: [] }
+	/** Names this video's load in a strike, so only another load confirms it (decode-caps.ts). */
+	#loadToken = ''
+	/** The stored caps raised one step for the rest of this video, to try it (`decodeProbe`). */
+	#decodeProbe: DecodeCaps | null = null
+	/** How long the variant on screen has played without falling behind, to probe or lift a cap. */
+	#smoothRun: SmoothRun | null = null
+	/** The page has been hidden for `HIDDEN_AFTER_MS` (quality-caps.ts). */
+	#hiddenLong = false
+	#hiddenTimer: ReturnType<typeof setTimeout> | undefined
+	/** The video started by itself and nobody has acted on the page since (quality-caps.ts). */
+	#autoplayed = false
+	/** One pending re-application of the viewing caps, so changes that coincide cost one `configure()`. */
+	#viewingTimer: ReturnType<typeof setTimeout> | undefined
+	/** Checks frames every `FRAME_CHECK_MS` from the end of a load, so none blames the last video's. */
+	#frameCheck: ReturnType<typeof setInterval> | undefined
+	#frameSample: FrameSample | null = null
+	/** Consecutive frame checks that fell behind; one alone may be a hiccup (a busy machine). */
+	#framesBehind = 0
+	/** Seconds spent buffering since the last reset, and when the current stall began. */
+	#stallSecs = 0
+	#stallStart: number | null = null
+	#sabrStallTimer: ReturnType<typeof setTimeout> | undefined
+	#streamingRetryTimer: ReturnType<typeof setTimeout> | undefined
+	#streamingRetryAttempts = 0
+	#streamingRetryPending = false
+	#sabrEnforcementRecoveryAttempted = false
+	#sabrRecoveryAttempted = false
+	#sabrProbeAttempted = false
+	#sabrProbeReloading = false
+	#sabrProbeAbort: AbortController | null = null
+	/** When the last stall began (or the load did): a connection is stable a minute after it. */
+	#lastStallAt = 0
+	/** When playback was paused, and whether a pause made the live stream stale. */
+	#pausedAt: number | null = null
+	#stale = false
+	/** When a live stream last reloaded its playback after failing requests. */
+	#liveRecoveredAt = Number.NEGATIVE_INFINITY
+	/** The next attempt of a live recovery whose reload failed; any newer load cancels it. */
+	#liveRecoveryTimer: ReturnType<typeof setTimeout> | undefined
+	#liveRefreshTimer: ReturnType<typeof setTimeout> | undefined
+	/** When the live manifest's refreshes started failing; null once one is parsed again. */
+	#manifestFailedAt: number | null = null
+	#bufferTimer: ReturnType<typeof setInterval> | null = null
+	#bandwidthTimer: ReturnType<typeof setInterval> | null = null
+	/*
+	 * What the playing load's estimate started from (Shaka reports it until it has samples), or null
+	 * when that load has nothing left to save: it was saved before the next load re-seeded, or it
+	 * isn't played by Shaka.
+	 */
+	#bandwidthSeed: number | null = null
+	/** When `navigator.connection` last reported a change; saves wait until the estimate catches up. */
+	#connectionChangedAt: number | null = null
+	/** Set by a quota error: the browser can't hold more, so the buffer stays at its base size. */
+	#bufferCapped = false
+	/** The goal last configured, so an unchanged one costs no `configure()` call. */
+	#bufferAhead: number = BASE_BUFFER.ahead
+	/** This video's playing time, which grows the VOD buffer goal (`bufferAheadGoal`). */
+	#playingClock: PlayingClock = STOPPED_CLOCK
+	/** This load's live `rebufferingGoal`, or null for a VOD. */
+	#liveRebufferingGoal: number | null = null
+	/** The `rebufferingGoal` last configured, so an unchanged one costs no `configure()` call. */
+	#rebufferingGoal = FAST_GOAL_SECS
+
+	/** Plays into `video`, which the caller owns: no DOM is created here. */
+	// oxlint-disable-next-line eslint/max-params
+	public constructor(
+		video: HTMLVideoElement,
+		events: PlayerEvents = {},
+		quality: QualityPreferences = DEFAULT_QUALITY,
+		position: PlaybackPosition = DEFAULT_POSITION,
+		ticket: string | null = null,
+		diagnosticsEnabled = false,
+	) {
+		this.#diagnosticsEnabled = diagnosticsEnabled
+		this.#ticket = ticket
+		holdTicket(ticket)
+		this.#scheduleTicketRenewal()
+		this.#position = position
+		this.#video = video
+		this.#events = events
+		this.#quality = quality
+		const minimum = preferenceHeight(quality.minimum)
+		this.#minimumHeight = Number.isFinite(minimum) ? minimum : 144
+		this.#watchViewing(video, this.#listeners.signal)
+	}
+
+	/**
+	 * The video started by itself (a queue or autoplay advance): Auto stays at or below 720p until
+	 * the first input on the page, as YouTube's autoplayed next video does. Call before `load()`.
+	 */
+	public markAutoplayed(): void {
+		this.#autoplayed = true
+	}
+
+	public qualityLevels(): QualityLevel[] {
+		return this.#qualityLevels
+	}
+
+	// oxlint-disable-next-line typescript/explicit-module-boundary-types
+	public selectQuality(quality: QualitySelection | null) {
+		if (!this.#player) {
+			return
+		}
+
+		this.#manualQuality = quality && { height: quality.height, fps: quality.fps }
+		this.#autoplayed = false
+		this.#applyQualityMode(this.#startup)
+
+		if (quality !== null) {
+			this.#selectTrack(quality)
+		}
+
+		this.#publishQuality()
+	}
+
+	#selectTrack(quality: QualitySelection) {
+		const variants = this.#player?.getVariantTracks() ?? []
+		const active = variants.find((variant) => variant.active)
+
+		const candidates = variants.filter((variant) => {
+			const variantQuality = trackQuality(variant)
+
+			return variantQuality !== null && sameQuality(variantQuality, quality)
+		})
+
+		// Keep the playing dub: prefer its audio stream, then its language, then any variant.
+		const pool =
+			[
+				candidates.filter(
+					(variant) =>
+						active !== undefined && active.audioId !== null && variant.audioId === active.audioId,
+				),
+				candidates.filter((variant) => variant.language === active?.language),
+				candidates,
+			].find((group) => group.length > 0) ?? []
+
+		const track = pool.toSorted((a, b) => b.bandwidth - a.bandwidth).at(0)
+
+		if (this.#player && track) {
+			this.#player.selectVariantTrack(track, true)
+			unpinVideoPreference(this.#player)
+		}
+	}
+
+	/** The preference for the current connection, read on every use: the connection can change. */
+	#preference(): string {
+		return isCellular() ? this.#quality.cellular : this.#quality.preferred
+	}
+
+	/**
+	 * The restrictions over `tracks` (none before the manifest is parsed), from `qualityBounds`
+	 * (quality-caps.ts): Auto's caps and floor, or for a `manual` pick only the floor. `startup` adds
+	 * the startup cap; `decodeCaps` are the kept decode caps (decode-caps.ts) to hold Auto by.
+	 */
+	#restrictions(
+		startup: boolean,
+		tracks: readonly RestrictedTrack[],
+		{
+			manual = false,
+			decodeCaps = this.#decodeProbe ?? this.#decodeLimits.caps,
+		}: { manual?: boolean; decodeCaps?: DecodeCaps } = {},
+	) {
+		/* While the live VP9 levels are held (live-vp9-latency.ts), Auto stays on the H.264 ladder
+		 * below them. */
+		const allowed =
+			this.#liveVp9Held && !manual
+				? tracks.filter((track) => track.originalVideoId?.startsWith('live-vp9-') !== true)
+				: tracks
+
+		// What earlier videos showed this device can't decode, over this video's variants.
+		const storedCeiling = storedDecodeCeiling(allowed, decodeCaps, Date.now())
+
+		const bounds = qualityBounds({
+			manual,
+			preference: this.#preference(),
+			minimum: this.#minimumHeight,
+			tracks: allowed,
+			startupCeiling: startup ? STARTUP_MAX_HEIGHT : Infinity,
+			decodeCeiling: Math.min(this.#decodeCeiling, storedCeiling),
+			viewing: this.#viewing(),
+		})
+
+		return abrRestrictions(allowed, bounds)
+	}
+
+	/** What the viewing caps read, measured now. */
+	#viewing(): Viewing {
+		const video = this.#video
+		const width = Math.round(video.clientWidth * globalThis.devicePixelRatio)
+		const height = Math.round(video.clientHeight * globalThis.devicePixelRatio)
+
+		return {
+			hiddenLong: this.#hiddenLong,
+			autoplayed: this.#autoplayed,
+			// An element without a box (not laid out yet, or display: none) says nothing about the picture.
+			element: width > 0 && height > 0 ? { width, height } : null,
+			elsewhere:
+				this.#airplay ||
+				isWirelessTarget(video) ||
+				('pictureInPictureElement' in document && document.pictureInPictureElement === video) ||
+				// WebKit's picture-in-picture and native fullscreen, which don't resize the element.
+				('webkitPresentationMode' in video && video.webkitPresentationMode !== 'inline') ||
+				('remote' in video && video.remote.state === 'connected'),
+		}
+	}
+
+	/**
+	 * Re-applies the viewing caps after `delayMs`. Coinciding changes share the one pending call, and
+	 * a load in progress defers it: `configure()` during a load enables ABR before Shaka has a
+	 * variant. A load reads the caps itself when it configures. AirPlay skips it: entering unloads the
+	 * stream outside a load (the AirPlay event that schedules this also starts that unload), the
+	 * receiver plays its own stream, and leaving reloads, which reads the caps.
+	 */
+	#scheduleViewing(delayMs: number) {
+		clearTimeout(this.#viewingTimer)
+		this.#viewingTimer = setTimeout(() => {
+			if (this.#airplay) {
+				return
+			}
+
+			if (this.#loadingId === null) {
+				this.#applyQualityMode(this.#startup)
+			} else {
+				this.#scheduleViewing(RESIZE_SETTLE_MS)
+			}
+		}, delayMs)
+	}
+
+	/**
+	 * Tracks what the viewing caps read (quality-caps.ts): how long the page has been hidden, the first
+	 * input after an autoplayed start, the element's size and where the picture plays.
+	 */
+	#watchViewing(video: HTMLVideoElement, signal: AbortSignal) {
+		const onVisibility = () => {
+			clearTimeout(this.#hiddenTimer)
+
+			if (document.visibilityState === 'hidden') {
+				this.#hiddenTimer = setTimeout(() => {
+					this.#hiddenLong = true
+					this.#scheduleViewing(0)
+				}, HIDDEN_AFTER_MS)
+			} else if (this.#hiddenLong) {
+				this.#hiddenLong = false
+				this.#scheduleViewing(0)
+			}
+		}
+
+		const onInput = () => {
+			if (this.#autoplayed) {
+				this.#autoplayed = false
+				this.#scheduleViewing(0)
+			}
+		}
+
+		const onPlace = () => {
+			this.#scheduleViewing(0)
+		}
+
+		document.addEventListener('visibilitychange', onVisibility, { signal })
+		onVisibility()
+
+		for (const type of ['pointerdown', 'keydown']) {
+			document.addEventListener(type, onInput, { capture: true, signal })
+		}
+
+		for (const type of [
+			'enterpictureinpicture',
+			'leavepictureinpicture',
+			'webkitpresentationmodechanged',
+			AIRPLAY_TARGET_EVENT,
+		]) {
+			video.addEventListener(type, onPlace, { signal })
+		}
+
+		if ('remote' in video) {
+			for (const type of ['connect', 'disconnect']) {
+				video.remote.addEventListener(type, onPlace, { signal })
+			}
+		}
+
+		if ('ResizeObserver' in globalThis) {
+			const resize = new ResizeObserver(() => {
+				this.#scheduleViewing(RESIZE_SETTLE_MS)
+			})
+
+			resize.observe(video)
+			signal.addEventListener('abort', () => {
+				resize.disconnect()
+			})
+		}
+
+		this.#watchPixelRatio(signal)
+
+		signal.addEventListener('abort', () => {
+			clearTimeout(this.#hiddenTimer)
+			clearTimeout(this.#viewingTimer)
+		})
+	}
+
+	/**
+	 * Re-measures the size cap when `devicePixelRatio` changes: moving the window to a screen of
+	 * another density, or zooming, leaves the CSS box (all the ResizeObserver sees) as it was. A
+	 * resolution query matches one ratio, so each change registers a query for the new one.
+	 */
+	#watchPixelRatio(signal: AbortSignal) {
+		if (!('matchMedia' in globalThis) || signal.aborted) {
+			return
+		}
+
+		globalThis.matchMedia(`(resolution: ${globalThis.devicePixelRatio}dppx)`).addEventListener(
+			'change',
+			() => {
+				this.#scheduleViewing(RESIZE_SETTLE_MS)
+				this.#watchPixelRatio(signal)
+			},
+			{ once: true, signal },
+		)
+	}
+
+	#applyQualityMode(startup: boolean) {
+		if (!this.#player) {
+			return
+		}
+
+		const tracks = this.#player.getVariantTracks()
+
+		const restrictions = this.#restrictions(startup, tracks, {
+			manual: this.#manualQuality !== null,
+		})
+
+		const applied = JSON.stringify([this.#manualQuality === null, restrictions])
+
+		if (applied === this.#appliedRestrictions) {
+			return
+		}
+
+		this.#appliedRestrictions = applied
+		this.#player.configure({ abr: { enabled: this.#manualQuality === null, restrictions } })
+	}
+
+	/** Keeps a VOD's estimate for the next video, under the connection it is on (storage.ts). */
+	#saveBandwidth() {
+		if (!this.#player || this.#playback === null || this.#bandwidthSeed === null) {
+			return
+		}
+
+		const estimate = estimateToSave({
+			estimate: this.#player.getStats().estimatedBandwidth,
+			seed: this.#bandwidthSeed,
+			live: this.#isLive,
+			connectionChangedAt: this.#connectionChangedAt,
+			now: Date.now(),
+		})
+
+		if (estimate !== null) {
+			writeBandwidth(currentConnectionKey(), estimate)
+		}
+	}
+
+	/** Saves the load's estimate a last time; nothing more is saved for it. */
+	#finishBandwidth() {
+		this.#saveBandwidth()
+		this.#bandwidthSeed = null
+	}
+
+	/** Saves a VOD's estimate every 30 s, so a closed or crashed tab still leaves a recent one. */
+	#startSavingBandwidth() {
+		this.#bandwidthTimer = setInterval(() => {
+			if (this.#loadingId === null) {
+				this.#saveBandwidth()
+			}
+		}, BANDWIDTH_SAVE_INTERVAL_MS)
+	}
+
+	/**
+	 * Caps Auto below the size on screen when decoding drops too many of its frames, and counts a
+	 * strike toward a cap for later videos (decode-caps.ts). A manual pick is the viewer's call, so it
+	 * caps nothing; it only shows whether the device decodes a size above a kept cap. Smooth play
+	 * at a kept cap tries the next height up, and smooth play above one raises it.
+	 */
+	#checkDroppedFrames() {
+		const previous = this.#frameSample
+		this.#frameSample = this.#sampleFrames()
+
+		if (previous === null || this.#frameSample === null) {
+			return
+		}
+
+		const verdict = frameVerdict(previous, this.#frameSample)
+		const key = this.#onScreenKey()
+		const height = nominalHeight(this.#video.videoWidth, this.#video.videoHeight)
+
+		this.#smoothRun =
+			key === null ? null : nextSmoothRun(this.#smoothRun, { key, height, verdict }, FRAME_CHECK_MS)
+
+		if (this.#manualQuality === null) {
+			this.#framesBehind = verdict === 'behind' ? this.#framesBehind + 1 : 0
+
+			if (this.#framesBehind >= DECODE_CHECKS_BEHIND) {
+				this.#framesBehind = 0
+				this.#decodeCeiling = height - 1
+				this.#recordDecodeTrip(key, height)
+				this.#applyDecodeCeiling()
+
+				return
+			}
+
+			this.#probeAboveCap(verdict, height)
+		} else {
+			this.#framesBehind = 0
+		}
+
+		this.#raiseRecoveredCap()
+	}
+
+	/*
+	 * Applies a lower decode ceiling, clearing what is buffered past the 10 s safe margin. Unlike
+	 * other downgrades, the media buffered ahead is the size that drops frames, and it could last
+	 * minutes (`#bufferAhead`).
+	 */
+	#applyDecodeCeiling() {
+		const apply = () => {
+			this.#applyQualityMode(this.#startup)
+		}
+
+		if (this.#abr === null) {
+			apply()
+		} else {
+			this.#abr.clearingSwitches(apply)
+		}
+	}
+
+	/** Starts the frame checks for a load that has finished; `#resetQualityState` stops them. */
+	#startFrameChecks() {
+		clearInterval(this.#frameCheck)
+		this.#frameSample = null
+		this.#frameCheck = setInterval(() => {
+			this.#checkDroppedFrames()
+		}, FRAME_CHECK_MS)
+	}
+
+	/**
+	 * The key (decode-caps.ts) of the variant on screen; null when it isn't known. Without a frame
+	 * rate the key's class is a guess, and a 60 fps variant blamed as 30 fps would cap the wrong key.
+	 */
+	#onScreenKey(): string | null {
+		const track = onScreenTrack(this.#player?.getVariantTracks() ?? [], {
+			width: this.#video.videoWidth,
+			height: this.#video.videoHeight,
+		})
+
+		return track === null || (track.frameRate ?? 0) <= 0
+			? null
+			: decodeKey(track.videoCodec, track.frameRate)
+	}
+
+	/**
+	 * Counts a fall behind of `key` at the nominal `height`: a strike, or a cap for later videos once
+	 * another load fell behind too. Above the stored caps while Auto tries the next height, it is
+	 * also a failed try, which backs off (decode-recovery.ts). Storage is read again first, so
+	 * another tab's limits since this load aren't overwritten.
+	 */
+	#recordDecodeTrip(key: string | null, height: number) {
+		if (key === null) {
+			return
+		}
+
+		const now = Date.now()
+
+		const probeFailed =
+			this.#decodeProbe !== null &&
+			height >
+				storedDecodeCeiling(this.#player?.getVariantTracks() ?? [], this.#decodeLimits.caps, now)
+
+		const limits = afterDecodeTrip(
+			readDecodeLimits(now),
+			{ key, height, load: this.#loadToken },
+			now,
+		)
+
+		this.#decodeLimits = probeFailed ? afterFailedProbe(limits, key, now) : limits
+		writeDecodeLimits(this.#decodeLimits)
+	}
+
+	/**
+	 * Counts clean, smooth play while Auto is held at the stored caps toward trying the next height,
+	 * over every load, and lets Auto try it, once per video, when that is due (decode-recovery.ts).
+	 */
+	#probeAboveCap(verdict: FrameVerdict, height: number) {
+		if (
+			this.#decodeProbe !== null ||
+			verdict !== 'smooth' ||
+			this.#decodeLimits.caps.length === 0
+		) {
+			return
+		}
+
+		const tracks = this.#player?.getVariantTracks() ?? []
+		const now = Date.now()
+		const step = capStep(tracks, this.#decodeLimits.caps, now)
+
+		if (step === null || height !== step.top || !this.#heldByStoredCaps(tracks)) {
+			return
+		}
+
+		// Read again before adding: another tab may have changed the limits since this load.
+		const stored = readDecodeLimits(now)
+		this.#decodeLimits = afterSmoothAtCap(
+			stored,
+			{ keys: step.keys, elapsedMs: FRAME_CHECK_MS },
+			now,
+		)
+
+		// Once every key has its 10 minutes the time stops growing: no write every 2 s while it waits.
+		if (JSON.stringify(this.#decodeLimits) !== JSON.stringify(stored)) {
+			writeDecodeLimits(this.#decodeLimits)
+		}
+
+		const probe = decodeProbe(this.#decodeLimits, step, now)
+
+		if (probe !== null) {
+			this.#decodeProbe = probe
+			this.#applyQualityMode(this.#startup)
+		}
+	}
+
+	/** Auto's ceiling comes from the stored caps: without them, nothing else would hold it as low. */
+	#heldByStoredCaps(tracks: readonly RestrictedTrack[]): boolean {
+		const held = this.#restrictions(this.#startup, tracks)
+		const free = this.#restrictions(this.#startup, tracks, { decodeCaps: [] })
+
+		return held.maxHeight < free.maxHeight
+	}
+
+	/**
+	 * Raises a kept cap once its key has played above it for `RECOVERY_MS` without falling behind: a
+	 * manual pick, or Auto trying the next height (`#probeAboveCap`).
+	 */
+	#raiseRecoveredCap() {
+		const run = this.#smoothRun
+		const now = Date.now()
+
+		if (run === null || recoveredDecodeCaps(this.#decodeLimits.caps, run, now) === null) {
+			return
+		}
+
+		// Read again before raising: another tab may have changed the limits since this load.
+		const stored = readDecodeLimits(now)
+		const recovered = recoveredDecodeLimits(stored, run, now)
+		this.#smoothRun = null
+		this.#decodeLimits = recovered ?? stored
+
+		if (recovered) {
+			writeDecodeLimits(this.#decodeLimits)
+		}
+	}
+
+	/**
+	 * Null while dropped frames say nothing about decoding: a hidden page or fast playback drops them
+	 * by design, and AirPlay plays on the receiver.
+	 */
+	#sampleFrames(): FrameSample | null {
+		const video = this.#video
+
+		if (
+			!('getVideoPlaybackQuality' in video) ||
+			document.visibilityState !== 'visible' ||
+			video.paused ||
+			video.playbackRate > 1 ||
+			this.#airplay
+		) {
+			return null
+		}
+
+		const { droppedVideoFrames, totalVideoFrames } = video.getVideoPlaybackQuality()
+
+		return { dropped: droppedVideoFrames, total: totalVideoFrames, height: video.videoHeight }
+	}
+
+	#publishQuality() {
+		this.#events.onQualityLevels?.(this.qualityLevels(), this.#manualQuality)
+	}
+
+	#refreshQualityLevels(trigger: NonNullable<DiagnosticEvent['trigger']>) {
+		if (!this.#player) {
+			return
+		}
+
+		const tracks = this.#player.getVariantTracks()
+		this.#qualityLevels = qualityLevels(tracks, this.#minimumHeight)
+
+		/*
+		 * Restrictions map nominal heights through the tracks, so they follow every track change, but
+		 * not on 'streaming': Shaka fires it inside load() before choosing a variant, and configure()
+		 * there enables ABR, which switches from no variant and throws "Cannot read properties of
+		 * null (reading 'audio')". The 'loaded' refresh after load() applies them.
+		 */
+		if (trigger !== 'streaming') {
+			this.#applyQualityMode(this.#startup)
+		}
+
+		const manual = this.#manualQuality
+
+		// A protocol switch re-picks the kept quality once the new tracks exist; until then, wait.
+		if (manual !== null && !(this.#reselectManual && tracks.length === 0)) {
+			if (!this.#qualityLevels.some((level) => sameQuality(level, manual))) {
+				this.#manualQuality = null
+				this.#applyQualityMode(this.#startup)
+			} else if (this.#reselectManual) {
+				this.#selectTrack(manual)
+			}
+
+			this.#reselectManual = false
+		}
+
+		this.#publishQuality()
+
+		const diagnosticPayload = {
+			levels: this.qualityLevels().length,
+			tracks: tracks.length,
+			withHeight: tracks.filter(({ height }) => (height ?? 0) > 0).length,
+			sourceBelowMinimum:
+				this.#qualityLevels.length > 0 &&
+				this.#qualityLevels.every(({ height }) => height < this.#minimumHeight),
+			remote: this.#player.isRemotePlayback(),
+			remoteState: 'remote' in this.#video ? this.#video.remote.state : undefined,
+			loadMode: this.#player.getLoadMode(),
+		}
+
+		const serializedPayload = JSON.stringify(diagnosticPayload)
+
+		if (serializedPayload !== this.#lastQualityDiagnostics) {
+			this.#lastQualityDiagnostics = serializedPayload
+			this.#diagnostics?.record('quality-levels', { ...diagnosticPayload, trigger })
+		}
+	}
+
+	public audioLanguages(): AudioLanguage[] {
+		const languages = new Map<string, boolean>()
+
+		for (const { language, active } of this.#player?.getAudioTracks() ?? []) {
+			languages.set(language, (languages.get(language) ?? false) || active)
+		}
+
+		return [...languages].map(([language, active]) => ({ language, active }))
+	}
+
+	// oxlint-disable-next-line typescript/explicit-module-boundary-types
+	public selectAudioLanguage(language: string) {
+		const track = this.#player
+			?.getAudioTracks()
+			.find((candidate) => candidate.language === language)
+
+		if (!this.#player || !track) {
+			return
+		}
+
+		this.#player.selectAudioTrack(track)
+		this.#publishTracks()
+	}
+
+	public get playbackRate(): number {
+		return this.#video.playbackRate
+	}
+
+	public set playbackRate(rate: number) {
+		this.#video.playbackRate = rate
+	}
+
+	#publishTracks() {
+		if (!this.#player) {
+			return
+		}
+
+		this.#events.onTracks?.({ audioLanguages: this.audioLanguages() })
+	}
+
+	/** The range playback can seek to; live streams move it. Empty before a load. */
+	public seekRange(): TimeRange {
+		if (this.#airplay) {
+			const { seekable } = this.#video
+
+			return seekable.length > 0
+				? { start: seekable.start(0), end: seekable.end(seekable.length - 1) }
+				: { start: 0, end: 0 }
+		}
+
+		// oxlint-disable-next-line typescript/strict-boolean-expressions
+		if (!this.#player?.getAssetUri()) {
+			return { start: 0, end: 0 }
+		}
+
+		return this.#player.seekRange()
+	}
+
+	/**
+	 * Seconds behind the seek range end that still count as the live edge: every second spent
+	 * stalled leaves playback a second further behind, so the edge widens by the measured stall time.
+	 */
+	public liveEdgeSlack(): number {
+		const ongoing = this.#stallStart === null ? 0 : (performance.now() - this.#stallStart) / 1000
+
+		return Math.min(LIVE_EDGE_SLACK_SECS + this.#stallSecs + ongoing, LIVE_EDGE_MAX_SLACK_SECS)
+	}
+
+	/** A live pause longer than a moment makes the stream stale until a seek back to the edge. */
+	public liveStale(): boolean {
+		return this.#stale
+	}
+
+	/**
+	 * Forgets the stall time: a seek or "Go live" puts playback back at a known distance. Only a seek
+	 * to the live edge (`toEdge`) also clears a stale pause.
+	 */
+	// oxlint-disable-next-line typescript/explicit-module-boundary-types
+	public resetStalls(toEdge: boolean) {
+		if (toEdge) {
+			this.#stale = false
+		}
+
+		this.#stallSecs = 0
+		this.#stallStart = this.#stallStart === null ? null : performance.now()
+		this.#watchColdStartStall()
+	}
+
+	/**
+	 * Reloads the video over `protocol` where the viewer is. Live positions are relative to the edge
+	 * (a negative start time), which means the same on the other protocol's window.
+	 */
+	// oxlint-disable-next-line typescript/explicit-module-boundary-types, typescript/promise-function-async
+	public switchProtocol(protocol: Protocol) {
+		this.#sabrEnforcementRecoveryAttempted = false
+		this.#sabrRecoveryAttempted = false
+		this.#sabrProbeAttempted = false
+
+		return this.#reload(protocol)
+	}
+
+	/**
+	 * A fresh playback over `protocol`, where the viewer is; the quality choice and a pause stay.
+	 * `paused` is the viewer's choice when the video is unloaded (it always reads as paused then).
+	 */
+	// oxlint-disable-next-line typescript/promise-function-async
+	#reload(protocol: Protocol, paused = this.#video.paused, sabrProbe = false) {
+		this.#diagnostics?.record('recovery', { action: 'reload' })
+		const { currentTime } = this.#video
+		const behind = currentTime - this.seekRange().end
+		// oxlint-disable-next-line eslint/no-nested-ternary
+		const start = this.#isLive ? (behind < -this.liveEdgeSlack() ? behind : undefined) : currentTime
+
+		return this.#load(this.#videoId, start, protocol, { paused, sabrProbe })
+	}
+
+	// oxlint-disable-next-line typescript/explicit-module-boundary-types, typescript/promise-function-async
+	public load(videoId: string, startTime?: number, protocol?: Protocol) {
+		return this.#load(videoId, startTime, protocol)
+	}
+
+	#resetLoadState(switching: { paused: boolean; sabrProbe?: boolean } | undefined) {
+		this.#resetStreamingRetry()
+		this.#sabrProbeReloading = switching?.sabrProbe ?? false
+		this.#sabrProbeAbort?.abort()
+		this.#airplayRequested = false
+		clearTimeout(this.#airplayReturnTimer)
+		clearTimeout(this.#liveRecoveryTimer)
+		clearTimeout(this.#liveRefreshTimer)
+		clearTimeout(this.#sabrStallTimer)
+
+		/* `#playback` stays until `#unloadVideo`: the old stream still requests media, and its
+		 * requests must stay proxied while the replacement is fetched. */
+		if (!switching) {
+			this.#sabrEnforcementRecoveryAttempted = false
+			this.#manualQuality = null
+			this.#sabrRecoveryAttempted = false
+			this.#sabrProbeAttempted = false
+		}
+
+		this.#resetQualityState(switching !== undefined)
+		this.#lastQualityDiagnostics = null
+		this.#startup = !switching
+		// A protocol switch reloads the same video, so what it played still counts.
+		this.#updatePlayingClock()
+		this.#playingClock = switching ? this.#playingClock : STOPPED_CLOCK
+		this.#stallSecs = 0
+		// Keep the old session's stall deadline while a probe-triggered replacement is fetched.
+		this.#stallStart = this.#sabrProbeReloading ? this.#stallStart : null
+		this.#lastStallAt = performance.now()
+		this.#pausedAt = null
+		this.#stale = false
+		this.#manifestFailedAt = null
+		this.#bufferCapped = false
+		this.#setStatus('loading')
+		this.#watchColdStartStall()
+	}
+
+	/** A switch to another protocol keeps what the viewer chose and what decoding showed of this video. */
+	#resetQualityState(switching: boolean) {
+		if (!switching) {
+			this.#decodeCeiling = Infinity
+			this.#decodeProbe = null
+			this.#loadToken = loadToken()
+		}
+
+		this.#decodeLimits = readDecodeLimits()
+		this.#smoothRun = null
+		this.#reselectManual = false
+		this.#appliedRestrictions = ''
+		clearInterval(this.#frameCheck)
+		this.#frameSample = null
+		this.#framesBehind = 0
+		this.#qualityRecoveryAttempted = false
+	}
+
+	#startDiagnostics(videoId: string, protocol: Protocol | undefined) {
+		this.#diagnostics?.dispose()
+		this.#diagnostics = null
+
+		if (this.#diagnosticsEnabled) {
+			try {
+				this.#diagnostics = new PlaybackDiagnostics(this.#video, videoId, {
+					protocol: protocol ?? 'sabr',
+				})
+			} catch {
+				this.#diagnostics = null
+			}
+		}
+	}
+
+	#attachDiagnostics(player: shaka.Player, playback: Playback) {
+		this.#diagnostics?.setProtocol(playback.protocol)
+		this.#diagnostics?.attach(player)
+	}
+
+	/**
+	 * The playback of a load. The first load of a video brings its SponsorBlock segments in the same
+	 * request, for whoever listens (`onSegments`); a switch or a recovery asks for the playback alone.
+	 */
+	async #resolve(
+		videoId: string,
+		protocol: Protocol | undefined,
+		{ first, isStale }: { first: boolean; isStale: () => boolean },
+	): Promise<Playback> {
+		const withSegments = first && this.#events.onSegments !== undefined
+
+		const { playback, document } = await fetchPlayback(videoId, protocol, {
+			headers: this.#ticketHeaders(),
+			withSegments,
+		})
+
+		if (withSegments && !isStale()) {
+			const { segments, late } = segmentsOf(document)
+			this.#events.onSegments?.(segments, late)
+		}
+
+		return playback
+	}
+
+	/**
+	 * `switching`: the same video over another protocol, so the viewer's quality choice stays and a
+	 * viewer who was paused stays paused. Resolves false when the load failed after the old stream
+	 * was unloaded: nothing plays or retries then, so a live recovery schedules another attempt.
+	 */
+	// oxlint-disable-next-line eslint/max-params, eslint/max-statements
+	async #load(
+		videoId: string,
+		startTime: number | undefined,
+		protocol: Protocol | undefined,
+		switching?: { paused: boolean; sabrProbe?: boolean },
+	): Promise<boolean> {
+		// oxlint-disable-next-line eslint/no-plusplus
+		const loadId = ++this.#loadId
+		const isStale = () => this.#disposed || loadId !== this.#loadId
+		let unloaded = false
+		this.#loadingId = loadId
+		this.#videoId = videoId
+		this.#startDiagnostics(videoId, protocol)
+		this.#resetLoadState(switching)
+
+		try {
+			const player = await this.#ensurePlayer()
+			/* The outgoing video's estimate is saved against its own seed before the new one replaces
+			 * Shaka's default: unsaved, Shaka would go on to report that seed as if measured. */
+			this.#finishBandwidth()
+			const seed = startupBandwidth(false)
+			player.configure('abr', {
+				...DEFAULT_ABR_CONFIG,
+				defaultBandwidthEstimate: seed,
+				restrictions: this.#restrictions(this.#startup, []),
+			})
+			this.#appliedRestrictions = ''
+
+			if (this.#manualQuality) {
+				this.#applyQualityMode(false)
+			}
+
+			if (isStale()) {
+				return true
+			}
+
+			const playback = await this.#resolve(videoId, protocol, { first: !switching, isStale })
+
+			if (isStale()) {
+				return true
+			}
+
+			this.#attachDiagnostics(player, playback)
+
+			if (this.#canAirplay(playback)) {
+				this.#playback = playback
+				this.#isLive = playback.mode === 'live'
+				this.#events.onProtocol?.(playback.protocol, playback.sources)
+				this.#events.onLive?.(this.#isLive)
+				// A new video or protocol while casting still needs a fresh receiver URL.
+				this.#airplay = false
+				this.#airplayRequested = false
+				await this.#enterAirplay(startTime)
+
+				return true
+			}
+
+			if (this.#airplay) {
+				this.#airplay = false
+				this.#video.removeAttribute('src')
+			}
+
+			await this.#unloadVideo()
+			unloaded = true
+			this.#bandwidthSeed = seed
+			this.#reselectManual = this.#manualQuality !== null
+			// oxlint-disable-next-line typescript/strict-boolean-expressions
+			await this.#loadPlayback(player, playback, startTime, isStale, !switching?.paused)
+
+			if (isStale()) {
+				return true
+			}
+
+			// Reported once the load worked, so a failed switch leaves the UI on the protocol in use.
+			this.#events.onProtocol?.(playback.protocol, playback.sources)
+
+			this.#startSavingPosition()
+
+			if (!this.#isLive) {
+				this.#startTuningBuffer(player)
+				this.#startSavingBandwidth()
+			}
+
+			this.#events.onLive?.(this.#isLive)
+
+			if (this.#isLive) {
+				this.#setupLiveEdgeMonitor()
+			}
+
+			this.#setStatus('ready')
+
+			// A wireless event during Shaka's load waits for this video's playback to be installed.
+			await this.#enterRequestedAirplay(startTime)
+
+			return true
+		} catch (error) {
+			if (isStale()) {
+				return true
+			}
+
+			// The active load has failed; recovery can now replace it instead of ignoring its rejection.
+			this.#loadingId = null
+
+			if (error instanceof shaka.util.Error && this.#recoverSabr(error)) {
+				return true
+			}
+
+			invariant.error('[player]', error)
+			this.#setStatus('error')
+			this.#events.onError?.(errorMessage(error))
+
+			return !unloaded
+		} finally {
+			if (!isStale()) {
+				this.#loadingId = null
+				this.#startFrameChecks()
+				this.#sabrProbeReloading = false
+				this.#airplayRequested = false
+				this.#watchColdStartStall()
+				// 'playing' may have fired during the load, which counts no playing time.
+				this.#updatePlayingClock()
+			}
+		}
+	}
+
+	// oxlint-disable-next-line typescript/explicit-module-boundary-types
+	public async dispose() {
+		if (this.#disposed) {
+			return
+		}
+
+		this.#disposed = true
+		this.#resetStreamingRetry()
+		this.#diagnostics?.dispose()
+		this.#diagnostics = null
+		clearTimeout(this.#ticketTimer)
+		clearTimeout(this.#airplayReturnTimer)
+		clearTimeout(this.#liveRecoveryTimer)
+		clearTimeout(this.#liveRefreshTimer)
+		clearTimeout(this.#sabrStallTimer)
+		this.#sabrProbeAbort?.abort()
+		// oxlint-disable-next-line eslint/no-plusplus
+		this.#loadId++
+
+		this.#savePosition()
+
+		this.#listeners.abort()
+
+		if (this.#airplay) {
+			this.#video.removeAttribute('src')
+		}
+
+		await this.#unloadVideo()
+		await this.#player?.destroy()
+		this.#player = null
+		this.#abr = null
+	}
+
+	#setStatus(status: PlaybackStatus) {
+		if (!this.#disposed) {
+			this.#events.onStatus?.(status)
+		}
+	}
+
+	#cancelStreamingRetry() {
+		clearTimeout(this.#streamingRetryTimer)
+		this.#streamingRetryTimer = undefined
+	}
+
+	#resetStreamingRetry() {
+		this.#cancelStreamingRetry()
+		this.#streamingRetryAttempts = 0
+		this.#streamingRetryPending = false
+	}
+
+	#retryStreaming() {
+		if (this.#disposed || this.#video.paused || !this.#streamingRetryPending) {
+			return
+		}
+
+		this.#cancelStreamingRetry()
+		this.#streamingRetryPending = false
+		this.#diagnostics?.record('recovery', { action: 'retryStreaming' })
+		this.#player?.retryStreaming(0)
+	}
+
+	#scheduleStreamingRetry(delayMs?: number) {
+		if (this.#disposed) {
+			return
+		}
+
+		this.#streamingRetryPending = true
+
+		if (
+			this.#video.paused ||
+			this.#streamingRetryTimer !== undefined ||
+			(delayMs === undefined && this.#streamingRetryAttempts >= STREAMING_RETRY_DELAYS_MS.length)
+		) {
+			return
+		}
+
+		const delay = delayMs ?? STREAMING_RETRY_DELAYS_MS[this.#streamingRetryAttempts]
+		this.#streamingRetryTimer = setTimeout(() => {
+			this.#streamingRetryTimer = undefined
+
+			if (this.#disposed || this.#video.paused) {
+				return
+			}
+
+			if (delayMs === undefined) {
+				this.#streamingRetryAttempts += 1
+			}
+
+			this.#retryStreaming()
+		}, delay)
+	}
+
+	#watchPlaybackIntent() {
+		const video = this.#video
+		const { signal } = this.#listeners
+		video.addEventListener(
+			'pause',
+			() => {
+				this.#cancelStreamingRetry()
+				this.#savePosition()
+				this.#pausedAt = performance.now()
+				clearTimeout(this.#sabrStallTimer)
+				this.#updatePlayingClock()
+			},
+			{ signal },
+		)
+		// A live stream paused for more than a moment is stale on resume, whatever the buffer says.
+		video.addEventListener(
+			'play',
+			() => {
+				this.#retryStreaming()
+
+				if (this.#pausedAt !== null && performance.now() - this.#pausedAt > STALE_PAUSE_MS) {
+					this.#stale = this.#isLive
+				}
+
+				this.#pausedAt = null
+
+				if (this.#playback?.mode === 'sabr' && !this.#playback.poTokenMinted) {
+					this.#stallStart = null
+					this.#trackStall(this.#player?.isBuffering() ?? false)
+				}
+			},
+			{ signal },
+		)
+
+		video.addEventListener(
+			'seeking',
+			() => {
+				// A seek during a stall plays as soon as the new position has media.
+				this.#applyRebufferingGoal()
+				this.#retryStreaming()
+				this.#updatePlayingClock()
+			},
+			{ signal },
+		)
+		// A seek within the buffer fires no 'playing', so playing time resumes here.
+		video.addEventListener(
+			'seeked',
+			() => {
+				this.#updatePlayingClock()
+			},
+			{ signal },
+		)
+	}
+
+	//#region Shaka setup
+	// oxlint-disable-next-line eslint/max-lines-per-function
+	async #ensurePlayer(): Promise<shaka.Player> {
+		if (this.#player) {
+			return this.#player
+		}
+
+		shaka.polyfill.installAll()
+		respectDisabledRemotePlayback()
+		playerInvariant(shaka.Player.isBrowserSupported(), 'This browser is not supported')
+
+		const video = this.#video
+		const player = new shaka.Player()
+		// Quota and network events precede failureCallback; defer them so handled errors stay silent.
+		const reportedErrors = new WeakSet<shaka.util.Error>()
+
+		player.configure({
+			/* YouTube's original audio is the DASH `main` role. A language preference can't tell it from a
+			 * descriptive or dubbed track in the same language; without `main`, Shaka takes the primary one. */
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+			preferredAudio: [{ role: 'main' } as shaka.extern.AudioPreference],
+			/*
+			 * Per size, frame rate and HDR Shaka keeps the codec of the lowest-bandwidth stream, often
+			 * AV1 on YouTube. Without AV1 hardware (an M1 Mac, 2026-11-14) 4K60 AV1 dropped a third of
+			 * its frames where VP9 kept up; MediaCapabilities knows, so prefer what it calls smooth and
+			 * efficient. Shaka applies this first, by frame width alone.
+			 */
+			preferredDecodingAttributes: ['smooth', 'powerEfficient'],
+			/*
+			 * The page draws the captions from the transcript route (captions.ts), so the engine shows no
+			 * text. Shaka's default displayer would add a `<track>` to the video for every caption track of
+			 * the manifest, which iPhone's native fullscreen then lists next to the page's own.
+			 */
+			textDisplayFactory: () => new shaka.text.StubTextDisplayer(),
+			mediaSource: { transmuxWorkerUrl: workerUrl },
+			abr: DEFAULT_ABR_CONFIG,
+			/*
+			 * Set once: Shaka replaces the manager when the factory changes, and this player serves
+			 * every later load. Whether a load is live is read at each switch, so live never clears.
+			 */
+			abrFactory: () => {
+				this.#abr = new UpgradeSpliceAbrManager(new shaka.abr.SimpleAbrManager(), {
+					activeVideo: () => player.getVariantTracks().find((track) => track.active) ?? null,
+					isLive: () => player.isLive(),
+					bufferedAhead: () => secondsBufferedAhead(video),
+					playhead: () => video.currentTime,
+					media: video,
+				})
+
+				return this.#abr
+			},
+			streaming: {
+				failureCallback: (error: shaka.util.Error) => {
+					if (this.#recoverSabr(error, reportedErrors)) {
+						return
+					}
+
+					if (error.code === QUOTA_EXCEEDED_ERROR) {
+						this.#bufferCapped = true
+						this.#applyRebufferingGoal()
+
+						if (this.#bufferAhead > BASE_BUFFER.ahead) {
+							// The raised goal overfilled the browser's buffer: drop to the base size now and retry,
+							// which is handled, not an error to show.
+							reportedErrors.add(error)
+							this.#bufferAhead = BASE_BUFFER.ahead
+							player.configure({
+								streaming: { bufferingGoal: BASE_BUFFER.ahead, bufferBehind: BASE_BUFFER.behind },
+							})
+							this.#diagnostics?.record('recovery', { action: 'retryStreaming' })
+							player.retryStreaming(5)
+
+							return
+						}
+					}
+
+					if (secondsBufferedAhead(video) >= SILENT_RETRY_BUFFER_SECS) {
+						reportedErrors.add(error)
+						this.#scheduleStreamingRetry(5000)
+
+						return
+					}
+
+					if (!reportedErrors.has(error)) {
+						reportedErrors.add(error)
+						invariant.error(
+							'[player]',
+							'streaming failure',
+							error.code,
+							// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/no-unsafe-call, typescript/no-unsafe-member-access
+							JSON.stringify(error.data?.slice(1))?.slice(0, 300),
+							error.message,
+						)
+						this.#setStatus('error')
+						this.#events.onError?.(errorMessage(error))
+					}
+
+					this.#scheduleStreamingRetry()
+				},
+				bufferingGoal: BASE_BUFFER.ahead,
+				rebufferingGoal: FAST_GOAL_SECS,
+				bufferBehind: BASE_BUFFER.behind,
+				/*
+				 * ManagedMediaSource resumes fetching with about 10 s buffered, so a hung request has to be
+				 * retried well inside that, not after the 30 s total timeout.
+				 */
+				retryParameters: {
+					maxAttempts: 8,
+					fuzzFactor: 0.5,
+					timeout: 30 * 1000,
+					connectionTimeout: 5 * 1000,
+					stallTimeout: 5 * 1000,
+				},
+			},
+		})
+
+		const { signal } = this.#listeners
+		window.addEventListener(
+			'pagehide',
+			() => {
+				this.#savePosition()
+				// A full navigation or a closed tab never disposes the player.
+				this.#saveBandwidth()
+			},
+			{ signal },
+		)
+		video.addEventListener(
+			'error',
+			() => {
+				if (!IS_WEBKIT) {
+					return
+				}
+
+				const { error } = video
+
+				if (!error || error.code === MediaError.MEDIA_ERR_ABORTED) {
+					return
+				}
+
+				const { code, message } = error
+				invariant.error('[player]', 'video error', code, message)
+				this.#setStatus('error')
+				this.#events.onError?.(
+					`Playback failed (media error ${code}${message ? `: ${message}` : ''})`,
+				)
+			},
+			{ signal },
+		)
+
+		if (IS_WEBKIT) {
+			video.addEventListener(
+				AIRPLAY_TARGET_EVENT,
+				() => {
+					this.#diagnostics?.record('airplay-target', remotePlaybackFields(video))
+					clearTimeout(this.#airplayReturnTimer)
+					this.#airplayRequested = isWirelessTarget(video)
+
+					if (this.#airplayRequested) {
+						if (this.#loadingId !== null) {
+							return
+						}
+
+						// oxlint-disable-next-line eslint/no-void
+						void this.#enterAirplay()
+					} else {
+						const loadId = this.#loadId
+						this.#airplayReturnTimer = setTimeout(() => {
+							if (this.#disposed || loadId !== this.#loadId) {
+								return
+							}
+
+							// oxlint-disable-next-line eslint/no-void
+							void this.#exitAirplay()
+						}, AIRPLAY_RETURN_DELAY_MS)
+					}
+				},
+				{ signal },
+			)
+		}
+
+		video.addEventListener(
+			'playing',
+			() => {
+				this.#resetStreamingRetry()
+
+				if (!this.#qualityRecoveryAttempted) {
+					this.#qualityRecoveryAttempted = true
+
+					if (
+						this.qualityLevels().length === 0 &&
+						this.#player?.getVariantTracks().some(({ height }) => (height ?? 0) > 0) === true
+					) {
+						this.#refreshQualityLevels('playing')
+						this.#publishTracks()
+					}
+				}
+
+				this.#startup = false
+				this.#applyQualityMode(false)
+				this.#updatePlayingClock()
+			},
+			{
+				signal,
+			},
+		)
+		// Shaka stalls playback with playbackRate = 0 while buffering; that is not the chosen speed.
+		video.addEventListener(
+			'ratechange',
+			() => {
+				// The time played so far counts at the old rate.
+				this.#updatePlayingClock()
+
+				if (video.playbackRate > 0) {
+					this.#events.onPlaybackRate?.(video.playbackRate)
+				}
+			},
+			{ signal },
+		)
+		this.#watchPlaybackIntent()
+
+		player.addEventListener('buffering', (event: Event) => {
+			const buffering =
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+				player.isBuffering() || (event as shaka.util.FakeEvent & { buffering?: boolean }).buffering
+
+			if (buffering === true) {
+				this.#applyRebufferingGoal()
+			}
+
+			this.#trackStall(buffering === true)
+			this.#updatePlayingClock()
+			// oxlint-disable-next-line typescript/strict-boolean-expressions
+			this.#setStatus(buffering ? 'buffering' : 'ready')
+		})
+		player.addEventListener('error', (event: Event) => {
+			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+			const error = (event as Event & { detail?: shaka.util.Error }).detail
+
+			if (!error) {
+				return
+			}
+
+			if (this.#recoverSabr(error, reportedErrors)) {
+				return
+			}
+
+			/*
+			 * A live manifest 403 means its signature is expired or invalid; retrying it cannot help.
+			 * Other manifest failures get half a minute to rule out a transient outage. Live segments
+			 * still failing after Shaka's retries also need fresh URLs (seen 2026-10-11).
+			 */
+			if (this.#isLive && this.#urlsDead(error)) {
+				reportedErrors.add(error)
+				this.#recoverLive(error)
+
+				return
+			}
+
+			/*
+			 * Shaka plays on after a recoverable error (a failed live manifest refresh, a variant disabled
+			 * after a segment failure). A stream that really stops still reaches failureCallback.
+			 */
+			if (error.severity === shaka.util.Error.Severity.RECOVERABLE) {
+				invariant.warn('[player]', 'recoverable shaka error', error.code, error.message)
+
+				return
+			}
+
+			const loadId = this.#loadId
+
+			const reportError = () => {
+				// A deferred report can land after dispose() or a new load (the player is reused).
+				if (this.#disposed || loadId !== this.#loadId || reportedErrors.has(error)) {
+					return
+				}
+
+				reportedErrors.add(error)
+				invariant.error(
+					'[player]',
+					'shaka error',
+					error.code,
+					// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/no-unsafe-call, typescript/no-unsafe-member-access
+					JSON.stringify(error.data?.slice(1))?.slice(0, 300),
+					error.message,
+				)
+				this.#setStatus('error')
+				this.#events.onError?.(errorMessage(error))
+			}
+
+			if (
+				error.code === QUOTA_EXCEEDED_ERROR ||
+				error.category === shaka.util.Error.Category.NETWORK
+			) {
+				setTimeout(reportError, 0)
+			} else {
+				reportError()
+			}
+		})
+
+		for (const trigger of ['streaming', 'trackschanged', 'variantchanged', 'adaptation'] as const) {
+			player.addEventListener(trigger, () => {
+				this.#refreshQualityLevels(trigger)
+				this.#publishTracks()
+			})
+		}
+
+		this.#watchQuality(player, signal)
+		this.#observeRemote(video, signal)
+
+		player.addEventListener('audiotrackchanged', () => {
+			this.#publishTracks()
+		})
+
+		if (IS_IPHONE_MSE) {
+			video.disableRemotePlayback = true
+		}
+
+		await player.attach(video)
+
+		this.#player = player
+
+		return player
+	}
+
+	#watchQuality(player: shaka.Player, signal: AbortSignal) {
+		/* Moving between Wi-Fi and cellular swaps the preference that caps Auto, and holds back
+		 * bandwidth saves while the estimate still describes the old network. */
+		networkConnection()?.addEventListener(
+			'change',
+			() => {
+				this.#connectionChangedAt = Date.now()
+				this.#applyQualityMode(this.#startup)
+			},
+			{ signal },
+		)
+
+		/* A frame window with a seek, a speed change (Shaka's stall sets the rate to 0), a hidden
+		 * page or a move between inline, picture-in-picture and fullscreen in it says nothing about
+		 * decoding: the next check starts a new window. */
+		const discardFrames = () => {
+			this.#frameSample = null
+		}
+
+		for (const type of [
+			'seeking',
+			'ratechange',
+			'enterpictureinpicture',
+			'leavepictureinpicture',
+			'webkitpresentationmodechanged',
+		]) {
+			this.#video.addEventListener(type, discardFrames, { signal })
+		}
+
+		for (const type of ['visibilitychange', 'fullscreenchange', 'webkitfullscreenchange']) {
+			document.addEventListener(type, discardFrames, { signal })
+		}
+
+		signal.addEventListener('abort', () => {
+			clearInterval(this.#frameCheck)
+		})
+	}
+
+	#observeRemote(video: HTMLVideoElement, signal: AbortSignal) {
+		if ('remote' in video) {
+			for (const event of ['connecting', 'connect', 'disconnect']) {
+				video.remote.addEventListener(
+					event,
+					() => {
+						this.#diagnostics?.record('remote-state', {
+							remoteState: video.remote.state,
+							...remotePlaybackFields(video),
+						})
+					},
+					{ signal },
+				)
+			}
+
+			video.remote.addEventListener(
+				'disconnect',
+				() => {
+					this.#refreshQualityLevels('remote')
+					this.#publishTracks()
+				},
+				{ signal },
+			)
+		}
+	}
+
+	/**
+	 * Sets how much a buffering state that starts now waits for (see `rebufferingGoal`). Called when it
+	 * starts, and on a seek, so the goal is in place before Shaka's next 250 ms check of the buffer.
+	 * Not during a load: Shaka reports buffering before it has chosen a variant, and `configure()`
+	 * then enables ABR without one. A load sets its own goal.
+	 */
+	#applyRebufferingGoal() {
+		const player = this.#player
+
+		if (!player || this.#loadingId !== null) {
+			return
+		}
+
+		const goal = rebufferingGoal({
+			liveGoal: this.#liveRebufferingGoal,
+			started: !this.#startup,
+			// A manual pick also counts: Shaka flushes its cleared buffer with a tiny seek.
+			seeking: this.#video.seeking,
+			bufferLimited: this.#bufferCapped,
+		})
+
+		if (goal !== this.#rebufferingGoal) {
+			this.#rebufferingGoal = goal
+			player.configure('streaming.rebufferingGoal', goal)
+		}
+	}
+
+	/**
+	 * Adds up time spent stalled. Startup counts; a stall that begins while seeking or paused is the
+	 * viewer's doing, not the network's.
+	 */
+	#trackStall(buffering: boolean) {
+		if (buffering) {
+			const { seeking, paused } = this.#video
+
+			if (this.#stallStart === null && (this.#startup || (!seeking && !paused))) {
+				this.#stallStart = performance.now()
+				this.#diagnostics?.stall(true)
+
+				if (!this.#startup) {
+					this.#lastStallAt = this.#stallStart
+				}
+			}
+		} else if (this.#stallStart !== null) {
+			this.#diagnostics?.stall(false)
+			this.#stallSecs += (performance.now() - this.#stallStart) / 1000
+			this.#stallStart = null
+		}
+
+		this.#watchColdStartStall()
+	}
+
+	#watchColdStartStall() {
+		clearTimeout(this.#sabrStallTimer)
+		const playback = this.#playback
+
+		if (
+			this.#disposed ||
+			(this.#loadingId !== null && !this.#sabrProbeReloading) ||
+			playback?.mode !== 'sabr' ||
+			playback.videoId !== this.#videoId ||
+			playback.poTokenMinted ||
+			this.#sabrRecoveryAttempted ||
+			this.#video.paused ||
+			this.#stallStart === null
+		) {
+			return
+		}
+
+		const loadId = this.#loadId
+		const remaining = SABR_COLD_START_STALL_MS - (performance.now() - this.#stallStart)
+		this.#sabrStallTimer = setTimeout(
+			() => {
+				if (
+					this.#disposed ||
+					loadId !== this.#loadId ||
+					this.#video.paused ||
+					playback.poTokenMinted
+				) {
+					return
+				}
+
+				this.#sabrRecoveryAttempted = true
+				invariant.warn('[player]', 'SABR cold-start stream stalled; server attestation unavailable')
+
+				if (playback.sources.includes('dash')) {
+					// oxlint-disable-next-line eslint/no-void -- Recovery uses the normal reload path, which reports failures.
+					void this.#reload('dash', false)
+				} else {
+					this.#setStatus('error')
+					this.#events.onError?.(SABR_ATTESTATION_ERROR)
+				}
+			},
+			Math.max(0, remaining),
+		)
+	}
+
+	async #unloadVideo() {
+		this.#latencyObserver?.disconnect()
+		this.#latencyObserver = null
+		this.#liveLatencies = []
+		this.#liveVp9Held = false
+		this.#resetStreamingRetry()
+		this.#sabrProbeReloading = false
+		this.#sabrProbeAbort?.abort()
+		clearTimeout(this.#sabrStallTimer)
+		this.#stallStart = null
+		const player = this.#player
+
+		this.#finishBandwidth()
+
+		if (player) {
+			await player.unload()
+			const networking = player.getNetworkingEngine()
+			networking?.clearAllRequestFilters()
+			networking?.clearAllResponseFilters()
+		}
+
+		this.#sabr?.dispose()
+		this.#sabr = null
+
+		this.#cleanupLiveMonitor?.()
+		this.#cleanupLiveMonitor = null
+
+		if (this.#savePositionTimer) {
+			clearInterval(this.#savePositionTimer)
+		}
+
+		this.#savePositionTimer = null
+
+		if (this.#bufferTimer) {
+			clearInterval(this.#bufferTimer)
+		}
+
+		this.#bufferTimer = null
+
+		if (this.#bandwidthTimer) {
+			clearInterval(this.#bandwidthTimer)
+		}
+
+		this.#bandwidthTimer = null
+
+		this.#playback = null
+	}
+
+	/**
+	 * VOD only (live can't buffer past the edge). The buffer ahead holds 10 s for the first 15 s
+	 * played, then grows by the seconds played, up to 120 s; on a stable connection it then grows to
+	 * as much as fits the memory budget (at most 600 s), and a stall, a quota error or a constrained
+	 * connection takes it back (`bufferAheadGoal`). The behind buffer shrinks to 60 s while raised, so
+	 * ahead plus behind stays near the budget. Checked every 10 s, so the growth costs one
+	 * `configure()` per check until 120 s.
+	 */
+	#startTuningBuffer(player: shaka.Player) {
+		if (USES_MANAGED_MEDIA_SOURCE) {
+			this.#bufferAhead = BASE_BUFFER.ahead
+
+			return
+		}
+
+		// What the load configured.
+		this.#bufferAhead = grownBufferAhead(this.#playingClock.playedMs / 1000)
+
+		this.#bufferTimer = setInterval(() => {
+			if (this.#loadingId !== null) {
+				return
+			}
+
+			const ahead = this.#bufferAheadGoal(player)
+
+			if (ahead === this.#bufferAhead) {
+				return
+			}
+
+			this.#bufferAhead = ahead
+			player.configure({
+				streaming: {
+					bufferingGoal: ahead,
+					bufferBehind: ahead > BASE_BUFFER.ahead ? RAISED_BUFFER_BEHIND_SECS : BASE_BUFFER.behind,
+				},
+			})
+		}, BUFFER_CHECK_MS)
+	}
+
+	/**
+	 * The VOD goal now. Held at 120 s while the hidden cap applies (`hiddenCapApplies`), and raised
+	 * again once it lifts.
+	 */
+	#bufferAheadGoal(player: shaka.Player): number {
+		const { estimatedBandwidth, streamBandwidth } = player.getStats()
+		this.#updatePlayingClock()
+
+		return bufferAheadGoal({
+			playingSecs: this.#playingClock.playedMs / 1000,
+			hiddenCapped: hiddenCapApplies({
+				manual: this.#manualQuality !== null,
+				preference: this.#preference(),
+				viewing: this.#viewing(),
+			}),
+			bufferLimited: this.#bufferCapped,
+			constrained: isConstrainedConnection(),
+			msSinceStall: performance.now() - this.#lastStallAt,
+			estimatedBandwidth,
+			streamBandwidth,
+		})
+	}
+
+	/**
+	 * Counts playing time for the buffer goal: from the startup cap's lift (the first 'playing'), and
+	 * only while the video plays, not while paused, stalled, seeking or loading.
+	 */
+	#updatePlayingClock() {
+		const video = this.#video
+
+		const playing =
+			!this.#startup &&
+			this.#loadingId === null &&
+			!video.paused &&
+			!video.seeking &&
+			this.#player?.isBuffering() === false
+
+		// Shaka sets the rate to 0 while it buffers; that time isn't counted anyway.
+		const rate = video.playbackRate > 0 ? video.playbackRate : 1
+		this.#playingClock = updatePlayingClock(this.#playingClock, {
+			playing,
+			now: performance.now(),
+			rate,
+		})
+	}
+
+	#savePosition() {
+		if (this.#position.local && !this.#isLive && this.#videoId && this.#video.currentTime > 0) {
+			savePlaybackPosition(this.#videoId, this.#video.currentTime)
+		}
+	}
+
+	#startSavingPosition() {
+		if (!this.#position.local || this.#isLive) {
+			return
+		}
+
+		this.#savePositionTimer = setInterval(() => {
+			if (
+				!this.#video.paused &&
+				!this.#video.ended &&
+				this.#video.readyState >= 3 &&
+				this.#video.playbackRate > 0 &&
+				// oxlint-disable-next-line typescript/strict-boolean-expressions
+				!this.#player?.isBuffering()
+			) {
+				this.#savePosition()
+			}
+		}, SAVE_POSITION_INTERVAL_MS)
+	}
+	//#endregion
+
+	//#region Live edge
+	/**
+	 * When the viewer is behind the live edge with playback rate > 1 and then catches up,
+	 * automatically resets the rate to 1.
+	 */
+	#setupLiveEdgeMonitor() {
+		this.#cleanupLiveMonitor?.()
+		const video = this.#video
+		// oxlint-disable-next-line typescript/no-non-null-assertion
+		const player = this.#player!
+		let wasBehindFast = false
+
+		const onTimeUpdate = () => {
+			const seekEnd = player.seekRange().end
+			const atEdge = seekEnd > 0 && video.currentTime >= seekEnd - this.liveEdgeSlack()
+
+			if (!atEdge && video.playbackRate > 1) {
+				wasBehindFast = true
+			}
+
+			if (atEdge && wasBehindFast) {
+				video.playbackRate = 1
+				wasBehindFast = false
+			}
+		}
+
+		video.addEventListener('timeupdate', onTimeUpdate)
+		this.#cleanupLiveMonitor = () => {
+			video.removeEventListener('timeupdate', onTimeUpdate)
+		}
+	}
+
+	/** Whether a failed request shows the playback's URLs to be dead (see the error listener). */
+	#urlsDead(error: shaka.util.Error): boolean {
+		const path = failedRequestPath(error)
+
+		if (path === null) {
+			return false
+		}
+
+		if (MEDIA_REQUEST_PATH.test(path)) {
+			return true
+		}
+
+		if (!path.startsWith(MANIFEST_REQUEST_PREFIX)) {
+			return false
+		}
+
+		// oxlint-disable-next-line typescript/no-unsafe-member-access -- Shaka puts the HTTP status at index 1 in its untyped error data.
+		if (error.code === shaka.util.Error.Code.BAD_HTTP_STATUS && error.data[1] === 403) {
+			return true
+		}
+
+		// A single failed refresh is retried by Shaka; a dead manifest fails every one.
+		const now = performance.now()
+		this.#manifestFailedAt ??= now
+
+		return now - this.#manifestFailedAt >= LIVE_MANIFEST_OUTAGE_MS
+	}
+
+	#recoverSabr(error: shaka.util.Error, reportedErrors?: WeakSet<shaka.util.Error>): boolean {
+		return (
+			this.#recoverSabrAttestationStall(error, reportedErrors) ||
+			this.#recoverSabrEnforcement(error, reportedErrors)
+		)
+	}
+
+	#recoverSabrAttestationStall(
+		error: shaka.util.Error,
+		reportedErrors?: WeakSet<shaka.util.Error>,
+	): boolean {
+		if (!isSabrAttestationStall(error)) {
+			return false
+		}
+
+		// Late failures from the replaced SABR session must not interrupt an in-flight load.
+		if (reportedErrors?.has(error) === true || this.#loadingId !== null) {
+			return true
+		}
+
+		const playback = this.#playback
+
+		if (this.#disposed || playback?.protocol !== 'sabr') {
+			return false
+		}
+
+		reportedErrors?.add(error)
+
+		if (this.#sabrRecoveryAttempted || !playback.sources.includes('dash')) {
+			// Unload can abort an in-flight load; keep its rejection from replacing this error.
+			this.#loadId += 1
+			const loadId = this.#loadId
+			this.#loadingId = null
+			// oxlint-disable-next-line eslint/no-void -- Unload stops requests for an attestation failure that cannot recover.
+			void this.#unloadVideo()
+				.catch((unloadError) => {
+					invariant.warn('[player]', 'unload after SABR attestation failure failed', unloadError)
+				})
+				.then(() => {
+					if (this.#disposed || loadId !== this.#loadId) {
+						return
+					}
+
+					// Shaka emits buffering=false during unload, which would otherwise clear this error.
+					this.#setStatus('error')
+					this.#events.onError?.(SABR_ATTESTATION_ERROR)
+				})
+
+			return true
+		}
+
+		this.#sabrRecoveryAttempted = true
+		this.#diagnostics?.record('recovery', { action: 'sabr-attestation-fallback' })
+		invariant.warn('[player]', 'SABR attestation stalled; falling back to DASH')
+		// oxlint-disable-next-line eslint/no-void -- Recovery uses the normal reload path, which reports failures.
+		void this.#reload('dash', this.#video.paused)
+
+		return true
+	}
+
+	#recoverSabrEnforcement(
+		error: shaka.util.Error,
+		reportedErrors?: WeakSet<shaka.util.Error>,
+	): boolean {
+		if (!isSabrEnforcementError(error)) {
+			return false
+		}
+
+		if (reportedErrors?.has(error) === true) {
+			return true
+		}
+
+		if (
+			this.#disposed ||
+			this.#playback?.protocol !== 'sabr' ||
+			this.#sabrEnforcementRecoveryAttempted
+		) {
+			return false
+		}
+
+		this.#sabrEnforcementRecoveryAttempted = true
+		reportedErrors?.add(error)
+		this.#diagnostics?.record('recovery', { action: 'sabr-enforcement-reload' })
+		// oxlint-disable-next-line eslint/no-void -- Recovery uses the existing load error reporting.
+		void this.#reload('sabr', this.#video.paused)
+
+		return true
+	}
+
+	/** Reloads a live stream whose requests fail for good, at most once per recovery interval. */
+	#recoverLive(error: shaka.util.Error) {
+		const now = performance.now()
+
+		if (this.#loadingId !== null || now - this.#liveRecoveredAt < LIVE_RECOVERY_INTERVAL_MS) {
+			return
+		}
+
+		// oxlint-disable-next-line eslint/no-void, typescript/no-unsafe-argument -- Shaka's runtime code is a number; recovery reports load errors.
+		void this.#reloadLive(error.code, this.#video.paused)
+	}
+
+	#scheduleLiveRefresh(playback: Playback) {
+		clearTimeout(this.#liveRefreshTimer)
+
+		if (!this.#isLive || playback.manifest.kind !== 'url') {
+			return
+		}
+
+		const url = new URL(playback.manifest.url, location.origin)
+
+		const expiry =
+			/\/expire\/(?<seconds>[^/]+)\//u.exec(url.pathname)?.groups?.seconds ??
+			url.searchParams.get('expire')
+
+		const expiresAt = Number(expiry)
+		const delay = expiresAt * 1000 - LIVE_URL_REFRESH_MARGIN_MS - Date.now()
+
+		// A delay past setTimeout's 32-bit limit would fire at once and reload in a loop.
+		if (
+			expiry === null ||
+			!Number.isSafeInteger(expiresAt) ||
+			delay <= 0 ||
+			delay > MAX_TIMEOUT_MS
+		) {
+			return
+		}
+
+		this.#liveRefreshTimer = setTimeout(() => {
+			if (this.#loadingId !== null) {
+				return
+			}
+
+			// oxlint-disable-next-line eslint/no-void -- Expiry refresh uses the existing live recovery retry path.
+			void this.#reloadLive('url expiry', this.#video.paused)
+		}, delay)
+	}
+
+	/**
+	 * A fresh playback where the viewer is. Shaka keeps retrying the old URLs until the new playback
+	 * arrives, so a fetch that fails (the server is unreachable too) shows the error and leaves that
+	 * retry loop to resume playback when the network is back. A failure after that (the new manifest
+	 * is unreachable) left nothing playing, so the next attempt is scheduled here with the same
+	 * `paused`: the error stays on screen until one works, and any newer load, AirPlay or dispose()
+	 * cancels it.
+	 */
+	async #reloadLive(reason: string | number, paused: boolean) {
+		const protocol = this.#playback?.protocol
+
+		if (protocol === undefined) {
+			return
+		}
+
+		this.#liveRecoveredAt = performance.now()
+		invariant.warn('[player]', 'reloading live playback', reason)
+
+		if (!(await this.#reload(protocol, paused))) {
+			this.#liveRecoveryTimer = setTimeout(() => {
+				// oxlint-disable-next-line eslint/no-void
+				void this.#reloadLive(reason, paused)
+			}, LIVE_RECOVERY_INTERVAL_MS)
+		}
+	}
+	//#endregion
+
+	//#region Playback
+	#installAirplaySource(player: shaka.Player, playback: Playback) {
+		if (IS_IPHONE_MSE) {
+			/*
+			 * Safari on iOS keeps its last AirPlay route after a cast. With remote playback on, every later
+			 * MediaSource load attaches to it and WebKit stops streaming (no segments are fetched), so the
+			 * player never starts. youtube.com keeps it off on iPhone during MediaSource playback too.
+			 * Shaka turns it on for its own HLS loads, so it is switched back off here.
+			 */
+			this.#video.disableRemotePlayback = true
+
+			return
+		}
+
+		if (!IS_WEBKIT || playback.airplay === null) {
+			return
+		}
+
+		/*
+		 * Shaka's secondary source survives MediaSource resets (in-stream recovery on live) and
+		 * keeps remote playback enabled. A plain <source> would be lost or pushed behind Shaka's blob
+		 * source when Shaka recreates the MediaSource.
+		 */
+
+		// oxlint-disable-next-line anti-slop/no-reflect-get -- Shaka's private field; read by name, checked below
+		const engine: unknown = Reflect.get(player, 'mediaSourceEngine_')
+
+		if (
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof
+			typeof engine === 'object' &&
+			engine !== null &&
+			'addSecondarySource' in engine &&
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof
+			typeof engine.addSecondarySource === 'function'
+		) {
+			// oxlint-disable-next-line typescript/no-unsafe-call
+			engine.addSecondarySource(absoluteUrl(playback.airplay.url), AIRPLAY_MIME)
+		}
+	}
+
+	#canAirplay(playback: Playback) {
+		return IS_WEBKIT && playback.airplay !== null && isWirelessTarget(this.#video)
+	}
+
+	async #enterRequestedAirplay(startTime?: number) {
+		if (this.#airplayRequested && this.#playback !== null && this.#canAirplay(this.#playback)) {
+			this.#airplayRequested = false
+			await this.#enterAirplay(startTime)
+		}
+	}
+
+	async #enterAirplay(startTime?: number) {
+		if (this.#airplay) {
+			return
+		}
+
+		const playback = this.#playback
+		const url = playback?.airplay?.url
+
+		// No receiver URL (SABR, DRM): WebKit falls back to local playback, which keeps going.
+		if (playback === null || url === undefined) {
+			return
+		}
+
+		this.#airplay = true
+		this.#protocolBeforeAirplay = playback.protocol
+		clearTimeout(this.#liveRecoveryTimer)
+		clearTimeout(this.#liveRefreshTimer)
+		const video = this.#video
+		const time = startTime ?? video.currentTime
+		const { paused } = video
+		// oxlint-disable-next-line eslint/no-plusplus
+		const loadId = ++this.#loadId
+		await this.#unloadVideo()
+
+		if (this.#disposed || loadId !== this.#loadId) {
+			return
+		}
+
+		// Unloading clears playback state and its save timer; both are needed during a cast.
+		this.#playback = playback
+		this.#startSavingPosition()
+		video.src = absoluteUrl(url)
+		video.addEventListener(
+			'loadedmetadata',
+			() => {
+				if (!this.#airplay || loadId !== this.#loadId) {
+					return
+				}
+
+				if (!this.#isLive && time > 0) {
+					video.currentTime = time
+				}
+
+				if (!paused) {
+					video.play().catch(() => null)
+				}
+			},
+			{ once: true, signal: this.#listeners.signal },
+		)
+		video.load()
+		this.#setStatus('ready')
+		this.#refreshQualityLevels('remote')
+		this.#publishTracks()
+	}
+
+	async #exitAirplay() {
+		if (!this.#airplay) {
+			return
+		}
+
+		this.#airplay = false
+		const video = this.#video
+		const time = video.currentTime
+		const { paused } = video
+		video.removeAttribute('src')
+		video.load()
+		await this.#load(this.#videoId, this.#isLive ? undefined : time, this.#protocolBeforeAirplay, {
+			paused,
+		})
+	}
+
+	// oxlint-disable-next-line eslint/max-params
+	async #loadPlayback(
+		player: shaka.Player,
+		playback: Playback,
+		startTime: number | undefined,
+		isStale: () => boolean,
+		autoplay: boolean,
+	) {
+		// A stale load must attach nothing: no SABR adapter, no filters.
+		if (isStale()) {
+			return
+		}
+
+		this.#playback = playback
+		this.#isLive = playback.mode === 'live'
+		this.#scheduleLiveRefresh(playback)
+		// VP9-in-TS cannot be transmuxed by Shaka.
+		player.configure({
+			preferredVideo:
+				playback.manifest.kind === 'url' && playback.manifest.format === 'hls'
+					? [{ codec: 'avc1', label: '', role: '', language: '', hdrLevel: '', layout: '' }]
+					: [],
+		})
+
+		if (playback.drm) {
+			player.configure({
+				drm: { servers: { [WIDEVINE_DRM_SYSTEM]: absoluteUrl(playback.drm.licenseUrl) } },
+			})
+		}
+
+		this.#configureLoad(player, playback)
+
+		if (playback.sabr) {
+			this.#initSabr(player, this.#videoId, playback.sabr, playback)
+		}
+
+		this.#registerRequestFilters(player)
+
+		const { manifest } = playback
+
+		const manifestUri =
+			manifest.kind === 'mpd'
+				? `data:application/dash+xml;charset=utf-8,${encodeURIComponent(manifest.mpd)}`
+				: manifest.url
+
+		// Resume where the viewer left off, unless they had (nearly) finished the video. The position is
+		// applied by the player: asking YouTube to start mid-video changes the manifest and breaks SABR.
+		// oxlint-disable-next-line eslint/no-nested-ternary
+		const saved = this.#position.local
+			? getPlaybackPosition(this.#videoId)
+			: // oxlint-disable-next-line unicorn/no-nested-ternary
+				this.#position.resume?.videoId === this.#videoId
+				? this.#position.resume.seconds
+				: 0
+
+		const { durationSecs } = playback
+
+		const resumeAt =
+			// oxlint-disable-next-line typescript/strict-boolean-expressions
+			durationSecs && saved > 0 && !isNearEnd(saved, durationSecs) ? saved : undefined
+
+		if (isStale()) {
+			return
+		}
+
+		// A live start is relative to the edge (negative); an absolute `?t=` means nothing there.
+		// oxlint-disable-next-line eslint/no-nested-ternary
+		const start = this.#isLive
+			? // oxlint-disable-next-line unicorn/no-nested-ternary
+				startTime !== undefined && startTime < 0
+				? startTime
+				: undefined
+			: (startTime ?? resumeAt)
+
+		await player.load(manifestUri, start)
+
+		if (isStale()) {
+			return
+		}
+
+		this.#installAirplaySource(player, playback)
+		this.#refreshQualityLevels('loaded')
+		this.#publishTracks()
+
+		if (!autoplay) {
+			return
+		}
+
+		this.#video.play().catch((error) => {
+			if (error instanceof DOMException && error.name === 'NotAllowedError') {
+				invariant.warn('[player]', 'autoplay was prevented by the browser')
+			}
+		})
+	}
+
+	#watchLiveVp9Latency(segmentSecs: number) {
+		this.#latencyObserver?.disconnect()
+		this.#latencyObserver = null
+
+		if (
+			typeof PerformanceObserver !== 'undefined' &&
+			PerformanceObserver.supportedEntryTypes.includes('resource')
+		) {
+			this.#latencyObserver = new PerformanceObserver((list) => {
+				for (const entry of list.getEntries()) {
+					if (
+						!(entry instanceof PerformanceResourceTiming) ||
+						!MEDIA_REQUEST_PATH.test(new URL(entry.name).pathname) ||
+						entry.responseStart <= 0 ||
+						entry.requestStart <= 0
+					) {
+						continue
+					}
+
+					this.#liveLatencies.push((entry.responseStart - entry.requestStart) / 1000)
+					this.#liveLatencies = this.#liveLatencies.slice(-LATENCY_SAMPLES)
+					const held = holdLiveVp9(this.#liveVp9Held, this.#liveLatencies, segmentSecs)
+
+					if (held !== this.#liveVp9Held) {
+						this.#liveVp9Held = held
+						this.#applyQualityMode(this.#startup)
+					}
+				}
+			})
+			this.#latencyObserver.observe({ type: 'resource' })
+		}
+	}
+
+	/**
+	 * Sets every key that differs between loads. The Shaka player is reused and `configure()`
+	 * persists, so a VOD must reset what a live stream set, or the live settings leak into it.
+	 */
+	#configureLoad(player: shaka.Player, { videoId, live, mode, protocol, manifest }: Playback) {
+		/* Unload destroys Shaka's MediaSource and re-enables remote playback. Disable it again
+		 * before the next load so a remembered AirPlay route cannot hide the variant tracks. */
+		if (IS_IPHONE_MSE) {
+			this.#video.disableRemotePlayback = true
+		}
+
+		const isLive = mode === 'live'
+		// The delay and refresh below are tuned to DASH's segment length; an HLS playlist (a 30 s window,
+		// its own target duration) is best left to Shaka's defaults.
+		const tuned = isLive && protocol === 'dash'
+		const dvrWindowSecs = isLive ? live?.dvrWindowSecs : null
+		const segmentSecs = live?.segmentSecs ?? 2
+		// oxlint-disable-next-line typescript/strict-boolean-expressions
+		const dvr = dvrWindowSecs ? { windowSecs: dvrWindowSecs } : null
+		const formats = tuned ? (live?.vp9 ?? []) : []
+		this.#liveRebufferingGoal = liveRebufferingGoal({ live: isLive, dash: tuned, segmentSecs })
+		this.#rebufferingGoal = rebufferingGoal({
+			liveGoal: this.#liveRebufferingGoal,
+			started: false,
+			seeking: false,
+			bufferLimited: false,
+		})
+
+		if (formats.length > 0) {
+			this.#watchLiveVp9Latency(segmentSecs)
+		}
+
+		player.configure({
+			mediaSource: {
+				/*
+				 * Shaka hands ABR only variants of the playing codec unless codec switching is smooth. It
+				 * keeps one codec per frame size (the cheapest), so a ladder mixes codecs: a 2.39:1 film
+				 * had VP9 only at 256x128, started there and stayed at 144p at 12 Mbps; a SABR film had
+				 * VP9 only at 720p30 and stayed at 720p at 51 Mbps (2026-11-14). The live VP9 levels above
+				 * the H.264 ladder were reachable only by a manual pick for the same reason.
+				 */
+				codecSwitchingStrategy: shaka.config.CodecSwitchingStrategy.SMOOTH,
+			},
+			streaming: {
+				// Wait for a few segments at startup and after a stall: Shaka's 0.01 resumes on any append,
+				// and at the edge that means a stall every segment.
+				bufferingGoal:
+					isLive || USES_MANAGED_MEDIA_SOURCE
+						? BASE_BUFFER.ahead
+						: grownBufferAhead(this.#playingClock.playedMs / 1000),
+				bufferBehind: BASE_BUFFER.behind,
+				rebufferingGoal: this.#rebufferingGoal,
+				segmentPrefetchLimit: tuned ? 2 : VOD_CONFIG.segmentPrefetchLimit,
+			},
+			manifest: {
+				// Refresh once per segment (Shaka's default 3 s and our old 8 s both lag a 5 s segment).
+				updatePeriod: tuned ? segmentSecs : VOD_CONFIG.updatePeriod,
+				// Start ~3 segments behind the edge. The default (1.5 x minBufferTime) is 2.25 s, close
+				// enough that the next segment is not yet published when it is needed.
+				defaultPresentationDelay: tuned ? Math.max(3 * segmentSecs, 12) : 0,
+				// NaN is Shaka's "no override".
+				availabilityWindowOverride: dvr ? dvr.windowSecs : Number.NaN,
+				dash: {
+					manifestPreprocessorTXml: (node: shaka.extern.xml.Node) => {
+						// Both pure helpers use the element subset of Shaka's TXml shape.
+						const mpd: TXmlNode = node
+
+						if (dvr !== null) {
+							extendLiveDvrTimeline(mpd, { windowSecs: dvr.windowSecs })
+						}
+
+						if (formats.length > 0) {
+							addLiveVp9(mpd, { videoId, formats })
+						}
+					},
+				},
+			},
+		})
+
+		if (!isLive) {
+			// Mapped from the MPD's sizes now: Shaka picks its first variant while parsing it.
+			player.configure(
+				'abr.restrictions',
+				this.#restrictions(this.#startup, manifestFrameSizes(manifest)),
+			)
+			this.#appliedRestrictions = ''
+
+			return
+		}
+
+		// Keep the VOD startup cap and minimum floor, while seeding a suitable live estimate.
+		this.#bandwidthSeed = startupBandwidth(true)
+		player.configure('abr', {
+			...LIVE_ABR_OVERRIDES,
+			defaultBandwidthEstimate: this.#bandwidthSeed,
+			enabled: this.#manualQuality === null,
+			restrictions: this.#restrictions(true, []),
+		})
+		this.#appliedRestrictions = ''
+	}
+	//#endregion
+
+	//#region SABR
+	/** `videoId` is captured: a later `load()` changes `#videoId` before this adapter is disposed. */
+	// oxlint-disable-next-line eslint/max-params
+	#initSabr(player: shaka.Player, videoId: string, session: SabrSession, playback: Playback) {
+		/* A failed direct resolution may return SABR again; another cold-start token would only
+		 * replay the same freeze after the attempted DASH recovery. */
+		playerInvariant(!this.#sabrRecoveryAttempted || playback.poTokenMinted, SABR_ATTESTATION_ERROR)
+
+		const diagnostics = this.#diagnostics
+
+		const sabr = new SabrStreamingAdapter({
+			playerAdapter: new ShakaPlayerAdapter(diagnostics ?? undefined),
+			clientInfo: session.clientInfo,
+		})
+
+		let lastProbeAt = Number.NEGATIVE_INFINITY
+		let probePending = false
+		const loadId = this.#loadId
+		const controller = new AbortController()
+		this.#sabrProbeAbort = controller
+
+		sabr.onMintPoToken(async () => {
+			if (
+				!playback.poTokenMinted &&
+				!this.#sabrProbeAttempted &&
+				!probePending &&
+				!controller.signal.aborted &&
+				loadId === this.#loadId &&
+				!this.#disposed &&
+				performance.now() - lastProbeAt >= SABR_PROBE_INTERVAL_MS
+			) {
+				lastProbeAt = performance.now()
+				probePending = true
+				// oxlint-disable-next-line eslint/no-void -- The session keeps its own token while the availability probe runs.
+				void this.#probeSabrMint(playback, loadId, controller.signal).finally(() => {
+					probePending = false
+				})
+			}
+
+			return playback.poToken ?? ''
+		})
+
+		let reloadPending: Promise<void> | null = null
+
+		const reloadSession = async (reloadPlaybackContext: ReloadPlaybackContext) => {
+			diagnostics?.record('recovery', { action: 'sabr-context-reload' })
+			const bytes = ReloadPlaybackContext.encode(reloadPlaybackContext).finish()
+
+			const response = await fetch(`/player/${encodeURIComponent(videoId)}/sabr`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', ...this.#ticketHeaders() },
+				body: JSON.stringify({ reloadPlaybackContext: shaka.util.Uint8ArrayUtils.toBase64(bytes) }),
+			})
+
+			playerInvariant(response.ok, () => `SABR reload failed: HTTP ${response.status}`)
+
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+			const reload = (await response.json()) as SabrReload
+
+			if (controller.signal.aborted || loadId !== this.#loadId || this.#disposed) {
+				return
+			}
+
+			sabr.setStreamingURL(reload.streamingUrl)
+			sabr.setUstreamerConfig(reload.ustreamerConfig)
+			resetSabrSession(sabr)
+		}
+
+		sabr.onReloadPlayerResponse(async (reloadPlaybackContext) => {
+			reloadPending ??= reloadSession(reloadPlaybackContext).finally(() => {
+				reloadPending = null
+			})
+			await reloadPending
+		})
+
+		sabr.setStreamingURL(session.streamingUrl)
+		sabr.setServerAbrFormats(session.formats)
+		sabr.setUstreamerConfig(session.ustreamerConfig)
+
+		sabr.attach(player)
+		this.#sabr = sabr
+	}
+
+	async #probeSabrMint(playback: Playback, loadId: number, signal: AbortSignal) {
+		try {
+			const response = await fetch(`/player/${encodeURIComponent(playback.videoId)}/po-token`, {
+				method: 'POST',
+				headers: this.#ticketHeaders(),
+				signal,
+			})
+
+			if (response.status !== 204) {
+				return
+			}
+
+			if (signal.aborted || loadId !== this.#loadId || this.#playback !== playback) {
+				return
+			}
+
+			this.#sabrProbeAttempted = true
+			await this.#reload('sabr', this.#video.paused, true)
+		} catch {
+			// Keep the session's original token and stall watchdog while the minter retries.
+		}
+	}
+	//#endregion
+
+	//#region Networking
+	/** The headers a `/player/*` request carries: the current ticket, none in private mode or signed in. */
+	public ticketHeaders(): Record<string, string> {
+		return this.#ticketHeaders()
+	}
+
+	#ticketHeaders(): Record<string, string> {
+		return this.#ticket === null ? {} : { [TICKET_HEADER]: this.#ticket }
+	}
+
+	#addTicket(request: shaka.extern.Request) {
+		Object.assign(request.headers, this.#ticketHeaders())
+	}
+
+	/** Fetches a fresh ticket shortly before the current one expires; stops on dispose. */
+	#scheduleTicketRenewal() {
+		const ticket = this.#ticket
+
+		if (ticket === null || this.#disposed) {
+			return
+		}
+
+		const delay = ticketExpiry(ticket) * 1000 - TICKET_RENEW_LEAD_MS - Date.now()
+		this.#ticketTimer = setTimeout(
+			() => {
+				this.#renewInBackground(ticket)
+			},
+			Math.max(0, delay),
+		)
+	}
+
+	#renewInBackground(ticket: string) {
+		this.#renewTicket(ticket).catch(() => null)
+	}
+
+	/**
+	 * Asks for a fresh ticket and keeps it. Answers whether asking again is worth it: after a network
+	 * error, a rate limit or a 5xx, but not once the server refused the ticket (the 6 hour cap, a new
+	 * network), which never heals.
+	 */
+	async #askForTicket(ticket: string): Promise<boolean> {
+		try {
+			const document = await fetchWatchParts(ticketVideoId(ticket), ['ticket'], {
+				headers: { [TICKET_HEADER]: ticket },
+			})
+
+			if (document.ticket !== null && document.ticket !== undefined) {
+				this.#ticket = document.ticket
+				holdTicket(document.ticket)
+			}
+
+			return document.errors.ticket?.code !== 'TICKET_REQUIRED'
+		} catch (error) {
+			return !(error instanceof WatchPartsError) || error.status === 429 || error.status >= 500
+		}
+	}
+
+	async #renewTicket(ticket: string) {
+		const retryable = await this.#askForTicket(ticket)
+
+		if (this.#disposed) {
+			return
+		}
+
+		if (this.#ticket !== ticket) {
+			this.#scheduleTicketRenewal()
+		} else if (retryable && ticketExpiry(ticket) * 1000 > Date.now()) {
+			// The old ticket still works until it expires: retry shortly.
+			this.#ticketTimer = setTimeout(() => {
+				this.#renewInBackground(ticket)
+			}, TICKET_RETRY_MS)
+		}
+	}
+
+	/**
+	 * Sends every request to Google through `/player/proxy` (the streaming URLs are bound to the
+	 * server's IP), points license requests at our own license route, and resets the manifest outage
+	 * clock on every manifest response. Registered per load: `#unloadVideo` clears the filters.
+	 */
+	#registerRequestFilters(player: shaka.Player) {
+		const networking = player.getNetworkingEngine()
+
+		if (!networking) {
+			return
+		}
+
+		// Runs after the SABR adapter's filter (registered first), which needs to see the original URLs.
+		networking.registerRequestFilter(
+			(type: shaka.net.NetworkingEngine.RequestType, request: shaka.extern.Request) => {
+				const playback = this.#playback
+
+				if (!playback) {
+					return
+				}
+
+				if (type === shaka.net.NetworkingEngine.RequestType.LICENSE) {
+					// The body is the raw challenge: the server wraps the request and unwraps the response.
+					if (playback.drm) {
+						request.uris[0] = absoluteUrl(playback.drm.licenseUrl)
+					}
+
+					this.#addTicket(request)
+
+					return
+				}
+
+				let url = new URL(request.uris[0])
+
+				if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+					return
+				}
+
+				// Root-relative DASH media templates resolve against the remote MPD's origin.
+				if (url.pathname.startsWith(`/player/${playback.videoId}/live/`)) {
+					url = new URL(url.pathname, location.origin)
+				}
+
+				if (url.origin !== location.origin) {
+					url = proxyUrl(url)
+				}
+
+				request.uris[0] = url.toString()
+				this.#addTicket(request)
+			},
+		)
+
+		// A manifest that arrives (DASH MPD, HLS master or media playlist) ends a refresh outage.
+		networking.registerResponseFilter((type: shaka.net.NetworkingEngine.RequestType) => {
+			if (type === shaka.net.NetworkingEngine.RequestType.MANIFEST) {
+				this.#manifestFailedAt = null
+			}
+		})
+	}
+	//#endregion
+}
+
+/** The estimate a load starts from: a VOD's saved for this connection, else the default. */
+function startupBandwidth(live: boolean): number {
+	return seedEstimate({ saved: readBandwidth(currentConnectionKey()), live })
+}
+
+/** The Network Information API; only Chromium has it, and only Android and ChromeOS report `type`. */
+function networkConnection(): EventTarget | null {
+	return 'connection' in navigator && navigator.connection instanceof EventTarget
+		? navigator.connection
+		: null
+}
+
+/*
+ * The kind of connection a saved estimate belongs to. `effectiveType` is left out: Chromium derives
+ * it from its own throughput and RTT samples, so it moves within a session and says no more than
+ * the estimate itself. `saveData` is a wish to spend less, not a different link.
+ */
+function currentConnectionKey(): string {
+	const connection = networkConnection()
+	const type = connection !== null && 'type' in connection ? connection.type : undefined
+
+	return connectionKey(v.is(v.string(), type) ? type : undefined)
+}
+
+function isCellular(): boolean {
+	const connection = networkConnection()
+
+	return connection !== null && 'type' in connection && connection.type === 'cellular'
+}
+
+/** Cellular or data saver: don't spend their data on a long buffer. */
+function isConstrainedConnection(): boolean {
+	const connection = networkConnection()
+
+	return (
+		isCellular() ||
+		(connection !== null && 'saveData' in connection && connection.saveData === true)
+	)
+}
+
+/*
+ * A token naming one load of a video. `crypto.randomUUID` needs a secure context, and
+ * `Uint8Array.prototype.toBase64` needs Safari 18.2 (an iPad on iPadOS 17 has neither), so Shaka
+ * encodes it.
+ */
+function loadToken(): string {
+	return shaka.util.Uint8ArrayUtils.toBase64(crypto.getRandomValues(new Uint8Array(12)))
+}
+
+/** What `#restrictions` reads of a track: its frame, codec, and whether it is a live VP9 level. */
+type RestrictedTrack = Omit<VideoTrack, 'active'> & {
+	videoCodec?: string | null
+	originalVideoId?: string | null
+}
+
+/** The sizes a built MPD declares; a manifest URL (live, HLS) is only read by Shaka. */
+function manifestFrameSizes(manifest: Playback['manifest']): RestrictedTrack[] {
+	return manifest.kind === 'mpd' ? mpdFrameSizes(manifest.mpd) : []
+}
+
+/** A video preference that filters nothing; adding it changes the preference without narrowing it. */
+const ANY_VIDEO = { label: '', role: '', language: '', codec: '', hdrLevel: '', layout: '' }
+
+/**
+ * `selectVariantTrack` also pins Shaka's adaptation set to the picked track's exact codec string
+ * (av01.0.08M.08), and ABR chooses only within that set: after a manual pick, Auto had one variant
+ * and stayed at that quality (seen 2026-11-14). A changed video preference rebuilds the set from
+ * the configured one. Called with ABR off right after a pick, so Shaka keeps the picked variant and
+ * refetches only what arrived since the pick's own flush.
+ */
+function unpinVideoPreference(player: shaka.Player) {
+	const { preferredVideo } = player.getConfiguration()
+	player.configure('preferredVideo', [...preferredVideo, ANY_VIDEO])
+	player.configure('preferredVideo', preferredVideo)
+}
+
+function absoluteUrl(path: string): string {
+	return new URL(path, location.origin).toString()
+}

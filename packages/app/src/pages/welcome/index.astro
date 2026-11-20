@@ -1,0 +1,30 @@
+---
+import { firstUnfinishedStep, getOnboardingProgress } from '#/features/account/onboarding'
+import { stepUrl } from '#/lib/welcome-steps'
+import { safeNextPath, signInUrl } from '#/server/auth/next-path'
+
+/*
+ * The first-sign-in flow, reached once from registration: five steps (name, picture, import, player,
+ * recommendations and history), each optional, each its own page under `/welcome/<step>`. This
+ * address only sends the person on to the first step they haven't settled; after the flow it
+ * redirects away.
+ */
+const { user } = Astro.locals
+
+if (!user) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(signInUrl(Astro.url))
+}
+
+const next = safeNextPath(Astro.url.searchParams.get('next'))
+
+if (user.preferences.onboarded) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(next)
+}
+
+const first = firstUnfinishedStep(getOnboardingProgress(user.id))
+
+// oxlint-disable-next-line unicorn/prefer-module
+return Astro.redirect(stepUrl(first, next))
+---

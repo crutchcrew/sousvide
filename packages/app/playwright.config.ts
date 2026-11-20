@@ -1,0 +1,91 @@
+import { argv, env, spawnSync } from 'bun'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test'
+
+type WebServer = Extract<NonNullable<PlaywrightTestConfig['webServer']>, readonly unknown[]>[number]
+
+// Workers inherit this path instead of creating a different database on config reload.
+if (env.E2E_DATABASE_PATH === undefined || env.E2E_DATABASE_PATH === '') {
+	const result = spawnSync(['mktemp', '-d', join(tmpdir(), 'sousvide-e2e-XXXXXX')])
+
+	if (result.exitCode !== 0) {
+		throw new Error(new TextDecoder().decode(result.stderr))
+	}
+
+	env.E2E_DATABASE_PATH = join(new TextDecoder().decode(result.stdout).trim(), 'test.db')
+}
+
+// A second instance for the cases that need other settings: private access with SOUSVIDE_PUBLIC_DOCS=true.
+env.E2E_DOCS_DATABASE_PATH ??= join(dirname(env.E2E_DATABASE_PATH), 'docs.db')
+
+const port = env.E2E_PORT ?? '4400'
+
+const docsPort = env.E2E_DOCS_PORT ?? '4401'
+
+// The nightly playback run (`--grep @youtube`) doesn't touch the docs, so it skips their server.
+const nightly = argv.some(
+	(argument, index) =>
+		argument === '--grep=@youtube' || (argument === '--grep' && argv[index + 1] === '@youtube'),
+)
+
+const baseURL = `http://127.0.0.1:${port}`
+
+env.E2E_DOCS_URL = `http://127.0.0.1:${docsPort}`
+
+const docsServer: WebServer = {
+	command: 'bun ./tests/e2e/setup/global-setup.ts && bun ./src/start.ts',
+	url: `${env.E2E_DOCS_URL}/signin`,
+	reuseExistingServer: false,
+	stdout: 'pipe',
+	stderr: 'pipe',
+	timeout: 30_000,
+	env: {
+		SOUSVIDE_HOST: '127.0.0.1',
+		SOUSVIDE_PORT: docsPort,
+		SOUSVIDE_DATABASE_PATH: env.E2E_DOCS_DATABASE_PATH,
+		E2E_DATABASE_PATH: env.E2E_DOCS_DATABASE_PATH,
+		SOUSVIDE_ACCESS: 'private',
+		SOUSVIDE_REGISTRATION: 'closed',
+		SOUSVIDE_PUBLIC_DOCS: 'true',
+	},
+}
+
+export default defineConfig({
+	testDir: './tests/e2e',
+	fullyParallel: false,
+	workers: 1,
+	timeout: 90_000,
+	expect: { timeout: 15_000 },
+	reporter: [['list'], ['html', { open: 'never' }]],
+	globalSetup: './tests/e2e/setup/seed-admin.ts',
+	globalTeardown: './tests/e2e/setup/global-teardown.ts',
+	use: {
+		baseURL,
+		trace: 'retain-on-failure',
+		...devices['Desktop Chrome'],
+		launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
+	},
+	webServer: [
+		{
+			// Playwright starts webServer before its globalSetup hook. Reset the DB here, before Bun opens it.
+			command: 'bun ./tests/e2e/setup/global-setup.ts && bun ./src/start.ts',
+			url: `${baseURL}/signin`,
+			reuseExistingServer: false,
+			stdout: 'pipe',
+			stderr: 'pipe',
+			timeout: 30_000,
+			env: {
+				SOUSVIDE_HOST: '127.0.0.1',
+				SOUSVIDE_PORT: port,
+				SOUSVIDE_DATABASE_PATH: env.E2E_DATABASE_PATH,
+				SOUSVIDE_ACCESS: 'public',
+				SOUSVIDE_REGISTRATION: 'open',
+				// Registration is limited to three per address; a spec that needs one more sends its own address.
+				SOUSVIDE_TRUST_PROXY: '127.0.0.1',
+			},
+		},
+		...(nightly ? [] : [docsServer]),
+	],
+})

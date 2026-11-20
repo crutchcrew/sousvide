@@ -1,0 +1,22 @@
+---
+import { Button } from '@sousvide/ui/button'
+import { ErrorState } from '@sousvide/ui/error-state'
+import { Page } from '@sousvide/ui/page'
+
+import Layout from '#/layouts/layout.astro'
+---
+
+<Layout title="Page not found">
+	<Page size="narrow" class="flex-1 justify-center tablet:pb-16">
+		<ErrorState
+			level={1}
+			code={404}
+			title="Page not found"
+			description="The page you're looking for doesn't exist or has been removed."
+		>
+			<Button slot="actions" size="lg" variant="outline" href="/">
+				Go home
+			</Button>
+		</ErrorState>
+	</Page>
+</Layout>

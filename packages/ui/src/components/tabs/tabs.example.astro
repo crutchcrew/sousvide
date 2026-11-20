@@ -1,0 +1,51 @@
+---
+import type { ComponentProps } from 'svelte'
+
+import Tab from './tab.svelte'
+import Demo from './tabs.example.svelte'
+import Tabs from './tabs.svelte'
+
+type Props = Pick<ComponentProps<typeof Tabs>, 'variant' | 'size' | 'label'> & {
+	labels: string[]
+	selectedIndex?: number
+	buttonTabs?: boolean
+	narrow?: boolean
+	target?: string
+	message?: string
+}
+
+const {
+	variant = 'segmented',
+	size = 'md',
+	label,
+	labels,
+	selectedIndex,
+	buttonTabs = false,
+	narrow = false,
+	target = 'tabs-links-target',
+	message,
+} = Astro.props
+---
+
+<div class="w-full">
+	{buttonTabs ? (
+		<Demo client:load {variant} {size} {label} {labels} />
+	) : (
+		<>
+			<div class={narrow ? 'w-full max-w-64' : undefined}>
+				<Tabs {variant} {size} {label} client:load>
+					{labels.map((text, index) => (
+						<Tab href={`#${target}`} selected={index === selectedIndex}>
+							{text}
+						</Tab>
+					))}
+				</Tabs>
+			</div>
+			{message && (
+				<p id={target} class="mt-4 text-body text-muted-foreground">
+					{message}
+				</p>
+			)}
+		</>
+	)}
+</div>

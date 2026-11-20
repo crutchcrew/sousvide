@@ -1,0 +1,41 @@
+---
+import { siteOrigin } from '#/server/csrf'
+
+import { nativeCommentsSummary } from '../server/comments.native'
+import { getCommentsSummary } from '../server/store'
+import CommentsIsland from './comments-island.svelte'
+import CommentsLive from './comments-live.astro'
+
+interface Props {
+	videoId: string
+	/** The video's channel, named by the pinned and hearted labels. */
+	channelName: string
+	/** A broadcast in progress: comments are hidden and nothing is fetched. */
+	live: boolean
+}
+
+const { videoId, channelName, live } = Astro.props
+
+/*
+ * The teaser (count, first comment) is two primary-key reads from the store, never a YouTube call. Null
+ * means "not imported yet": the island then fills the card in from the first page.
+ */
+const stored = live ? null : getCommentsSummary(videoId)
+
+const summary =
+	stored === null
+		? null
+		: nativeCommentsSummary(stored, {
+				origin: siteOrigin(Astro.request),
+				now: Math.floor(Date.now() / 1000),
+			})
+---
+
+<div class="mt-section">
+	{live ? (
+		<CommentsLive />
+	) : (
+		// Hydrates 400 px early, so the island is there by the time the section is near the viewport.
+		<CommentsIsland client:visible={{ rootMargin: '400px' }} {videoId} {channelName} {summary} />
+	)}
+</div>

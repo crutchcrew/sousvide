@@ -1,0 +1,18 @@
+---
+import { t, type Locale } from '#/i18n/index'
+
+import Eyebrow from './eyebrow.astro'
+
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+---
+
+<section class="band" aria-label={t(locale, 'home.statement.label')}>
+	<div class="rail rail--pad">
+		<Eyebrow text={t(locale, 'home.statement.label')} />
+		<p class="statement__text">{t(locale, 'home.statement.first')}</p>
+	</div>
+</section>

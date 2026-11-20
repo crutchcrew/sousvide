@@ -1,0 +1,51 @@
+# Plays real YouTube videos through a production build, and checks the page JavaScript and latency
+# budgets. YouTube changes break playback without any change here, so it runs every night.
+name: Nightly smoke tests
+
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+  # Dependency bumps get the playback check before merge. `branches` would filter on the PR's base
+  # branch, so the head branch is checked in the job's `if` instead.
+  pull_request:
+    paths:
+      - packages/app/package.json
+      - bun.lock
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: YouTube and playback smoke tests
+    if: github.repository == 'crutchcrew/sousvide' && (github.event_name != 'pull_request' || startsWith(github.head_ref, 'dependabot/'))
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - name: Install dependencies
+        working-directory: .
+        run: bun install --frozen-lockfile
+      - name: Install Chromium
+        run: bun --bun playwright install --with-deps chromium
+      - name: Build and run YouTube suite
+        run: bun run e2e:nightly
+      - name: Check JavaScript size budgets
+        if: ${{ !cancelled() }}
+        run: bun run perf:js
+      - name: Check page latency budgets
+        if: ${{ !cancelled() }}
+        run: bun run perf:load
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-nightly
+          path: packages/app/playwright-report/
+          retention-days: 7

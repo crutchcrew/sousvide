@@ -1,0 +1,76 @@
+---
+title: Subscriptions and the home feed
+sidebarLabel: Subscriptions
+description: Subscribe to channels, read the home feed and the subscription feed, and import subscriptions from other apps.
+---
+
+## Subscribe
+
+Use the subscribe button on a channel page, a video or a search result. Subscriptions are listed in the sidebar and on
+the **Subscriptions** page, which shows the number of channels. You need an account to subscribe.
+
+After registration, a short welcome flow lets you set a display name and picture, import
+subscriptions, choose playback defaults, and decide what the home feed recommends and what history is
+kept. Every step can be skipped, and **Skip setup** leaves at once. It is shown until you finish or
+skip it; an unfinished flow starts again at your next sign-in, and everything can be changed later in
+Settings.
+
+## Home feed
+
+The home page mixes popular videos you have not watched from your subscriptions with
+recommendations: videos related to what you watch and like, which can come from channels you don't
+subscribe to. When there is nothing new, the page says so and links to search and your
+subscriptions. With no subscriptions it suggests subscribing or importing.
+
+Channels on the community [AiSList](../reference/environment-variables.md#aislist-filter) of AI-generated
+content are not recommended unless you turn off **Hide AI-generated channels** in
+[recommendation settings](settings.md#recommendations); if you subscribe to one, its videos still show in
+your subscriptions.
+
+To keep a kind of video out of the feed, use [recommendation settings](settings.md#recommendations).
+To remove a single video or channel, use **Not interested** or **Don't recommend channel** in a
+video's menu.
+
+## Subscription feed
+
+The **Subscriptions** page lists recent uploads from your channels, on two tabs:
+
+- **Latest videos**: recent uploads.
+- **Hidden**: recent videos from channels you hid. Hiding a channel removes it from the main
+  subscription feed and from recommendations, and you stay subscribed. See
+  [hidden content](library.md#hidden-content).
+
+Tick **Hide watched** beside the tabs to leave out videos you have watched (80% or more played, or any
+video in your history when positions are not saved). The choice applies to both tabs and to the past
+streams on the Live page, and is kept on your account.
+
+The **Live** page, linked in the sidebar, has the streams: **Live now** for the channels that are
+streaming, with their number shown beside the sidebar link, and **Past streams** for the ones that
+ended recently.
+
+## Search and channels
+
+Search YouTube from the search box. Filter the results by videos, channels, shorts, playlists or live
+streams. A channel page has the tabs the channel offers (videos, live streams, shorts, playlists,
+podcasts, releases, shows, courses and posts), a search within the channel and an about section.
+Shorts open in the regular player; there is no vertical shorts player yet.
+
+## Import your data
+
+Go to **Settings → Data** to import subscriptions, playlists and watch history. Files are processed on
+your server and never sent anywhere else. There is no source to pick: drop or choose the export file and the
+server recognizes its format from the contents. It then shows what the file holds (channels, playlists and
+videos, only the kinds with something in them), nothing is imported until you press the import button, and
+you choose which kinds to import when it holds several. A file that no importer recognizes is reported as
+"Data format is not recognized", and nothing is added. Exports to bring:
+
+| Format         | What to export                                                                                                                                                                                                                                                             | What it brings                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Google Takeout | At [Google Takeout](https://takeout.google.com), choose YouTube and YouTube Music, then subscriptions, playlists and history, with JSON as the history format. Upload the whole `.zip`, or `subscriptions.csv`, the playlist `… videos.csv` files or `watch-history.json`. | Subscriptions, playlists, watch history                                 |
+| Invidious      | On your Invidious instance, open Settings → Import/Export data → Export data as JSON. Upload the `.json` file.                                                                                                                                                             | Subscriptions, playlists, watch history                                 |
+| NewPipe        | In NewPipe, open Settings → Backup and restore → Export database, or export subscriptions from the Subscriptions tab. Upload the database `.zip` or the subscriptions `.json`.                                                                                             | Subscriptions, playlists, history (database) or subscriptions (`.json`) |
+| FreeTube       | In FreeTube, open Settings → Data Settings and export subscriptions, playlists or history. Upload one exported `.db` file.                                                                                                                                                 | One of subscriptions, playlists or history                              |
+| OPML           | Export subscriptions as OPML from any feed reader that supports it. Upload the `.opml` or `.xml` file.                                                                                                                                                                     | Subscriptions only                                                      |
+
+While an import runs, the feed shows its progress. Upload size limits and the per-user history cap
+are listed in [rate and size limits](../operate/limits.md).

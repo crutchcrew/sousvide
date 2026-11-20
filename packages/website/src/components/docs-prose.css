@@ -1,0 +1,288 @@
+/*
+ * Typography for rendered docs Markdown, shared by the website and the instance's /docs. Wrap the
+ * rendered content in `.docs-prose`. It reads theme roles only, so scheme and style apply; the
+ * importing stylesheet must already have loaded Tailwind and the theme. Tag selectors sit in
+ * `:where()` so a component dropped into prose (a button link, a card) keeps its own styles.
+ */
+
+.docs-prose {
+	min-width: 0;
+	color: var(--foreground);
+}
+
+/*
+ * Text keeps a reading measure; tables and code blocks take the whole column, since a wide
+ * reference table can't fit in a line length meant for prose.
+ */
+.docs-prose > article > :where(:not(.table-wrap, .code)) {
+	max-width: 46rem;
+}
+
+.docs-prose :where(h1) {
+	@apply mb-3 text-page-title;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+
+.docs-prose :where(h2) {
+	@apply mt-12 mb-3 text-section-title;
+	letter-spacing: -0.01em;
+}
+
+.docs-prose :where(h3) {
+	@apply mt-8 mb-2 text-heading;
+}
+
+.docs-prose :where(h4) {
+	@apply mt-6 mb-2 text-label;
+}
+
+.docs-prose :where(p, li) {
+	@apply text-body-lg;
+	line-height: 1.6;
+}
+
+.docs-prose :where(p) {
+	@apply mb-4;
+}
+
+.docs-prose :where(ul, ol) {
+	@apply mb-4 pl-6;
+}
+
+.docs-prose :where(ul) {
+	list-style: disc;
+}
+
+.docs-prose :where(ol) {
+	list-style: decimal;
+}
+
+.docs-prose :where(li + li) {
+	@apply mt-2;
+}
+
+.docs-prose :where(li) > :where(.code) {
+	margin-block: 12px 4px;
+}
+
+.docs-prose :where(strong) {
+	font-weight: 600;
+}
+
+.docs-prose :where(hr) {
+	@apply my-8 border-border;
+}
+
+/* Links carry no underline: the heavier weight marks them, and hover only changes the colour. */
+.docs-prose :where(a):not(.heading-anchor, .code-copy, [data-slot]) {
+	font-weight: 500;
+}
+
+.docs-prose :where(a):not(.heading-anchor, .code-copy, [data-slot]):hover {
+	color: var(--muted-foreground);
+}
+
+.docs-prose :where(:not(pre) > code) {
+	@apply rounded-md bg-muted px-1.5 py-0.5 font-mono;
+	font-size: 0.875em;
+	overflow-wrap: anywhere;
+}
+
+.docs-prose :where(blockquote) {
+	@apply mb-4 border-l-2 pl-4 text-muted-foreground;
+}
+
+.docs-prose :where(img) {
+	@apply my-4 h-auto max-w-full rounded-xl;
+}
+
+/* A heading's anchor shows on hover or focus and never on touch screens. */
+.docs-prose .heading-anchor {
+	@apply ml-2 font-normal text-muted-foreground no-underline;
+	opacity: 0;
+}
+
+.docs-prose .heading-anchor::after {
+	content: '#';
+}
+
+.docs-prose :where(h1, h2, h3, h4):hover > .heading-anchor,
+.docs-prose .heading-anchor:focus-visible {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.docs-prose .heading-anchor {
+		display: none;
+	}
+}
+
+/* ---------- code ---------- */
+
+.code {
+	@apply my-4 overflow-hidden rounded-xl bg-surface-sunken;
+	box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.code-head {
+	@apply flex min-h-11 items-center gap-2 border-b py-0 pr-1.5 pl-4 font-mono text-muted-foreground;
+	font-size: 0.8125rem;
+	font-weight: 500;
+}
+
+.code-title {
+	@apply min-w-0 flex-1 truncate;
+}
+
+.code-icon {
+	@apply size-4 shrink-0;
+}
+
+.code pre {
+	@apply m-0 overflow-x-auto p-4 font-mono;
+	font-size: 0.8125rem;
+	line-height: 1.65;
+	tab-size: 2;
+	background: transparent;
+	color: var(--foreground);
+}
+
+.code pre code {
+	font: inherit;
+	background: transparent;
+	padding: 0;
+	overflow-wrap: normal;
+	white-space: pre;
+}
+
+.code-bare {
+	@apply relative;
+}
+
+.code-bare > .code-copy {
+	@apply absolute top-1.5 right-1.5;
+}
+
+.code-bare pre {
+	@apply pr-14;
+}
+
+/* The copy button looks like a ghost icon button of the kit (it is plain markup in rendered Markdown). */
+.code-copy {
+	@apply inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted-foreground transition-colors duration-hover;
+}
+
+.code-copy:hover {
+	@apply bg-ghost-hover text-foreground;
+}
+
+.code-copy-icon,
+.code-copied-icon {
+	@apply size-4.5;
+}
+
+.code-copied-icon {
+	display: none;
+}
+
+.code-copy[data-copied='true'] {
+	color: var(--success);
+}
+
+.code-copy[data-copied='true'] .code-copy-icon {
+	display: none;
+}
+
+.code-copy[data-copied='true'] .code-copied-icon {
+	display: block;
+}
+
+@media (pointer: coarse) {
+	.code-copy {
+		@apply size-11;
+	}
+}
+
+/*
+ * Highlighting is monochrome like the rest of the system: weight and the muted role carry the
+ * difference. The classes come from the Shiki transformer in src/markdown.ts (no inline
+ * styles: the instance's CSP forbids them), and the landing page's code blocks use them too.
+ */
+.t-k {
+	font-weight: 700;
+}
+
+.t-s {
+	color: var(--muted-foreground);
+}
+
+.t-c {
+	color: var(--muted-foreground);
+	font-style: italic;
+}
+
+/* ---------- tables ---------- */
+
+.docs-prose .table-wrap {
+	@apply my-4 overflow-x-auto rounded-xl;
+	box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.docs-prose .table-wrap table {
+	@apply w-full border-collapse text-body;
+}
+
+.docs-prose .table-wrap :where(th, td) {
+	@apply px-4 py-2.5 text-left align-top;
+}
+
+.docs-prose .table-wrap th {
+	@apply bg-surface-sunken font-semibold whitespace-nowrap;
+}
+
+.docs-prose .table-wrap td {
+	@apply border-t;
+	line-height: 1.5;
+}
+
+.docs-prose .table-wrap td code {
+	white-space: nowrap;
+}
+
+/* ---------- callouts (> [!NOTE] and friends) ---------- */
+
+.docs-prose .callout {
+	@apply relative my-4 rounded-xl bg-surface-sunken py-3.5 pr-4 pl-12;
+	box-shadow: inset 0 0 0 1px var(--border);
+	--callout-color: var(--info);
+	--callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h.01'/%3E%3C/svg%3E");
+}
+
+.docs-prose .callout::before {
+	@apply absolute top-3.5 left-4 size-5;
+	content: '';
+	background: var(--callout-color);
+	mask: var(--callout-icon) center / contain no-repeat;
+}
+
+.docs-prose .callout-warning,
+.docs-prose .callout-caution {
+	--callout-color: var(--warning);
+	--callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+	box-shadow: inset 0 0 0 1px var(--warning);
+}
+
+.docs-prose .callout :where(p, li) {
+	@apply text-body;
+	line-height: 1.5;
+}
+
+.docs-prose .callout :where(p:last-child, ul:last-child, ol:last-child) {
+	@apply mb-0;
+}
+
+.docs-prose .callout .callout-title {
+	@apply mb-0.5 text-label;
+	font-weight: 600;
+}

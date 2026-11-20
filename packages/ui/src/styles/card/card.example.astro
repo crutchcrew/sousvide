@@ -1,0 +1,17 @@
+---
+interface Props {
+	variant?: 'outline' | 'plain'
+	heading?: string
+	content: string
+}
+
+const { variant = 'outline', heading, content } = Astro.props
+---
+
+{/* Cards are CSS classes in `theme.css`; the stories render them on a div, as the app does. */}
+<div>
+	<div class:list={['card max-w-md p-4', variant === 'plain' && 'card-plain']}>
+		<h3 class="text-heading">{heading}</h3>
+		<p class="text-body text-muted-foreground">{content}</p>
+	</div>
+</div>

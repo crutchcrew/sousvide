@@ -1,0 +1,23 @@
+---
+import type { ComponentProps } from 'svelte'
+
+import Select from './select.svelte'
+
+type SelectProps = ComponentProps<typeof Select>
+
+interface Props {
+	selects: (Omit<SelectProps, 'children'> & { options: string[] })[]
+}
+
+const { selects } = Astro.props
+---
+
+<div class="flex w-full max-w-lg flex-col gap-stack">
+	{selects.map(({ options, ...props }) => (
+		<Select {...props}>
+			{options.map((option) => (
+				<option>{option}</option>
+			))}
+		</Select>
+	))}
+</div>

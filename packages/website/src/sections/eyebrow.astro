@@ -1,0 +1,15 @@
+---
+/* A mono label in brackets above a section title; the brackets are decoration, not read out. */
+interface Props {
+	text: string
+	class?: string
+}
+
+const { text, class: className } = Astro.props
+---
+
+<p class:list={['eyebrow', className]}>
+	<b aria-hidden="true">[</b>
+	{text}
+	<b aria-hidden="true">]</b>
+</p>

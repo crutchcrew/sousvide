@@ -1,0 +1,85 @@
+# Publishes packages/website/dist to GitHub Pages after the Release workflow succeeds.
+#
+# Hosting: the site is served from the root of its own domain, https://sousvide.crutchcrew.org
+# (astro.config.ts takes it from src/site.ts). Settings > Pages on this repository: source "GitHub
+# Actions", custom domain sousvide.crutchcrew.org, and "Enforce HTTPS". DNS: a CNAME record from
+# sousvide.crutchcrew.org to crutchcrew.github.io. An Actions deployment needs no CNAME file.
+#
+# release.yml creates its GitHub release with the default GITHUB_TOKEN, which fires no `release`
+# event, so this workflow follows the Release workflow with `workflow_run` instead and builds the
+# docs for the latest release. Run it by hand with `workflow_dispatch` to rebuild a given tag.
+name: Website
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build the docs for (default: the latest release)'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    # Follows stable tag releases only, not the nightly that Release publishes for every push to main
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve the tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the release
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies (workspace)
+        run: bun install --frozen-lockfile
+
+      # Builds the site, then checks that dist/ holds every file a deployment needs
+      - name: Build
+        env:
+          SOUSVIDE_VERSION: ${{ steps.tag.outputs.version }}
+        run: bun run vp run @sousvide/website#build
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: packages/website/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

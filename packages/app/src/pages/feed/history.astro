@@ -1,0 +1,408 @@
+---
+//
+// Day boundaries use the server's local timezone (UTC in production).
+
+import { HistoryIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogTitle,
+} from '@sousvide/ui/dialog'
+import { EmptyState } from '@sousvide/ui/empty-state'
+import { Page } from '@sousvide/ui/page'
+import { SectionHeading } from '@sousvide/ui/section-heading'
+import { TrashIcon } from '@sousvide/ui/trash-icon'
+
+import RemovableVideoRow from '#/features/library/removable-video-row.astro'
+import { submitHistoryForm, type FormResult } from '#/features/library/server/forms'
+import {
+	HISTORY_PAGE_SIZE,
+	listPlaylistEntries,
+	type PlaylistEntries,
+} from '#/features/library/server/playlist-entries'
+import Layout from '#/layouts/layout.astro'
+import { signInUrl } from '#/server/auth/next-path'
+import { systemPlaylistId } from '#/server/db/schema/library'
+import { HttpError } from '#/server/http'
+import { HISTORY_QUERY_MAX_LENGTH, parseHistoryQuery } from '#/server/library'
+
+import SearchInput from '#/components/search-input.astro'
+import TonalNotice from '#/components/tonal-notice.svelte'
+
+const { user } = Astro.locals
+
+if (!user) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(signInUrl(Astro.url))
+}
+
+/* "Clear all history" posts back to this page: a success redirects, so a reload never resubmits. */
+let failure: Extract<FormResult, { ok: false }> | null = null
+
+if (Astro.request.method === 'POST') {
+	const result = await submitHistoryForm(user, Astro.request)
+
+	if (result.ok) {
+		// oxlint-disable-next-line unicorn/prefer-module
+		return Astro.redirect(result.redirect, 303)
+	}
+
+	failure = result
+	Astro.response.status = result.status
+	Astro.response.headers.set('Cache-Control', 'no-store')
+}
+
+const cursor = Astro.url.searchParams.get('cursor') ?? undefined
+
+const query = parseHistoryQuery(Astro.url.searchParams.get('q'))
+
+if (query === null) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return new Response(null, { status: 400 })
+}
+
+const historyId = systemPlaylistId(user.id, 'history')
+
+let page: PlaylistEntries
+
+try {
+	page = listPlaylistEntries(historyId, { cursor, limit: HISTORY_PAGE_SIZE, query })
+} catch (error) {
+	// A cursor that is not one of this list's.
+	if (error instanceof HttpError) {
+		// oxlint-disable-next-line unicorn/prefer-module
+		return new Response(null, { status: 400 })
+	}
+
+	throw error
+}
+
+const { entries: videos, nextCursor } = page
+
+// Group by calendar day (server timezone = UTC in production).
+function dayKey(date: Date): string {
+	return date.toISOString().slice(0, 10)
+}
+
+function dayLabel(key: string): string {
+	const today = dayKey(new Date())
+	const yesterday = dayKey(new Date(Date.now() - 86_400_000))
+
+	if (key === today) {
+		return 'Today'
+	}
+
+	if (key === yesterday) {
+		return 'Yesterday'
+	}
+
+	return new Date(`${key}T00:00:00Z`).toLocaleDateString('en-US', {
+		year: 'numeric',
+		month: 'long',
+		day: 'numeric',
+		timeZone: 'UTC',
+	})
+}
+
+const grouped: { label: string; rows: typeof videos }[] = []
+
+{
+	const map = new Map<string, typeof videos>()
+
+	for (const v of videos) {
+		const key = dayKey(v.addedAt)
+
+		if (!map.has(key)) {
+			map.set(key, [])
+		}
+
+		// oxlint-disable-next-line typescript/no-non-null-assertion
+		map.get(key)!.push(v)
+	}
+
+	for (const [key, rows] of map) {
+		grouped.push({ label: dayLabel(key), rows })
+	}
+}
+
+const olderParams = new URLSearchParams()
+
+if (query) {
+	olderParams.set('q', query)
+}
+
+if (nextCursor) {
+	olderParams.set('cursor', nextCursor)
+}
+
+const olderUrl = nextCursor ? `/feed/history?${olderParams}` : null
+
+function emptyCopy() {
+	if (query) {
+		return {
+			title: `No videos in your history match "${query}"`,
+			description: 'Try different words, or part of the channel name.',
+		}
+	}
+
+	if (user?.preferences.watchHistory) {
+		return {
+			title: 'No watch history yet',
+			description: 'Videos you watch will show up here, grouped by day.',
+		}
+	}
+
+	return {
+		title: 'Watch history is off',
+		description: 'Turn it on in Settings › Player and videos you watch will show up here.',
+	}
+}
+
+const empty = emptyCopy()
+
+// Search stays on screen while a query is set, even when nothing matches, so it can be edited.
+const showSearch = videos.length > 0 || query !== ''
+---
+
+<Layout title="History">
+	<Page size="narrow" padding="even">
+		<header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 text-foreground">
+			<div class="flex min-w-0 flex-auto flex-col gap-1">
+				<h1 class="text-page-title wrap-break-word">History</h1>
+			</div>
+			{videos.length > 0 && (
+				<div class="flex shrink-0 flex-wrap items-center gap-2">
+					<Button id="clear-history-btn" variant="outline">
+						<TrashIcon aria-hidden="true" class="size-4.5" />
+						Clear all history
+					</Button>
+				</div>
+			)}
+		</header>
+
+		{failure && (
+			<TonalNotice tone="error" role="alert">
+				{failure.message}
+			</TonalNotice>
+		)}
+
+		{showSearch && (
+			<div transition:persist="history-search" class="contents">
+				<SearchInput
+					id="history-search"
+					size="lg"
+					class="max-w-none"
+					action="/feed/history"
+					label="Search history"
+					maxlength={HISTORY_QUERY_MAX_LENGTH}
+					live
+				/>
+			</div>
+		)}
+
+		{videos.length === 0 && !cursor ? (
+			<div class="mx-auto box-border w-full max-w-xl rounded-[20px] border border-dashed border-input px-6 py-12">
+				<EmptyState title={empty.title} description={empty.description}>
+					<HistoryIcon slot="icon" aria-hidden="true" />
+					{!query &&
+						(user.preferences.watchHistory ? (
+							<Button slot="actions" size="lg" href="/feed/subscriptions">
+								Browse subscriptions
+							</Button>
+						) : (
+							<Button slot="actions" size="lg" href="/account/player">
+								Open player settings
+							</Button>
+						))}
+				</EmptyState>
+			</div>
+		) : (
+			<div id="history-list" class="flex flex-col gap-8">
+				{grouped.map(({ label, rows }) => (
+					<section>
+						{label && (
+							<SectionHeading variant="eyebrow" class="mb-3">
+								{label}
+							</SectionHeading>
+						)}
+						<ul class="flex flex-col gap-3">
+							{rows.map((row) => (
+								<RemovableVideoRow row={row} playlistId={historyId} label="Remove from history" />
+							))}
+						</ul>
+					</section>
+				))}
+			</div>
+		)}
+
+		{olderUrl && (
+			<div class="flex justify-center">
+				<a href={olderUrl} class="text-label hover:text-muted-foreground">
+					Older &rarr;
+				</a>
+			</div>
+		)}
+	</Page>
+
+	<Dialog
+		id="clear-history-dialog"
+		aria-labelledby="clear-history-title"
+		aria-describedby="clear-history-description"
+	>
+		<DialogContent>
+			<DialogTitle id="clear-history-title">Clear all history?</DialogTitle>
+			<DialogDescription id="clear-history-description">
+				This removes every video from your watch history. It can't be undone.
+			</DialogDescription>
+			<DialogFooter>
+				<Button id="clear-cancel-btn" variant="secondary">
+					Keep history
+				</Button>
+				<form method="post" action="/feed/history" class="contents">
+					<input type="hidden" name="intent" value="clear" />
+					<Button type="submit" variant="destructive">
+						Clear history
+					</Button>
+				</form>
+			</DialogFooter>
+		</DialogContent>
+	</Dialog>
+</Layout>
+
+<script>
+	import { navigate } from 'astro:transitions/client'
+
+	const SEARCH_DEBOUNCE_MS = 300
+
+	const HISTORY_PATH = '/feed/history'
+
+	/**
+	 * Filter the list as the user types. The form persists across the swap (`transition:persist`),
+	 * and Astro restores its focus and caret, so typing carries on uninterrupted. The input handler
+	 * and the clear button navigate straight to the filtered URL; Enter submits the GET form.
+	 */
+	function bindSearch() {
+		const form = document.querySelector<HTMLFormElement>('#history-search')
+
+		if (!form || form.dataset.bound) {
+			return
+		}
+
+		form.dataset.bound = '1'
+
+		const input = form.querySelector<HTMLInputElement>('[data-slot="search:input"]')
+		const clearButton = form.querySelector<HTMLButtonElement>('[data-slot="search:clear-button"]')
+
+		if (!input || !clearButton) {
+			return
+		}
+
+		let timer: ReturnType<typeof setTimeout> | null = null
+
+		function stopTimer() {
+			if (timer !== null) {
+				clearTimeout(timer)
+				timer = null
+			}
+		}
+
+		function filter() {
+			stopTimer()
+
+			const query = input?.value.trim() ?? ''
+			const current = new URL(globalThis.location.href).searchParams.get('q')?.trim() ?? ''
+
+			if (query === current) {
+				return
+			}
+
+			const params = new URLSearchParams()
+
+			if (query) {
+				params.set('q', query)
+			}
+
+			navigate(params.size > 0 ? `${HISTORY_PATH}?${params}` : HISTORY_PATH, {
+				history: 'replace',
+			})
+		}
+
+		input.addEventListener('input', () => {
+			stopTimer()
+			timer = setTimeout(filter, SEARCH_DEBOUNCE_MS)
+		})
+
+		form.addEventListener('submit', stopTimer)
+
+		clearButton.addEventListener('click', () => {
+			input.value = ''
+			input.focus()
+			filter()
+		})
+	}
+
+	function bind() {
+		bindSearch()
+
+		const list = document.querySelector<HTMLElement>('#history-list')
+
+		if (list && !list.dataset.bound) {
+			list.dataset.bound = '1'
+			list.addEventListener('click', async (e) => {
+				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+				const btn = (e.target as Element).closest('[data-remove-btn]')
+
+				if (!btn) {
+					return
+				}
+
+				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+				const form = btn.closest('[data-remove-form]') as HTMLElement | null
+
+				if (!form) {
+					return
+				}
+
+				const { playlistId, videoId } = form.dataset
+
+				if (!playlistId || !videoId) {
+					return
+				}
+
+				btn.setAttribute('disabled', '')
+
+				try {
+					const res = await fetch(`/api/playlists/${playlistId}/videos/${videoId}`, {
+						method: 'DELETE',
+					})
+
+					if (res.ok) {
+						form.closest('li[data-video-id]')?.remove()
+					}
+				} finally {
+					btn.removeAttribute('disabled')
+				}
+			})
+		}
+
+		const clearBtn = document.querySelector<HTMLElement>('#clear-history-btn')
+		// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+		const dialog = document.querySelector('#clear-history-dialog') as HTMLDialogElement | null
+		const cancelBtn = document.querySelector<HTMLElement>('#clear-cancel-btn')
+
+		if (cancelBtn && !cancelBtn.dataset.bound) {
+			cancelBtn.dataset.bound = '1'
+			cancelBtn.addEventListener('click', () => dialog?.close())
+		}
+
+		if (clearBtn && !clearBtn.dataset.bound) {
+			clearBtn.dataset.bound = '1'
+			clearBtn.addEventListener('click', () => dialog?.showModal())
+		}
+	}
+
+	document.addEventListener('astro:page-load', bind)
+</script>

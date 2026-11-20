@@ -1,0 +1,89 @@
+---
+import { docsMarkdownRoute, docsRoute } from '@sousvide/website/routes'
+import { neighbours } from '@sousvide/website/sidebar'
+import { repositoryUrl } from '@sousvide/website/site'
+import { render } from 'astro:content'
+
+import DocsMobileNav from '@sousvide/website/components/docs-mobile-nav.svelte'
+import DocsPageActions from '@sousvide/website/components/docs-page-actions.svelte'
+import DocsPager from '@sousvide/website/components/docs-pager.astro'
+import DocsProse from '@sousvide/website/components/docs-prose.astro'
+import DocsSearch from '@sousvide/website/components/docs-search.svelte'
+import DocsSidebar from '@sousvide/website/components/docs-sidebar.astro'
+import DocsToc from '@sousvide/website/components/docs-toc.astro'
+
+import { version } from '../../../package.json'
+import DocsVersionBanner from './docs-version-banner.astro'
+import type { DocPage } from './server'
+
+interface Props {
+	page: DocPage
+	pages: readonly DocPage[]
+}
+
+const { page, pages } = Astro.props
+
+const { slug, entry } = page
+
+const { Content, headings } = await render(entry)
+
+const { previous, next } = neighbours(slug)
+
+// Sidebar and pager show the short label when a page has one.
+const labels = new Map(
+	pages.map((candidate) => [
+		candidate.slug,
+		candidate.entry.data.sidebarLabel ?? candidate.entry.data.title,
+	]),
+)
+
+function neighbour(target: string | undefined) {
+	return target === undefined
+		? undefined
+		: { href: docsRoute(target), title: labels.get(target) ?? target }
+}
+---
+
+<div class="mx-auto grid w-full max-w-[1280px] grid-cols-1 px-gutter desktop:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_15rem]">
+	<div
+		data-docs-scroll
+		class="sticky top-(--header-h) hidden h-[calc(100vh-var(--header-h))] overflow-y-auto pt-6 pr-4 pb-8 desktop:block"
+	>
+		<DocsSidebar locale="en" current={slug} labels={labels} />
+	</div>
+	<div class="min-w-0 pt-3 pb-8 desktop:px-12">
+		{/* The app's own <main> wraps this page, so the column is a plain div. */}
+		<div class="mb-3 flex items-center gap-2">
+			<DocsMobileNav client:load locale="en" class="desktop:hidden">
+				<DocsSidebar locale="en" current={slug} labels={labels} />
+			</DocsMobileNav>
+			<DocsSearch
+				client:load
+				locale="en"
+				indexUrl={`${docsRoute('index')}/search.json`}
+				popular={[
+					'getting-started/quick-start',
+					'install/docker',
+					'reference/environment-variables',
+				]}
+				discussionsUrl={`${repositoryUrl}/discussions`}
+			/>
+		</div>
+		<DocsVersionBanner version={version} />
+		<DocsProse>
+			<article lang="en">
+				<h1>{entry.data.title}</h1>
+				<p class="mb-5 text-body-lg text-muted-foreground">{entry.data.description}</p>
+				<div class="mb-8 max-md:mb-5">
+					<DocsPageActions client:load locale="en" markdownUrl={docsMarkdownRoute(slug)} />
+				</div>
+				<DocsToc locale="en" headings={headings} variant="disclosure" class="mb-6 xl:hidden" />
+				<Content />
+			</article>
+		</DocsProse>
+		<DocsPager locale="en" previous={neighbour(previous)} next={neighbour(next)} />
+	</div>
+	<div class="sticky top-(--header-h) hidden h-[calc(100vh-var(--header-h))] overflow-y-auto pt-10 pb-8 pl-2 xl:block">
+		<DocsToc locale="en" headings={headings} variant="column" />
+	</div>
+</div>

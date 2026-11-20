@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      youtube:
+        patterns:
+          - youtubei.js
+          - googlevideo
+          - bgutils-js
+    ignore:
+      # astro check refuses TypeScript 7; its successor (@astrojs/ts-content-mapper) needs 7.1+.
+      - dependency-name: typescript
+        versions: ['>=7']
+      # jsdom 31.1 calls undici's interceptors.decompress, which Bun's built-in undici lacks: PO tokens fail.
+      - dependency-name: jsdom
+        versions: ['>=31.1']
+      # vite-plus 1.10's oxlint 1.97 crashes @configg/bases' padding-line-between-statements plugin.
+      - dependency-name: vite-plus
+        versions: ['>=1.10']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

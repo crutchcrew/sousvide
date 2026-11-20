@@ -1,0 +1,164 @@
+---
+import { SparklesIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import { EmptyState } from '@sousvide/ui/empty-state'
+import { Page } from '@sousvide/ui/page'
+
+import FeedGrid from '#/features/feed/feed-grid.astro'
+import ImportInProgress from '#/features/import/client/import-in-progress.svelte'
+import { warmingProgress } from '#/server/import-warming'
+
+import SearchInput from '#/components/search-input.astro'
+import VideoCardSkeleton from '#/components/video-card-skeleton.astro'
+
+import Layout from '../layouts/layout.astro'
+import { getSubscriptions } from '../server/user'
+
+const { user } = Astro.locals
+
+const accountDeleted = Astro.url.searchParams.get('accountDeleted') === '1'
+
+// While an import is warming the feed, show its progress instead of building the feed inline.
+const importing = user ? warmingProgress(user.id) : null
+
+const subscriptions = user && !importing ? await getSubscriptions(user) : []
+---
+
+<Layout>
+	<Page size="wide" class="grow">
+		{/* The feed is the page: no visible title, but the outline keeps its one heading. */}
+		<h1 class="sr-only">Home</h1>
+		{accountDeleted && (
+			<p role="status" class="rounded-2xl border p-3 text-body">
+				Your account has been deleted.
+			</p>
+		)}
+		{importing ? (
+			<>
+				<div class="flex justify-center">
+					<ImportInProgress client:load progress={importing} />
+				</div>
+				<FeedGrid aria-hidden="true">
+					{Array.from({ length: 6 }, () => (
+						<VideoCardSkeleton />
+					))}
+				</FeedGrid>
+			</>
+		) : subscriptions.length > 0 ? (
+			<div data-home-feed class="contents">
+				<FeedGrid aria-hidden="true">
+					{Array.from({ length: 8 }, () => (
+						<VideoCardSkeleton />
+					))}
+				</FeedGrid>
+			</div>
+		) : (
+			<div class="flex grow flex-col items-center justify-center pb-6 md:pb-16">
+				{user ? (
+					<EmptyState
+						title="Start your feed with subscriptions"
+						description="Subscribe to channels you watch, or import your subscriptions from YouTube Takeout, and your recommendations will appear here."
+					>
+						<SparklesIcon slot="icon" aria-hidden="true" />
+						<Button slot="actions" size="lg" variant="secondary" href="#search">
+							Search videos
+						</Button>
+						<Button slot="actions" size="lg" href="/account/data">
+							Import subscriptions
+						</Button>
+					</EmptyState>
+				) : (
+					<div class="flex w-full flex-col items-center gap-6">
+						<h2 class="m-0 text-center text-page-title font-semibold">Search to get started</h2>
+						<SearchInput size="lg" data-search-hero />
+						<p class="m-0 max-w-md text-center text-body text-muted-foreground">
+							Paste a YouTube link or search for a video or channel.{' '}
+							<a href="/signin" class="font-medium text-foreground hover:text-muted-foreground">
+								Sign in
+							</a>{' '}
+							to build a feed from your subscriptions.
+						</p>
+					</div>
+				)}
+			</div>
+		)}
+	</Page>
+</Layout>
+
+<script>
+	/*
+	 * Click beacon: when the user navigates to a watch page from the home feed, send the video id to
+	 * /api/feed/click so clickedAt is recorded in feed_events. The feed is a partial that arrives
+	 * after page load, so one delegated listener serves it.
+	 */
+	let bound = false
+
+	// oxlint-disable-next-line eslint/no-implicit-globals
+	function bind() {
+		if (bound) {
+			return
+		}
+
+		bound = true
+
+		document.addEventListener('click', (e: Event) => {
+			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+			const link = (e.target as Element).closest<HTMLAnchorElement>('[data-feed-grid] a[href]')
+
+			if (!link) {
+				return
+			}
+
+			const href = link.getAttribute('href') ?? ''
+			// Only watch-page links (/watch?v=...)
+			// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
+			const match = href.match(/[?&]v=([A-Za-z0-9_-]{11})/)
+
+			if (!match) {
+				return
+			}
+
+			// oxlint-disable-next-line eslint/prefer-destructuring
+			const videoId = match[1]
+
+			if (!videoId) {
+				return
+			}
+
+			try {
+				navigator.sendBeacon(
+					'/api/feed/click',
+					new Blob([JSON.stringify({ videoId })], { type: 'application/json' }),
+				)
+			} catch {
+				// Beacon not supported — silently skip
+			}
+		})
+	}
+
+	document.addEventListener('astro:page-load', async () => {
+		bind()
+
+		const container = document.querySelector('[data-home-feed]')
+
+		if (!container) {
+			return
+		}
+
+		try {
+			const response = await fetch('/partials/home-feed')
+
+			if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) {
+				return
+			}
+
+			const html = await response.text()
+
+			if (container.isConnected) {
+				container.replaceChildren(document.createRange().createContextualFragment(html))
+			}
+		} catch {
+			// Keep the skeleton when the feed cannot be loaded.
+		}
+	})
+</script>

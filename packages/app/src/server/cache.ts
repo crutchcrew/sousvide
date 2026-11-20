@@ -1,0 +1,258 @@
+import { invariant } from '@crutchcrew/invariant'
+
+import {
+	evictLru,
+	LRU_MAX,
+	pending,
+	pushFront,
+	remove,
+	store,
+	sweepExpired,
+	type Entry,
+	type Node,
+} from './cache-lru'
+import { counter } from './metrics'
+
+const requests = counter('cache_requests_total', 'Cache lookups by result')
+
+for (const result of ['hit', 'stale', 'miss']) {
+	requests.inc(0, { result })
+}
+
+/**
+ * In-memory TTL LRU cache (max 20 000 entries). Concurrent callers for the same
+ * key share one in-flight promise, and rejected promises are evicted so the next
+ * call retries. Resolved values are served stale for one additional TTL while a
+ * single background refresh runs. Null results expire within five minutes and
+ * are never served stale. Hard-expired entries are swept before each insertion.
+ */
+// oxlint-disable-next-line typescript/promise-function-async
+export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
+	return cachedFor(key, () => ttlMs, fn)
+}
+
+/**
+ * Like `cached`, but the TTL is chosen from the loaded value, for results that should live shorter or
+ * longer than the usual (an empty answer is worth re-asking sooner than a full one).
+ */
+// oxlint-disable-next-line eslint/max-statements, typescript/promise-function-async
+export function cachedFor<T>(
+	key: string,
+	ttlFor: (value: T) => number,
+	fn: () => Promise<T>,
+): Promise<T> {
+	const now = Date.now()
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+	const existing = store.get(key) as Node<T> | undefined
+
+	if (!existing && pending.has(key)) {
+		requests.inc(1, { result: 'hit' })
+
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+		return pending.get(key) as Promise<T>
+	}
+
+	if (existing && (!existing.entry.settled || existing.entry.hardExpiresAt > now)) {
+		requests.inc(1, {
+			result: existing.entry.settled && existing.entry.expiresAt <= now ? 'stale' : 'hit',
+		})
+		// Promote to front (most-recently used).
+		remove(existing)
+		pushFront(existing)
+
+		if (existing.entry.settled && existing.entry.expiresAt <= now && !existing.entry.refresh) {
+			const { entry } = existing
+			const refresh = loadEntry(key, ttlFor, fn)
+			entry.refresh = refresh.value
+			refresh.value.then(
+				() => {
+					if (store.get(key) === existing && existing.entry === entry) {
+						existing.entry = refresh
+					}
+				},
+				() => {
+					delete entry.refresh
+
+					if (store.get(key) === existing && entry.hardExpiresAt <= Date.now()) {
+						remove(existing)
+						store.delete(key)
+					}
+				},
+			)
+		}
+
+		return existing.entry.value
+	}
+
+	// A refresh that outlives the stale window must finish before another fetch starts.
+	if (existing?.entry.refresh) {
+		requests.inc(1, { result: 'hit' })
+
+		return existing.entry.refresh
+	}
+
+	if (existing) {
+		remove(existing)
+		store.delete(key)
+	}
+
+	requests.inc(1, { result: 'miss' })
+
+	if (import.meta.env.DEV) {
+		invariant.debug(`[cache] miss ${key}`)
+	}
+
+	// Sweep expired entries before inserting, to avoid them counting toward the cap.
+	sweepExpired(now)
+
+	const entry = loadEntry(key, ttlFor, fn)
+	const { value } = entry
+
+	if (store.size >= LRU_MAX) {
+		evictLru()
+	}
+
+	const node: Node<T> = { key, entry, prev: null, next: null }
+	store.set(key, node)
+	pushFront(node)
+
+	value.catch(() => {
+		// oxlint-disable-next-line eslint/no-shadow, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+		const node = store.get(key) as Node<T> | undefined
+
+		if (node?.entry.value === value) {
+			remove(node)
+			store.delete(key)
+		}
+	})
+
+	return value
+}
+
+/**
+ * Stores a value computed elsewhere as a settled entry, as if `cached` had just loaded it, so a
+ * caller that already holds a fresh answer spares the next `cached` call a second computation. It
+ * replaces any entry for the key; a load or refresh still in flight when this runs can no longer
+ * overwrite the primed value.
+ */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- The cache holds any settled value; the caller owns its type.
+export function primeCached(key: string, ttlMs: number, value: unknown): void {
+	const now = Date.now()
+	const existing = store.get(key)
+
+	if (existing) {
+		remove(existing)
+		store.delete(key)
+	}
+
+	// A caller arriving during the in-flight load would otherwise be handed that older result.
+	pending.delete(key)
+	sweepExpired(now)
+
+	if (store.size >= LRU_MAX) {
+		evictLru()
+	}
+
+	const ttl = value === null ? Math.min(ttlMs, 5 * 60_000) : ttlMs
+
+	const node: Node<unknown> = {
+		key,
+		entry: {
+			value: Promise.resolve(value),
+			expiresAt: now + ttl,
+			hardExpiresAt: now + (value === null ? ttl : 2 * ttl),
+			settled: true,
+		},
+		prev: null,
+		next: null,
+	}
+
+	store.set(key, node)
+	pushFront(node)
+}
+
+function loadEntry<T>(key: string, ttlFor: (value: T) => number, fn: () => Promise<T>): Entry<T> {
+	const entry: Entry<T> = {
+		value: Promise.resolve().then(fn),
+		expiresAt: Infinity,
+		hardExpiresAt: Infinity,
+		settled: false,
+	}
+
+	entry.value = entry.value.then((value) => {
+		const base = ttlFor(value)
+		const ttl = value === null ? Math.min(base, 5 * 60_000) : base
+		const now = Date.now()
+		entry.expiresAt = now + ttl
+		entry.hardExpiresAt = now + (value === null ? ttl : 2 * ttl)
+		entry.settled = true
+
+		return value
+	})
+	pending.set(key, entry.value)
+
+	// oxlint-disable-next-line eslint/func-style
+	const clear = () => {
+		if (pending.get(key) === entry.value) {
+			pending.delete(key)
+		}
+	}
+
+	entry.value.then(clear, clear)
+
+	return entry
+}
+
+/** Test-only: number of entries currently held by `cached()`. */
+export function cacheSize(): number {
+	return store.size
+}
+
+// ---------------------------------------------------------------------------
+// YouTube request counter
+// ---------------------------------------------------------------------------
+
+/**
+ * Counts real requests to YouTube (RSS + youtubei.js), so a caller can measure a delta around a
+ * unit of work (for example, one page render) and log "N YouTube requests" — the number that
+ * should be 0 once every channel it touches is warm in the DB.
+ */
+let youtubeRequestCount = 0
+
+export function recordYoutubeRequest(n = 1): void {
+	youtubeRequestCount += n
+}
+
+export function getYoutubeRequestCount(): number {
+	return youtubeRequestCount
+}
+
+/**
+ * Maps items with at most `limit` concurrent calls. Failed items are logged and dropped.
+ */
+export async function mapLimit<T, R>(
+	items: readonly T[],
+	limit: number,
+	fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+	const results: (R | undefined)[] = Array.from({ length: items.length })
+	let next = 0
+
+	async function worker() {
+		while (next < items.length) {
+			// oxlint-disable-next-line eslint/no-plusplus
+			const index = next++
+
+			try {
+				// oxlint-disable-next-line eslint/no-await-in-loop
+				results[index] = await fn(items[index])
+			} catch (error) {
+				invariant.warn(`[mapLimit] item ${String(items[index])} failed:`, error)
+			}
+		}
+	}
+
+	await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+
+	return results.filter((result): result is R => result !== undefined)
+}

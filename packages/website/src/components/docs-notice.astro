@@ -1,0 +1,43 @@
+---
+import { InfoIcon, LanguagesIcon } from '@lucide/svelte'
+
+import { LOCALE_NAMES, t, type Locale } from '../i18n'
+
+/*
+ * The slim banner under the page title. `untranslated` is the website's notice for a page without
+ * a translation; `old-version` is an instance's notice when its docs are not the latest release.
+ */
+type Props =
+	| { kind: 'untranslated'; locale: Locale }
+	| {
+			kind: 'old-version'
+			locale: Locale
+			version: string
+			latestVersion: string
+			latestHref: string
+	  }
+
+const { props } = Astro
+---
+
+<div
+	role="note"
+	class="mb-3 flex items-start gap-2.5 rounded-xl bg-surface-sunken px-3.5 py-2.5 text-body leading-normal shadow-[inset_0_0_0_1px_var(--border)]"
+>
+	{props.kind === 'untranslated' ? (
+		<>
+			<LanguagesIcon aria-hidden="true" class="mt-0.5 size-4.5 shrink-0 text-info" />
+			<span>{t(props.locale, 'docs.notTranslated', { language: LOCALE_NAMES[props.locale] })}</span>
+		</>
+	) : (
+		<>
+			<InfoIcon aria-hidden="true" class="mt-0.5 size-4.5 shrink-0 text-info" />
+			<span>
+				{t(props.locale, 'docs.versionBanner', { version: props.version })}{' '}
+				<a href={props.latestHref} class="font-semibold hover:text-muted-foreground">
+					{t(props.locale, 'docs.readLatest', { version: props.latestVersion })}
+				</a>
+			</span>
+		</>
+	)}
+</div>

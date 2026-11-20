@@ -1,0 +1,23 @@
+---
+interface Props {
+	variant?: 'default' | 'pill' | 'count'
+	color?: 'black' | 'white' | 'red' | 'blue' | 'green' | 'muted'
+	size?: 'sm' | 'md' | 'lg'
+	class?: string
+}
+
+const { variant = 'default', color = 'black', size = 'md', class: className } = Astro.props
+---
+
+{/* Badges are CSS classes in `theme.css`; the stories render them on a span, as the app does. */}
+<span
+	class:list={[
+		'badge',
+		variant !== 'default' && `badge-${variant}`,
+		color !== 'black' && `badge-${color}`,
+		size !== 'md' && `badge-${size}`,
+		className,
+	]}
+>
+	<slot />
+</span>

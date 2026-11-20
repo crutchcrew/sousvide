@@ -1,0 +1,104 @@
+---
+import { Button } from '@sousvide/ui/button'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@sousvide/ui/field'
+import { Input } from '@sousvide/ui/input'
+
+import AuthCard from '#/features/account/client/auth-card.astro'
+import Layout from '#/layouts/layout.astro'
+import { authPageUrl, safeNextPath } from '#/server/auth/next-path'
+import { submitSignInForm } from '#/server/auth/signin-form'
+
+const FIELD_ERRORS = {
+	INVALID_USERNAME_OR_PASSWORD: 'Wrong username or password.',
+	RATE_LIMITED: 'Too many attempts. Wait a bit and try again.',
+	SERVER_BUSY: 'The server is busy. Try again in a moment.',
+	BODY_TOO_LARGE: 'That request was too large. Try again.',
+}
+
+let next = safeNextPath(Astro.url.searchParams.get('next'))
+
+let username = ''
+
+let message: string | null = null
+
+/* The form posts back to this page, so a failure renders here with what was typed (never the password)
+and the address stays put. Only a success redirects, so a reload never resubmits the form. */
+if (Astro.request.method === 'POST') {
+	const result = await submitSignInForm({
+		request: Astro.request,
+		cookies: Astro.cookies,
+		clientAddress: Astro.clientAddress,
+	})
+
+	if (result.ok) {
+		// oxlint-disable-next-line unicorn/prefer-module
+		return Astro.redirect(result.redirect, 303)
+	}
+
+	next = result.next ?? next
+	username = result.username.slice(0, 30)
+	message = FIELD_ERRORS[result.error]
+	Astro.response.status = result.status
+	Astro.response.headers.set('Cache-Control', 'no-store')
+
+	if (result.retryAfter !== undefined) {
+		Astro.response.headers.set('Retry-After', String(result.retryAfter))
+	}
+} else if (Astro.locals.user) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(next)
+}
+---
+
+<Layout title="Sign in">
+	<AuthCard title="Welcome back" subtitle="Sign in to your account.">
+		{/* Full page reload after submit: header/sidebar persist across client-side
+		navigations (see layout.astro), so a client-side swap here would leave them
+		showing the stale, signed-out state. */}
+		<form method="post" action={authPageUrl('/signin', next)} data-astro-reload class="m-0">
+			<input type="hidden" name="next" value={next} />
+			<FieldGroup>
+				<Field>
+					<FieldLabel for="username">Username</FieldLabel>
+					<Input
+						id="username"
+						name="username"
+						autocomplete="username"
+						autocapitalize="none"
+						spellcheck="false"
+						value={username}
+						required
+						minlength={3}
+						maxlength={30}
+					/>
+				</Field>
+				<Field>
+					<FieldLabel for="password">Password</FieldLabel>
+					<Input
+						client:load
+						id="password"
+						name="password"
+						type="password"
+						autofocus={username !== ''}
+						autocomplete="current-password"
+						required
+						minlength={8}
+					/>
+				</Field>
+				{message && <FieldError>{message}</FieldError>}
+				<Button type="submit" size="lg" class="mt-2 self-start">
+					Sign in
+				</Button>
+			</FieldGroup>
+		</form>
+		<Fragment slot="footer">
+			Don’t have an account?{' '}
+			<a
+				class="font-medium text-foreground hover:text-muted-foreground"
+				href={authPageUrl('/signup', next)}
+			>
+				Register
+			</a>
+		</Fragment>
+	</AuthCard>
+</Layout>

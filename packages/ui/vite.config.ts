@@ -1,0 +1,15 @@
+import { defineConfig } from 'vite-plus'
+
+// Vite+ caches each task on the files it reads and writes, tracked as it runs
+export default defineConfig({
+	run: {
+		tasks: {
+			// The root type check can't read `.astro` or `.svelte` files: astro check covers the first, svelte-check the second
+			typecheck: {
+				command:
+					'bun --bun astro check && bun --bun svelte-check --tsconfig ./tsconfig.json --diagnostic-sources js,svelte --fail-on-warnings',
+			},
+			test: { command: 'bun test' },
+		},
+	},
+})

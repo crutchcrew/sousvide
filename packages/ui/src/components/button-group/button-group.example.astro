@@ -1,0 +1,25 @@
+---
+import { Button, type ButtonOwnProps } from '../button'
+import RatingExample from './button-group.example.svelte'
+import ButtonGroup from './button-group.svelte'
+
+interface Props {
+	variant?: ButtonOwnProps['variant']
+	rating?: boolean
+}
+
+const { variant = 'primary', rating = false } = Astro.props
+---
+
+{rating ? (
+	<div class="flex flex-wrap items-center gap-4">
+		<RatingExample {variant} client:load />
+		<RatingExample {variant} likes={12_400} client:load />
+		<RatingExample {variant} likes={12_400} dislikes={42} client:load />
+	</div>
+) : (
+	<ButtonGroup>
+		<Button {variant}>Button 1</Button>
+		<Button {variant}>Button 2</Button>
+	</ButtonGroup>
+)}

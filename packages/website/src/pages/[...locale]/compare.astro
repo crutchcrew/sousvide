@@ -1,0 +1,372 @@
+---
+import { createMarkdownProcessor } from '@astrojs/markdown-remark'
+import {
+	ArrowDownIcon,
+	ChevronDownIcon,
+	BoxIcon,
+	LibraryIcon,
+	LockIcon,
+	MoveHorizontalIcon,
+	SparklesIcon,
+} from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import type { GetStaticPaths } from 'astro'
+import { getEntry } from 'astro:content'
+
+import { LANGUAGE_TAGS, LOCALES, t, type Locale } from '#/i18n/index'
+import { rehypeExternalLinks } from '#/markdown'
+import { docsRoute } from '#/routes'
+
+import SiteLayout from '../../layouts/site-layout.astro'
+import { isUnverified, parseCompare, part, splitClaim, tradeOffs } from '../../lib/compare'
+import { localeParam } from '../../lib/locale-paths'
+import Closing from '../../sections/closing.astro'
+import Eyebrow from '../../sections/eyebrow.astro'
+import PlatformIcon, { type Platform } from '../../sections/platform-icon.astro'
+import ProductShot from '../../sections/product-shot.astro'
+
+/*
+ * How sousvide compares with other YouTube front-ends: a page of the website, not of the docs, so
+ * instances don't bundle it. The text is `marketing/<locale>/compare.md`, English when a locale
+ * has none; lib/compare.ts splits it into the parts this page lays out as a landing page.
+ */
+export const getStaticPaths = (() =>
+	LOCALES.map((locale) => ({
+		params: { locale: localeParam(locale) },
+		props: { locale },
+	}))) satisfies GetStaticPaths
+
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+
+const own = await getEntry('marketing', `${locale}/compare`)
+
+const entry = own ?? (await getEntry('marketing', 'en/compare'))
+
+if (!entry?.body) {
+	throw new Error('marketing/en/compare.md is missing')
+}
+
+const contentLocale: Locale = own ? locale : 'en'
+
+const page = parseCompare(entry.body)
+
+const processor = await createMarkdownProcessor({
+	rehypePlugins: [rehypeExternalLinks],
+	syntaxHighlight: false,
+})
+
+async function html(markdown: string): Promise<string> {
+	if (markdown === '') {
+		return ''
+	}
+
+	const rendered = await processor.render(markdown)
+
+	return rendered.code
+}
+
+/* One line of Markdown as inline HTML, without the paragraph around it. */
+async function inline(markdown: string): Promise<string> {
+	const rendered = await html(markdown)
+
+	return rendered.replace(/^<p>/u, '').replace(/<\/p>\s*$/u, '')
+}
+
+/* A matrix cell; one that only says "unverified" becomes a quiet pill. */
+async function cell(markdown: string): Promise<string> {
+	const rendered = await inline(markdown)
+
+	/* A break after each slash between words, so "Win/macOS/Linux" wraps at the slashes, not mid-word. */
+	const breakable = rendered.replaceAll(
+		/(?<=[\p{L}\p{N})])\/(?=[\p{L}\p{N}(])(?![^<]*>)/gu,
+		'/<wbr>',
+	)
+
+	return isUnverified(markdown) ? `<span class="cmp-unverified">${breakable}</span>` : breakable
+}
+
+const differences = page.differences.parts
+
+const feed = part(differences, 0, 'its recommendations difference')
+
+const deployment = part(differences, 1, 'its deployment difference')
+
+const access = part(differences, 2, 'its access difference')
+
+const library = part(differences, 3, 'its library difference')
+
+const trade = part(differences, 4, 'its trade-offs')
+
+const leftOut = part(differences, 5, 'what the table leaves out')
+
+const others = part(differences, 6, 'its note on other clients')
+
+/* The differences from Invidious and Piped, in the order a reader weighs them. */
+const highlights = [
+	{ section: feed, icon: SparklesIcon },
+	{ section: deployment, icon: BoxIcon },
+	{ section: access, icon: LockIcon },
+	{ section: library, icon: LibraryIcon },
+]
+
+const trades = tradeOffs(trade)
+
+/* A trade-off's text follows its bold lead, so it may start lowercase; it reads as a sentence on its own. */
+function sentenceCase(text: string): string {
+	if (text.startsWith('sousvide')) {
+		return text
+	}
+
+	return text.charAt(0).toLocaleUpperCase(LANGUAGE_TAGS[contentLocale]) + text.slice(1)
+}
+
+const [highlightParts, tradeHtml, reasonHtml, rowHtml, single] = await Promise.all([
+	Promise.all(
+		highlights.map(async ({ section }) => {
+			const { claim, rest } = splitClaim(section.body)
+
+			return { claim: await inline(claim), rest: await html(rest) }
+		}),
+	),
+	Promise.all(trades.items.map(async (item) => html(sentenceCase(item.body)))),
+	Promise.all(page.why.reasons.map(async (reason) => html(reason.body))),
+	Promise.all(
+		page.rows.map(async (row) => ({
+			label: row.label,
+			cells: await Promise.all(row.cells.map(async (markdown) => cell(markdown))),
+		})),
+	),
+	Promise.all([
+		inline(page.preface),
+		html(leftOut.body),
+		html(others.body),
+		html(page.why.intro),
+		inline(page.why.outro),
+		html(page.sources.body),
+		html(page.differences.intro),
+	]),
+])
+
+const [prefaceHtml, leftOutHtml, othersHtml, introHtml, outroHtml, sourcesHtml, summaryHtml] =
+	single
+
+/*
+ * The first row (the model: where a product runs) as platform icons. Keyed by the product names in
+ * the header, which every locale keeps; the cell's own text stays for screen readers and as a title.
+ */
+const PLATFORMS = new Map<string, Platform[]>([
+	['sousvide', ['server', 'web']],
+	['Invidious', ['server', 'web']],
+	['Piped', ['server', 'web']],
+	['FreeTube', ['windows', 'macos', 'linux']],
+	['NewPipe', ['android']],
+	['Grayjay', ['windows', 'macos', 'linux', 'android']],
+	['Materialious', ['server', 'web', 'android', 'tv', 'desktop']],
+])
+
+/* The product columns: sousvide first, then the projects it is compared with. */
+const products = page.columns.slice(1)
+
+const quickStart = docsRoute('getting-started/quick-start', { locale })
+
+function number(index: number): string {
+	return String(index + 1).padStart(2, '0')
+}
+---
+
+<SiteLayout
+	title={`${entry.data.title} · sousvide`}
+	description={entry.data.description}
+	locale={locale}
+	current="compare"
+>
+	<main id="main" lang={LANGUAGE_TAGS[contentLocale]}>
+		<section class="band band--flush cmp-heroband" aria-labelledby="compare-title">
+			<div class="rail cmp-hero">
+				<div class="dotgrid" aria-hidden="true"></div>
+				<div class="cmp-hero__text">
+					<Eyebrow text={t(locale, 'site.compare')} />
+					<h1 id="compare-title" lang={LANGUAGE_TAGS[locale]}>
+						{t(locale, 'compare.title')}
+					</h1>
+					<p class="cmp-lead">{entry.data.description}</p>
+					<div class="hero2__cta">
+						<Button href={quickStart} size="lg">
+							{t(locale, 'home.hero.primary')}
+						</Button>
+						<Button href="#compare-overview" variant="secondary" size="lg">
+							{page.overview.title}
+							<ArrowDownIcon aria-hidden="true" class="size-4.5" />
+						</Button>
+					</div>
+				</div>
+				<ProductShot locale={locale} compact class="cmp-shot" />
+			</div>
+		</section>
+
+		{/* Why it exists comes first: it frames every difference below. */}
+		<section class="band" aria-labelledby="compare-why">
+			<div class="rail cmp-band cmp-band--flush">
+				<div class="section-head">
+					<h2 id="compare-why">{page.why.title}</h2>
+					<div class="cmp-prose cmp-prose--lead" set:html={introHtml} />
+				</div>
+				<ol class="bento cmp-bento cmp-reasons">
+					{page.why.reasons.map((reason, index) => (
+						<li class="cell">
+							<span class="cmp-num" aria-hidden="true">
+								{number(index)}
+							</span>
+							<h3>{reason.title}</h3>
+							<div class="cmp-prose" set:html={reasonHtml[index]} />
+						</li>
+					))}
+				</ol>
+			</div>
+		</section>
+
+		<section class="band" aria-labelledby="compare-differences">
+			<div class="rail cmp-band cmp-band--flush">
+				<div class="section-head">
+					<h2 id="compare-differences">{page.differences.title}</h2>
+					{summaryHtml && <div class="cmp-prose cmp-prose--lead" set:html={summaryHtml} />}
+				</div>
+				<div class="bento cmp-bento cmp-diffs">
+					{highlights.map((highlight, index) => (
+						<article class="cell cmp-diff">
+							<header class="cmp-diff__label">
+								<span class="cmp-icon" aria-hidden="true">
+									<highlight.icon class="i" />
+								</span>
+								<h3>{highlight.section.title}</h3>
+							</header>
+							<p class="cmp-claim" set:html={highlightParts[index]?.claim} />
+							<div class="cmp-prose" set:html={highlightParts[index]?.rest} />
+						</article>
+					))}
+				</div>
+			</div>
+		</section>
+
+		<section class="band cmp-matrixband" aria-labelledby="compare-overview">
+			<div class="rail cmp-band">
+				<div class="section-head">
+					<h2 id="compare-overview">{page.overview.title}</h2>
+				</div>
+				<div class="cmp-matrix" data-compare-matrix>
+					<p class="cmp-scrollhint" id="compare-scroll-hint">
+						<MoveHorizontalIcon aria-hidden="true" class="i" />
+						{t(locale, 'compare.matrix.scrollHint')}
+					</p>
+					<div
+						class="table-wrap"
+						role="region"
+						aria-labelledby="compare-overview"
+						tabindex="0"
+						data-scroll-region="compare-scroll-hint"
+					>
+						<table style={`--rivals: ${products.length - 1}`}>
+							<thead>
+								<tr>
+									<td></td>
+									{products.map((product, index) => (
+										<th scope="col" class:list={[index === 0 && 'is-us']}>
+											{index === 0 ? (
+												product
+											) : (
+												<button
+													type="button"
+													class="cmp-rival-btn"
+													data-rival-toggle
+													data-rival-col={String(index + 2)}
+													aria-pressed="false"
+													disabled
+												>
+													{product}
+												</button>
+											)}
+										</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								{rowHtml.map((row, rowIndex) => (
+									<tr>
+										<th scope="row">{row.label}</th>
+										{row.cells.map((value, index) => {
+											const platforms =
+												rowIndex === 0 ? PLATFORMS.get(products[index] ?? '') : undefined
+
+											return platforms ? (
+												<td class:list={[index === 0 && 'is-us']}>
+													<span class="cmp-platforms" title={page.rows[0]?.cells[index]}>
+														{platforms.map((platform) => (
+															<PlatformIcon platform={platform} />
+														))}
+													</span>
+													<span class="sr-only" set:html={value} />
+												</td>
+											) : (
+												<td class:list={[index === 0 && 'is-us']} set:html={value} />
+											)
+										})}
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</div>
+			<div class="rail rail--seam cmp-notes">
+				<p class="cmp-notes__method" set:html={prefaceHtml} />
+				<div>
+					<h3>{leftOut.title}</h3>
+					<div class="cmp-prose" set:html={leftOutHtml} />
+				</div>
+				<div>
+					<h3>{others.title}</h3>
+					<div class="cmp-prose" set:html={othersHtml} />
+				</div>
+				<details class="cmp-sources">
+					<summary>
+						<span>{page.sources.title}</span>
+						<ChevronDownIcon aria-hidden="true" class="i" />
+					</summary>
+					<div class="cmp-prose" set:html={sourcesHtml} />
+				</details>
+			</div>
+		</section>
+
+		<section class="band" aria-labelledby="compare-trade-offs">
+			<div class="rail cmp-band cmp-trades">
+				<div class="section-head">
+					<h2 id="compare-trade-offs">{trade.title}</h2>
+				</div>
+				<div class="cmp-trades__list">
+					{trades.items.map((item, index) => (
+						<article>
+							<h3>{item.title}</h3>
+							<div class="cmp-prose" set:html={tradeHtml[index]} />
+						</article>
+					))}
+					<p class="cmp-trades__note" set:html={outroHtml} />
+				</div>
+			</div>
+		</section>
+
+		<Closing locale={locale} />
+	</main>
+</SiteLayout>
+
+<script>
+	import { initCompareSpotlight } from '../../scripts/compare-spotlight'
+	import { initScrollRegions } from '../../scripts/scroll-region'
+
+	initScrollRegions()
+
+	initCompareSpotlight()
+</script>

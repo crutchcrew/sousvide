@@ -1,0 +1,232 @@
+---
+import { SearchIcon } from '@lucide/svelte'
+import { Avatar } from '@sousvide/ui/avatar'
+import { Button } from '@sousvide/ui/button'
+import { Logo } from '@sousvide/ui/logo'
+
+import SidebarPanel from '#/features/sidebar/sidebar.astro'
+import { Sidebar } from '#/features/sidebar/sidebar.state'
+import { resolveAppearance } from '#/server/appearance'
+import { registrationState } from '#/server/auth'
+import { docsAccess } from '#/server/docs-access'
+
+import SearchInput from '#/components/search-input.astro'
+import UserMenu from '#/components/user-menu.svelte'
+
+/* A server island must be imported by relative path: through the `#/` alias it still builds, but rendering it throws "Could not find server component name". */
+import SidebarLiveCount from '../features/feed/client/sidebar-live-count.astro'
+
+const { user } = Astro.locals
+
+const { scheme } = resolveAppearance(user, Astro.cookies)
+
+/* The Live count is fetched with the page only when the sidebar starts open; otherwise the client counts when it opens. */
+const { open: sidebarOpen } = Sidebar.getServerState(Astro)
+
+// Invite-only instances lead with Sign in; the canvas swaps the two buttons' emphasis.
+const inviteOnly = !user && registrationState() === 'invite'
+
+/* Below xs the folded input starts just right of the menu button (or the padding edge for visitors, who have no menu). */
+const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
+---
+
+{/*
+ * The drawer lives inside the header, so the header's glass sits on a pseudo layer instead of an ancestor
+ * backdrop-filter. This lets the drawer's own blur see the page behind it.
+ */}
+<header
+	transition:persist="header"
+	data-slot="header"
+	data-transparent={Astro.url.pathname === '/watch' ? '' : undefined}
+	class="group/header sticky top-0 z-1 grid h-(--header-h) w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-1.5 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:glass before:transition-opacity before:duration-fast before:ease-out before:content-[''] has-[>[data-scheme=dark]]:scheme-dark motion-reduce:before:transition-none max-xs:px-2 dark:data-transparent:before:opacity-0"
+>
+	{/*
+	 * The watch page forces a dark scheme on the content only: the header itself keeps reflecting the page scheme for `dark:`,
+	 * while its glass layer takes the forced scheme through `has-[>[data-scheme=dark]]`.
+	 */}
+	<div
+		data-slot="header:body"
+		data-scheme={Astro.url.pathname === '/watch' ? 'dark' : undefined}
+		class="contents text-foreground"
+	>
+		<div class="flex items-center justify-between justify-self-stretch max-xs:justify-start max-xs:gap-1">
+			{/* The sidebar is for signed-in users only. The logo sits at the end of this column, beside the search field, for everyone; below xs the search folds away, so it sits beside the menu button instead. */}
+			{user && (
+				<SidebarPanel>
+					<SidebarLiveCount slot="live-count" server:defer counted={sidebarOpen} />
+				</SidebarPanel>
+			)}
+			<a
+				href="/"
+				aria-label="Home"
+				class="flex shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring max-xs:group-data-search-open/header:hidden"
+			>
+				<Logo class="h-7 w-auto" />
+			</a>
+		</div>
+		<div class="flex items-center justify-center [body:has([data-search-hero])_&]:hidden">
+			{/* Below xs the form opens over the row, from just right of the menu button to the right padding edge. */}
+			<SearchInput
+				id="header-search"
+				class={`group-data-search-open/header:flex max-xs:absolute max-xs:top-1/2 max-xs:right-2 max-xs:z-1 max-xs:h-9 max-xs:w-auto max-xs:-translate-y-1/2 ${foldedSearchLeft}`}
+			/>
+		</div>
+		<div class="col-start-3 flex items-center gap-1.5 justify-self-end max-xs:group-data-search-open/header:hidden md:gap-2">
+			{/* Below xs the form folds into this toggle, placed beside the avatar; it stays hidden on hero-search pages with the form. */}
+			<Button
+				variant="ghost"
+				icon
+				type="button"
+				data-search-toggle
+				aria-label="Search"
+				aria-controls="header-search"
+				aria-expanded="false"
+				class="group-data-search-open/header:invisible xs:hidden [body:has([data-search-hero])_&]:hidden"
+			>
+				<SearchIcon aria-hidden="true" class="size-5" />
+			</Button>
+			{user ? (
+				<>
+					{/* The account menu needs script to open; without it, this form is the way to sign out. */}
+					<noscript>
+						<form method="post" action="/signout">
+							<Button type="submit" variant="secondary">
+								Sign out
+							</Button>
+						</form>
+					</noscript>
+					<UserMenu
+						client:load
+						name={user.displayName}
+						handle={user.username}
+						scheme={scheme}
+						docs={docsAccess(user) === 'allow'}
+					>
+						<Avatar
+							size="sm"
+							src={user.avatarUrl}
+							name={user.displayName || user.username}
+							stored
+						/>
+					</UserMenu>
+				</>
+			) : (
+				<div class="flex gap-1.5 md:gap-2">
+					<Button
+						href="/signin"
+						variant={inviteOnly ? 'primary' : 'secondary'}
+						class="text-control-sm md:text-body"
+					>
+						Sign In
+					</Button>
+					<Button
+						href="/signup"
+						variant={inviteOnly ? 'secondary' : 'primary'}
+						class="text-control-sm md:text-body"
+					>
+						Sign Up
+					</Button>
+				</div>
+			)}
+		</div>
+	</div>
+</header>
+
+<script>
+	import { invariant } from '@crutchcrew/invariant'
+
+	/*
+	 * The header persists across navigations, so the folded search is driven by delegated listeners
+	 * bound once. Outside presses use pointerdown: iOS Safari fires no click on a tap that lands on
+	 * plain content.
+	 */
+	function setSearchOpen(open: boolean) {
+		// A private instance's sign-in pages render no header.
+		const header = document.querySelector<HTMLElement>('[data-slot=header]')
+
+		if (!header) {
+			return
+		}
+
+		const toggle = header.querySelector<HTMLElement>('[data-search-toggle]')
+
+		invariant(toggle, 'Header: Search toggle element is missing')
+
+		header.toggleAttribute('data-search-open', open)
+		toggle.setAttribute('aria-expanded', String(open))
+
+		if (open) {
+			header.querySelector<HTMLInputElement>('[data-slot="search:input"]')?.focus()
+		}
+	}
+
+	function syncTransparent() {
+		const header = document.querySelector<HTMLElement>('[data-slot=header]')
+
+		if (!header) {
+			return
+		}
+
+		header.toggleAttribute(
+			'data-transparent',
+			location.pathname === '/watch' && globalThis.scrollY <= 1,
+		)
+	}
+
+	/* The header persists, so re-derive the watch page's transparent top on each navigation and scroll. Only a dark page fades: on a light page the header stays glass, as the watch header is dark there too. */
+	globalThis.addEventListener('scroll', syncTransparent, { passive: true })
+
+	document.addEventListener('astro:page-load', syncTransparent)
+
+	/* The watch page sits on a black band, so its header always uses the dark scheme whatever the theme. */
+	function syncDarkScheme() {
+		const body = document.querySelector<HTMLElement>('[data-slot="header:body"]')
+
+		if (!body) {
+			return
+		}
+
+		if (location.pathname === '/watch') {
+			body.dataset.scheme = 'dark'
+		} else {
+			delete body.dataset.scheme
+		}
+	}
+
+	document.addEventListener('astro:page-load', syncDarkScheme)
+
+	function isSearchOpen() {
+		return document.querySelector('[data-slot=header][data-search-open]') !== null
+	}
+
+	document.addEventListener('click', (event) => {
+		if (event.target instanceof Element && event.target.closest('[data-search-toggle]')) {
+			setSearchOpen(true)
+		}
+	})
+
+	document.addEventListener('pointerdown', (event) => {
+		if (
+			isSearchOpen() &&
+			event.target instanceof Element &&
+			!event.target.closest('#header-search')
+		) {
+			setSearchOpen(false)
+		}
+	})
+
+	document.addEventListener('keydown', (event) => {
+		if (event.key === 'Escape' && isSearchOpen()) {
+			setSearchOpen(false)
+			document.querySelector<HTMLElement>('[data-search-toggle]')?.focus()
+		}
+	})
+
+	document.addEventListener('astro:after-swap', () => setSearchOpen(false))
+</script>
+
+<script>
+	import { trackLiveCount } from '#/features/feed/client/live-count.client'
+
+	trackLiveCount()
+</script>

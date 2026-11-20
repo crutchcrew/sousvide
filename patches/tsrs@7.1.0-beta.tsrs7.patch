@@ -1,0 +1,33 @@
+diff --git a/lib/tsrs.js b/lib/tsrs.js
+index 76dee391e4b12fe84fe2f3fd4337df8f213edf09..09199f3080a7a70f7a649200a8d8c1ec2271af27 100644
+--- a/lib/tsrs.js
++++ b/lib/tsrs.js
+@@ -16,6 +16,28 @@ catch (e) {
+ }
+ const args = process.argv.slice(2);
+ 
++// Bun leaves piped stdio non-blocking and has no setBlocking, so the binary would inherit
++// non-blocking pipes and fail on EAGAIN with a large result. Give it fresh pipes and forward them.
++if (process.versions.bun !== undefined) {
++    const child = Bun.spawn([exe, ...args], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
++    const forwardInput = (async () => {
++        for await (const chunk of Bun.stdin.stream()) {
++            child.stdin.write(chunk);
++            await child.stdin.flush();
++        }
++        await child.stdin.end();
++    })();
++    const output = Bun.stdout.writer();
++    for await (const chunk of child.stdout) {
++        output.write(chunk);
++        await output.flush();
++    }
++    await output.end();
++    const code = await child.exited;
++    void forwardInput.catch(() => {});
++    process.exit(child.signalCode === null ? code : 1);
++}
++
+ // Node >= 22.15 / 23.11: replace this process with the binary, so exit codes and signals need no forwarding.
+ if (process.platform !== "win32" && typeof process.execve === "function") {
+     try {

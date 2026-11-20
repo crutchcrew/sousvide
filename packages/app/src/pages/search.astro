@@ -1,0 +1,266 @@
+---
+import { invariant } from '@crutchcrew/invariant'
+import { SearchIcon } from '@lucide/svelte'
+import { Avatar } from '@sousvide/ui/avatar'
+import { Button } from '@sousvide/ui/button'
+import { Chip } from '@sousvide/ui/chip'
+import { EmptyState } from '@sousvide/ui/empty-state'
+import { ErrorState } from '@sousvide/ui/error-state'
+import { Input } from '@sousvide/ui/input'
+import { Page } from '@sousvide/ui/page'
+
+import { channelPath } from '#/features/channel/load'
+import { searchPage, type SearchPage } from '#/features/search/server/search'
+import { parseSearchType, SEARCH_TYPES } from '#/features/search/types'
+import Layout from '#/layouts/layout.astro'
+import { parseChannelQuery, parseVideoQuery, watchUrl } from '#/lib/video-query'
+import { signInUrl } from '#/server/auth/next-path'
+import { withWatchProgress } from '#/server/library'
+import { checkLimits, LIMITS, subjectGroup, subjectKey, tooManyRequests } from '#/server/limits'
+import { isSubscribed } from '#/server/user'
+
+import SubscribeButton from '#/components/subscribe-button.svelte'
+import VideoListItem from '#/components/video-list-item.astro'
+
+const subject = subjectKey(Astro.locals.user, Astro.request, Astro.clientAddress)
+
+const group = subjectGroup(Astro.locals.user, Astro.request, Astro.clientAddress)
+
+const limited = checkLimits([`${subject}:search`, LIMITS.search, group])
+
+if (limited !== null) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return tooManyRequests(limited)
+}
+
+const query = Astro.url.searchParams.get('q')?.trim() ?? ''
+
+const video = parseVideoQuery(query)
+
+if (video) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(watchUrl(video), 303)
+}
+
+const channelHandle = parseChannelQuery(query)
+
+if (channelHandle) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(`/@${encodeURIComponent(channelHandle)}`, 303)
+}
+
+// A leading "\\" opts out of URL detection; the rest is the literal query.
+// oxlint-disable-next-line eslint/require-unicode-regexp
+const text = query.replace(/^\\/, '')
+
+const cursor = Astro.url.searchParams.get('cursor') || undefined
+
+const typeParam = Astro.url.searchParams.get('type')
+
+const type = parseSearchType(typeParam)
+
+if (typeParam !== null && type === null) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return new Response('Unknown result type', { status: 400 })
+}
+
+function searchUrl(kind: string | null, cursorToken?: string): string {
+	const params = new URLSearchParams({ q: text })
+
+	if (kind) {
+		params.set('type', kind)
+	}
+
+	if (cursorToken) {
+		params.set('cursor', cursorToken)
+	}
+
+	return `/search?${params}`
+}
+
+let result: SearchPage | null = null
+
+let unavailable = false
+
+/* An empty query renders just the search form: the phone header's search button links here. */
+if (text) {
+	try {
+		result = await searchPage(text, cursor, type)
+	} catch (error) {
+		invariant.error('[search]', error)
+		Astro.response.status = 502
+		unavailable = true
+	}
+}
+
+const { user } = Astro.locals
+
+if (result) {
+	result = { ...result, videos: await withWatchProgress(user, result.videos) }
+}
+
+const subscribed = new Map<string, boolean>()
+
+if (user && result) {
+	const states = await Promise.all(
+		result.channels.map(
+			async (channel) => [channel.id, await isSubscribed(user, channel.id)] as const,
+		),
+	)
+
+	for (const [id, value] of states) {
+		subscribed.set(id, value)
+	}
+}
+
+const moreUrl = result?.nextCursor ? searchUrl(type, result.nextCursor) : null
+---
+
+<Layout title={text ? `Search: ${text}` : 'Search'}>
+	<Page padding="even">
+		<header class="text-foreground">
+			<h1 class="text-page-title wrap-break-word">{text ? `Results for “${text}”` : 'Search'}</h1>
+		</header>
+		{/*
+		 * With no query there is no board: phones reach this page from the header's search icon and
+		 * the header field is hidden there, so the page carries the search field itself.
+		 */}
+		{!text && (
+			<form role="search" action="/search" class="relative sm:hidden">
+				<SearchIcon
+					aria-hidden="true"
+					class="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-muted-foreground"
+				/>
+				<Input
+					type="search"
+					name="q"
+					value={query}
+					placeholder="Search or paste a video link"
+					aria-label="Search"
+					required
+					class="pl-11"
+				/>
+			</form>
+		)}
+		{!text ? null : unavailable ? (
+			<ErrorState
+				role="alert"
+				class="my-12"
+				title="Search is unavailable"
+				description="Request didn't go all the way through. Try again in a moment."
+			>
+				<Button slot="actions" size="lg" href="/">
+					Browse home
+				</Button>
+			</ErrorState>
+		) : result &&
+		  result.channels.length === 0 &&
+		  result.playlists.length === 0 &&
+		  result.videos.length === 0 &&
+		  type === null ? (
+			<EmptyState
+				class="my-12"
+				title="No results"
+				description="Try different words, or paste a YouTube video or channel link."
+			>
+				<SearchIcon slot="icon" aria-hidden="true" />
+				<Button slot="actions" size="lg" href="/">
+					Browse home
+				</Button>
+			</EmptyState>
+		) : (
+			<div class="flex flex-col gap-6">
+				<nav
+					aria-label="Result type"
+					class="-mx-1.5 -mt-3.5 -mb-1.5 flex [scrollbar-width:none] gap-2 overflow-x-auto p-1.5 [&::-webkit-scrollbar]:hidden"
+				>
+					<Chip href={searchUrl(null)} selected={type === null}>
+						All
+					</Chip>
+					{SEARCH_TYPES.map((kind) => (
+						<Chip href={searchUrl(kind)} selected={type === kind}>
+							{kind.charAt(0).toUpperCase() + kind.slice(1)}
+						</Chip>
+					))}
+				</nav>
+				{result?.channels.map((channel) => (
+					<article class="card flex items-center gap-4 p-4">
+						<Avatar
+							href={channelPath({ id: channel.id, handle: channel.handle || null })}
+							size="md"
+							src={channel.avatarUrl ?? undefined}
+							name={channel.displayName}
+						/>
+						<div class="min-w-0 flex-1">
+							<a
+								href={channelPath({ id: channel.id, handle: channel.handle || null })}
+								class="font-semibold hover:text-muted-foreground"
+							>
+								{channel.displayName}
+							</a>
+							<p class="text-body text-muted-foreground">
+								{channel.handle ? `@${channel.handle} · ` : ''}
+								{channel.subscriberCountText}
+							</p>
+							{channel.descriptionSnippet && (
+								<p class="mt-1 line-clamp-2 text-body text-muted-foreground">
+									{channel.descriptionSnippet}
+								</p>
+							)}
+						</div>
+						<SubscribeButton
+							channelId={channel.id}
+							initialSubscribed={subscribed.get(channel.id) ?? false}
+							isAuthenticated={Boolean(user)}
+							signInHref={signInUrl(Astro.url)}
+							client:load
+						/>
+					</article>
+				))}
+				{(type === null || type === 'playlists') &&
+					result?.playlists.map((playlist) => (
+						<article class="card flex items-center gap-4 p-4">
+							{playlist.thumbnailUrl && (
+								<img
+									src={playlist.thumbnailUrl}
+									alt=""
+									loading="lazy"
+									class="aspect-video w-40 shrink-0 rounded-lg object-cover"
+								/>
+							)}
+							<div class="min-w-0 flex-1">
+								<a
+									href={`/playlist?list=${encodeURIComponent(playlist.id)}`}
+									class="font-semibold hover:text-muted-foreground"
+								>
+									{playlist.title}
+								</a>
+								<p class="text-body text-muted-foreground">{playlist.meta}</p>
+							</div>
+						</article>
+					))}
+				{result?.videos.map((item) => (
+					<VideoListItem video={item} />
+				))}
+				{type &&
+					result &&
+					!result.channels.length &&
+					!result.playlists.length &&
+					!result.videos.length && (
+						<EmptyState
+							class="my-12"
+							title="No results"
+							description="Try another result type, or different words."
+						>
+							<SearchIcon slot="icon" aria-hidden="true" />
+						</EmptyState>
+					)}
+				{moreUrl && (
+					<Button href={moreUrl} variant="outline" size="lg" class="w-full">
+						More results
+					</Button>
+				)}
+			</div>
+		)}
+	</Page>
+</Layout>

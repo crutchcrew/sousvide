@@ -1,0 +1,13 @@
+---
+import type { ComponentProps } from 'svelte'
+
+import Demo from './file-upload.example.svelte'
+
+type Props = ComponentProps<typeof Demo>
+
+const { props } = Astro
+---
+
+<div class="flex flex-wrap items-center gap-6">
+	<Demo {...props} client:load />
+</div>

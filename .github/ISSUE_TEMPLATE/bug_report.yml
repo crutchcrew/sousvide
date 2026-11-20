@@ -1,0 +1,64 @@
+name: Bug report
+description: Report a problem with sousvide.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: sousvide version
+      description: Shown in the sidebar footer and on /healthz.
+      placeholder: 0.0.1
+    validations:
+      required: true
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Install method
+      options:
+        - Docker Compose
+        - Docker run
+        - From source
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Firefox 130
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: 1. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      render: shell
+      description: Remove personal data, secrets, and cookies before sharing.
+    validations:
+      required: false
+  - type: input
+    id: youtube_id
+    attributes:
+      label: YouTube video or channel ID (optional)
+      description: Do not paste personal data or cookies.
+    validations:
+      required: false

@@ -1,0 +1,39 @@
+---
+import { invariant } from '@crutchcrew/invariant'
+
+import { countLiveChannels } from '#/features/feed/server/feed'
+import { liveCountLabel } from '#/lib/live-count'
+
+const { user } = Astro.locals
+
+/* The header counts only when the sidebar starts open; a closed one is counted when it opens (live-count.client.ts). */
+const { counted } = Astro.props
+
+let count = 0
+
+let countedAt: number | null = null
+
+/* A failed count leaves the Live row without a badge (and, unmarked, the client counts at the first open); the row itself still works. */
+try {
+	if (user && counted) {
+		count = await countLiveChannels(user)
+		countedAt = Date.now()
+	}
+} catch (error) {
+	invariant.warn('[sidebar] live count failed:', error)
+}
+---
+
+{/* Always rendered for a signed-in user: the header script (client/live-count.client.ts) updates it, since the header persists across navigations and the island loads once. */}
+{user && (
+	<span
+		data-live-count
+		data-live-count-at={countedAt}
+		hidden={count === 0}
+		role="img"
+		aria-label={liveCountLabel(count)}
+		class="badge badge-count badge-red badge-lg font-semibold [&[hidden]]:hidden"
+	>
+		{count}
+	</span>
+)}

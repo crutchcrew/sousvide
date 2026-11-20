@@ -1,0 +1,263 @@
+---
+import { ArrowRightIcon } from '@lucide/svelte'
+import { Tab, Tabs } from '@sousvide/ui/tabs'
+
+import { t, type Locale } from '#/i18n/index'
+import { docsRoute } from '#/routes'
+
+import { releaseVersion } from '../lib/release'
+import { richParts } from '../lib/rich'
+import CopyButton from './copy-button.astro'
+
+/*
+ * Two ways to get an instance running, as tabs. "Agent" gives the setup prompt for an assistant;
+ * "Yourself" gives the real commands in order, copied as one script chained with `&&`. Both end by
+ * opening the instance in a browser. The highlight walks the visible tab's steps once (stepper.ts),
+ * pauses while the reader hovers or focuses the card, and stops when they switch tabs.
+ *
+ * The prompt and command blocks wrap (`pre-wrap`, breaks at slashes and `=`), so they never scroll
+ * sideways and need no keyboard stop or landmark of their own.
+ */
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+
+const guide = docsRoute('install/docker', { locale })
+
+/* The Compose file at the release tag, so file and image match. */
+const composeUrl = `https://raw.githubusercontent.com/crutchcrew/sousvide/v${releaseVersion}/compose.yaml`
+
+/* Each line alternates highlighted commands and plain arguments. */
+const steps = [
+	{
+		title: 'home.start.step1',
+		lines: [
+			['mkdir', ' sousvide && ', 'cd', ' sousvide'],
+			['curl', ` -fsSLO ${composeUrl}`],
+		],
+	},
+	{
+		title: 'home.start.step2',
+		note: true,
+		lines: [
+			[
+				'printf',
+				` 'SOUSVIDE_VERSION=${releaseVersion}\\nSOUSVIDE_PUBLIC_ORIGIN=http://localhost:7676\\n' > .env`,
+			],
+		],
+	},
+	{
+		title: 'home.start.step3',
+		lines: [
+			['docker compose', ' up -d --wait'],
+			['curl', ' --fail http://localhost:7676/healthz'],
+		],
+	},
+] as const
+
+/* Stop at the first failure so later commands cannot run in the wrong directory or use stale files. */
+const script = steps.flatMap((step) => step.lines.map((line) => line.join(''))).join(' &&\n')
+
+/*
+ * The display of an argument: flags and the `> .env` redirect stay whole, and the rest may break
+ * after a path slash (never inside or right after `://`), an escaped newline, an `=` or a dot
+ * inside a host name. Only the display gets these breaks; the copied `script` is built from
+ * `steps`.
+ */
+interface DisplayPiece {
+	text: string
+	kind: 'command' | 'whole' | 'plain'
+	breakAfter: boolean
+}
+
+function displayChunks(argument: string): DisplayPiece[] {
+	return argument
+		.split(/(?<whole>-{1,2}[\w-]+|'\s>\s\S+)/u)
+		.flatMap<DisplayPiece>((part, index) => {
+			if (index % 2 === 1) {
+				return [{ text: part, kind: 'whole', breakAfter: false }]
+			}
+
+			const chunks = part.split(/(?<=(?<![:/])\/(?!\/)|\\n|=|\.(?=[a-z]+[./]))/u)
+
+			return chunks.map((text, n) => ({ text, kind: 'plain', breakAfter: n < chunks.length - 1 }))
+		})
+}
+
+/* Each step's displayed lines: the highlighted command, then its argument in breakable chunks. */
+const displayLines = steps.map((step) =>
+	step.lines.map((line) =>
+		line.flatMap<DisplayPiece>((piece, i) =>
+			i % 2 === 0 ? [{ text: piece, kind: 'command', breakAfter: false }] : displayChunks(piece),
+		),
+	),
+)
+
+const prompt = t(locale, 'home.start.promptText')
+
+const stepTwo = richParts(locale, 'home.start.step2Text', ['version', 'latest', 'nightly'])
+
+const openStep = richParts(locale, 'home.start.step4Text', ['address'])
+
+const tabs = [
+	{ id: 'agent', label: t(locale, 'home.start.tabAgent') },
+	{ id: 'self', label: t(locale, 'home.start.tabSelf') },
+] as const
+---
+
+<section class="stepper panel rise" data-i="3" aria-labelledby="stepper-title" data-stepper>
+	<h2 id="stepper-title" class="sr-only">
+		{t(locale, 'home.start.title')}
+	</h2>
+	<div class="stepper__head">
+		<Tabs label={t(locale, 'home.start.title')} size="sm" client:load>
+			{tabs.map((tab, index) => (
+				<Tab
+					id={`stepper-tab-${tab.id}`}
+					aria-controls={`stepper-panel-${tab.id}`}
+					selected={index === 0}
+					data-stepper-tab={tab.id}
+				>
+					{tab.label}
+				</Tab>
+			))}
+		</Tabs>
+		<div data-stepper-for="agent">
+			<CopyButton
+				locale={locale}
+				text={prompt}
+				label={t(locale, 'home.start.prompt')}
+				icon="sparkles"
+				variant="outline"
+				class="copy-agent"
+			/>
+		</div>
+		<div data-stepper-for="self" hidden>
+			<CopyButton
+				locale={locale}
+				text={script}
+				label={t(locale, 'home.start.copy')}
+				variant="outline"
+				class="copy-self"
+			/>
+		</div>
+	</div>
+	<div
+		role="tabpanel"
+		id="stepper-panel-agent"
+		aria-labelledby="stepper-tab-agent"
+		class="stepper__panel stepper__panel--agent"
+		data-stepper-panel="agent"
+	>
+		<ol class="steps">
+			<li class="step">
+				<span class="step__node">
+					<span class="step__num">1</span>
+					<svg class="i step__check" viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M20 6 9 17l-5-5" />
+					</svg>
+				</span>
+				<div>
+					<p class="step__title">{t(locale, 'home.start.agentStep')}</p>
+					<pre class="step__code step__code--prompt">{prompt}</pre>
+				</div>
+			</li>
+			<li class="step">
+				<span class="step__node">
+					<span class="step__num">2</span>
+				</span>
+				<div>
+					<p class="step__title">{t(locale, 'home.start.step4')}</p>
+					<p class="step__text">
+						{openStep.map((part) =>
+							'text' in part ? part.text : <code>http://localhost:7676</code>,
+						)}
+					</p>
+				</div>
+			</li>
+		</ol>
+	</div>
+	<div
+		role="tabpanel"
+		id="stepper-panel-self"
+		aria-labelledby="stepper-tab-self"
+		class="stepper__panel stepper__panel--self"
+		data-stepper-panel="self"
+		hidden
+	>
+		<ol class="steps">
+			{steps.map((step, index) => (
+				<li class="step">
+					<span class="step__node">
+						<span class="step__num">{index + 1}</span>
+						<svg class="i step__check" viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M20 6 9 17l-5-5" />
+						</svg>
+					</span>
+					<div>
+						<p class="step__title">{t(locale, step.title)}</p>
+						<pre class="step__code"><code>{displayLines[index]?.map((line, lineIndex) => (
+							<>{lineIndex > 0 && '\n'}<span class="t-p" aria-hidden="true">$</span>{line.map((piece) => piece.kind === 'command' ? <span class="t-k">{piece.text}</span> : piece.kind === 'whole' ? <span class="nowrap">{piece.text}</span> : <>{piece.text}{piece.breakAfter && <wbr />}</>)}</>
+						))}{index === steps.length - 1 && <span class="caret" aria-hidden="true"></span>}</code></pre>
+						{'note' in step && step.note && (
+							<p class="step__text">
+								{stepTwo.map((part) =>
+									'text' in part ? (
+										part.text
+									) : (
+										<code>{part.slot === 'version' ? releaseVersion : part.slot}</code>
+									),
+								)}
+							</p>
+						)}
+					</div>
+				</li>
+			))}
+			<li class="step">
+				<span class="step__node">
+					<span class="step__num">4</span>
+				</span>
+				<div>
+					<p class="step__title">{t(locale, 'home.start.step4')}</p>
+					<p class="step__text">
+						{openStep.map((part) =>
+							'text' in part ? part.text : <code>http://localhost:7676</code>,
+						)}
+					</p>
+				</div>
+			</li>
+		</ol>
+	</div>
+	<div class="stepper__foot">
+		<a class="text-link" href={guide}>
+			<span>{t(locale, 'home.start.guide')}</span>
+			<ArrowRightIcon aria-hidden="true" class="i" />
+		</a>
+	</div>
+</section>
+
+<!--
+	Without the tabs script the manual commands could never be shown, so show both panels. Preflight
+	hides `[hidden]` with an important rule in the base layer, which only an important rule there can beat.
+-->
+<noscript>
+	<style is:inline>
+		@layer base {
+			.stepper [data-stepper-panel][hidden] {
+				display: block !important;
+			}
+		}
+	</style>
+</noscript>
+
+<script>
+	import { initCopyButtons } from '../components/docs-copy'
+
+	import { initStepper } from '../scripts/stepper'
+
+	initCopyButtons()
+
+	initStepper()
+</script>

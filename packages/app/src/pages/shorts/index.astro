@@ -1,0 +1,25 @@
+---
+import { ClapperboardIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import { EmptyState } from '@sousvide/ui/empty-state'
+import { Page } from '@sousvide/ui/page'
+
+import Layout from '#/layouts/layout.astro'
+---
+
+<Layout title="Shorts">
+	<Page size="narrow">
+		<header class="text-foreground">
+			<h1 class="text-page-title wrap-break-word">Shorts</h1>
+		</header>
+		<EmptyState
+			title="Shorts aren't here yet"
+			description="There's no vertical shorts player yet, so shorts links open in the regular player."
+		>
+			<ClapperboardIcon slot="icon" aria-hidden="true" />
+			<Button slot="actions" size="lg" variant="outline" href="/">
+				Go home
+			</Button>
+		</EmptyState>
+	</Page>
+</Layout>

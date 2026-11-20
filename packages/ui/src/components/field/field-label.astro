@@ -1,0 +1,51 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+/* A field's label; `required` adds a "Required" marker that assistive technology skips (the control carries `required`). */
+type Props = HTMLAttributes<'label'> & { required?: boolean }
+
+const { class: className, required = false, ...props } = Astro.props
+---
+
+<label data-slot="field-label" class:list={['field-label', className]} {...props}>
+	<slot />
+	{required && (
+		<span aria-hidden="true" class="required">
+			Required
+		</span>
+	)}
+</label>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.field-label {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: calc(var(--spacing) * 2);
+			width: 100%;
+			font-size: var(--text-label);
+			line-height: 1.5;
+			font-weight: var(--text-label--font-weight);
+			color: var(--foreground);
+			user-select: none;
+		}
+
+		.required {
+			display: inline-flex;
+			flex-shrink: 0;
+			align-items: center;
+			height: calc(var(--spacing) * 4.5);
+			padding-inline: calc(var(--spacing) * 1.75);
+			border-radius: calc(infinity * 1px);
+			background: var(--muted);
+			font-size: var(--text-field-required);
+			line-height: var(--text-field-required--line-height);
+			font-weight: var(--text-field-required--font-weight);
+			letter-spacing: var(--text-field-required--letter-spacing);
+			color: var(--muted-foreground);
+		}
+	}
+</style>

@@ -1,0 +1,24 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+type Props = HTMLAttributes<'p'>
+
+const { class: className, ...props } = Astro.props
+---
+
+<p data-slot="field-description" class:list={['field-description', className]} {...props}>
+	<slot />
+</p>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.field-description {
+			margin: 0;
+			font-size: var(--text-field-note);
+			line-height: var(--text-field-note--line-height);
+			color: var(--muted-foreground);
+		}
+	}
+</style>

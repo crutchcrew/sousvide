@@ -1,0 +1,48 @@
+---
+import { CheckIcon, CopyIcon, SparklesIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+
+import { t, type Locale } from '#/i18n/index'
+
+/*
+ * A button that copies `text` (docs-copy.ts does the work) and says "Copied" for a moment. The
+ * label pair and the icon pair swap through the `data-copied` attribute, in CSS.
+ */
+interface Props {
+	locale: Locale
+	text: string
+	label: string
+	doneLabel?: string
+	icon?: 'copy' | 'sparkles'
+	variant?: 'ghost' | 'secondary' | 'outline'
+	class?: string
+}
+
+const {
+	locale,
+	text,
+	label,
+	doneLabel = t(locale, 'home.start.copied'),
+	icon = 'copy',
+	variant = 'ghost',
+	class: className,
+} = Astro.props
+---
+
+<Button
+	variant={variant}
+	data-copy
+	data-copy-text={text}
+	data-copied-message={t(locale, 'docs.copiedToClipboard')}
+	class:list={['copy', className]}
+	type="button"
+>
+	{icon === 'sparkles' ? (
+		<SparklesIcon aria-hidden="true" class="i copy-icon" />
+	) : (
+		<CopyIcon aria-hidden="true" class="i copy-icon" />
+	)}
+	<CheckIcon aria-hidden="true" class="i done-icon" />
+	<span class="copy-label">{label}</span>
+	<span class="done-label">{doneLabel}</span>
+</Button>

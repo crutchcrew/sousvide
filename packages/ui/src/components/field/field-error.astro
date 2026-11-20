@@ -1,0 +1,49 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+type Props = HTMLAttributes<'div'> & {
+	errors?: ({ message?: string | null } | null | undefined)[] | null
+}
+
+const { class: className, errors, ...props } = Astro.props
+
+const hasContent = Astro.slots.has('default')
+
+const uniqueErrors = [...new Map(errors?.map((error) => [error?.message, error])).values()]
+
+const message = uniqueErrors.length === 1 ? uniqueErrors[0]?.message : null
+---
+
+{(hasContent || message || uniqueErrors.length > 1) && (
+	<div role="alert" data-slot="field-error" class:list={['field-error', className]} {...props}>
+		{hasContent ? (
+			<slot />
+		) : uniqueErrors.length === 1 ? (
+			message
+		) : (
+			<ul>{uniqueErrors.map((error) => error?.message && <li>{error.message}</li>)}</ul>
+		)}
+	</div>
+)}
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.field-error {
+			margin: 0;
+			font-size: var(--text-field-note);
+			line-height: var(--text-field-note--line-height);
+			font-weight: 500;
+			color: var(--destructive);
+		}
+
+		ul {
+			display: flex;
+			flex-direction: column;
+			gap: calc(var(--spacing) * 1);
+			margin-left: calc(var(--spacing) * 4);
+			list-style: disc;
+		}
+	}
+</style>

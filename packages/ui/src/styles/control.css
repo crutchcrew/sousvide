@@ -1,0 +1,61 @@
+@layer theme, base, components, utilities;
+
+/*
+ * The filled text controls: `Input`, `Textarea` and `Select` share one material. 16 px text keeps
+ * iOS from zooming into a focused field.
+ */
+@layer components {
+	:is([data-slot='input'], [data-slot='textarea'], [data-slot='select']) {
+		width: 100%;
+		min-width: 0;
+		border: 1px solid transparent;
+		background: var(--surface-sunken);
+		font-size: var(--text-body-lg);
+		line-height: var(--text-body-lg--line-height);
+		font-weight: 400;
+		color: var(--foreground);
+		outline: none;
+		transition-property: background-color, box-shadow, color;
+		transition-duration: var(--duration-hover);
+
+		@media (hover: hover) {
+			&:hover {
+				background: var(--hover);
+			}
+		}
+
+		&:focus-visible {
+			background: var(--field-focus-fill);
+			box-shadow:
+				var(--field-focus-inset),
+				0 0 0 3px var(--ring);
+		}
+
+		&[aria-invalid='true'] {
+			box-shadow: inset 0 0 0 1px var(--destructive);
+
+			&:focus-visible {
+				box-shadow:
+					inset 0 0 0 1px var(--destructive),
+					0 0 0 3px color-mix(in oklab, var(--destructive) 18%, transparent);
+			}
+		}
+
+		&:disabled {
+			pointer-events: none;
+			cursor: not-allowed;
+			opacity: 0.45;
+		}
+
+		&::placeholder {
+			color: var(--muted-foreground);
+			opacity: 1;
+		}
+	}
+
+	:is([data-slot='input'], [data-slot='select']) {
+		height: calc(var(--spacing) * 10);
+		padding-inline: calc(var(--spacing) * 4);
+		border-radius: calc(infinity * 1px);
+	}
+}

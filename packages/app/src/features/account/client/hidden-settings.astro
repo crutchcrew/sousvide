@@ -1,0 +1,85 @@
+---
+import { Button } from '@sousvide/ui/button'
+import { EmptyState } from '@sousvide/ui/empty-state'
+
+import { listHiddenChannels, listHiddenVideos } from '#/server/hidden'
+import type { User } from '#/server/user'
+
+import SettingsChannelRow from './settings-channel-row.astro'
+import SettingsVideoRow from './settings-video-row.astro'
+
+interface Props {
+	user: User
+}
+
+const { user } = Astro.props
+
+const channels = listHiddenChannels(user.id)
+
+const videos = listHiddenVideos(user.id)
+---
+
+<div class="flex max-w-160 flex-col gap-8">
+	<section aria-labelledby="hidden-channels-heading" class="flex flex-col gap-2">
+		<h2 id="hidden-channels-heading" class="text-body-lg font-medium">
+			Channels
+		</h2>
+		<p class="text-body leading-normal text-muted-foreground">
+			Hidden from your subscription feed and recommendations. You're still subscribed, and their
+			videos are in{' '}
+			<a
+				href="/feed/subscriptions/hidden"
+				class="font-medium text-foreground hover:text-muted-foreground"
+			>
+				Subscriptions › Hidden
+			</a>
+			.
+		</p>
+		{channels.length === 0 ? (
+			<EmptyState title="No hidden channels" />
+		) : (
+			<ul class="m-0 -mx-1.5 flex list-none flex-col gap-1 p-0">
+				{channels.map((channel) => (
+					<SettingsChannelRow
+						channel={channel}
+						status="Hidden ·"
+						actionLabel="Unhide"
+						endpoint="/api/hidden"
+					/>
+				))}
+			</ul>
+		)}
+	</section>
+	<section aria-labelledby="hidden-videos-heading" class="flex flex-col gap-2">
+		<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+			<div class="flex flex-[1_1_17.5rem] flex-col">
+				<h2 id="hidden-videos-heading" class="text-body-lg font-medium">
+					Videos
+				</h2>
+				<p class="text-body leading-normal text-muted-foreground">
+					Hidden from your feeds and lists. Hiding a video doesn't change your recommendations.
+				</p>
+			</div>
+			<form action="/account/hidden" method="post" class="m-0">
+				<input type="hidden" name="intent" value="unhide-videos" />
+				<Button type="submit" variant="secondary" size="sm" disabled={videos.length === 0}>
+					Unhide all
+				</Button>
+			</form>
+		</div>
+		{videos.length === 0 ? (
+			<EmptyState title="No hidden videos" />
+		) : (
+			<ul class="m-0 -mx-1.5 flex list-none flex-col gap-1 p-0">
+				{videos.map((video) => (
+					<SettingsVideoRow
+						video={video}
+						status="Hidden"
+						actionLabel="Unhide"
+						endpoint="/api/hidden"
+					/>
+				))}
+			</ul>
+		)}
+	</section>
+</div>

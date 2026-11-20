@@ -1,0 +1,117 @@
+---
+import { Logo } from '@sousvide/ui/logo'
+
+import { t, type Locale } from '#/i18n/index'
+import { docsRoute } from '#/routes'
+import { repositoryUrl } from '#/site'
+
+import { asciiMark } from '../lib/ascii-mark'
+import { localizedPath } from '../lib/locale-paths'
+import { releaseVersion } from '../lib/release'
+import FooterThemeSwitch from './footer-theme-switch.svelte'
+
+interface Props {
+	locale: Locale
+	/** Matches the wider docs layout. */
+	wideLayout?: boolean
+}
+
+const { locale, wideLayout = false } = Astro.props
+
+const columns = [
+	{
+		id: 'documentation',
+		label: t(locale, 'site.footerDocs'),
+		heading: t(locale, 'footer.documentation'),
+		links: [
+			{ label: t(locale, 'section.intro'), href: docsRoute('index', { locale }) },
+			{
+				label: t(locale, 'section.gettingStarted'),
+				href: docsRoute('getting-started/quick-start', { locale }),
+			},
+			{
+				label: t(locale, 'section.install'),
+				href: docsRoute('install/docker', { locale }),
+			},
+			{
+				label: t(locale, 'section.reference'),
+				href: docsRoute('reference/environment-variables', { locale }),
+			},
+		],
+	},
+	{
+		id: 'project',
+		label: t(locale, 'site.footerProject'),
+		heading: t(locale, 'footer.project'),
+		links: [
+			{ label: t(locale, 'site.compare'), href: localizedPath(locale, '/compare') },
+			{ label: t(locale, 'footer.source'), href: repositoryUrl },
+			{ label: t(locale, 'footer.releases'), href: `${repositoryUrl}/releases` },
+			{ label: t(locale, 'footer.discussions'), href: `${repositoryUrl}/discussions` },
+		],
+	},
+	{
+		id: 'help',
+		label: t(locale, 'site.footerHelp'),
+		heading: t(locale, 'footer.help'),
+		links: [
+			{ label: t(locale, 'footer.support'), href: `${repositoryUrl}/blob/main/SUPPORT.md` },
+			{ label: t(locale, 'footer.security'), href: `${repositoryUrl}/blob/main/SECURITY.md` },
+			{ label: t(locale, 'footer.license'), href: `${repositoryUrl}/blob/main/LICENSE` },
+		],
+	},
+]
+
+const [wide, narrow] = await Promise.all([asciiMark(140), asciiMark(50)])
+---
+
+<footer class="footer2">
+	<div class="band">
+		<div class:list={['rail footer2__top', wideLayout && 'rail--wide']}>
+			<div class="footer2__brand">
+				<a
+					href={localizedPath(locale, '/')}
+					aria-label={t(locale, 'site.home')}
+					class="inline-flex items-center gap-2.5 text-heading tracking-tight text-foreground no-underline"
+				>
+					<span class="inline-flex [&>svg]:w-9">
+						<Logo />
+					</span>
+					<span class="text-base">sousvide</span>
+				</a>
+				<p>{t(locale, 'footer.tagline')}</p>
+				<p class="text-caption">{t(locale, 'footer.legal')}</p>
+			</div>
+			<div class="footer2__cols">
+				{columns.map((column) => (
+					<nav class="footer2__col" aria-label={column.label}>
+						<h2>{column.heading}</h2>
+						<ul>
+							{column.links.map((link) => (
+								<li>
+									<a href={link.href}>{link.label}</a>
+								</li>
+							))}
+						</ul>
+					</nav>
+				))}
+			</div>
+		</div>
+	</div>
+	<div class="band footer2__bar">
+		<div class:list={['rail', wideLayout && 'rail--wide']}>
+			<span>{t(locale, 'footer.copy', { version: releaseVersion })}</span>
+			<FooterThemeSwitch client:load locale={locale} />
+		</div>
+	</div>
+	<div class="ascii-wrap" aria-hidden="true">
+		<pre class="ascii ascii--wide" data-ascii>{wide}</pre>
+		<pre class="ascii ascii--narrow" data-ascii>{narrow}</pre>
+	</div>
+</footer>
+
+<script>
+	import { initAsciiShimmer } from '../scripts/ascii-shimmer'
+
+	initAsciiShimmer()
+</script>

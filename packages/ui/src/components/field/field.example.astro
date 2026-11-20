@@ -1,0 +1,49 @@
+---
+import type { ComponentProps } from 'astro/types'
+import type * as Svelte from 'svelte'
+
+import { Input } from '../input'
+import { Textarea } from '../textarea'
+import FieldDescription from './field-description.astro'
+import FieldError from './field-error.astro'
+import FieldGroup from './field-group.astro'
+import FieldLabel from './field-label.astro'
+import Field from './field.astro'
+
+interface ExampleField {
+	label: string
+	labelProps?: ComponentProps<typeof FieldLabel>
+	input?: Svelte.ComponentProps<typeof Input>
+	textarea?: Svelte.ComponentProps<typeof Textarea>
+	description?: string
+	descriptionId?: string
+	error?: string
+	errorId?: string
+}
+
+interface Props {
+	fields?: ExampleField[]
+	errors?: ComponentProps<typeof FieldError>['errors']
+}
+
+const { fields = [], errors } = Astro.props
+---
+
+<div class="w-full max-w-lg">
+	{fields.length > 0 && (
+		<FieldGroup>
+			{fields.map(
+				({ label, labelProps, input, textarea, description, descriptionId, error, errorId }) => (
+					<Field>
+						<FieldLabel {...labelProps}>{label}</FieldLabel>
+						{input && <Input {...input} />}
+						{textarea && <Textarea {...textarea} />}
+						{description && <FieldDescription id={descriptionId}>{description}</FieldDescription>}
+						{error && <FieldError id={errorId}>{error}</FieldError>}
+					</Field>
+				),
+			)}
+		</FieldGroup>
+	)}
+	{errors && <FieldError {errors} />}
+</div>

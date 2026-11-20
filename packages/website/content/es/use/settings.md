@@ -1,0 +1,87 @@
+---
+title: Ajustes
+description: Ajustes de perfil, apariencia, reproductor, seguridad, datos, recomendaciones y contenido oculto.
+---
+
+Abre **Settings** desde el menú de usuario de la cabecera. Tiene siete pestañas. La apariencia y las
+recomendaciones se guardan en cuanto las cambias; los demás formularios tienen un botón de guardar.
+
+## Perfil
+
+Elige tu nombre visible y, opcionalmente, una dirección de correo electrónico. El perfil también
+contiene tu avatar:
+
+- Sube una imagen (JPEG, PNG, WebP, GIF o AVIF). El servidor la vuelve a codificar en WebP, y las
+  subidas están limitadas a 2 MiB.
+- O importa tu Gravatar. Si te registras con un correo electrónico, el servidor busca un Gravatar
+  una vez. Si no hay imagen, se muestran tus iniciales.
+
+## Apariencia
+
+- **Theme**: sistema, claro u oscuro. Sistema sigue la configuración de tu dispositivo.
+
+La elección se aplica al momento y se guarda en tu cuenta y en una cookie, para que las páginas sin
+sesión iniciada coincidan.
+
+## Reproductor
+
+- **Send playback diagnostics**: desactivado por defecto. Consulta
+  [problemas de reproducción](../troubleshooting/playback.md#envía-diagnósticos-de-reproducción).
+- **Arrow key skip**: cuánto saltan las teclas de flecha izquierda y derecha, y un doble toque en
+  cualquiera de los lados del vídeo, de 5 a 60 segundos en pasos de 5.
+  El valor predeterminado es 10.
+- **Preferred quality**: Auto, una resolución de 144p a 2160p, o Max. El valor predeterminado es Auto.
+- **Preferred quality on cellular**: las mismas opciones, usadas con una conexión de datos móviles.
+- **Minimum offered quality**: la resolución más baja, de 144p a 2160p, que ofrece el reproductor.
+  El valor predeterminado es 144p.
+- **Show dislikes**: activado por defecto. Muestra el recuento estimado de no me gusta de Return
+  YouTube Dislike junto al botón de no me gusta. Consulta
+  [recuento de no me gusta](watching.md#recuento-de-no-me-gusta).
+- **SponsorBlock**: un interruptor para usar los segmentos, un interruptor
+  **Show segments only on hover** (desactivado por defecto; en una pantalla táctil, los segmentos se
+  muestran siempre que se muestran los controles del reproductor) y dos casillas por categoría:
+  **Segment** y **Skip button**. Por defecto solo está activado el botón de saltar, para
+  patrocinadores, pausas e introducciones, pantallas finales y créditos, secciones sin música y
+  acceso exclusivo. Nada se salta automáticamente. Consulta [SponsorBlock](watching.md#sponsorblock).
+
+Selecciona **Save player settings** para conservar tus cambios.
+
+## Seguridad
+
+Cambia tu contraseña (al menos 8 caracteres) o elimina tu cuenta. Al cambiar la contraseña se cierra
+la sesión en tus otros navegadores y en todas las apps conectadas. Cuando la instancia tiene activada
+la API compatible con Invidious, **Connected apps** muestra las apps en las que iniciaste sesión con
+un token; revoca una para cerrar su sesión (consulta [conecta apps](apps.md)).
+
+Eliminar una cuenta borra de forma permanente
+tus suscripciones, listas de reproducción, vídeos de las listas, historial y me gusta. La última
+cuenta de administración no puede eliminarse; asciende antes a otro usuario.
+
+## Datos
+
+Importa suscripciones, listas de reproducción e historial de reproducción desde Google Takeout,
+Invidious, NewPipe, FreeTube o un archivo OPML. Consulta
+[importa tus datos](subscriptions.md#importa-tus-datos).
+
+## Recomendaciones
+
+Elige qué tipos de vídeo pueden aparecer en tus recomendaciones: VOD (directos pasados), directos y
+emisoras (streams 24/7). Los VOD y las emisoras están activados por defecto y los directos,
+desactivados. Tus suscripciones siguen mostrándolo todo.
+
+En **History**, **Watch History** y **Video watch progress** deciden si se registran los vídeos que
+ves y tu posición en ellos. Ambos están activados por defecto. Desactivar el historial detiene el
+registro; lo que ya está guardado se queda hasta que lo borres en la página History.
+
+Cuando la instancia usa la [AiSList](../reference/environment-variables.md#filtro-aislist), **Hide
+AI-generated channels** mantiene fuera de tus recomendaciones los canales que figuran en esa lista
+comunitaria de contenido generado por IA. Está activado por defecto; desactívalo para volver a
+verlos. La casilla no se muestra cuando la instancia tiene desactivada la AiSList.
+
+Esta pestaña también muestra los canales y vídeos que le dijiste a sousvide que no recomendara, con
+una acción **Allow** para cada uno.
+
+## Contenido oculto
+
+Los canales y vídeos ocultos, con una acción para recuperar cada uno. Consulta
+[contenido oculto](library.md#contenido-oculto).

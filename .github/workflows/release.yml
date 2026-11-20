@@ -1,0 +1,226 @@
+# Publishes sousvide. Every push to main that passes Checks becomes a nightly release: a
+# `v<next>-nightly.<N>` tag and GitHub prerelease, and the images `<next>-nightly.<N>`, `nightly` and
+# `sha-*`. `<next>` is the app's version until that is released, then the patch after the latest
+# release. A `v<major>.<minor>.<patch>` tag publishes `<version>`, `<major>.<minor>` and `latest`, with
+# that version's CHANGELOG.md section as its GitHub release.
+name: Release
+
+on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions: {}
+
+# Nightlies run one at a time, so two never pick the same number; a tag release runs on its own
+concurrency:
+  group: release-${{ github.event_name == 'push' && 'tag' || 'nightly' }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: crutchcrew/sousvide
+
+jobs:
+  image:
+    name: Build and publish container image
+    if: github.repository == 'crutchcrew/sousvide' && (github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    permissions:
+      # Writes the nightly's tag and prerelease
+      contents: write
+      packages: write
+      actions: read
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      # A tag publishes `latest`, so its commit must have passed Checks, as every nightly has
+      - name: Require passing checks for a tag
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow checks.yml --commit "$SHA" --status success --json databaseId --jq length)
+          if [ "$passed" = "0" ]; then
+            echo "::error::Checks haven't passed for $SHA; tag a commit of main whose Checks run is green"
+            exit 1
+          fi
+
+      # The release job takes its notes from CHANGELOG.md: check them before the image publishes `latest`
+      - name: Require a changelog section for a tag
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          if ! awk -v heading="## [$version]" '
+            index($0, heading) == 1 && (length($0) == length(heading) || substr($0, length(heading) + 1, 1) == " ") { found = 1 }
+            END { exit !found }
+          ' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+
+      # Asks the API rather than fetching: the checkout keeps no credentials, and a private repo needs them
+      - name: Check current main tip
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [ "$tip" != "$SHA" ]; then
+              echo "::notice::$SHA is no longer the tip of main; skipping image."
+              echo "ok=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Determine image tags and version
+        id: version
+        if: steps.current.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="$REGISTRY/$IMAGE_NAME"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Expected a tag v<major>.<minor>.<patch>; got $GITHUB_REF_NAME"
+              exit 1
+            fi
+            version=${GITHUB_REF_NAME#v}
+            tags="$image:$version,$image:${version%.*},$image:latest"
+          else
+            refs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" \
+              --jq '.[] | "\(.ref | sub("refs/tags/"; "")) \(.object.sha)"')
+            # A rerun for this commit reuses its nightly instead of numbering a new one
+            tag=$(printf '%s\n' "$refs" | awk -v sha="$SHA" '$2 == sha && $1 ~ /-nightly\.[0-9]+$/ { print $1 }' | sort -V | tail -1)
+            if [ -z "$tag" ]; then
+              app=$(jq -r .version packages/app/package.json)
+              latest=$(printf '%s\n' "$refs" | awk '{ print $1 }' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -1 || true)
+              if [ -z "$latest" ] || { [ "$app" != "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$app" | sort -V | tail -1)" = "$app" ]; }; then
+                next=$app
+              else
+                IFS=. read -r major minor patch <<< "$latest"
+                next="$major.$minor.$((patch + 1))"
+              fi
+              build=$(printf '%s\n' "$refs" | awk '{ print $1 }' | grep -E "^v${next//./\\.}-nightly\.[0-9]+$" | sed 's/.*-nightly\.//' | sort -n | tail -1 || true)
+              tag="v$next-nightly.$(( ${build:-0} + 1 ))"
+              gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" > /dev/null
+            fi
+            version=${tag#v}
+            tags="$image:$version,$image:nightly,$image:sha-${SHA:0:7}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      - name: Stamp package version
+        if: steps.current.outputs.ok == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          jq --arg v "$VERSION" '.version = $v' packages/app/package.json > packages/app/package.json.tmp
+          mv packages/app/package.json.tmp packages/app/package.json
+
+      - name: Set up QEMU (for multi-arch builds)
+        if: steps.current.outputs.ok == 'true'
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        if: steps.current.outputs.ok == 'true'
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        if: steps.current.outputs.ok == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Bun version from package.json
+        id: bun-version
+        if: steps.current.outputs.ok == 'true'
+        run: |
+          bun_version=$(jq -r '.packageManager | sub("^bun@"; "")' package.json)
+          echo "version=$bun_version" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push image
+        if: steps.current.outputs.ok == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            BUN_VERSION=${{ steps.bun-version.outputs.version }}
+          push: true
+          tags: ${{ steps.version.outputs.tags }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ env.SHA }}
+            org.opencontainers.image.source=https://github.com/crutchcrew/sousvide
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Create the nightly's prerelease
+        if: steps.current.outputs.ok == 'true' && github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$TAG" --generate-notes
+          fi
+
+  release:
+    name: Create GitHub release
+    needs: image
+    if: github.repository == 'crutchcrew/sousvide' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Extract changelog section
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 && (length($0) == length(heading) || substr($0, length(heading) + 1, 1) == " ") { found = 1; next }
+            found && /^## / { exit }
+            found && !/^\[[^]]+\]:/ { print }
+            END { if (!found) exit 1 }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md" || {
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          }
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        # A re-run of a published release has nothing to create
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::$TAG already has a release"
+            exit 0
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

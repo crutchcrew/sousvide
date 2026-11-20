@@ -1,0 +1,163 @@
+---
+import {
+	BookmarkIcon,
+	ChevronRightIcon,
+	GalleryVerticalEndIcon,
+	HouseIcon,
+	LayersIcon,
+	RadioIcon,
+	RotateCcwClockIcon,
+	ThumbsUpIcon,
+} from '@lucide/svelte'
+
+import SourceLink from '#/components/source-link.astro'
+
+import SidebarRow from './sidebar-row.astro'
+import SidebarSubscriptions from './sidebar-subscriptions.astro'
+import { Sidebar } from './sidebar.state'
+
+const { user } = Astro.locals
+
+const { open, mode } = Sidebar.getServerState(Astro)
+---
+
+<button
+	type="button"
+	data-toggle
+	aria-controls="app-sidebar"
+	aria-label="Menu"
+	aria-expanded={open ? 'true' : 'false'}
+	class="group/sidebar-button relative inline-flex size-9 shrink-0 items-center justify-center rounded-3xl border border-transparent text-foreground transition-colors duration-hover outline-none hover:bg-muted focus-visible:border-field-focus-edge focus-visible:ring-3 focus-visible:ring-ring active:bg-hover [&_svg]:pointer-events-none [&_svg]:size-5 [&_svg]:shrink-0"
+>
+	{/* Opening folds the lines: they meet in the middle, then rotate into an X; closing unrotates first. */}
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		width="24"
+		height="24"
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="2"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+	>
+		<path
+			d="M4 17 L20 17"
+			class="origin-center [transform-box:fill-box] group-aria-expanded/sidebar-button:-translate-y-[5px] group-aria-expanded/sidebar-button:-rotate-45 motion-safe:[transition:translate_var(--duration-normal)_var(--ease-layout)_var(--duration-normal),rotate_var(--duration-normal)_var(--ease-layout)] motion-safe:group-aria-expanded/sidebar-button:[transition:translate_var(--duration-normal)_var(--ease-layout),rotate_var(--duration-normal)_var(--ease-layout)_var(--duration-normal)]"
+		/>
+		<path
+			d="M4 7 L20 7"
+			class="origin-center transform-fill group-aria-expanded/sidebar-button:translate-y-[5px] group-aria-expanded/sidebar-button:rotate-45 motion-safe:[transition:translate_var(--duration-normal)_var(--ease-layout)_var(--duration-normal),rotate_var(--duration-normal)_var(--ease-layout)] motion-safe:group-aria-expanded/sidebar-button:[transition:translate_var(--duration-normal)_var(--ease-layout),rotate_var(--duration-normal)_var(--ease-layout)_var(--duration-normal)]"
+		/>
+	</svg>
+</button>
+<aside
+	aria-label="Sidebar"
+	id="app-sidebar"
+	data-slot="sidebar:panel"
+	data-sidebar-open={open ? 'true' : undefined}
+	data-sidebar-mode={mode}
+	class="group/sidebar invisible absolute top-0 left-0 -z-1 h-screen max-h-screen w-64 -translate-x-full pt-13 transition-[translate,visibility] duration-normal ease-in-out data-[sidebar-open=true]:visible data-[sidebar-open=true]:translate-x-0 motion-reduce:transition-none"
+>
+	<div class="flex h-full max-h-full flex-col overflow-hidden bg-background/70 px-2 backdrop-blur-lg">
+		<nav aria-label="Library" class="flex shrink-0 flex-col gap-0.5 py-3">
+			<SidebarRow href="/">
+				<HouseIcon />
+				<span class="min-w-0 flex-1 truncate">Home</span>
+			</SidebarRow>
+			{user && (
+				<>
+					<SidebarRow href="/feed/live">
+						<RadioIcon />
+						<span class="min-w-0 flex-1 truncate">Live</span>
+						{/* The Live count is a server island from the feed feature; the header slots it in. */}
+						<slot name="live-count" />
+					</SidebarRow>
+					<SidebarRow href="/feed/playlists">
+						<GalleryVerticalEndIcon class="-scale-y-100" />
+						<span class="min-w-0 flex-1 truncate">Playlists</span>
+					</SidebarRow>
+					<SidebarRow href="/playlist?list=WL">
+						<BookmarkIcon />
+						<span class="min-w-0 flex-1 truncate">Watch later</span>
+					</SidebarRow>
+					<SidebarRow href="/feed/history">
+						<RotateCcwClockIcon />
+						<span class="min-w-0 flex-1 truncate">History</span>
+					</SidebarRow>
+				</>
+			)}
+		</nav>
+		<hr class="h-0 shrink-0 border-0 border-t border-border" />
+		<section aria-label="Subscriptions" class="flex min-h-0 flex-1 flex-col overflow-hidden pt-3">
+			<SidebarRow href="/feed/subscriptions" variant="heading" class="mb-1 shrink-0">
+				<LayersIcon />
+				<span class="min-w-0 flex-1">Subscriptions</span>
+				<ChevronRightIcon class="text-muted-foreground" />
+			</SidebarRow>
+			<div
+				data-slot="sidebar:subscriptions"
+				class="min-h-0 flex-1 scroll-fade scrollbar-thin overflow-y-auto overscroll-contain pt-1 pb-3"
+			>
+				{user && <SidebarSubscriptions server:defer />}
+			</div>
+		</section>
+		<footer class="mx-3 mt-auto flex shrink-0 flex-col items-start gap-2 border-t border-border py-3 text-muted-foreground">
+			<SourceLink />
+		</footer>
+	</div>
+</aside>
+
+<script>
+	import { invariant } from '@crutchcrew/invariant'
+
+	import { Sidebar } from './sidebar.state'
+
+	/* Crossing the 1000 px breakpoint keeps the sidebar open or closed; only the drawer's focus trap follows the mode. */
+	globalThis
+		.matchMedia('(min-width: 62.5rem)')
+		.addEventListener('change', Sidebar.breakpointSync.bind(Sidebar))
+
+	document.addEventListener('astro:page-load', () => {
+		Sidebar.stateSync()
+		const sidebarButton = document.querySelector<HTMLButtonElement>('[data-toggle]')
+		invariant(sidebarButton, 'Sidebar: Button element is missing')
+
+		/* The header persists across navigations, so the button keeps its listener: bind it once. */
+		if (!Object.hasOwn(sidebarButton.dataset, 'bound')) {
+			sidebarButton.addEventListener('click', Sidebar.toggle.bind(Sidebar))
+			sidebarButton.dataset.bound = ''
+		}
+	})
+
+	/* A click outside the overlay drawer and Escape close it; the header persists, so these bind once. */
+	document.addEventListener('click', (event) => {
+		if (!Sidebar.open || !Sidebar.overlay || !(event.target instanceof Element)) {
+			return
+		}
+
+		if (Sidebar.element?.contains(event.target) || event.target.closest('[data-toggle]')) {
+			return
+		}
+
+		Sidebar.dismiss(event.target)
+	})
+
+	document.addEventListener('keydown', (event) => {
+		Sidebar.wrapTab(event)
+
+		if (event.key === 'Escape' && Sidebar.open && Sidebar.overlay) {
+			Sidebar.setOpen(false)
+		}
+	})
+
+	document.addEventListener(
+		'astro:before-swap',
+		Sidebar.scrollSync.beforeSwap.bind(Sidebar.scrollSync),
+	)
+
+	document.addEventListener(
+		'astro:after-swap',
+		Sidebar.scrollSync.afterSwap.bind(Sidebar.scrollSync),
+	)
+</script>

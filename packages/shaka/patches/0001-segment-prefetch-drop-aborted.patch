@@ -1,0 +1,81 @@
+SegmentPrefetch: never hand out or keep a prefetch whose operation was aborted
+
+Upstream bug, present in 5.2.12, 5.2.18 and 5.3.6 (not reported upstream).
+
+getPrefetchedSegment() returns the prefetch's own operation, so StreamingEngine
+aborts it when it aborts mediaState.operation, as seeked() does. clearBuffer_()
+then calls segmentPrefetch.clearAll(clearInitSegments=false), which keeps the
+aborted init-segment prefetch in initSegmentPrefetchMap_. Every later fetch of
+that init segment returns OPERATION_ABORTED and fetchAndAppend_ reschedules
+forever: the seek sits at readyState 1 with nothing buffered.
+SegmentPrefetchOperation.dispatchFetch() turns the abort into a success, so
+upstream's dispatchFetch_, which drops failed prefetches, doesn't catch it.
+
+Delete this patch once it stops applying and a seek that aborts an in-flight
+init-segment prefetch no longer leaves it in initSegmentPrefetchMap_.
+
+diff --git a/lib/media/segment_prefetch.js b/lib/media/segment_prefetch.js
+index 859c47e..d5e47bb 100644
+--- a/lib/media/segment_prefetch.js
++++ b/lib/media/segment_prefetch.js
+@@ -119,6 +119,7 @@ shaka.media.SegmentPrefetch = class {
+   prefetchSegmentsByTime(currTime, skipFirst = false) {
+     goog.asserts.assert(this.prefetchLimit_ > 0,
+         'SegmentPrefetch can not be used when prefetchLimit <= 0.');
++    this.dropAborted_();
+ 
+     const logPrefix = shaka.media.SegmentPrefetch.logPrefix_(this.stream_);
+     if (!this.stream_.segmentIndex) {
+@@ -189,6 +190,7 @@ shaka.media.SegmentPrefetch = class {
+   prefetchInitSegment(initSegmentReference) {
+     goog.asserts.assert(this.prefetchLimit_ > 0,
+         'SegmentPrefetch can not be used when prefetchLimit <= 0.');
++    this.dropAborted_();
+ 
+     const logPrefix = shaka.media.SegmentPrefetch.logPrefix_(this.stream_);
+     if (!this.stream_.segmentIndex) {
+@@ -253,6 +255,7 @@ shaka.media.SegmentPrefetch = class {
+   getPrefetchedSegment(reference, streamDataCallback) {
+     goog.asserts.assert(this.prefetchLimit_ > 0,
+         'SegmentPrefetch can not be used when prefetchLimit <= 0.');
++    this.dropAborted_();
+ 
+     const logPrefix = shaka.media.SegmentPrefetch.logPrefix_(this.stream_);
+ 
+@@ -294,6 +297,20 @@ shaka.media.SegmentPrefetch = class {
+     }
+   }
+ 
++  /**
++   * Drops every prefetch whose operation was aborted, so the segment is
++   * fetched again.
++   * @private
++   */
++  dropAborted_() {
++    [this.segmentPrefetchMap_, this.initSegmentPrefetchMap_].forEach((map) => {
++      map.forEach((operation, reference) => {
++        if (!operation.isAborted()) return;
++        map.delete(reference);
++      });
++    });
++  }
++
+   /**
+    * Clear All Helper
+    * @param {!Map<T,
+@@ -566,6 +583,15 @@ shaka.media.SegmentPrefetchOperation = class {
+     return this.operation_;
+   }
+ 
++  /**
++   * @return {boolean} Whether the operation was aborted, by us or by a caller
++   *   of getOperation().
++   * @public
++   */
++  isAborted() {
++    return this.operation_ !== null && this.operation_.aborted;
++  }
++
+   /**
+    * @param {?function(BufferSource):!Promise} streamDataCallback
+    * @public

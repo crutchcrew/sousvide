@@ -1,0 +1,85 @@
+---
+import { ArrowRightIcon, CheckIcon } from '@lucide/svelte'
+
+import {
+	barCaption,
+	displayOf,
+	railStatus,
+	STEPS,
+	stepSummary,
+	type StepId,
+	type StepOutcomes,
+} from '#/lib/welcome-steps'
+
+/*
+ * Where the person is in the five steps. `rail` is the list beside the card (wide layouts); `bar` is
+ * the five-segment bar and caption inside it (narrow). Every rail row keeps room for its status line,
+ * so no row changes height when a step is saved, skipped or current.
+ */
+interface Props {
+	variant: 'rail' | 'bar'
+	current: StepId
+	outcomes: StepOutcomes
+}
+
+const { variant, current, outcomes } = Astro.props
+---
+
+{variant === 'rail' ? (
+	<nav aria-label="Setup steps" class="flex flex-col gap-1">
+		<p class="m-0 mb-2 text-label font-semibold">Set up your account</p>
+		<ol class="m-0 flex list-none flex-col gap-0.5 p-0">
+			{STEPS.map((step, index) => {
+				const display = displayOf(step.id, current, outcomes)
+
+				return (
+					<li
+						aria-current={display === 'current' ? 'step' : undefined}
+						data-state={display}
+						class="flex min-h-13 items-start gap-2.5 rounded-[10px] px-2.5 py-2 text-label data-[state=current]:bg-muted data-[state=current]:font-semibold"
+					>
+						{/* Top-aligned to the first line of the name (a 20 px line, a 22 px disc), not centred across name and status. */}
+						<span
+							aria-hidden="true"
+							data-state={display}
+							class="-mt-px grid size-5.5 flex-none place-content-center rounded-full border-[1.5px] border-check-edge text-field-required font-semibold text-muted-foreground data-[state=current]:border-foreground data-[state=current]:text-foreground data-[state=saved]:border-success data-[state=saved]:bg-success data-[state=saved]:text-success-foreground data-[state=skipped]:border-track data-[state=skipped]:bg-track data-[state=skipped]:text-foreground"
+						>
+							{display === 'saved' ? (
+								<CheckIcon class="size-3.25" strokeWidth={3} />
+							) : display === 'skipped' ? (
+								<ArrowRightIcon class="size-3.25" strokeWidth={2.5} />
+							) : (
+								index + 1
+							)}
+						</span>
+						<span class="sr-only">{stepSummary(step.id, display)}</span>
+						<span aria-hidden="true" class="min-w-0">
+							<span class="block text-[14px] leading-5 wrap-anywhere">{step.title}</span>
+							<small class="block min-h-4 text-caption leading-4 font-normal text-muted-foreground">
+								{railStatus(display)}
+							</small>
+						</span>
+					</li>
+				)
+			})}
+		</ol>
+	</nav>
+) : (
+	<div class="flex flex-col gap-2">
+		<ol aria-label="Setup progress" class="m-0 grid list-none grid-cols-5 gap-1 p-0">
+			{STEPS.map((step) => {
+				const display = displayOf(step.id, current, outcomes)
+
+				return (
+					<li
+						data-state={display}
+						class="h-1.5 rounded-full shadow-[inset_0_0_0_1px_var(--check-edge)] data-[state=current]:origin-center data-[state=current]:scale-y-150 data-[state=current]:bg-foreground data-[state=current]:shadow-none data-[state=saved]:bg-success data-[state=saved]:shadow-none data-[state=skipped]:bg-check-edge data-[state=skipped]:shadow-none"
+					>
+						<span class="sr-only">{stepSummary(step.id, display)}</span>
+					</li>
+				)
+			})}
+		</ol>
+		<p class="m-0 text-field-note font-medium text-muted-foreground">{barCaption(current)}</p>
+	</div>
+)}

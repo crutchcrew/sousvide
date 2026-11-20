@@ -1,0 +1,47 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+/*
+ * The brand mark, 48 px wide unless the caller sizes it (`h-7 w-auto` sizes it by height). The
+ * gradient id is unique per render so two marks on one page don't share a <linearGradient>; the
+ * stops take the brand colors of the current scheme.
+ */
+type Props = Omit<HTMLAttributes<'svg'>, 'viewBox'>
+
+const { class: className, ...props } = Astro.props
+
+const gradientId = `logo-${crypto.randomUUID().slice(0, 8)}`
+---
+
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	fill="none"
+	viewBox="0 0 100 68"
+	role="img"
+	aria-label="sousvide"
+	data-slot="logo"
+	class:list={['logo', className]}
+	{...props}
+>
+	<path
+		fill={`url(#${gradientId})`}
+		d="M21.08 0c11.96 0 21.65 15.22 21.65 34s-9.7 34-21.65 34C10.82 68 2.24 56.8 0 41.77l24.35-8.3a2.06 2.06 0 0 0 0-3.9l-23.43-8C4.1 8.94 11.92 0 21.08 0m57.4-.02C90.35-.02 100 15.08 100 33.7s-9.64 33.74-21.53 33.74c-10.2 0-18.73-11.11-20.95-26.03l24.2-8.24a2.04 2.04 0 0 0 0-3.87l-23.28-7.93C61.58 8.85 69.36-.02 78.47-.02"
+	></path>
+	<defs>
+		<linearGradient id={gradientId} x1="50" x2="50" y1="0" y2="68" gradientUnits="userSpaceOnUse">
+			<stop style="stop-color: var(--brand-pink)"></stop>
+			<stop offset="1" style="stop-color: var(--brand-violet)"></stop>
+		</linearGradient>
+	</defs>
+</svg>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.logo {
+			width: calc(var(--spacing) * 12);
+			height: auto;
+		}
+	}
+</style>

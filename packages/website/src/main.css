@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+@import '@sousvide/ui/theme.css';
+@import './components/docs-prose.css';
+@import './landing.css';
+@import './compare.css';
+
+/*
+ * Website-local type for the landing page, not theme roles: the headline is `text-display` scaled
+ * from 40 px on phones to 72 px with tighter tracking, and the mono caption labels the sections.
+ */
+@utility text-hero {
+	font-size: clamp(2.5rem, 1.1rem + 5.8vw, 4.5rem);
+	line-height: 1.05;
+	font-weight: 700;
+	letter-spacing: -0.035em;
+}
+
+@utility text-mono-caption {
+	font-family: var(--font-mono);
+	font-size: 0.75rem;
+	line-height: 1rem;
+	letter-spacing: 0.02em;
+}
+
+/*
+ * The website's focus ring: a solid 2 px accent outline (the kit's soft halo is below 3:1). The general
+ * rule sits in the base layer so a utility such as `outline-none` (the search field draws its own focus)
+ * still wins; kit buttons set their outline in unlayered scoped styles, so they need the explicit rule.
+ */
+@layer base {
+	:where(a, button, summary, input, [tabindex]):focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	[role='menu'] :focus-visible,
+	summary:focus-visible,
+	[role='tab']:focus-visible,
+	[role='option']:focus-visible {
+		outline-offset: -2px;
+	}
+}
+
+html [data-slot='button']:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+html {
+	scroll-padding-top: 96px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
+
+	/* Cross-document View Transitions across /, /compare/, /docs/ and locale switches. */
+	@view-transition {
+		navigation: auto;
+	}
+
+	.site-header {
+		view-transition-name: site-header;
+	}
+
+	::view-transition-old(root),
+	::view-transition-new(root) {
+		animation-duration: 220ms;
+		animation-timing-function: var(--ease-layout);
+	}
+}

@@ -1,0 +1,67 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+/*
+ * The root of every page: one gutter, one vertical rhythm and one set of widths. Padding is 12 px on
+ * top and 32 / 48 / 64 px below on phone / tablet / desktop; `even` is 24 px on both ends (the
+ * library lists). `width: 100%` matters because `<main>` is a flex column; without it a short page
+ * would shrink to its content.
+ */
+type Props = HTMLAttributes<'div'> & {
+	size?: 'narrow' | 'default' | 'wide' | 'full'
+	padding?: 'default' | 'even'
+}
+
+const { size = 'default', padding = 'default', class: className, ...props } = Astro.props
+---
+
+<div
+	data-slot="page"
+	data-size={size}
+	data-padding={padding}
+	class:list={['page', className]}
+	{...props}
+>
+	<slot />
+</div>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.page {
+			display: flex;
+			flex-direction: column;
+			gap: var(--spacing-section);
+			width: 100%;
+			min-width: 0;
+			max-width: var(--container-5xl);
+			margin-inline: auto;
+			padding: calc(var(--spacing) * 3) var(--gutter) calc(var(--spacing) * 8);
+
+			@variant md {
+				padding-bottom: calc(var(--spacing) * 12);
+			}
+
+			@variant lg {
+				padding-bottom: calc(var(--spacing) * 16);
+			}
+
+			&[data-padding='even'] {
+				padding-block: calc(var(--spacing) * 6);
+			}
+
+			&[data-size='narrow'] {
+				max-width: var(--container-3xl);
+			}
+
+			&[data-size='wide'] {
+				max-width: calc(var(--spacing) * 400);
+			}
+
+			&[data-size='full'] {
+				max-width: none;
+			}
+		}
+	}
+</style>

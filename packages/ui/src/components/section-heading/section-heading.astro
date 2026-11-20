@@ -1,0 +1,46 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+/* Headings below the page title: `default` for named sections ("Live now"), `eyebrow` for group labels inside a list (day groups in history). */
+type Props = HTMLAttributes<'h2'> & {
+	level?: 2 | 3
+	variant?: 'default' | 'eyebrow'
+}
+
+const { level = 2, variant = 'default', class: className, ...props } = Astro.props
+
+const Tag = `h${level}` as const
+---
+
+<Tag
+	data-slot="section-heading"
+	data-variant={variant}
+	class:list={['section-heading', className]}
+	{...props}
+>
+	<slot />
+</Tag>
+
+<style>
+	@layer theme, base, components, utilities;
+
+	@layer components {
+		.section-heading {
+			overflow-wrap: break-word;
+			font-size: var(--text-section-title);
+			line-height: var(--text-section-title--line-height);
+			font-weight: var(--text-section-title--font-weight);
+			letter-spacing: var(--text-section-title--letter-spacing);
+			color: var(--foreground);
+
+			&[data-variant='eyebrow'] {
+				font-size: var(--text-caption);
+				line-height: var(--text-caption--line-height);
+				font-weight: 600;
+				letter-spacing: 0.05em;
+				text-transform: uppercase;
+				color: var(--muted-foreground);
+			}
+		}
+	}
+</style>

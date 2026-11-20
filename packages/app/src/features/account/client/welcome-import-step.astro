@@ -1,0 +1,10 @@
+---
+/* The importer (the default slot, an island the page brings) saves through its own requests; the form only learns whether an import finished. */
+---
+
+<slot />
+<input type="hidden" name="imported" value="false" data-import-finished />
+
+<script>
+	import './welcome-import'
+</script>

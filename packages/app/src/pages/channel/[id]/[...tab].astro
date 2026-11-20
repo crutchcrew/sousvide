@@ -1,0 +1,52 @@
+---
+import { Page } from '@sousvide/ui/page'
+
+import ChannelHead from '#/features/channel/client/head.astro'
+import ChannelTab from '#/features/channel/client/tab.astro'
+import { isChannelTab, loadChannel, tabPath } from '#/features/channel/load'
+import { channelRedirect } from '#/features/channel/server/redirects'
+import CommunityPosts from '#/features/search/client/community-posts.astro'
+import { getCommunityTab } from '#/features/search/server/community.native'
+import Layout from '#/layouts/layout.astro'
+import { siteOrigin } from '#/server/csrf'
+import { isChannelId } from '#/server/youtube'
+
+const { id = '', tab } = Astro.params
+
+/* YouTube's own tab paths, such as `/community` and `/about`, redirect to the tab they show here. */
+if (tab !== undefined && !isChannelTab(tab)) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return isChannelId(id)
+		? await channelRedirect(id, tab, Astro.url.search)
+		: new Response(null, { status: 404 })
+}
+
+const profile = await loadChannel({ id })
+
+if ('statusCode' in profile) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return new Response(null, { status: profile.statusCode })
+}
+
+/* A channel with a handle lives at `/@handle`; this page renders only channels without one. */
+if (profile.handle !== null) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(`${tabPath(profile, tab ?? 'videos')}${Astro.url.search}`)
+}
+
+const posts =
+	tab === 'posts' && profile.hasPosts
+		? await getCommunityTab(profile.id, siteOrigin(Astro.request)).catch(() => null)
+		: undefined
+
+if (posts === null) {
+	Astro.response.status = 502
+}
+---
+
+<Layout title={profile.displayName}>
+	<Page size="wide" class="gap-stack pt-4 tablet:pt-6">
+		<ChannelHead {profile} />
+		<ChannelTab {profile}>{posts !== undefined && <CommunityPosts page={posts} />}</ChannelTab>
+	</Page>
+</Layout>

@@ -1,0 +1,175 @@
+---
+import { CryptoHasher } from 'bun'
+
+import { BookOpenIcon } from '@lucide/svelte'
+import { Toaster } from '@sousvide/ui/toast'
+import { ClientRouter } from 'astro:transitions'
+
+import { THEME_COLORS } from '#/lib/appearance'
+import type { ShareMeta } from '#/lib/share-meta'
+import { isAdmin } from '#/server/admin'
+import { resolveAppearance } from '#/server/appearance'
+import { canaryStatus } from '#/server/canary'
+import { docsAccess } from '#/server/docs-access'
+import { needsSignIn } from '#/server/policy'
+import { shareMeta } from '#/server/share-meta'
+import { isYoutubeDegraded } from '#/server/upstream'
+
+import '../main.css'
+
+import SourceLink from '#/components/source-link.astro'
+import ThemeSwitcher from '#/components/theme-switcher.svelte'
+import VideoCardMenu from '#/components/video-card-menu.svelte'
+
+import Header from './header.astro'
+import NavigationProgress from './navigation-progress.astro'
+
+interface Props {
+	title?: string
+	/** What link previews show for this page; omitted, they get the site-wide card. */
+	share?: ShareMeta | null
+}
+
+const { title, share = null } = Astro.props
+
+const pageTitle = title ? `${title} · sousvide` : 'sousvide'
+
+const socialMeta = shareMeta(share, { title: pageTitle, requestUrl: Astro.url })
+
+const isAuthenticated = Boolean(Astro.locals.user)
+
+// Signed-out visitors only see the documentation when SOUSVIDE_PUBLIC_DOCS opens it to them.
+const showDocsLink = !isAuthenticated && docsAccess(null) === 'allow'
+
+const failingChecks = isAdmin(Astro.locals.user)
+	? Object.entries(canaryStatus().checks)
+			.filter(([, check]) => check.status === 'shape')
+			.map(([name]) => name)
+	: []
+
+/*
+ * The scheme rides on <html> so the CSS resolves it before the first paint, with no script:
+ * `system` leaves the OS media query in charge. theme-color has to be a literal
+ * color, so these are the `background` values of packages/ui/src/theme.css.
+ */
+const { scheme } = resolveAppearance(Astro.locals.user, Astro.cookies)
+
+const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
+---
+
+<html lang="en" data-scheme={scheme}>
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<link rel="manifest" href="/manifest.webmanifest" />
+		{themeColor === null ? (
+			<>
+				<meta
+					name="theme-color"
+					media="(prefers-color-scheme: light)"
+					content={THEME_COLORS.light}
+				/>
+				<meta name="theme-color" media="(prefers-color-scheme: dark)" content={THEME_COLORS.dark} />
+			</>
+		) : (
+			<meta name="theme-color" content={themeColor} />
+		)}
+		<meta name="viewport" content="width=device-width" />
+		<meta name="generator" content={Astro.generator} />
+		<title>{pageTitle}</title>
+		<meta name="description" content={socialMeta.description} />
+		{socialMeta.url !== null && <link rel="canonical" href={socialMeta.url} />}
+		<meta property="og:type" content={socialMeta.type} />
+		<meta property="og:site_name" content="sousvide" />
+		{socialMeta.url !== null && <meta property="og:url" content={socialMeta.url} />}
+		<meta property="og:title" content={socialMeta.title} />
+		<meta property="og:description" content={socialMeta.description} />
+		<meta property="og:image" content={socialMeta.image.url} />
+		{socialMeta.image.url.startsWith('https:') && (
+			<meta property="og:image:secure_url" content={socialMeta.image.url} />
+		)}
+		<meta property="og:image:width" content={String(socialMeta.image.width)} />
+		<meta property="og:image:height" content={String(socialMeta.image.height)} />
+		<meta property="og:image:alt" content={socialMeta.image.alt} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={socialMeta.title} />
+		<meta name="twitter:description" content={socialMeta.description} />
+		<meta name="twitter:image" content={socialMeta.image.url} />
+		<meta name="twitter:image:alt" content={socialMeta.image.alt} />
+		{socialMeta.video && <meta name="author" content={socialMeta.video.channelName} />}
+		{socialMeta.video?.duration != null && (
+			<meta property="video:duration" content={String(socialMeta.video.duration)} />
+		)}
+		{socialMeta.video?.releaseDate != null && (
+			<meta property="video:release_date" content={socialMeta.video.releaseDate} />
+		)}
+		<ClientRouter />
+	</head>
+	<body class="flex min-h-full flex-col overflow-x-clip">
+		<NavigationProgress />
+		{/* A private instance shows visitors only the sign-in pages, which need no header. */}
+		{!needsSignIn(Astro.locals.user) && <Header />}
+		{isYoutubeDegraded() && (
+			<p role="status" class="border-b bg-muted px-4 py-2 text-body text-muted-foreground">
+				YouTube is unreachable right now. Showing saved data.
+			</p>
+		)}
+		{failingChecks.length > 0 && <template data-parser-alert={failingChecks.join(', ')}></template>}
+		{/* A column, not a centred row: a row shrinks `Page` to its content and stretches it to the full height. */}
+		{/* The player's in-page fullscreen is `fixed` and must cover the header: while it is on, `main` stops being a 3D-transformed, isolated containing block. */}
+		{/* `body` clips sideways overflow; `main` clips only while the pushed sidebar narrows it. Inside a clipping `main` Safari draws the layers a hover transition creates a pixel too high, and the seek bar jumped. The watch page never pushes the sidebar. */}
+		<main class="backface-visibility-hidden isolate flex grow flex-col transition-[margin-left] duration-normal ease-in-out transform-3d has-data-[inpage=true]:isolation-auto has-data-[inpage=true]:transform-flat motion-reduce:transition-none desktop:[body:has(#app-sidebar[data-sidebar-mode='push']:is([data-sidebar-open='true'],[data-sidebar-saved='true']))_&]:ml-64 desktop:[body:has(#app-sidebar[data-sidebar-mode='push']:is([data-sidebar-open='true'],[data-sidebar-saved='true']))_&]:overflow-x-clip">
+			<slot />
+		</main>
+		{!isAuthenticated && (
+			<footer class="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-muted-foreground">
+				<div class="flex min-w-0 flex-col items-start gap-2">
+					<SourceLink />
+					{showDocsLink && (
+						<a
+							href="/docs"
+							class="flex items-center gap-2 text-caption leading-[1.4] hover:text-foreground focus-visible:outline-2 focus-visible:outline-field-focus-edge"
+						>
+							<BookOpenIcon aria-hidden="true" class="size-4 shrink-0" />
+							Documentation
+						</a>
+					)}
+				</div>
+				<ThemeSwitcher client:idle scheme={scheme} />
+			</footer>
+		)}
+		<VideoCardMenu client:idle transition:persist isAuthenticated={isAuthenticated} />
+		<Toaster client:idle transition:persist />
+		<script>
+			import { toast } from '@sousvide/ui/toast'
+
+			/*
+			 * The Toaster persists across view transitions, so the alert is not re-rendered per page.
+			 * Each check list is remembered in sessionStorage: the admin sees it once per session,
+			 * not again on every navigation.
+			 */
+			document.addEventListener('astro:page-load', () => {
+				const carrier = document.querySelector<HTMLTemplateElement>('template[data-parser-alert]')
+				const checks = carrier?.dataset.parserAlert
+
+				if (checks === undefined) {
+					return
+				}
+
+				const key = `sousvide:parser-alert:${checks}`
+
+				if (sessionStorage.getItem(key) !== null) {
+					return
+				}
+
+				sessionStorage.setItem(key, '1')
+				toast({
+					message: `YouTube changed: ${checks} parser(s) failing — see server log.`,
+					duration: 10_000,
+				})
+			})
+		</script>
+	</body>
+</html>

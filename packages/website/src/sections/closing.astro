@@ -1,0 +1,38 @@
+---
+import { Button } from '@sousvide/ui/button'
+import { Logo } from '@sousvide/ui/logo'
+
+import { t, type Locale } from '#/i18n/index'
+import { docsRoute } from '#/routes'
+import { repositoryUrl } from '#/site'
+
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+
+const quickStart = docsRoute('getting-started/quick-start', { locale })
+---
+
+<div class="band">
+	<div class="hatch" aria-hidden="true"></div>
+</div>
+<section class="band" aria-labelledby="close-title">
+	<div class="rail closing">
+		<div class="dotgrid" aria-hidden="true"></div>
+		<span class="closing__mark" aria-hidden="true">
+			<Logo />
+		</span>
+		<h2 id="close-title">{t(locale, 'home.close.title')}</h2>
+		<p>{t(locale, 'home.close.text')}</p>
+		<div class="hero2__cta justify-center">
+			<Button href={quickStart} size="lg">
+				{t(locale, 'home.hero.primary')}
+			</Button>
+			<Button href={repositoryUrl} variant="secondary" size="lg">
+				{t(locale, 'home.hero.secondary')}
+			</Button>
+		</div>
+	</div>
+</section>

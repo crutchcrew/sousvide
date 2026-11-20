@@ -1,0 +1,25 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+
+/*
+ * One column on phones, two on tablets and three on desktop. The fourth column follows the feed's
+ * own width rather than the viewport, so an open push sidebar needs no special case: it starts
+ * once the wide page (max-w-400) reaches its full 1600 px, a 97rem content box inside the 1.5rem
+ * gutters.
+ */
+type Props = HTMLAttributes<'div'>
+
+const { class: className, ...props } = Astro.props
+---
+
+<div class="@container">
+	<div
+		class:list={[
+			'grid grid-cols-1 gap-x-4 gap-y-8 md:grid-cols-2 desktop:grid-cols-3 @min-[97rem]:grid-cols-4',
+			className,
+		]}
+		{...props}
+	>
+		<slot />
+	</div>
+</div>

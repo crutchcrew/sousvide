@@ -1,0 +1,12 @@
+{
+	"name": "sousvide",
+	"description": "Agent Skills for deploying, configuring, operating and troubleshooting a self-hosted sousvide instance.",
+	"author": {
+		"name": "crutchcrew",
+		"url": "https://github.com/crutchcrew"
+	},
+	"homepage": "https://github.com/crutchcrew/sousvide",
+	"repository": "https://github.com/crutchcrew/sousvide",
+	"license": "AGPL-3.0-only",
+	"keywords": ["sousvide", "self-hosted", "docker", "youtube"]
+}

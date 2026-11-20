@@ -1,0 +1,38 @@
+---
+import WelcomeDone from '#/features/account/client/welcome-done.astro'
+import { getOnboardingProgress } from '#/features/account/onboarding'
+import Layout from '#/layouts/layout.astro'
+import { safeNextPath, signInUrl } from '#/server/auth/next-path'
+import { warmingProgress } from '#/server/import-warming'
+
+/*
+ * The summary after the last step, built from the progress stored on the account. Unlike the steps
+ * it also opens once the flow is over (finishing it is what ends the flow), so a reload still shows it.
+ */
+const { user } = Astro.locals
+
+if (!user) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(signInUrl(Astro.url))
+}
+
+const next = safeNextPath(Astro.url.searchParams.get('next'))
+
+if (!user.preferences.onboarded) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(next === '/' ? '/welcome' : `/welcome?next=${encodeURIComponent(next)}`)
+}
+
+const { outcomes } = getOnboardingProgress(user.id)
+---
+
+<Layout title="Welcome">
+	<div class="flex grow px-gutter py-6 md:pb-16">
+		<WelcomeDone
+			name={user.displayName ?? user.username}
+			outcomes={outcomes}
+			importing={warmingProgress(user.id) !== null}
+			next={next}
+		/>
+	</div>
+</Layout>

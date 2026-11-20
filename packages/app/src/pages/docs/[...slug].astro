@@ -1,0 +1,40 @@
+---
+import DocsPage from '#/features/docs/docs-page.astro'
+import { docPages } from '#/features/docs/server'
+import Layout from '#/layouts/layout.astro'
+import { docsDenial } from '#/server/docs-access'
+
+// The middleware already applied this gate; checking again keeps the route safe if it is ever moved.
+const denial = docsDenial({
+	request: Astro.request,
+	url: Astro.url,
+	user: Astro.locals.user,
+})
+
+if (denial !== null) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return denial
+}
+
+const pages = await docPages()
+
+const slug = Astro.params.slug ?? 'index'
+
+// `index` is the docs root at /docs; /docs/index is not a second address for it.
+const page =
+	slug === 'index' && Astro.params.slug !== undefined
+		? undefined
+		: pages.find((candidate) => candidate.slug === slug)
+
+if (page === undefined) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.rewrite('/404')
+}
+
+const title =
+	page.slug === 'index' ? page.entry.data.title : `${page.entry.data.title} · Documentation`
+---
+
+<Layout title={title}>
+	<DocsPage page={page} pages={pages} />
+</Layout>

@@ -1,0 +1,1314 @@
+// oxlint-disable eslint/max-lines
+
+import { invariant } from '@crutchcrew/invariant'
+import { getContext, setContext } from 'svelte'
+
+import type { Chapter } from '#/lib/chapters'
+import { holdTicket, ticketHeaders } from '#/lib/playback-ticket'
+import { reactive } from '#/lib/reactive'
+import type { SponsorBlockSegment } from '#/lib/sponsorblock'
+import { fetchTranscript, type TranscriptCue, type TranscriptTrack } from '#/lib/transcript'
+
+import type { Protocol, WatchVideo } from '../api'
+import { takeAdvance } from './advance'
+import { isWirelessTarget } from './airplay'
+import { captionSelector, linesAt, trackLabel } from './captions'
+import type { AudioLanguage, PlaybackStatus, Player, ResumePosition, TimeRange } from './engine'
+import { chooseFullscreen, type FullscreenChoice } from './fullscreen'
+import { isPresentedNatively } from './native-captions'
+import type { QualityLevel, QualitySelection } from './quality'
+import { nextSkipRun, type SkipRun, type SkipSide } from './skip-run'
+import {
+	readAmbient,
+	readProtocol,
+	readVolume,
+	writeAmbient,
+	writeProtocol,
+	writeVolume,
+	type PlaybackKind,
+} from './storage'
+import { fetchWatchParts, segmentsOf } from './watch-parts'
+
+/** How long after the last arrow press the skip indicator fades and the running total resets. */
+const SKIP_IDLE_MS = 800
+
+/** How long after the last pointer activity the controls hide. */
+const IDLE_MS = 2500
+
+/** Playback rate while a press-and-hold is active. */
+export const HOLD_RATE = 2
+
+/** A pause this close before leaving iOS native fullscreen came from the exit, not the viewer. */
+const NATIVE_EXIT_PAUSE_MS = 500
+
+/** How long the volume range stays out after a keyboard change. */
+const VOLUME_REVEAL_MS = 1500
+
+/** Whether the video is in its native fullscreen (iPhone only). */
+function isNativeFullscreen(video: HTMLVideoElement | null): boolean {
+	return (
+		video !== null &&
+		'webkitDisplayingFullscreen' in video &&
+		video.webkitDisplayingFullscreen === true
+	)
+}
+
+/** The root goes fullscreen where the Fullscreen API exists (overlays stay); iPhone only has the video's native fullscreen. */
+function isFullscreen(root: HTMLElement, video: HTMLVideoElement | null): boolean {
+	return document.fullscreenElement === root || isNativeFullscreen(video)
+}
+
+/** Phones rotate the picture to fill the screen, as native players do, so the screen follows the video's shape. */
+function lockOrientation(video: HTMLVideoElement | null): void {
+	if (!(
+		'lock' in screen.orientation &&
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- lock is missing from the TypeScript DOM lib and from many browsers.
+		typeof screen.orientation.lock === 'function'
+	)) {
+		return
+	}
+
+	const landscape = video === null || video.videoWidth >= video.videoHeight
+
+	screen.orientation.lock(landscape ? 'landscape' : 'portrait').catch(() => {
+		// Desktops and browsers without orientation lock reject; the device keeps its own rotation.
+	})
+}
+
+/** Hands the screen back to the device's own rotation, since a lock would outlive the fullscreen. */
+function unlockOrientation(): void {
+	if (
+		'unlock' in screen.orientation &&
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- unlock is missing from the TypeScript DOM lib and from many browsers.
+		typeof screen.orientation.unlock === 'function'
+	) {
+		screen.orientation.unlock()
+	}
+}
+
+/** Whether the video can go into Apple's native fullscreen, which replaces every custom control. */
+function canEnterNativeFullscreen(
+	video: HTMLVideoElement | null,
+): video is HTMLVideoElement & { webkitEnterFullscreen: () => void } {
+	return (
+		video !== null &&
+		'webkitSupportsFullscreen' in video &&
+		video.webkitSupportsFullscreen === true &&
+		'webkitEnterFullscreen' in video &&
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof
+		typeof video.webkitEnterFullscreen === 'function'
+	)
+}
+
+/** What this environment gets: the Fullscreen API on the root, or on iPhone the native player or the in-page mode. */
+function fullscreenChoice(video: HTMLVideoElement | null): FullscreenChoice {
+	return chooseFullscreen({
+		fullscreenEnabled: document.fullscreenEnabled,
+		nativeSupported: canEnterNativeFullscreen(video),
+		standalone: matchMedia('(display-mode: standalone)').matches,
+	})
+}
+
+async function requestFullscreen(root: HTMLElement, video: HTMLVideoElement | null): Promise<void> {
+	await root.requestFullscreen()
+	lockOrientation(video)
+}
+
+async function exitFullscreen(video: HTMLVideoElement | null): Promise<void> {
+	if (document.fullscreenElement) {
+		await document.exitFullscreen()
+	} else if (
+		video !== null &&
+		isNativeFullscreen(video) &&
+		'webkitExitFullscreen' in video &&
+		// oxlint-disable-next-line anti-slop/no-runtime-typeof
+		typeof video.webkitExitFullscreen === 'function'
+	) {
+		// oxlint-disable-next-line typescript/no-unsafe-call
+		video.webkitExitFullscreen()
+	}
+}
+
+/** `paused` shows the pause icon, `playing` sends it off; null shows nothing. */
+export type PlayPauseState = 'paused' | 'playing' | null
+
+interface State {
+	currentTime: number
+	paused: boolean
+	ended: boolean
+	volume: number
+	muted: boolean
+	buffered: { start: number; end: number }[]
+	status: PlaybackStatus
+	error: string | null
+	live: boolean
+	seekRange: TimeRange
+	/** Seconds from the seek-range end within which live playback counts as at the edge. */
+	liveEdgeSlack: number
+	liveStale: boolean
+	ambientLight: boolean
+	protocol: Protocol | null
+	sources: Protocol[]
+	qualityLevels: QualityLevel[]
+	selectedQuality: QualitySelection | null
+	/** The caption track shown; null when captions are off. */
+	captionTrack: TranscriptTrack | null
+	/** The cues of `captionTrack`; empty while they load. */
+	cues: TranscriptCue[]
+	audioLanguages: AudioLanguage[]
+	playbackRate: number
+	/** A press-and-hold is playing at `HOLD_RATE`. */
+	speedHeld: boolean
+	/** The rate the running hold plays at: `HOLD_RATE`, or what a finger slid it to. */
+	heldRate: number
+	fullscreen: boolean
+	/** The player root fills the viewport itself, because the Fullscreen API is missing. Implies `fullscreen`. */
+	inPageFullscreen: boolean
+	/** What the fullscreen button gives; see `chooseFullscreen`. Read again at load, since a video only reports native support once it has metadata. */
+	fullscreenKind: FullscreenChoice['kind']
+	/** The other fullscreen the settings menu offers as a row. */
+	fullscreenRow: FullscreenChoice['row']
+	pipAvailable: boolean
+	pip: boolean
+	/** The browser presents the video outside the page (see `isPresentedNatively`), where no overlay is drawn. */
+	presentedNatively: boolean
+	airplayAvailable: boolean
+	airplay: boolean
+	loop: boolean
+	idle: boolean
+	volumeRevealed: boolean
+	/** The settings menu is open, so overlays above the control bar stand aside. */
+	menuOpen: boolean
+	skip: SkipRun | null
+	playPause: PlayPauseState
+	/** The video's SponsorBlock segments, once they are in; empty without SponsorBlock. */
+	segments: SponsorBlockSegment[]
+}
+
+export class PlayerState {
+	readonly #s = reactive<State>({
+		currentTime: 0,
+		paused: true,
+		ended: false,
+		volume: 1,
+		muted: false,
+		buffered: [],
+		status: 'loading',
+		error: null,
+		live: false,
+		seekRange: { start: 0, end: 0 },
+		liveEdgeSlack: 0,
+		liveStale: false,
+		ambientLight: true,
+		protocol: null,
+		sources: [],
+		qualityLevels: [],
+		selectedQuality: null,
+		captionTrack: null,
+		cues: [],
+		audioLanguages: [],
+		playbackRate: 1,
+		speedHeld: false,
+		heldRate: HOLD_RATE,
+		fullscreen: false,
+		inPageFullscreen: false,
+		fullscreenKind: 'api',
+		fullscreenRow: null,
+		pipAvailable: false,
+		pip: false,
+		presentedNatively: false,
+		airplayAvailable: false,
+		airplay: false,
+		loop: false,
+		idle: false,
+		volumeRevealed: false,
+		menuOpen: false,
+		skip: null,
+		playPause: null,
+		segments: [],
+	})
+
+	/** The headers a `/player/*` request carries: the ticket the engine keeps renewed, or the page's until it loads. */
+	// oxlint-disable-next-line typescript/class-methods-use-this -- Read through the player like its other state.
+	public ticketHeaders(): Record<string, string> {
+		return ticketHeaders()
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get segments(): SponsorBlockSegment[] {
+		return this.#s.segments
+	}
+
+	// <video> bindings
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get currentTime(): number {
+		return this.#s.currentTime
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get paused(): boolean {
+		return this.#s.paused
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get ended(): boolean {
+		return this.#s.ended
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get volume(): number {
+		return this.#s.volume
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get muted(): boolean {
+		return this.#s.muted
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get buffered(): { start: number; end: number }[] {
+		return this.#s.buffered
+	}
+	// From the engine
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get status(): PlaybackStatus {
+		return this.#s.status
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get error(): string | null {
+		return this.#s.error
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get live(): boolean {
+		return this.#s.live
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get seekRange(): TimeRange {
+		return this.#s.seekRange
+	}
+	/** The viewer's choice of the glow around the player, remembered across visits. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get ambientLight(): boolean {
+		return this.hasAmbient && this.#s.ambientLight
+	}
+	/** The protocol in use, once the video has loaded. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get protocol(): Protocol | null {
+		return this.#s.protocol
+	}
+	/** Every protocol the video can be played over. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get sources(): Protocol[] {
+		return this.#s.sources
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get qualityLevels(): QualityLevel[] {
+		return this.#s.qualityLevels
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get selectedQuality(): QualitySelection | null {
+		return this.#s.selectedQuality
+	}
+	/** Id of the shown caption track (see `textTracks`); null when captions are off. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get activeTextTrack(): number | null {
+		const { captionTrack } = this.#s
+
+		return captionTrack === null ? null : this.#captionTracks.indexOf(captionTrack)
+	}
+	/**
+	 * The caption lines the page draws now, oldest first. None while captions are off or still
+	 * loading, and none while the browser presents the video itself and draws them (`nativeCaptionCues`).
+	 */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get captionLines(): string[] {
+		return this.#s.presentedNatively ? [] : linesAt(this.#s.cues, this.#s.currentTime)
+	}
+	/** The cues the browser draws: the shown track's while it presents the video outside the page, else none. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get nativeCaptionCues(): readonly TranscriptCue[] {
+		return this.#s.presentedNatively ? this.#s.cues : []
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get audioLanguages(): AudioLanguage[] {
+		return this.#s.audioLanguages
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get playbackRate(): number {
+		return this.#s.playbackRate
+	}
+	/** Whether a press-and-hold is playing at `HOLD_RATE`; the speed indicator follows it. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get speedHeld(): boolean {
+		return this.#s.speedHeld
+	}
+	/** The rate the running hold plays at; the speed indicator shows it. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get heldRate(): number {
+		return this.#s.heldRate
+	}
+	// UI
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get fullscreen(): boolean {
+		return this.#s.fullscreen
+	}
+	/** True while the root fills the viewport itself (no Fullscreen API). */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get inPageFullscreen(): boolean {
+		return this.#s.inPageFullscreen
+	}
+	/** What the fullscreen button gives. Known after mount: the server cannot tell. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get fullscreenKind(): FullscreenChoice['kind'] {
+		return this.#s.fullscreenKind
+	}
+	/** The other fullscreen the settings menu offers as a row, if any. Known after mount. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get fullscreenRow(): FullscreenChoice['row'] {
+		return this.#s.fullscreenRow
+	}
+	/** Known after mount: the server cannot tell. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get pipAvailable(): boolean {
+		return this.#s.pipAvailable
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get pip(): boolean {
+		return this.#s.pip
+	}
+	/*
+	 * Safari's own signal. The engine keeps remote playback enabled and adds an HLS `<source>` for
+	 * the receiver whenever `Playback.airplay` is set, so the button appears for every video the
+	 * direct client plays.
+	 */
+	public get airplayAvailable(): boolean {
+		return this.#s.airplayAvailable
+	}
+	public get airplay(): boolean {
+		return this.#s.airplay
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get loop(): boolean {
+		return this.#s.loop
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get idle(): boolean {
+		return this.#s.idle
+	}
+	/** True for a moment after the volume changes from the keyboard. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get volumeRevealed(): boolean {
+		return this.#s.volumeRevealed
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get menuOpen(): boolean {
+		return this.#s.menuOpen
+	}
+	/** Whether the controls are out of sight: idle while playing, with no menu open. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get controlsHidden(): boolean {
+		return this.#s.idle && !this.paused && !this.#s.menuOpen
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	setMenuOpen(open: boolean) {
+		this.#s.menuOpen = open
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get skip(): SkipRun | null {
+		return this.#s.skip
+	}
+	/**
+	 * Follows the video rather than the space key, so clicks and the control bar show it too. Playing
+	 * only sends off an icon that is showing: autoplay and replays after the end stay clean.
+	 */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	get playPause(): PlayPauseState {
+		return this.#s.playPause
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	get busy() {
+		return this.status === 'loading' || this.status === 'buffering'
+	}
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	get atLiveEdge() {
+		return (
+			this.live &&
+			!this.#s.liveStale &&
+			this.currentTime >= this.seekRange.end - this.#s.liveEdgeSlack
+		)
+	}
+	/** Whether there is something to control: keys and clicks do nothing before a load or after a failure. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	get playable() {
+		return this.status === 'ready' || this.status === 'buffering'
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly seekStep: number
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly station: boolean
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly canSeek: boolean
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly quality: string
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly cellularQuality: string
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly minimumQuality: string
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly localPosition: boolean
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly resumePosition: ResumePosition | null
+	/** Chapters of the VOD in ascending order; empty when there are none. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly chapters: readonly Chapter[]
+	/** The frames the seek bar previews, from the watch document; null when the video has none. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly storyboard: WatchVideo['storyboard']
+	/** The caption tracks the settings menu lists; `id` is the track's place in the watch document. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly textTracks: readonly { id: number; label: string }[]
+	readonly #captionTracks: readonly TranscriptTrack[]
+	/** Selects a caption track of the mounted video; null while nothing is mounted. */
+	#selectCaptions: ((track: TranscriptTrack | null) => Promise<void>) | null = null
+	readonly #sponsorblock: boolean
+
+	#video: HTMLVideoElement | null = null
+	#root: HTMLElement | null = null
+	#engine: Player | null = null
+	readonly #ticket: string | null
+	readonly #playbackDiagnostics: boolean
+	#skipTimer: ReturnType<typeof setTimeout> | undefined
+	#forwardHandler: (() => boolean) | null = null
+	#idleTimer: ReturnType<typeof setTimeout> | undefined
+	#restoreRate = 1
+	#volumeTimer: ReturnType<typeof setTimeout> | undefined
+	readonly #liveHint: boolean
+	/** Whether this player has an ambient glow at all (the page may turn it off for good). */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	readonly hasAmbient: boolean
+	/** Whether the page expects a live stream: the saved protocol is kept per kind. */
+	get #kind(): PlaybackKind {
+		return this.#liveHint || this.station ? 'live' : 'vod'
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	constructor(options: {
+		seekStep: number
+		station?: boolean
+		/** Expected from the page before the engine knows, so a live stream never flashes a timer. */
+		live?: boolean
+		ambient?: boolean
+		quality: string
+		cellularQuality: string
+		minimumQuality: string
+		playbackDiagnostics?: boolean
+		localPosition?: boolean
+		resumePosition?: ResumePosition | null
+		chapters?: readonly Chapter[]
+		storyboard?: WatchVideo['storyboard']
+		/** The video's caption tracks, from the watch document. */
+		captions?: readonly TranscriptTrack[]
+		/** Ask for the video's SponsorBlock segments with its playback. */
+		sponsorblock?: boolean
+		/** Public mode, anonymous: the signed ticket `/player/*` requires. */
+		ticket?: string | null
+	}) {
+		this.#ticket = options.ticket ?? null
+		holdTicket(this.#ticket)
+		this.storyboard = options.storyboard ?? null
+		this.#captionTracks = options.captions ?? []
+		this.textTracks = this.#captionTracks.map((track, id) => ({ id, label: trackLabel(track) }))
+		this.#sponsorblock = options.sponsorblock ?? false
+		this.#playbackDiagnostics = options.playbackDiagnostics ?? false
+		this.seekStep = options.seekStep
+		this.station = options.station ?? false
+		this.#liveHint = options.live ?? false
+		this.hasAmbient = options.ambient ?? true
+		this.#s.ambientLight = readAmbient()
+		this.#s.live = this.#liveHint
+		this.canSeek = !this.station
+		this.quality = options.quality
+		this.cellularQuality = options.cellularQuality
+		this.minimumQuality = options.minimumQuality
+		this.localPosition = options.localPosition ?? true
+		this.resumePosition = options.resumePosition ?? null
+		this.chapters = options.chapters ?? []
+		const saved = readVolume()
+		this.#s.volume = saved.level
+		this.#s.muted = saved.muted
+	}
+
+	/** Lazy-imports the engine and plays `videoId`; returns the teardown. */
+	// oxlint-disable-next-line eslint/max-lines-per-function, eslint/max-params, typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types, eslint/max-statements
+	mount(video: HTMLVideoElement, root: HTMLElement, videoId: string, startTime?: number) {
+		this.#video = video
+		this.#root = root
+		let cancelled = false
+
+		this.#s.status = 'loading'
+		this.#s.error = null
+		this.#s.live = this.#liveHint
+		this.#s.protocol = null
+		this.#s.sources = []
+		this.#s.qualityLevels = []
+		this.#s.selectedQuality = null
+		this.#s.segments = []
+		this.#resetTracks()
+
+		const selectCaptions = captionSelector(
+			async (track) => {
+				const { cues } = await fetchTranscript(videoId, track)
+
+				return cues
+			},
+			({ track, cues }) => {
+				this.#s.captionTrack = track
+				this.#s.cues = cues
+			},
+		)
+
+		this.#selectCaptions = selectCaptions
+		this.#readFullscreenChoice(video)
+		const advanced = takeAdvance(videoId)
+		this.#s.pipAvailable = document.pictureInPictureEnabled
+		this.#s.pip = document.pictureInPictureElement === video
+		this.#s.presentedNatively = isPresentedNatively(video)
+		this.#s.airplayAvailable = false
+		this.#s.airplay = isWirelessTarget(video)
+		this.#s.loop = false
+		video.loop = this.#s.loop
+		video.playbackRate = 1
+		this.#s.speedHeld = false
+		/* Before playback starts, so a saved mute never lets a blip of sound through. */
+		const saved = readVolume()
+		video.volume = saved.level
+		video.muted = saved.muted
+
+		const sync = () => {
+			this.#s.currentTime = video.currentTime
+			this.#s.paused = video.paused
+			this.#s.ended = video.ended
+			this.#refreshRange()
+			this.#s.buffered = Array.from({ length: video.buffered.length }, (_, i) => ({
+				start: video.buffered.start(i),
+				end: video.buffered.end(i),
+			}))
+		}
+
+		const onVolume = () => {
+			this.#s.volume = video.volume
+			this.#s.muted = video.muted
+		}
+
+		/*
+		 * Closing iOS native fullscreen with the X button (or a swipe down) pauses the video on purpose:
+		 * WebKit's `shouldExitFullscreenWithReason` calls `pause()` for `DoneButtonTapped`, then exits, so
+		 * the `pause` event lands while still in fullscreen, right before `webkitendfullscreen`. A pause
+		 * that close to the exit is undone; one the viewer made earlier in fullscreen is kept.
+		 */
+		let nativeFullscreen = false
+		let nativePauseAt = Number.NEGATIVE_INFINITY
+
+		const onPause = () => {
+			sync()
+			this.#s.playPause = video.ended ? null : 'paused'
+
+			if (nativeFullscreen) {
+				nativePauseAt = performance.now()
+			}
+		}
+
+		/* Playback running arms the hide timer, which only pointer activity did before: a touch screen
+		   never moves a pointer. Hidden controls stay hidden, so a stall's resume doesn't reveal them. */
+		const onPlaying = () => {
+			sync()
+
+			if (!this.#s.idle) {
+				this.wake()
+			}
+		}
+
+		const onPlay = () => {
+			sync()
+			this.#s.playPause &&= 'playing'
+		}
+
+		/*
+		 * Safari's PiP "back to tab" button does nothing once the video has ended (a WebKit bug),
+		 * so the window would stay stuck open.
+		 */
+		function onEnded() {
+			sync()
+
+			if (document.pictureInPictureElement === video) {
+				document.exitPictureInPicture().catch(invariant.error)
+			}
+		}
+
+		const onFullscreen = () => {
+			this.#s.fullscreen = document.fullscreenElement === root
+
+			if (!this.#s.fullscreen) {
+				unlockOrientation()
+			}
+		}
+
+		/* The page is about to be swapped (ClientRouter): the in-page fullscreen would otherwise carry over. */
+		const onBeforeSwap = () => {
+			this.#s.inPageFullscreen = false
+			this.#s.fullscreen = false
+		}
+
+		const onPresentationMode = () => {
+			this.#s.presentedNatively = isPresentedNatively(video)
+		}
+
+		const onWebkitBeginFullscreen = () => {
+			nativeFullscreen = true
+			this.#s.fullscreen = true
+			onPresentationMode()
+		}
+
+		const onWebkitEndFullscreen = () => {
+			nativeFullscreen = false
+			this.#s.fullscreen = false
+			onPresentationMode()
+
+			if (
+				video.paused &&
+				!video.ended &&
+				performance.now() - nativePauseAt < NATIVE_EXIT_PAUSE_MS
+			) {
+				// oxlint-disable-next-line eslint/no-void
+				void video.play()
+			}
+		}
+
+		const onAirplayAvailability = (event: Event) => {
+			this.#s.airplayAvailable = 'availability' in event && event.availability === 'available'
+		}
+
+		const onAirplayTarget = () => {
+			this.#s.airplay = isWirelessTarget(video)
+		}
+
+		const videoEvents = {
+			timeupdate: sync,
+			progress: sync,
+			durationchange: sync,
+			seeked: sync,
+			playing: onPlaying,
+			ended: onEnded,
+			pause: onPause,
+			play: onPlay,
+			volumechange: onVolume,
+			enterpictureinpicture: () => (this.#s.pip = true),
+			leavepictureinpicture: () => (this.#s.pip = false),
+			loadedmetadata: () => {
+				this.#readFullscreenChoice(video)
+			},
+			webkitbeginfullscreen: onWebkitBeginFullscreen,
+			webkitendfullscreen: onWebkitEndFullscreen,
+			webkitpresentationmodechanged: onPresentationMode,
+			webkitplaybacktargetavailabilitychanged: onAirplayAvailability,
+			webkitcurrentplaybacktargetiswirelesschanged: onAirplayTarget,
+		}
+
+		for (const [name, handler] of Object.entries(videoEvents)) {
+			// oxlint-disable-next-line typescript/strict-void-return
+			video.addEventListener(name, handler)
+		}
+
+		document.addEventListener('fullscreenchange', onFullscreen)
+		document.addEventListener('astro:before-swap', onBeforeSwap)
+		sync()
+
+		import('./engine')
+			.then(async ({ Player }) => {
+				if (cancelled) {
+					return
+				}
+
+				const engine = new Player(
+					video,
+					{
+						onStatus: (status) => {
+							this.#s.status = status
+
+							if (status === 'ready') {
+								this.#s.error = null
+							}
+						},
+						// oxlint-disable-next-line typescript/strict-void-return
+						onError: (message) => (this.#s.error = message),
+						onLive: (live) => {
+							this.#s.live = live
+							this.#refreshRange()
+						},
+						onQualityLevels: (levels, selected) => {
+							this.#s.qualityLevels = levels
+							this.#s.selectedQuality = selected
+						},
+						onTracks: (info) => {
+							this.#s.audioLanguages = info.audioLanguages
+						},
+						// oxlint-disable-next-line typescript/strict-void-return
+						onPlaybackRate: (rate) => (this.#s.playbackRate = rate),
+						onProtocol: (protocol, sources) => {
+							this.#s.protocol = protocol
+							this.#s.sources = sources
+						},
+						...(this.#sponsorblock && {
+							onSegments: (segments, late) => {
+								this.#s.segments = segments
+
+								/* After playback starts, so the page still makes one request before it. */
+								if (late) {
+									video.addEventListener(
+										'playing',
+										() => {
+											this.#loadLateSegments(videoId, () => cancelled)
+										},
+										{ once: true },
+									)
+								}
+							},
+						}),
+					},
+					{
+						preferred: this.quality,
+						cellular: this.cellularQuality,
+						minimum: this.minimumQuality,
+					},
+					{ local: this.localPosition, resume: this.resumePosition },
+					this.#ticket,
+					this.#playbackDiagnostics,
+				)
+
+				this.#engine = engine
+
+				if (advanced) {
+					engine.markAutoplayed()
+				}
+
+				await engine.load(videoId, startTime, readProtocol(this.#kind))
+			})
+			// oxlint-disable-next-line unicorn/catch-error-name, anti-slop/no-unknown-parameters
+			.catch((err: unknown) => {
+				if (cancelled) {
+					return
+				}
+
+				invariant.error('[player] engine failed to load', err)
+				this.#s.status = 'error'
+				this.#s.error = 'Player failed to load'
+			})
+
+		return () => {
+			cancelled = true
+
+			for (const [name, handler] of Object.entries(videoEvents)) {
+				// oxlint-disable-next-line typescript/strict-void-return
+				video.removeEventListener(name, handler)
+			}
+
+			document.removeEventListener('fullscreenchange', onFullscreen)
+			document.removeEventListener('astro:before-swap', onBeforeSwap)
+			clearTimeout(this.#skipTimer)
+			clearTimeout(this.#idleTimer)
+			clearTimeout(this.#volumeTimer)
+			this.#engine
+				?.dispose()
+				// oxlint-disable-next-line typescript/no-confusing-void-expression, unicorn/catch-error-name, anti-slop/no-unknown-parameters
+				.catch((err: unknown) => invariant.error('[player] engine dispose failed', err))
+			this.#engine = null
+			this.#video = null
+			this.#root = null
+			this.#s.skip = null
+			this.#s.playPause = null
+			this.#s.qualityLevels = []
+			this.#s.selectedQuality = null
+			this.#resetTracks()
+			// Off, which also drops the answer of a load still on its way: the cues were this video's.
+			// oxlint-disable-next-line eslint/no-void -- Selecting Off requests nothing, so nothing can fail.
+			void selectCaptions(null)
+			this.#selectCaptions = null
+			this.#s.fullscreen = false
+			this.#s.inPageFullscreen = false
+			this.#s.pip = false
+			this.#s.presentedNatively = false
+			this.#s.airplayAvailable = false
+			this.#s.airplay = false
+			this.#s.loop = false
+		}
+	}
+
+	/**
+	 * SponsorBlock missed the server's time budget on the first request. Asking for `segments` alone
+	 * waits for the lookup, which kept running; any failure leaves the player without segments.
+	 */
+	#loadLateSegments(videoId: string, cancelled: () => boolean) {
+		if (cancelled()) {
+			return
+		}
+
+		fetchWatchParts(videoId, ['segments'])
+			.then((document) => {
+				if (!cancelled()) {
+					this.#s.segments = segmentsOf(document).segments
+				}
+			})
+			.catch(() => null)
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	togglePlay() {
+		const video = this.#video
+
+		if (!video) {
+			return
+		}
+
+		if (video.paused) {
+			// oxlint-disable-next-line eslint/no-empty-function
+			video.play().catch(() => {})
+		} else {
+			video.pause()
+		}
+	}
+
+	/** Clamped to the seekable range. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	seekTo(time: number) {
+		if (!this.canSeek) {
+			return
+		}
+
+		const video = this.#video
+
+		if (!video) {
+			return
+		}
+
+		const { start, end } = this.#refreshRange()
+		this.#engine?.resetStalls(end - time <= this.#s.liveEdgeSlack)
+		this.#refreshRange()
+		video.currentTime = Math.min(end, Math.max(start, time))
+		this.#s.currentTime = video.currentTime
+	}
+
+	/** Seeks relative to now. The skip overlay adds up how far the playhead really moved, not the delta asked for. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	seekBy(delta: number) {
+		if (!this.canSeek) {
+			return
+		}
+
+		const video = this.#video
+
+		if (!video) {
+			return
+		}
+
+		this.#skipAround(delta < 0 ? 'back' : 'forward', () => {
+			this.seekTo(video.currentTime + delta)
+		})
+	}
+
+	/*
+	 * Runs a seek and records how far it moved the playhead. `seekTo` clamps and sets `currentTime`
+	 * synchronously, so a seek at the start or end moves nothing and adds nothing to the run.
+	 */
+	#skipAround<Result>(side: SkipSide, seek: () => Result): Result {
+		const video = this.#video
+
+		if (!video) {
+			return seek()
+		}
+
+		const before = video.currentTime
+		const result = seek()
+
+		const previous = this.skip
+		const run = nextSkipRun(previous, side, Math.abs(video.currentTime - before))
+
+		if (run !== previous) {
+			this.#s.skip = run
+		}
+
+		/*
+		 * Every seek re-arms the timer, so a run keeps adding up until the presses go quiet; a press at a
+		 * limit only keeps the total on screen.
+		 */
+		if (run?.active === true && run.side === side) {
+			clearTimeout(this.#skipTimer)
+			this.#skipTimer = setTimeout(() => {
+				this.#s.skip = this.skip && { ...this.skip, active: false }
+			}, SKIP_IDLE_MS)
+		}
+
+		return result
+	}
+
+	/**
+	 * Lets another layer (SponsorBlock) claim forward seeks: while its handler answers true it has acted,
+	 * and the seek is not made. Returns the function that removes it; a newer handler is left in place.
+	 */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	onForwardSeek(handler: () => boolean): () => void {
+		this.#forwardHandler = handler
+
+		return () => {
+			if (this.#forwardHandler === handler) {
+				this.#forwardHandler = null
+			}
+		}
+	}
+
+	/** A forward gesture (right arrow, a tap on the right): the registered handler may act, otherwise seek by `seekStep`. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	seekForward() {
+		// A claimed seek (SponsorBlock's skip prompt) can jump further than a step; the overlay shows the jump.
+		const claimed = this.#skipAround('forward', () => this.#forwardHandler?.() === true)
+
+		if (!claimed) {
+			this.seekBy(this.seekStep)
+		}
+	}
+
+	/*
+	 * Saved here, not from `volumechange`: that event also fires for SponsorBlock's automatic mute,
+	 * which must not outlive the segment.
+	 */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	setVolume(volume: number) {
+		const video = this.#video
+
+		if (!video) {
+			return
+		}
+
+		video.volume = Math.min(1, Math.max(0, volume))
+		video.muted = video.volume === 0
+		writeVolume({ level: video.volume, muted: video.muted })
+	}
+
+	/** Changes the volume by `delta` (a fraction) and shows the volume range for a moment. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	nudgeVolume(delta: number) {
+		// Read the element, not the state: that lags a `volumechange` behind fast key repeats.
+		if (this.#video) {
+			this.setVolume((this.#video.muted ? 0 : this.#video.volume) + delta)
+		}
+
+		this.#s.volumeRevealed = true
+		this.wake()
+		clearTimeout(this.#volumeTimer)
+		// oxlint-disable-next-line typescript/strict-void-return
+		this.#volumeTimer = setTimeout(() => (this.#s.volumeRevealed = false), VOLUME_REVEAL_MS)
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	toggleMute() {
+		const video = this.#video
+
+		if (!video) {
+			return
+		}
+
+		// Only the flag changes, so unmuting brings back the level that was set before muting.
+		video.muted = !video.muted
+		writeVolume({ level: video.volume, muted: video.muted })
+	}
+
+	/** Switches protocol where the viewer is, and remembers the choice for videos of this kind. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	setProtocol(protocol: Protocol) {
+		if (!this.#engine || protocol === this.protocol) {
+			return
+		}
+
+		writeProtocol(this.#kind, protocol)
+		// oxlint-disable-next-line eslint/no-void
+		void this.#engine.switchProtocol(protocol)
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	setQuality(quality: QualitySelection | null) {
+		this.#engine?.selectQuality(quality)
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	setSpeed(rate: number) {
+		if (this.#engine) {
+			this.#engine.playbackRate = rate
+		}
+	}
+
+	/**
+	 * Plays at `HOLD_RATE` until `releaseSpeed`. The rate to restore is kept here rather than read
+	 * back from the video, whose `ratechange` has already written the held rate into the state.
+	 */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	holdSpeed() {
+		if (this.#s.speedHeld) {
+			return
+		}
+
+		this.#restoreRate = this.playbackRate
+		this.#s.speedHeld = true
+		this.#s.heldRate = HOLD_RATE
+		this.setSpeed(HOLD_RATE)
+	}
+
+	/** Changes the rate of the running hold, which a finger sliding sideways does; ignored outside a hold. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	holdRate(rate: number) {
+		if (!this.#s.speedHeld || rate === this.#s.heldRate) {
+			return
+		}
+
+		this.#s.heldRate = rate
+		this.setSpeed(rate)
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	releaseSpeed() {
+		if (!this.#s.speedHeld) {
+			return
+		}
+
+		this.#s.speedHeld = false
+		// Also undoes the live-edge monitor, which resets a fast DVR rate to 1 when it catches up.
+		this.setSpeed(this.#restoreRate)
+	}
+
+	/** `null` turns captions off. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	setTextTrack(id: number | null) {
+		// oxlint-disable-next-line eslint/no-void -- The selector reports a failed load by turning captions off.
+		void this.#selectCaptions?.(id === null ? null : (this.#captionTracks[id] ?? null))
+	}
+
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	setAudioLanguage(language: string) {
+		this.#engine?.selectAudioLanguage(language)
+	}
+
+	/** Does nothing where PiP is unavailable. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	async togglePip() {
+		const video = this.#video
+
+		if (!video || !this.pipAvailable) {
+			return
+		}
+
+		try {
+			await (document.pictureInPictureElement === video
+				? document.exitPictureInPicture()
+				: video.requestPictureInPicture())
+		} catch {
+			// PiP can be refused (no user gesture, disabled by policy); the state follows its events.
+		}
+	}
+
+	/** Opens Safari's AirPlay picker; does nothing where AirPlay is unavailable. */
+	public showAirplayPicker(): void {
+		const video = this.#video
+
+		if (
+			!video ||
+			!this.airplayAvailable ||
+			!('webkitShowPlaybackTargetPicker' in video) ||
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof
+			typeof video.webkitShowPlaybackTargetPicker !== 'function'
+		) {
+			return
+		}
+
+		// oxlint-disable-next-line typescript/no-unsafe-call
+		video.webkitShowPlaybackTargetPicker()
+	}
+
+	/** Light the page around the player; remembered across visits. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	setAmbientLight(on: boolean) {
+		this.#s.ambientLight = on
+		writeAmbient(on)
+	}
+
+	/** Seekable VOD only: a live stream or a station has no end to loop at. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	setLoop(loop: boolean) {
+		if (!this.#video || this.live || this.station) {
+			return
+		}
+
+		this.#s.loop = loop
+		this.#video.loop = loop
+	}
+
+	/** Seeks to the live edge and plays, even from a pause. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	goLive() {
+		const video = this.#video
+
+		if (!video || !this.canSeek) {
+			return
+		}
+
+		const seek = () => {
+			this.seekTo(this.#refreshRange().end)
+		}
+
+		if (!video.paused) {
+			seek()
+
+			return
+		}
+
+		// Seek after `play`, which marks a long live pause stale; the seek to the edge clears that.
+		video.addEventListener('play', seek, { once: true })
+		video.play().catch(() => {
+			video.removeEventListener('play', seek)
+		})
+	}
+
+	/** Toggles fullscreen. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	async toggleFullscreen() {
+		const root = this.#root
+
+		if (!root) {
+			return
+		}
+
+		const video = this.#video
+
+		if (this.#s.inPageFullscreen) {
+			this.#setInPageFullscreen(false)
+
+			return
+		}
+
+		try {
+			if (isFullscreen(root, video)) {
+				await exitFullscreen(video)
+
+				return
+			}
+
+			const { kind } = fullscreenChoice(video)
+
+			if (kind === 'native') {
+				this.nativeFullscreen()
+			} else if (kind === 'in-page') {
+				this.#setInPageFullscreen(true)
+			} else {
+				await requestFullscreen(root, video)
+			}
+		} catch {
+			// Fullscreen can be refused (no user gesture, unsupported); the player just stays as is.
+		}
+	}
+
+	/**
+	 * Hands the video to Apple's native fullscreen (iPhone only): the fullscreen button in a Safari tab, or a
+	 * settings row in a standalone web app. It fills the screen and hides Safari's toolbar, but replaces the
+	 * custom controls.
+	 */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	nativeFullscreen() {
+		const video = this.#video
+
+		if (!canEnterNativeFullscreen(video)) {
+			return
+		}
+
+		this.#setInPageFullscreen(false)
+
+		try {
+			video.webkitEnterFullscreen()
+		} catch {
+			// Refused without a user gesture: back to in-page, so the viewer isn't dropped out of fullscreen.
+			this.#setInPageFullscreen(true)
+		}
+	}
+
+	/**
+	 * Fills the viewport with the player root and keeps its controls (settings row on iPhone in a Safari tab, where the
+	 * button gives the native player). Safari's toolbars stay, but segments can be skipped and settings changed.
+	 */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility
+	enterInPageFullscreen(): void {
+		this.#setInPageFullscreen(true)
+	}
+
+	/** Reads what this environment gives; a video reports native support only once it has metadata. */
+	#readFullscreenChoice(video: HTMLVideoElement): void {
+		const { kind, row } = fullscreenChoice(video)
+
+		this.#s.fullscreenKind = kind
+		this.#s.fullscreenRow = row
+	}
+
+	/** The in-page fullscreen is the same `fullscreen` state as the real one, so every overlay that adapts to it follows. */
+	#setInPageFullscreen(on: boolean): void {
+		this.#s.inPageFullscreen = on
+		this.#s.fullscreen = on
+	}
+
+	/** Pointer activity: the controls show and the hide timer re-arms. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	wake() {
+		this.#s.idle = false
+		clearTimeout(this.#idleTimer)
+		// oxlint-disable-next-line typescript/strict-void-return
+		this.#idleTimer = setTimeout(() => (this.#s.idle = true), IDLE_MS)
+	}
+
+	/** Hides the controls now and drops the pending hide timer. A paused player keeps them up regardless. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	hideControls() {
+		clearTimeout(this.#idleTimer)
+		this.#s.idle = true
+	}
+
+	/** A touch tap on the picture: shows hidden controls, hides showing ones while playing. */
+	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
+	toggleControls() {
+		if (this.controlsHidden || this.paused || this.#s.menuOpen) {
+			this.wake()
+		} else {
+			this.hideControls()
+		}
+	}
+
+	#resetTracks() {
+		this.#s.audioLanguages = []
+		this.#s.playbackRate = this.#video?.playbackRate ?? 1
+	}
+
+	#refreshRange(): TimeRange {
+		const range = this.#engine?.seekRange() ?? this.seekRange
+
+		if (range.start !== this.seekRange.start || range.end !== this.seekRange.end) {
+			this.#s.seekRange = range
+		}
+
+		this.#s.liveEdgeSlack = this.#engine?.liveEdgeSlack() ?? 0
+		this.#s.liveStale = this.#engine?.liveStale() ?? false
+
+		return range
+	}
+}
+
+const PLAYER_CONTEXT = Symbol('player')
+
+export function setPlayerContext(state: PlayerState): PlayerState {
+	return setContext(PLAYER_CONTEXT, state)
+}
+
+export function getPlayerContext(): PlayerState {
+	return getContext<PlayerState>(PLAYER_CONTEXT)
+}

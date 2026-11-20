@@ -1,0 +1,116 @@
+---
+import { EmptyState } from '@sousvide/ui/empty-state'
+
+import { config } from '#/server/config'
+import { listBlockedChannels, listNotInterestedVideos } from '#/server/hidden'
+import type { User } from '#/server/user'
+
+import AiChannelsSetting from './ai-channels-setting.svelte'
+import HistorySettings from './history-settings.svelte'
+import RecommendationKinds from './recommendation-kinds.svelte'
+import SettingsChannelRow from './settings-channel-row.astro'
+import SettingsVideoRow from './settings-video-row.astro'
+
+interface Props {
+	user: User
+}
+
+const { user } = Astro.props
+
+const channels = listBlockedChannels(user.id)
+
+const videos = listNotInterestedVideos(user.id)
+---
+
+<div class="flex max-w-160 flex-col gap-8">
+	<section aria-labelledby="recs-types-heading" class="flex flex-col gap-2">
+		<h2 id="recs-types-heading" class="text-body-lg font-medium">
+			Show in recommendations
+		</h2>
+		<p class="text-body leading-normal text-muted-foreground">
+			Turn off a kind of video to keep it out of recommendations. Your subscriptions still show
+			everything.
+		</p>
+		<RecommendationKinds
+			client:load
+			recommendVods={user.preferences.recommendVods}
+			recommendLive={user.preferences.recommendLive}
+			recommendStations={user.preferences.recommendStations}
+		/>
+	</section>
+	{config.aislist && (
+		<section aria-labelledby="recs-ai-heading" class="flex flex-col gap-2">
+			<h2 id="recs-ai-heading" class="text-body-lg font-medium">
+				AI-generated channels
+			</h2>
+			<p class="text-body leading-normal text-muted-foreground">
+				Channels on the community AiSList of AI-generated content are left out of recommendations.
+				Your subscriptions still show everything.
+			</p>
+			<AiChannelsSetting client:load hideAiChannels={user.preferences.hideAiChannels} />
+		</section>
+	)}
+	<section aria-labelledby="recs-history-heading" class="flex flex-col gap-2">
+		<h2 id="recs-history-heading" class="text-body-lg font-medium">
+			History
+		</h2>
+		<p class="text-body leading-normal text-muted-foreground">
+			Turning history off stops recording new videos; existing history stays until you clear it in
+			Library → History.
+		</p>
+		<HistorySettings
+			client:load
+			watchHistory={user.preferences.watchHistory}
+			savePlayerPosition={user.preferences.savePlayerPosition}
+		/>
+	</section>
+	<p class="text-body leading-normal text-muted-foreground">
+		Videos and channels you've asked sousvide not to recommend. Removing one lets it come back into
+		recommendations. Your subscriptions are never affected.
+	</p>
+	<section aria-labelledby="recs-channels-heading" class="flex flex-col gap-2">
+		<h2 id="recs-channels-heading" class="text-body-lg font-medium">
+			Channels
+		</h2>
+		{channels.length === 0 ? (
+			<EmptyState
+				title="No blocked channels"
+				description="Channels you choose “Don't recommend channel” for appear here."
+			/>
+		) : (
+			<ul class="m-0 -mx-1.5 flex list-none flex-col gap-1 p-0">
+				{channels.map((channel) => (
+					<SettingsChannelRow
+						channel={channel}
+						status="Don't recommend since"
+						showHandle
+						actionLabel="Allow"
+						endpoint="/api/feed/feedback"
+					/>
+				))}
+			</ul>
+		)}
+	</section>
+	<section aria-labelledby="recs-videos-heading" class="flex flex-col gap-2">
+		<h2 id="recs-videos-heading" class="text-body-lg font-medium">
+			Videos
+		</h2>
+		{videos.length === 0 ? (
+			<EmptyState
+				title="No videos marked not interested"
+				description="Videos you choose “Not interested” for appear here."
+			/>
+		) : (
+			<ul class="m-0 -mx-1.5 flex list-none flex-col gap-1 p-0">
+				{videos.map((video) => (
+					<SettingsVideoRow
+						video={video}
+						status="Not interested"
+						actionLabel="Allow"
+						endpoint="/api/feed/feedback"
+					/>
+				))}
+			</ul>
+		)}
+	</section>
+</div>

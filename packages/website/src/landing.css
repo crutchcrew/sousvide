@@ -1,0 +1,2554 @@
+/*
+ * Landing page styles. Roles only: glows, grids and hatches are
+ * `foreground` mixed into transparency, hairlines are `border`. Only the landing page uses these classes.
+ */
+
+/* Kit markup drawn as a product shot and as feature fragments: it follows the scheme and the style. */
+.app__bar {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	height: 56px;
+	padding: 0 16px;
+	border-bottom: 1px solid var(--border);
+}
+.app__brand {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+.app__brand > svg.i {
+	width: 20px;
+	height: 20px;
+}
+.app__bar .logo svg {
+	width: 36px;
+	height: 24px;
+}
+.app__search {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 360px;
+	height: 36px;
+	padding: 0 14px;
+	border-radius: 999px;
+	background: var(--search-fill);
+	color: var(--muted-foreground);
+}
+.app__avatar {
+	justify-self: end;
+}
+.avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 32px;
+	height: 32px;
+	border-radius: 999px;
+	background: var(--muted);
+	color: var(--muted-foreground);
+	font: 600 0.75rem/1 var(--font-sans);
+}
+.avatar--sm {
+	width: 36px;
+	height: 36px;
+	font-size: 0.8125rem;
+}
+.avatar--xs {
+	width: 24px;
+	height: 24px;
+	font-size: 0.5625rem;
+}
+.app__body {
+	display: grid;
+	grid-template-columns: 232px 1fr;
+}
+.app__side {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 12px 8px;
+}
+.row {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	height: 40px;
+	padding: 0 12px;
+	border-radius: 8px;
+}
+.row svg.i {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	stroke-width: 1.75;
+}
+.row svg.flip {
+	transform: scaleY(-1);
+}
+.row__label {
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.row__count {
+	color: var(--muted-foreground);
+	@apply text-caption;
+	font-variant-numeric: tabular-nums;
+}
+.row--heading {
+	font-weight: 600;
+}
+.row .row__chevron {
+	color: var(--muted-foreground);
+}
+.row[aria-current] {
+	background: var(--surface-sunken);
+	font-weight: 600;
+}
+.app__side hr {
+	height: 0;
+	margin: 8px 4px;
+	border: 0;
+	border-top: 1px solid var(--border);
+}
+/* Rows stack from the top: the grid is as tall as the sidebar, and stretched rows drift apart. */
+.app__grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	align-content: start;
+	gap: 28px 20px;
+	padding: 20px 24px;
+}
+.vcard {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+}
+.thumb {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border-radius: var(--radius-thumbnail);
+	background-color: var(--thumbnail-3);
+	background-size: cover;
+	background-position: center;
+}
+.ph-1 {
+	background-image: url('./assets/shot/1.svg');
+}
+.ph-2 {
+	background-image: url('./assets/shot/2.svg');
+}
+.ph-3 {
+	background-image: url('./assets/shot/3.svg');
+}
+.ph-4 {
+	background-image: url('./assets/shot/4.svg');
+}
+.ph-5 {
+	background-image: url('./assets/shot/5.svg');
+}
+.ph-6 {
+	background-image: url('./assets/shot/6.svg');
+}
+.duration {
+	position: absolute;
+	right: 6px;
+	bottom: 6px;
+	padding: 0 6px;
+	border-radius: 6px;
+	background: var(--upcoming);
+	color: var(--upcoming-foreground);
+	font: 600 0.6875rem/18px var(--font-sans);
+	font-variant-numeric: tabular-nums;
+}
+/* The app's watched line: a scrim track with a light top edge, and the watched gradient. */
+.watched {
+	position: absolute;
+	inset: auto 0 0;
+	height: 4px;
+	background: oklch(0 0 0 / 0.32);
+	box-shadow: var(--shadow-watched-edge);
+}
+.watched > span {
+	--fill: 38;
+	display: block;
+	width: calc(var(--fill) * 1%);
+	height: 100%;
+	@apply bg-watched-fill;
+}
+.vcard__row {
+	display: flex;
+	gap: 12px;
+}
+.vcard__row > div {
+	min-width: 0;
+}
+.vcard__title {
+	margin: 0;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	@apply text-card-title;
+}
+.vcard p {
+	margin: 4px 0 0;
+	overflow: hidden;
+	color: var(--muted-foreground);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	@apply text-card-meta;
+}
+
+/* ---------- segmented control (kit KitSegmented) ---------- */
+
+.seg {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 999px;
+	background: var(--surface-sunken);
+}
+.seg__item {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 30px;
+	margin: 0;
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--muted-foreground);
+	font: 500 0.8125rem/1 var(--font-sans);
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-hover),
+		color var(--duration-hover);
+}
+.seg__item:hover {
+	color: var(--foreground);
+}
+.seg__item[aria-checked='true'] {
+	background:
+		linear-gradient(var(--toggle-thumb), var(--toggle-thumb)) padding-box,
+		var(--toggle-rim) border-box;
+	color: var(--foreground);
+	font-weight: 600;
+}
+.seg__item:focus-visible {
+	outline-offset: 1px;
+}
+
+/* ---------- landing badge, kbd ---------- */
+
+.landing-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 24px;
+	padding: 0 10px;
+	border-radius: 999px;
+	background: var(--muted);
+	color: var(--muted-foreground);
+	@apply text-caption;
+	font-weight: 600;
+	white-space: nowrap;
+	text-decoration: none;
+}
+.landing-badge--outline {
+	background: transparent;
+	border: 1px solid var(--check-edge);
+	color: var(--foreground);
+}
+.landing-badge--success {
+	background: var(--success-background);
+	color: var(--success);
+}
+.landing-badge svg.i {
+	width: 14px;
+	height: 14px;
+}
+a.landing-badge:hover {
+	background: var(--hover);
+	color: var(--foreground);
+}
+
+.kbd {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: 6px;
+	background: var(--muted);
+	color: var(--muted-foreground);
+	@apply text-caption;
+	font-weight: 500;
+	line-height: 1;
+}
+
+:root {
+	--rail-pad: 32px;
+	/* The gap between a split section's text and its panel; the apps card uses it too, so its icons line up with the panels. */
+	--split-gap: 56px;
+	--line: color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+
+/* ---------- rails and seams ---------- */
+
+.band {
+	position: relative;
+	border-top: 1px solid var(--border);
+}
+.band--flush {
+	border-top: 0;
+}
+.rail {
+	position: relative;
+	max-width: 1280px;
+	margin: 0 auto;
+	border-inline: 1px solid var(--border);
+}
+.rail--wide {
+	max-width: 1760px;
+}
+.rail--pad {
+	padding: 96px var(--rail-pad);
+}
+.rail--seam {
+	border-top: 1px dashed var(--border);
+}
+
+.eyebrow {
+	margin: 0;
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1rem var(--font-mono);
+	letter-spacing: 0.02em;
+}
+.eyebrow b {
+	font-weight: 400;
+	opacity: 0.6;
+}
+.mono {
+	font-family: var(--font-mono);
+}
+
+.rise {
+	animation: rise-in var(--duration-slow) var(--ease-layout) both;
+	animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.rise {
+		animation: none;
+	}
+}
+
+.section-head {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-width: 640px;
+}
+.section-head h2 {
+	margin: 0;
+	font: 700 2.5rem/1.05 var(--font-sans);
+	letter-spacing: -0.03em;
+	text-wrap: balance;
+}
+.section-head .eyebrow {
+	font: 400 0.75rem/1rem var(--font-mono);
+}
+.section-head p:not(.eyebrow) {
+	margin: 0;
+	text-wrap: pretty;
+	color: var(--muted-foreground);
+	@apply text-body-lg;
+	font-size: 1.0625rem;
+	line-height: 1.6;
+}
+
+/* ---------- hero ---------- */
+
+.hero2 {
+	overflow: hidden;
+}
+.hero2__rail {
+	padding: 40px var(--rail-pad) 56px;
+}
+.dotgrid {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background-image: radial-gradient(
+		color-mix(in oklab, var(--foreground) 16%, transparent) 1px,
+		transparent 1.5px
+	);
+	background-size: 24px 24px;
+	-webkit-mask-image: linear-gradient(#000, transparent 85%);
+	mask-image: linear-gradient(#000, transparent 85%);
+}
+.hero2__rail > *:not(.dotgrid) {
+	position: relative;
+}
+.hero2__meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 32px;
+}
+.chip-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 32px;
+	padding-right: 4px;
+	border-radius: 999px;
+	color: var(--muted-foreground);
+	@apply text-label;
+	text-decoration: none;
+}
+.chip-link:hover {
+	color: var(--foreground);
+}
+.chip-link svg.i {
+	width: 14px;
+	height: 14px;
+}
+/* The same pill as the docs sidebar's version badge. */
+.vchip {
+	display: inline-flex;
+	align-items: center;
+	height: 24px;
+	padding: 0 10px;
+	border-radius: 999px;
+	background: var(--accent);
+	color: var(--accent-foreground);
+	@apply text-caption;
+	font-weight: 600;
+}
+.hero2__facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 0;
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1rem var(--font-mono);
+	letter-spacing: 0.02em;
+}
+.hero2 h1 {
+	max-width: 16em;
+	margin: 0;
+	@apply text-hero;
+	text-wrap: balance;
+}
+:lang(ja) {
+	line-break: strict;
+}
+/* CJK paragraphs don't end on a lone character such as 「す。」. */
+:is(:lang(ja), :lang(zh)) :is(p, li, dd) {
+	text-wrap: pretty;
+}
+:lang(ja) :is(h2, h3, th, .statement__text, .cmp-claim) {
+	word-break: auto-phrase;
+}
+:is(:lang(ja), :lang(zh)) :is(.hero2 h1, .cmp-hero h1, #ai-title, #close-title),
+/*
+ * zh display text breaks only where its string allows: a heading or statement that can wrap needs
+ * \u200B hints at its phrase boundaries.
+ */
+:lang(zh) :is(.bento h3, .statement__text) {
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+	line-break: strict;
+}
+.hero2__row {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	gap: var(--split-gap);
+	align-items: start;
+	margin-top: 40px;
+}
+/*
+ * On the desktop grid the hero sits tighter, so the product shot's first row shows on the first
+ * screen. The bottom padding leaves room for the stepper card's shadow above the browser bar.
+ */
+@media (min-width: 1000px) {
+	.hero2__rail {
+		padding-top: 24px;
+		padding-bottom: 32px;
+	}
+	.hero2__meta {
+		margin-bottom: 20px;
+	}
+	.hero2__row {
+		margin-top: 32px;
+	}
+}
+/* A short desktop window (a 1280 × 800 laptop) tightens the hero and the stepper a little more. */
+@media (min-width: 1000px) and (max-height: 820px) {
+	.hero2__rail {
+		padding-top: 12px;
+		padding-bottom: 28px;
+	}
+	.hero2__meta {
+		margin-bottom: 8px;
+	}
+	.hero2__row {
+		margin-top: 20px;
+	}
+	.stepper__head {
+		padding-block: 4px 8px;
+	}
+	.steps {
+		padding-block: 12px 4px;
+	}
+	.step {
+		padding-bottom: 12px;
+	}
+	.step__code {
+		padding-block: 8px;
+	}
+	.stepper__foot {
+		padding-block: 2px;
+	}
+	.stepper__foot .text-link {
+		min-height: 32px;
+	}
+}
+.hero2__lead {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 24px;
+}
+.hero2__sub {
+	margin: 0;
+	color: var(--muted-foreground);
+	@apply text-heading;
+	font-size: 1.25rem;
+	line-height: 1.55;
+	font-weight: 400;
+}
+.hero2__cta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+/* ---------- stepper ---------- */
+
+.stepper {
+	padding: 6px;
+	border-radius: 20px;
+}
+/* The tabs and the copy action, ruled off from the steps like the Skills cards' headers. */
+.stepper__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 12px 12px;
+	border-bottom: 1px solid var(--border);
+}
+/* The tab panels and the head's copy buttons swap with `hidden`; nothing may override it. */
+.stepper [hidden] {
+	display: none;
+}
+.step__code--prompt {
+	font-family: var(--font-sans);
+	font-size: 0.875rem;
+	line-height: 1.55;
+}
+.steps {
+	margin: 0;
+	padding: 16px 18px 10px;
+	list-style: none;
+}
+.step {
+	position: relative;
+	display: grid;
+	grid-template-columns: 24px minmax(0, 1fr);
+	gap: 14px;
+	padding-bottom: 16px;
+}
+.step:not(:last-child)::before {
+	content: '';
+	position: absolute;
+	top: 30px;
+	bottom: 4px;
+	left: 11.5px;
+	width: 1px;
+	background: var(--border);
+}
+.step__node {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 999px;
+	box-shadow: inset 0 0 0 1px var(--check-edge);
+	background: var(--surface-raised);
+	color: var(--muted-foreground);
+	font: 500 0.75rem/1 var(--font-mono);
+	transition:
+		background-color var(--duration-normal),
+		color var(--duration-normal);
+}
+.step__node svg.i {
+	width: 14px;
+	height: 14px;
+}
+.step__title {
+	margin: 2px 0 8px;
+	color: var(--muted-foreground);
+	@apply text-label;
+	transition: color var(--duration-normal);
+}
+.step[aria-current='step'] .step__title,
+.stepper:hover .step__title {
+	color: var(--foreground);
+}
+.step[aria-current='step'] .step__node {
+	background: var(--accent);
+	box-shadow: none;
+	color: var(--accent-foreground);
+}
+.step__code {
+	margin: 0;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--surface-sunken);
+	font: 400 0.8125rem/1.6 var(--font-mono);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.step__code code {
+	font: inherit;
+}
+.step__code .t-p {
+	margin-right: 8px;
+}
+.step__text {
+	margin: 0;
+	color: var(--foreground);
+	@apply text-body;
+	line-height: 1.5;
+}
+.step__text code {
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: var(--muted);
+	font: 400 0.8125rem/1 var(--font-mono);
+}
+.caret {
+	display: inline-block;
+	width: 7px;
+	height: 1em;
+	margin-left: 2px;
+	vertical-align: -2px;
+	background: var(--foreground);
+	animation: blink 1s steps(1) 5;
+}
+@keyframes blink {
+	50% {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.caret {
+		animation: none;
+	}
+}
+.stepper__foot {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	padding: 4px 12px 4px 18px;
+	border-top: 1px solid var(--border);
+}
+.text-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	color: var(--foreground);
+	@apply text-label;
+	text-decoration: none;
+}
+.text-link:hover {
+	color: var(--muted-foreground);
+}
+.text-link svg.i {
+	width: 16px;
+	height: 16px;
+}
+/* A link's arrow leans the way it leads. */
+@media (prefers-reduced-motion: no-preference) {
+	:is(.text-link, .chip-link) svg.lucide-arrow-right {
+		transition: translate var(--duration-hover) var(--ease-interaction);
+	}
+	:is(.text-link, .chip-link):hover svg.lucide-arrow-right {
+		translate: 2px 0;
+	}
+}
+
+/* ---------- product frame ---------- */
+
+.shotband .rail {
+	padding: 0 var(--rail-pad);
+	overflow: hidden;
+}
+.frame3 {
+	container-type: inline-size;
+	position: relative;
+	z-index: 1;
+	height: 600px;
+	margin: 0;
+	overflow: hidden;
+	border-radius: 20px 20px 0 0;
+	background: var(--background);
+	border: var(--surface-raised-edge-width) solid var(--surface-raised-edge);
+	border-bottom: 0;
+	box-shadow:
+		var(--shadow-lg),
+		inset 0 1px 0 color-mix(in oklab, var(--foreground) 14%, transparent);
+	-webkit-mask-image: linear-gradient(#000 72%, transparent);
+	mask-image: linear-gradient(#000 72%, transparent);
+	pointer-events: none;
+	user-select: none;
+}
+/* Below 900 px frame width (e.g. iPad portrait), give the product shot two generous columns instead of three cramped ones. */
+@container (max-width: 900px) {
+	.frame3:not(.frame3--compact) .app__body {
+		grid-template-columns: 172px 1fr;
+	}
+	.frame3:not(.frame3--compact) .app__bar {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		gap: 14px;
+	}
+	.frame3:not(.frame3--compact) .app__search {
+		width: auto;
+		min-width: 0;
+	}
+	.frame3:not(.frame3--compact) .app__grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 18px 16px;
+		padding: 16px;
+	}
+	.frame3:not(.frame3--compact) .row {
+		gap: 10px;
+		padding-inline: 8px;
+	}
+	.frame3:not(.frame3--compact) .row__chevron {
+		display: none;
+	}
+}
+/* Where it fits, a wider sidebar keeps channel names whole, as main's layout did. */
+@container (min-width: 680px) and (max-width: 900px) {
+	.frame3:not(.frame3--compact) .app__body {
+		grid-template-columns: 200px 1fr;
+	}
+}
+.frame3__bar {
+	position: relative;
+	display: flex;
+	align-items: center;
+	height: 40px;
+	padding: 0 16px;
+	border-bottom: 1px solid var(--border);
+	background: var(--surface-sunken);
+}
+.frame3__bar .dots {
+	display: flex;
+	gap: 6px;
+}
+.frame3__bar .dots i {
+	width: 10px;
+	height: 10px;
+	border-radius: 999px;
+	background: var(--track);
+}
+.urlpill {
+	position: absolute;
+	left: 50%;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 24px;
+	padding: 0 12px;
+	border-radius: 999px;
+	background: var(--background);
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1 var(--font-mono);
+	transform: translateX(-50%);
+}
+.urlpill svg.i {
+	width: 12px;
+	height: 12px;
+}
+.frame3 .app__bar {
+	height: 56px;
+}
+.glow {
+	position: absolute;
+	inset: auto 0 0;
+	z-index: 0;
+	height: 420px;
+	pointer-events: none;
+	background: radial-gradient(
+		60% 100% at 50% 100%,
+		color-mix(in oklab, var(--foreground) 24%, transparent),
+		transparent
+	);
+}
+.shotband .rail {
+	min-height: 0;
+}
+
+/* ---------- statement ---------- */
+
+/* The page's one manifesto line: between the hero title and the section heads in size. */
+.statement__text {
+	max-width: 22em;
+	margin: 28px 0 0;
+	font: 600 clamp(1.5rem, 0.9rem + 2.6vw, 3rem) / 1.12 var(--font-sans);
+	letter-spacing: -0.03em;
+	text-wrap: balance;
+}
+/* Kana and Han need more leading than Latin at display size. */
+:is(:lang(ja), :lang(zh)) .statement__text {
+	line-height: 1.3;
+}
+.section-head__link {
+	margin: 0;
+}
+/* Two selectors deep so it also beats the CJK paragraph rule. */
+.section-head .section-head__link {
+	margin-top: 4px;
+	text-wrap: balance;
+}
+/*
+ * A link whose label may wrap: one inline-flex box (one focus ring, the full hit height) around a
+ * label that wraps as text, with the arrow after its last word (a word joiner keeps them together).
+ */
+.text-link--wrap > span {
+	min-width: 0;
+}
+.text-link--wrap svg.i {
+	display: inline;
+	margin-left: 6px;
+	vertical-align: -3px;
+}
+
+/* ---------- bento ---------- */
+
+.bento {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1px;
+	margin: 56px calc(-1 * var(--rail-pad)) 0;
+	background: var(--border);
+	border-block: 1px solid var(--border);
+}
+/*
+ * A card's fill is `--cell-bg`, which the seek bar's chapter gaps also use, and its fragment's tiles
+ * and rows are `--frag-tile`. Hover tints the card, so in light the tiles step down with it to stay
+ * a shade apart; in dark the sunken surface is already lighter than the tint.
+ */
+.cell {
+	--cell-bg: var(--background);
+	--frag-tile: var(--surface-sunken);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+	padding: 32px;
+	background: var(--cell-bg);
+	transition: background-color var(--duration-normal);
+}
+.cell:hover {
+	--cell-bg: color-mix(in oklab, var(--foreground) 4%, var(--background));
+	--frag-tile: light-dark(
+		color-mix(in oklab, var(--foreground) 8%, var(--background)),
+		var(--surface-sunken)
+	);
+}
+.cell--2 {
+	grid-column: span 2;
+}
+.cell--3 {
+	grid-column: span 3;
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	gap: var(--split-gap);
+	align-items: center;
+}
+.cell__text,
+.cell__body {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.cell h3 {
+	margin: 4px 0 0;
+	@apply text-section-title;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+.cell p.eyebrow {
+	font: 400 0.75rem/1rem var(--font-mono);
+}
+.cell .text-link {
+	align-self: flex-start;
+	margin-top: -4px;
+}
+.cell p {
+	max-width: 44ch;
+	margin: 0;
+	color: var(--muted-foreground);
+	text-wrap: pretty;
+	@apply text-body;
+	line-height: 1.55;
+}
+.frag {
+	position: relative;
+	height: 224px;
+	margin-top: 20px;
+	overflow: hidden;
+	-webkit-mask-image: linear-gradient(#000 68%, transparent);
+	mask-image: linear-gradient(#000 68%, transparent);
+	pointer-events: none;
+	user-select: none;
+}
+.cell--2 .frag,
+.frag--feed {
+	height: 336px;
+	-webkit-mask-image: linear-gradient(#000 84%, transparent);
+	mask-image: linear-gradient(#000 84%, transparent);
+}
+/* These two end above the fragment's edge, so nothing in them fades. */
+.frag--inst,
+.frag--ops {
+	-webkit-mask-image: none;
+	mask-image: none;
+}
+/*
+ * From tablet up, each card's eyebrow, title and text, link and fragment sit on row lines shared
+ * with the cards beside it (subgrid), so links and fragments line up across a row whatever the text
+ * length. Title and text are one item, so a one-line title doesn't leave a blank line under it
+ * beside a two-line one. The apps card has its own two-column layout.
+ */
+@media (min-width: 600px) {
+	#features .bento > .cell:not(.cell--3) {
+		display: grid;
+		grid-row: span 4;
+		grid-template-rows: subgrid;
+		row-gap: 10px;
+		align-content: start;
+	}
+	#features .cell > .text-link {
+		justify-self: start;
+	}
+}
+/* Until the apps card is wide enough for its text and all four icons in a row, it stacks them. */
+@media (max-width: 799px) {
+	.cell--3 {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 24px;
+	}
+}
+/*
+ * Below the desktop grid the player and the feed take their own height, unfaded: the feed shows
+ * its first row only, the player its whole frame.
+ */
+@media (max-width: 999px) {
+	.cell--2 .frag,
+	.frag--feed {
+		height: auto;
+		-webkit-mask-image: none;
+		mask-image: none;
+	}
+	.mini:nth-child(n + 3) {
+		display: none;
+	}
+}
+@media (min-width: 1000px) {
+	#features .cell p:not(.eyebrow) {
+		font-size: 0.9375rem;
+		line-height: 1.6;
+	}
+	/* The feed's second row, where it shows, fades out as thumbnails only, so no line is cut. */
+	.mini:nth-child(n + 3) :is(.mini__title, .mini__meta) {
+		visibility: hidden;
+	}
+}
+/*
+ * On a narrow desktop the feed column is too narrow for a second row above the fade: the feed shows
+ * one row, and the player and the feed share a shorter, unfaded height so they end together.
+ */
+@media (min-width: 1000px) and (max-width: 1119px) {
+	.cell--2 .frag,
+	.frag--feed {
+		height: 270px;
+		-webkit-mask-image: none;
+		mask-image: none;
+	}
+	.mini:nth-child(n + 3) {
+		display: none;
+	}
+}
+/*
+ * On a narrow desktop the playback card's text and the feed card's beside it end at different
+ * heights, and the shared link line waits for the longer one. These measures keep the two within
+ * about two lines of each other in every locale (measured at 1024–1279 px).
+ */
+@media (min-width: 1000px) and (max-width: 1199px) {
+	#features .cell--2 .cell__body > p {
+		max-width: 40ch;
+	}
+}
+@media (min-width: 1200px) and (max-width: 1279px) {
+	#features .cell--2 .cell__body > p {
+		max-width: 48ch;
+	}
+}
+.cell--3 .frag {
+	margin-top: 0;
+	height: 150px;
+}
+/* Interactive fragments keep focus rings unclipped and controls at full contrast. */
+.frag--interactive,
+.cell--2 .frag--interactive {
+	height: auto;
+	overflow: visible;
+	-webkit-mask-image: none;
+	mask-image: none;
+	pointer-events: auto;
+	user-select: auto;
+}
+
+/* player fragment */
+.frag--player {
+	display: grid;
+	grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+	grid-template-rows: auto auto auto 1fr;
+	gap: 12px 20px;
+	align-items: start;
+}
+.pl__video {
+	grid-column: 1;
+	grid-row: 1;
+	position: relative;
+	z-index: 2;
+	aspect-ratio: 16 / 9;
+	border-radius: var(--radius-thumbnail);
+	background-size: cover;
+	background-position: center;
+	transition: background-image var(--duration-normal);
+}
+.pl__q {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	padding: 0 6px;
+	border-radius: 6px;
+	background: oklch(1 0 0 / 0.92);
+	color: var(--media-ink);
+	font: 700 0.6875rem/18px var(--font-sans);
+	font-variant-numeric: tabular-nums;
+}
+/* Placed after chapter controls in DOM for forward Tab order, layered visually over the thumbnail. */
+.pl__skip {
+	grid-column: 1;
+	grid-row: 1;
+	justify-self: end;
+	align-self: end;
+	position: relative;
+	z-index: 3;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 28px;
+	margin: 0 8px 10px 0;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--media-tooltip);
+	box-shadow: var(--shadow-media-pill);
+	color: var(--on-media);
+	font: 600 0.75rem/1 var(--font-sans);
+	cursor: pointer;
+	-webkit-backdrop-filter: blur(var(--blur-media));
+	backdrop-filter: blur(var(--blur-media));
+	transition:
+		opacity var(--duration-reveal) var(--ease-interaction),
+		transform var(--duration-reveal) var(--ease-interaction),
+		background-color var(--duration-hover);
+}
+@starting-style {
+	.pl__skip:not([hidden]) {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+.pl__skip[hidden] {
+	display: none;
+}
+.pl__skip:hover {
+	background: oklch(0.14 0 0 / 0.96);
+}
+.pl__skip svg.i {
+	width: 13px;
+	height: 13px;
+}
+/* The app's seek bar (seek-bar.svelte), drawn under the video instead of over it. */
+.seek {
+	--fill: 35;
+	grid-column: 1;
+	grid-row: 2;
+	position: relative;
+	z-index: 1;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--track);
+}
+.seek > * {
+	position: absolute;
+	inset-block: 0;
+}
+.seek__run {
+	left: var(--from);
+	width: var(--width);
+	border-radius: 999px;
+	background: var(--segment);
+	pointer-events: none;
+	transition: opacity var(--duration-normal);
+}
+.frag--player:has([data-player-sponsor][aria-checked='false']) .seek__run {
+	opacity: 0.16;
+}
+.seek__played {
+	left: 0;
+	width: calc(var(--fill) * 1%);
+	border-radius: 2px 999px 999px 2px;
+	pointer-events: none;
+	@apply bg-watched-fill;
+}
+.seek__gap {
+	left: var(--at);
+	width: 2px;
+	translate: -50% 0;
+	background: var(--cell-bg, var(--background));
+	pointer-events: none;
+	transition: background-color var(--duration-normal);
+}
+.seek__knob {
+	top: 50%;
+	bottom: auto;
+	left: calc(var(--fill) * 1%);
+	z-index: 3;
+	width: 10px;
+	height: 10px;
+	border-radius: 999px;
+	translate: -50% -50%;
+	pointer-events: none;
+	@apply bg-watched-edge;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.seek__played {
+		transition: width var(--duration-fast) var(--ease-interaction);
+	}
+	.seek__knob {
+		transition: left var(--duration-fast) var(--ease-interaction);
+	}
+}
+/* Invisible clickable chapter hit zones laid over the seek bar so its look stays untouched. */
+.seek__seg {
+	left: var(--from);
+	width: var(--width);
+	z-index: 2;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 3px;
+	background: transparent;
+	cursor: pointer;
+	transition: background-color var(--duration-hover);
+}
+.seek__seg::before {
+	content: '';
+	position: absolute;
+	inset-inline: 0;
+	top: -6px;
+	bottom: -6px;
+}
+@media (hover: hover) {
+	.seek__seg:hover {
+		background: color-mix(in oklab, var(--foreground) 14%, transparent);
+	}
+}
+.pl__meta {
+	grid-column: 1;
+	grid-row: 3;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 8px;
+	color: var(--muted-foreground);
+	@apply text-caption;
+	font-variant-numeric: tabular-nums;
+}
+.pl__meta strong {
+	color: var(--foreground);
+	font-weight: 600;
+}
+.pl__meta svg.i {
+	width: 16px;
+	height: 16px;
+	color: var(--foreground);
+}
+.pl__aside {
+	grid-column: 2;
+	grid-row: 1 / span 4;
+	min-width: 0;
+}
+.chlist {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.chlist li {
+	margin: 0;
+	padding: 0;
+}
+.chlist__btn {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	height: 36px;
+	margin: 0;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--foreground);
+	@apply text-body;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color var(--duration-hover);
+}
+.chlist__btn:hover {
+	background: var(--ghost-hover);
+}
+.chlist__btn[aria-current] {
+	background: var(--menu-hover);
+	font-weight: 600;
+}
+.chlist__btn time {
+	margin-left: auto;
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1 var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}
+.switch-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-top: 6px;
+	padding: 0 10px;
+	height: 40px;
+	border-top: 1px solid var(--border);
+	@apply text-body;
+}
+.switch {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 20px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	cursor: pointer;
+}
+.switch__track {
+	display: block;
+	width: 36px;
+	height: 20px;
+	padding: 2px;
+	border-radius: 999px;
+	background: var(--track);
+	transition: background-color var(--duration-normal);
+}
+.switch[aria-checked='true'] .switch__track {
+	background: var(--accent);
+}
+.switch__track::after {
+	content: '';
+	display: block;
+	width: 16px;
+	height: 16px;
+	border-radius: 999px;
+	background: var(--accent-foreground);
+	transform: translateX(0);
+	transition: transform var(--duration-normal) var(--ease-interaction);
+}
+.switch[aria-checked='true'] .switch__track::after {
+	transform: translateX(16px);
+}
+/* Off, the light thumb on the light track is too faint: an edge on both keeps the control and its state visible (3:1). */
+.switch[aria-checked='false'] .switch__track {
+	box-shadow: inset 0 0 0 1px var(--muted-foreground);
+}
+.switch[aria-checked='false'] .switch__track::after {
+	box-shadow: 0 0 0 1px var(--muted-foreground);
+}
+
+/* feed fragment */
+.frag--feed {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.minis {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 16px 12px;
+}
+.mini {
+	min-width: 0;
+}
+.mini .thumb {
+	border-radius: 8px;
+}
+.mini .duration {
+	right: 4px;
+	bottom: 4px;
+	padding: 0 4px;
+	font-size: 0.625rem;
+	line-height: 16px;
+}
+/* Two lines at most, as the app clamps a card title. */
+.mini__title {
+	display: -webkit-box;
+	margin-top: 8px;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	@apply text-card-meta;
+	font-weight: 600;
+}
+/*
+ * Channel and age as one wrapping row. The dot belongs to the age and sits in the gap before it, so
+ * an age that wraps to the next line takes its dot past the clipped left edge instead of starting
+ * the line with it.
+ */
+.mini__meta {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 13px;
+	margin-top: 2px;
+	overflow: hidden;
+	color: var(--muted-foreground);
+	@apply text-caption;
+}
+.mini__age {
+	position: relative;
+}
+.mini__age::before {
+	content: '·';
+	position: absolute;
+	right: calc(100% + 4px);
+}
+.progress-row {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px;
+	border-radius: 12px;
+	background: var(--frag-tile);
+	@apply text-body;
+}
+.progress-row > div:first-child {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 4px 8px;
+}
+/* Where the label and its meta don't fit on one line, the meta drops below whole. */
+.progress-row > div:first-child > * {
+	white-space: nowrap;
+}
+.progress-row small {
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1 var(--font-mono);
+}
+.pbar {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--track);
+}
+.pbar i {
+	display: block;
+	width: 62%;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--accent);
+}
+.pbar--done i {
+	width: 100%;
+}
+
+/* library fragment */
+.frag--lib {
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.libs {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.lib {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	height: 48px;
+	padding: 0 10px;
+	border-radius: 10px;
+	@apply text-body;
+}
+.lib .mini-thumb {
+	flex: none;
+	width: 56px;
+	height: 32px;
+	border-radius: 6px;
+	background-size: cover;
+	background-position: center;
+}
+.lib svg.i {
+	color: var(--muted-foreground);
+}
+.lib span:not(.mini-thumb, :last-child) {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.lib span:last-child {
+	margin-left: auto;
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1 var(--font-mono);
+}
+/* A narrow card tightens the rows so the labels stay whole. */
+@container (max-width: 240px) {
+	.lib {
+		gap: 8px;
+		padding-inline: 8px;
+	}
+}
+.lib[aria-current] {
+	background: var(--frag-tile);
+	font-weight: 600;
+}
+
+/* instance fragment */
+.frag--inst {
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.inst-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 12px;
+	border-radius: 12px;
+	background: var(--frag-tile);
+	@apply text-body;
+}
+.inst-row .seg {
+	padding: 2px;
+	background: var(--surface-raised);
+}
+.inst-row .seg__item {
+	height: 28px;
+	padding: 0 10px;
+}
+/* A narrow card tightens the segments, then the row, so the control stays inside its row. */
+@container (max-width: 300px) {
+	.inst-row .seg__item {
+		padding: 0 6px;
+	}
+}
+@container (max-width: 275px) {
+	.inst-row {
+		gap: 8px;
+		padding-inline: 8px;
+	}
+	.inst-row > :first-child {
+		font-size: 0.8125rem;
+	}
+	.inst-row .seg__item {
+		padding: 0 3px;
+		font-size: 0.75rem;
+	}
+}
+/* An invite as `sousvide-admin create-invite` prints it: the command, then the six-letter code. */
+.invite {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: var(--frag-tile);
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1 var(--font-mono);
+	transition: opacity var(--duration-normal);
+}
+.frag--inst:has(
+		[data-policy-key='registration']:is(
+				[data-policy-value='open'],
+				[data-policy-value='closed']
+			)[aria-checked='true']
+	)
+	.invite {
+	opacity: 0.45;
+}
+.invite > span {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+@container (max-width: 260px) {
+	.invite {
+		font-size: 0.6875rem;
+	}
+}
+.invite__prompt {
+	opacity: 0.6;
+}
+.invite__code {
+	color: var(--foreground);
+	font: 600 0.875rem/1 var(--font-mono);
+	letter-spacing: 0.14em;
+}
+
+/* ops fragment */
+.frag--ops {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+	align-content: start;
+}
+.tile {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 12px;
+	border-radius: 12px;
+	background: var(--frag-tile);
+	@apply text-caption;
+	color: var(--muted-foreground);
+}
+.tile strong {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+	color: var(--foreground);
+	font: 700 1.25rem/1.2 var(--font-sans);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.01em;
+}
+/* The readings are illustrations, and say so. */
+.tile strong small {
+	color: var(--muted-foreground);
+	font: 400 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0;
+}
+.spark {
+	position: relative;
+	display: block;
+	height: 40px;
+}
+.spark svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+.spark polyline {
+	fill: none;
+	stroke: var(--foreground);
+	stroke-width: 1.5;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
+}
+/* The latest reading. */
+.spark::after {
+	content: '';
+	position: absolute;
+	top: var(--end);
+	right: 0;
+	width: 6px;
+	height: 6px;
+	border-radius: 999px;
+	background: var(--foreground);
+	translate: 50% -50%;
+}
+.healthy {
+	grid-column: span 2;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 36px;
+	padding: 0 12px;
+	border-radius: 999px;
+	background: var(--success-background);
+	color: var(--success);
+	font: 600 0.75rem/1 var(--font-mono);
+}
+.healthy i {
+	width: 8px;
+	height: 8px;
+	border-radius: 999px;
+	background: currentColor;
+}
+
+/* api fragment */
+/* The apps as on a home screen: each icon with its name. */
+.clients {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 24px;
+	padding-block: 4px 12px;
+}
+@media (min-width: 1000px) {
+	.clients {
+		justify-content: flex-start;
+	}
+}
+.client {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	min-width: 76px;
+}
+.client__tile {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 76px;
+	height: 76px;
+	overflow: hidden;
+	border-radius: 19px;
+	background: var(--surface-raised);
+	box-shadow:
+		inset 0 0 0 1px var(--border),
+		var(--shadow-md);
+}
+.client__tile img {
+	width: 46px;
+	height: 46px;
+	object-fit: contain;
+}
+.client__name {
+	color: var(--muted-foreground);
+	white-space: nowrap;
+	@apply text-caption;
+}
+@media (max-width: 599px) {
+	.clients {
+		gap: 16px;
+	}
+	.client {
+		min-width: 64px;
+	}
+	.client__tile {
+		width: 64px;
+		height: 64px;
+		border-radius: 16px;
+	}
+	.client__tile img {
+		width: 40px;
+		height: 40px;
+	}
+}
+@media (max-width: 359px) {
+	.clients {
+		gap: 8px;
+	}
+	.client {
+		width: 60px;
+		min-width: 0;
+	}
+	.client__name {
+		font-size: 0.6875rem;
+	}
+	.client__tile {
+		width: 52px;
+		height: 52px;
+		border-radius: 13px;
+	}
+	.client__tile img {
+		width: 32px;
+		height: 32px;
+	}
+}
+
+/* A full app icon fills its tile at every size. */
+.client__tile--fill img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* ---------- compose (annotated code) ---------- */
+
+.split2 {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	gap: var(--split-gap);
+	align-items: start;
+}
+.split2 .section-head {
+	max-width: 460px;
+}
+/* On the desktop grid the text stays beside its code while the code scrolls past. */
+@media (min-width: 1000px) {
+	.split2 > :first-child {
+		position: sticky;
+		top: 96px;
+	}
+}
+.split2 .links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 24px;
+	margin-top: 20px;
+}
+.acode {
+	margin: 0;
+	overflow: hidden;
+	border-radius: 16px;
+	background: var(--surface-sunken);
+	box-shadow: inset 0 0 0 1px var(--border);
+}
+.acode__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 8px 0 16px;
+	border-bottom: 1px solid var(--border);
+	color: var(--muted-foreground);
+	font: 500 0.8125rem/1 var(--font-mono);
+}
+.acode__head svg.i {
+	width: 16px;
+	height: 16px;
+}
+.acode__head a {
+	margin-left: auto;
+	padding-right: 8px;
+	color: inherit;
+}
+.acode__head .code-copy:disabled {
+	visibility: hidden;
+}
+/* The kit's copy button grows to 44px on coarse pointers only; on the landing page phones get it too. */
+@media (max-width: 599px) {
+	.acode__head .code-copy {
+		width: 44px;
+		height: 44px;
+	}
+}
+.acode pre {
+	margin: 0;
+	padding: 12px 0 14px;
+	overflow-x: auto;
+	font: 400 0.8125rem/1.9 var(--font-mono);
+}
+.acode pre code {
+	display: block;
+	min-width: max-content;
+}
+.ln-group {
+	display: block;
+}
+.ln {
+	position: relative;
+	display: block;
+	padding: 0 16px;
+	white-space: pre;
+	transition:
+		background-color var(--duration-normal),
+		box-shadow var(--duration-normal);
+}
+/* A noted line: a light band with a gutter mark, under the note that explains it. */
+.ln.hl {
+	background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+	box-shadow: inset 2px 0 0 color-mix(in oklab, var(--foreground) 45%, transparent);
+}
+.ln--note {
+	margin-top: 8px;
+	color: var(--muted-foreground);
+	font-style: italic;
+}
+@media (hover: hover) {
+	.acode .ln-group:has(.ln-toggle:not(:disabled)):hover .ln.hl {
+		background: color-mix(in oklab, var(--foreground) 8%, transparent);
+		box-shadow: inset 2px 0 0 var(--foreground);
+	}
+}
+/* Persistent indicator on lines whose value differs from the default, plus the sync flash. */
+.acode .ln-group .ln.hl[data-changed],
+.acode .ln-group:has(.ln-toggle:not(:disabled)):hover .ln.hl[data-changed] {
+	box-shadow: inset 3px 0 0 var(--accent);
+}
+.acode .ln-group .ln.hl[data-changed]::before {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 7px;
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: var(--accent);
+	transform: translateY(-50%);
+}
+.acode .ln-group .ln.hl[data-flash='true'],
+.acode .ln-group:has(.ln-toggle:not(:disabled)):hover .ln.hl[data-flash='true'] {
+	background: var(--success-background);
+	box-shadow: inset 3px 0 0 var(--success);
+}
+/* Inline clickable value tokens in compose.yaml, synced with card 04. Plain selectable text when disabled. */
+.ln-toggle {
+	display: inline;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 3px;
+	background: transparent;
+	color: var(--foreground);
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline dashed;
+	text-decoration-color: color-mix(in oklab, var(--foreground) 45%, transparent);
+	text-underline-offset: 3px;
+	user-select: text;
+	cursor: pointer;
+	transition:
+		background-color var(--duration-hover),
+		box-shadow var(--duration-hover),
+		text-decoration-color var(--duration-hover);
+}
+.ln-toggle:disabled {
+	font-weight: inherit;
+	text-decoration: none;
+	cursor: text;
+}
+.ln-toggle:hover:not(:disabled) {
+	background: var(--hover);
+	box-shadow: 0 0 0 2px var(--hover);
+	text-decoration-color: var(--foreground);
+}
+.ln-toggle:focus-visible {
+	outline-offset: 0;
+}
+
+/* ---------- AI ---------- */
+
+/* The setup prompt, captioned like the code block above it. */
+.prompt {
+	margin: 0;
+	overflow: hidden;
+	border-radius: 16px;
+	background: var(--surface-sunken);
+	box-shadow: inset 0 0 0 1px var(--border);
+}
+.prompt__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 16px;
+	border-bottom: 1px solid var(--border);
+	color: var(--muted-foreground);
+	font: 500 0.8125rem/1 var(--font-mono);
+}
+.prompt__head svg.i {
+	width: 16px;
+	height: 16px;
+}
+.prompt blockquote {
+	margin: 0;
+	padding: 16px 16px 0;
+	color: var(--foreground);
+	font: 400 0.875rem/1.6 var(--font-mono);
+}
+.prompt__foot {
+	padding: 16px;
+}
+
+/* ---------- 404 ---------- */
+
+/* The page fills the window, so the footer sits at the bottom and the rails run down to it. */
+body:has(> main.nf) {
+	display: flex;
+	flex-direction: column;
+}
+main.nf {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+}
+.nf__band {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	overflow: hidden;
+}
+.nf__rail {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 20px;
+	width: 100%;
+	padding: 112px var(--rail-pad) 128px;
+}
+.nf__rail > :not(.dotgrid) {
+	position: relative;
+}
+.nf__rail h1 {
+	margin: 0;
+	font: 700 2.5rem/1.05 var(--font-sans);
+	letter-spacing: -0.03em;
+	text-wrap: balance;
+}
+.nf__rail p:not(.eyebrow) {
+	max-width: 32em;
+	margin: 0;
+	color: var(--muted-foreground);
+	font-size: 1.0625rem;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+.nf__rail .hero2__cta {
+	margin-top: 8px;
+}
+
+/* ---------- hatch band, closing ---------- */
+
+.hatch {
+	height: 56px;
+	background-image: repeating-linear-gradient(135deg, var(--border) 0 1px, transparent 1px 8px);
+}
+/* The closing band bookends the hero: its dot grid, pooled behind the title, and its type scale. */
+.closing {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 20px;
+	overflow: hidden;
+	padding-block: 136px;
+	padding-inline: var(--rail-pad);
+	text-align: center;
+}
+.closing .dotgrid {
+	-webkit-mask-image: radial-gradient(60% 75% at 50% 50%, #000, transparent);
+	mask-image: radial-gradient(60% 75% at 50% 50%, #000, transparent);
+}
+.closing > :not(.dotgrid) {
+	position: relative;
+}
+.closing__mark {
+	display: inline-flex;
+	margin-bottom: 4px;
+}
+.closing__mark svg {
+	width: 48px;
+	height: auto;
+}
+.closing h2 {
+	margin: 0;
+	@apply text-hero;
+}
+.closing p {
+	text-wrap: pretty;
+	max-width: 30em;
+	margin: 0;
+	color: var(--muted-foreground);
+	@apply text-heading;
+	font-weight: 400;
+}
+.closing .oneliner {
+	margin-top: 8px;
+}
+
+/* ---------- footer (v2) ---------- */
+
+.footer2 {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+}
+/* The content sits over the ASCII art, which fills the footer as its background. */
+.footer2 > .band {
+	position: relative;
+	z-index: 1;
+}
+.footer2__top {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 40px;
+	padding: 56px var(--rail-pad) 48px;
+}
+.footer2__brand {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	max-width: 380px;
+	color: var(--muted-foreground);
+}
+.footer2__brand p {
+	margin: 0;
+}
+.footer2__cols {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 72px;
+}
+.footer2__col h2 {
+	margin: 0 0 12px;
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1rem var(--font-mono);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.footer2__col ul {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.footer2__col a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 32px;
+	border-radius: 6px;
+	text-decoration: none;
+}
+.footer2__col a:hover {
+	color: var(--muted-foreground);
+}
+.footer2__bar .rail {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 64px;
+	padding-inline: var(--rail-pad);
+	color: var(--muted-foreground);
+	font: 400 0.75rem/1rem var(--font-mono);
+}
+.ascii-wrap {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	pointer-events: none;
+	-webkit-mask-image: linear-gradient(#000 30%, transparent 92%);
+	mask-image: linear-gradient(#000 30%, transparent 92%);
+}
+.ascii {
+	position: absolute;
+	top: 24px;
+	left: 50%;
+	margin: 0;
+	background-image: linear-gradient(
+		180deg,
+		light-dark(
+			color-mix(in oklab, var(--muted-foreground) 5%, transparent),
+			color-mix(in oklab, var(--muted-foreground) 10%, transparent)
+		),
+		color-mix(in oklab, var(--muted-foreground) 3%, transparent) 90%
+	);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	font: 400 12px/14px var(--font-mono);
+	letter-spacing: 0;
+	text-align: left;
+	transform: translateX(-50%);
+	user-select: none;
+	white-space: pre;
+}
+
+/* The site's solid focus ring on the stepper tabs: the theme's soft ring vanishes on the sunken pill. */
+.stepper__head [role='tab']:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+/* Touch targets of 44px on phones and touch screens: the text links, stepper tabs and fragment controls, which keep their visual size. */
+@media (max-width: 599px), (pointer: coarse) {
+	.text-link,
+	.chip-link {
+		min-height: 44px;
+	}
+	.stepper__head [role='tab']::before,
+	.frag--inst .seg__item::before,
+	.frag--player .pl__skip::before {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		top: 50%;
+		height: 44px;
+		transform: translateY(-50%);
+	}
+	.frag--inst .seg__item {
+		min-width: 44px;
+	}
+	.frag--player {
+		row-gap: 16px;
+	}
+	/* Extend the seek bar hit area downward so it never overlaps the video's Skip pill above it. */
+	.frag--player .seek__seg::before {
+		top: -8px;
+		bottom: auto;
+		height: 44px;
+	}
+	.frag--player .chlist__btn {
+		min-height: 44px;
+	}
+	.frag--player .switch {
+		width: 44px;
+		height: 44px;
+		margin: -12px -4px;
+	}
+}
+@media (max-width: 599px) {
+	/* ---------- phone ---------- */
+
+	:root {
+		--rail-pad: 16px;
+	}
+	.rail--pad {
+		padding-block: 56px;
+	}
+	.header__inner {
+		padding-inline: 8px;
+	}
+	.hero2__rail {
+		padding: 24px var(--rail-pad) 40px;
+	}
+	.hero2__meta {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 12px;
+		margin-bottom: 24px;
+	}
+	.hero2 h1 {
+		font-size: 2.5rem;
+		line-height: 1.05;
+	}
+	.hero2__row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 32px;
+		margin-top: 24px;
+	}
+	.hero2__sub {
+		font-size: 1.0625rem;
+	}
+	.hero2__cta {
+		flex-direction: column;
+		width: 100%;
+	}
+	.hero2__cta [data-slot='button'] {
+		width: 100%;
+	}
+	.stepper__head [data-stepper-for] {
+		flex-basis: 100%;
+		max-width: 100%;
+	}
+	/* Full width like the calls to action above it, so a two-line label reads as one button. */
+	.stepper__head .copy,
+	.prompt__foot .copy {
+		width: 100%;
+		justify-content: center;
+		border-radius: 12px;
+		text-align: center;
+	}
+	.copy {
+		text-align: start;
+		max-width: 100%;
+		height: auto;
+		min-height: calc(var(--spacing) * 9);
+		white-space: normal;
+	}
+	.stepper__head {
+		padding-left: 12px;
+	}
+	.steps {
+		padding-inline: 12px;
+	}
+	.frame3 {
+		width: 620px;
+		height: 420px;
+		border-radius: 16px 0 0 0;
+	}
+	/* The pill centres in the 620px frame, past the phone's edge: hidden, as on the compact shot. */
+	.frame3 .urlpill {
+		display: none;
+	}
+	.shotband .rail {
+		padding-right: 0;
+		overflow: hidden;
+	}
+	.frame3:not(.frame3--compact) .app__body {
+		grid-template-columns: 160px 1fr;
+	}
+	.frame3:not(.frame3--compact) .app__bar {
+		grid-template-columns: auto 1fr auto;
+		gap: 12px;
+	}
+	.frame3:not(.frame3--compact) .app__search {
+		width: auto;
+	}
+	.frame3:not(.frame3--compact) .app__grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 16px;
+		padding: 12px;
+	}
+	.frame3:not(.frame3--compact) .row {
+		gap: 10px;
+		padding-inline: 4px;
+	}
+	/* `balance` gives up on paragraphs past six lines, which leaves a lone last word on phones. */
+	.statement__text {
+		font-size: 1.5rem;
+		line-height: 1.3;
+		text-wrap: pretty;
+	}
+	.section-head h2 {
+		font-size: 1.75rem;
+	}
+	.bento {
+		grid-template-columns: minmax(0, 1fr);
+		margin-top: 32px;
+	}
+	.cell,
+	.cell--2,
+	.cell--3 {
+		grid-column: auto;
+		padding: 24px 16px;
+	}
+	.cell--3 {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+	.frag--player {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto auto auto auto;
+	}
+	.frag--player .pl__aside {
+		grid-column: 1;
+		grid-row: 4;
+	}
+	/* Stay visible while focused, so the script can hand focus to the seek bar instead of losing it. */
+	.frag--player .chlist:not(:focus-within) {
+		display: none;
+	}
+	.frag,
+	.cell--2 .frag,
+	.cell--3 .frag,
+	.frag--feed {
+		height: auto;
+		-webkit-mask-image: none;
+		mask-image: none;
+	}
+	.split2 {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 32px;
+	}
+	.closing {
+		padding-block: 88px;
+	}
+	.nf__rail {
+		padding-block: 64px 72px;
+	}
+	.nf__rail h1 {
+		font-size: 1.75rem;
+	}
+	.closing h2 {
+		font-size: 2.75rem;
+	}
+	.footer2__top {
+		padding-block: 40px 32px;
+	}
+	.footer2__cols {
+		gap: 40px;
+	}
+	.footer2__col a {
+		min-height: 44px;
+	}
+	.ascii {
+		top: 8px;
+	}
+
+	.footer2__bar .rail {
+		padding-block: 12px;
+	}
+	.footer2__col a {
+		min-width: 44px;
+	}
+}
+
+/* ---------- shared pieces ---------- */
+
+svg.i {
+	flex: none;
+	width: 18px;
+	height: 18px;
+}
+
+/* A copy button shows its second label and the check once the copy script marked it. */
+.copy .done-icon,
+.copy .done-label {
+	display: none;
+}
+.copy[data-copied='true'] .done-icon,
+.copy[data-copied='true'] .done-label {
+	display: inline-flex;
+}
+.copy[data-copied='true'] .copy-icon,
+.copy[data-copied='true'] .copy-label {
+	display: none;
+}
+.copy[data-copied='true'] .done-icon {
+	color: var(--success);
+}
+
+@media (pointer: coarse) {
+	.copy {
+		min-height: 44px;
+	}
+}
+.stepper__head .copy {
+	display: inline-grid;
+}
+.stepper__head .copy > :is(.done-icon, .copy-icon, .done-label, .copy-label) {
+	display: block;
+	grid-row: 1;
+}
+.stepper__head .copy > :is(.done-icon, .copy-icon) {
+	grid-column: 1;
+}
+.stepper__head .copy > :is(.done-label, .copy-label) {
+	grid-column: 2;
+}
+.stepper__head .copy:not([data-copied='true']) > :is(.done-icon, .done-label),
+.stepper__head .copy[data-copied='true'] > :is(.copy-icon, .copy-label) {
+	visibility: hidden;
+}
+
+.nowrap {
+	white-space: nowrap;
+}
+
+/* The copied state of a stepper tab: the steps its copy button covers become checks. */
+.step__check {
+	display: none;
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.stepper:has(.copy-agent[data-copied='true'])
+	.stepper__panel--agent
+	.step:not(:last-child)
+	.step__node,
+.stepper:has(.copy-self[data-copied='true'])
+	.stepper__panel--self
+	.step:not(:last-child)
+	.step__node {
+	background: var(--success-background);
+	box-shadow: none;
+	color: var(--success);
+}
+.stepper:has(.copy-agent[data-copied='true'])
+	.stepper__panel--agent
+	.step:not(:last-child)
+	.step__num,
+.stepper:has(.copy-self[data-copied='true'])
+	.stepper__panel--self
+	.step:not(:last-child)
+	.step__num {
+	display: none;
+}
+.stepper:has(.copy-agent[data-copied='true'])
+	.stepper__panel--agent
+	.step:not(:last-child)
+	.step__check,
+.stepper:has(.copy-self[data-copied='true'])
+	.stepper__panel--self
+	.step:not(:last-child)
+	.step__check {
+	display: block;
+}
+
+.caption {
+	margin: 0;
+	color: var(--muted-foreground);
+	@apply text-caption;
+}
+.caption code,
+.step__text code {
+	font-family: var(--font-mono);
+}
+.caption code {
+	padding: 1px 5px;
+	border-radius: 5px;
+	background: var(--muted);
+}
+
+/* The raised panel material of menus and dialogs, here for the stepper card. */
+.panel {
+	background: var(--surface-raised);
+	border: var(--surface-raised-edge-width) solid var(--surface-raised-edge);
+	box-shadow: var(--shadow-md);
+	color: var(--foreground);
+}
+
+.mono {
+	font-family: var(--font-mono);
+}
+
+/* The app tiles fill this fragment's height, so it must not clip their drop shadows. */
+.cell--3 .frag--api {
+	margin-top: 0;
+	height: auto;
+	overflow: visible;
+	-webkit-mask-image: none;
+	mask-image: none;
+}
+
+.stack {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.stack .code {
+	margin: 0;
+}
+
+.ascii--narrow {
+	display: none;
+}
+@media (max-width: 599px) {
+	.ascii--wide {
+		display: none;
+	}
+	.ascii--narrow {
+		display: block;
+	}
+}
+
+/* ---------- tablet (below 1000 px) ---------- */
+
+@media (max-width: 999px) {
+	.hero2__row,
+	.split2 {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 40px;
+	}
+	.bento {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.cell--3 {
+		grid-column: span 2;
+	}
+}
+
+@media (max-width: 599px) {
+	.bento {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.cell--3 {
+		grid-column: auto;
+	}
+}
+
+/* First-paint stagger: the nth element in a group rises a beat after the one before. */
+[data-i='0'] {
+	--i: 0;
+}
+[data-i='1'] {
+	--i: 1;
+}
+[data-i='2'] {
+	--i: 2;
+}
+[data-i='3'] {
+	--i: 3;
+}
+[data-i='4'] {
+	--i: 4;
+}
+
+.rail--flush-bottom {
+	padding-bottom: 0;
+}
+.rail--flush-top {
+	padding-top: 0;
+}

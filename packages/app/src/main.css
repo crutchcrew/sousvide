@@ -1,0 +1,37 @@
+@import 'tailwindcss';
+@import '@sousvide/ui/theme.css';
+@import '@sousvide/website/prose.css';
+
+/* The docs chrome is shared with the website, so its utility classes live in that package. */
+@source '../../website/src/components';
+
+/* The sticky header's height: sticky bars beneath it (the channel tabs) offset by it, so no content shows between them. */
+:root {
+	--header-h: 3.25rem;
+}
+
+/* The header's glass, shared with the bars that stick beneath it so the two read as one band; reduced transparency makes it opaque. */
+@utility glass {
+	background-color: color-mix(in oklab, var(--color-background) 70%, transparent);
+	-webkit-backdrop-filter: blur(var(--blur-lg));
+	backdrop-filter: blur(var(--blur-lg));
+
+	@media (prefers-reduced-transparency: reduce) {
+		background-color: var(--color-background);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+}
+
+::view-transition-group(site-search) {
+	animation-duration: calc(var(--duration-slow) / 2);
+	animation-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(site-search),
+	::view-transition-old(site-search),
+	::view-transition-new(site-search) {
+		animation: none;
+	}
+}

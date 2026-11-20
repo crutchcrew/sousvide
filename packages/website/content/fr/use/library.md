@@ -1,0 +1,63 @@
+---
+title: Bibliothèque
+description: Historique de visionnage, vidéos aimées, À regarder plus tard, playlists et contenu masqué.
+---
+
+La barre latérale renvoie vers votre bibliothèque : **Playlists**, **Watch later** et **History**.
+**Liked** ouvre la page Playlists, à côté de Watch later. Il faut un compte pour y accéder.
+
+## Historique
+
+**History** liste les vidéos que vous avez regardées, groupées par jour. Le champ de recherche
+au-dessus de la liste retrouve les vidéos par titre ou par nom de chaîne. **Mark as watched**, dans
+le menu d'une vidéo, ajoute une vidéo que vous avez vue ailleurs. Retirez une vidéo avec son bouton de
+suppression, ou utilisez **Clear all history**. Le lecteur mémorise votre position pour qu'une vidéo
+reprenne là où vous l'avez laissée.
+Pour récupérer l'historique d'une autre application, voir
+[importer vos données](subscriptions.md#importer-vos-données). Une instance conserve au plus 50 000
+entrées d'historique par utilisateur, en gardant les plus récentes ; voir
+[limites de débit et de taille](../operate/limits.md).
+
+## J'aime et À regarder plus tard
+
+Aimez une vidéo avec le bouton « j'aime » sous le lecteur. Les vidéos aimées sont listées sous
+**Liked**. Mettez une vidéo de côté avec **Save to Watch later** sur la page de visionnage ou dans le
+menu d'une vidéo ; elle est listée sous **Watch later**. Les deux s'ouvrent sur une page de playlist,
+où vous pouvez retirer des vidéos.
+
+## Playlists
+
+Enregistrez une vidéo dans une playlist avec **Save to playlist** sur la page de visionnage ou dans
+le menu d'une vidéo. La même boîte de dialogue permet de créer une nouvelle playlist. Sur
+**Playlists**, chaque playlist indique son nombre de vidéos, sa confidentialité et sa dernière mise
+à jour.
+
+Sur une page de playlist, vous pouvez :
+
+- la lire avec **Play**, ou en ordre aléatoire avec **Shuffle** ;
+- modifier son nom et sa description ;
+- régler sa confidentialité sur **private**, **unlisted** ou **public** (les nouvelles playlists sont
+  privées) ;
+- réordonner les vidéos en les faisant glisser, ou avec les flèches haut et bas ;
+- retirer des vidéos, ou supprimer la playlist.
+
+Une playlist privée reste privée quel que soit le mode d'accès. Les playlists publiques et non
+répertoriées ne sont visibles des visiteurs anonymes que lorsque l'instance est en mode d'accès
+public.
+
+Vous pouvez aussi copier une playlist YouTube dans vos propres playlists avec
+**Copy to my playlists**. Les mix radio de YouTube ne sont pas pris en charge.
+
+## Contenu masqué
+
+Masquez une vidéo ou une chaîne depuis le menu d'une vidéo. Dans **Settings → Hidden content**, les
+chaînes et vidéos masquées sont listées, chacune avec une action pour la rétablir.
+
+- Une chaîne masquée disparaît de votre fil des abonnements et des recommandations. Vous restez
+  abonné, et ses vidéos récentes apparaissent dans l'onglet **Hidden** du
+  [fil des abonnements](subscriptions.md#fil-des-abonnements).
+- Une vidéo masquée disparaît de vos fils et de vos listes. Masquer une vidéo ne modifie pas vos
+  recommandations.
+
+**Not interested** et **Don't recommend channel** sont distincts : ils n'affectent que les
+recommandations. Voir [paramètres de recommandation](settings.md#recommandations).

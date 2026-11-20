@@ -1,0 +1,16 @@
+name: Documentation
+description: Report something wrong or missing in the documentation.
+labels: [documentation]
+body:
+  - type: input
+    id: page_section
+    attributes:
+      label: Which page or section?
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: What's wrong or missing?
+    validations:
+      required: true

@@ -1,0 +1,88 @@
+---
+import { Avatar } from '@sousvide/ui/avatar'
+import { Button } from '@sousvide/ui/button'
+import { Field, FieldDescription, FieldLabel } from '@sousvide/ui/field'
+import { Input } from '@sousvide/ui/input'
+
+import { EMAIL_HELPER } from '#/lib/email'
+import { getAvatarSource } from '#/server/avatar'
+import type { User } from '#/server/user'
+
+import type { SettingsRender } from '../settings-form'
+import AppearanceSettings from './appearance-settings.svelte'
+import AvatarSettings from './avatar-settings.svelte'
+
+interface Props {
+	user: Pick<User, 'id' | 'username' | 'displayName' | 'email' | 'avatarUrl' | 'preferences'>
+	render: SettingsRender | null
+	saved: string | null
+}
+
+const { render, saved } = Astro.props
+
+const { id, username, displayName, email, avatarUrl, preferences } = Astro.props.user
+
+const source = avatarUrl === null ? null : getAvatarSource(id)
+
+/* A refused post of the profile form, or of one of the avatar forms. */
+const refused = render?.intent === 'profile' ? render : null
+
+const avatarProblem =
+	render?.intent === 'avatar' || render?.intent === 'avatar-remove' ? render.error : null
+---
+
+<AvatarSettings client:load source={source} hasStoredEmail={email !== null} error={avatarProblem}>
+	<Avatar size="lg" src={avatarUrl ?? undefined} name={displayName || username} stored />
+</AvatarSettings>
+<section aria-label="Profile" class="flex max-w-xl flex-col gap-4">
+	<p class="text-body leading-normal text-muted-foreground">
+		Your username is <strong class="font-semibold text-foreground">{username}</strong>.
+	</p>
+	{/* A full page load after the post: the header shows the name, and it persists across client-side navigations. */}
+	<form action="/account" method="post" data-astro-reload class="flex flex-col items-start gap-3">
+		<input type="hidden" name="intent" value="profile" />
+		<Field>
+			<FieldLabel for="displayName">Display name</FieldLabel>
+			<Input
+				id="displayName"
+				name="displayName"
+				value={refused?.values.displayName ?? displayName ?? ''}
+				maxlength={200}
+				autocomplete="name"
+			/>
+			<FieldDescription>
+				Leave blank to use your username. Names are limited to 50 characters.
+			</FieldDescription>
+		</Field>
+		<Field>
+			<FieldLabel for="email">Email (optional)</FieldLabel>
+			<Input
+				id="email"
+				name="email"
+				type="email"
+				value={refused?.values.email ?? email ?? ''}
+				maxlength={254}
+				autocomplete="email"
+				aria-describedby="email-helper"
+			/>
+			<FieldDescription id="email-helper">{EMAIL_HELPER}</FieldDescription>
+		</Field>
+		<Button type="submit">Save profile</Button>
+		{refused !== null && (
+			<p role="alert" class="text-body text-destructive">
+				{refused.error}
+			</p>
+		)}
+		{refused === null && saved === 'profile' && (
+			<p role="status" class="text-body">
+				Changes saved.
+			</p>
+		)}
+	</form>
+</section>
+<section aria-labelledby="appearance-heading" class="flex max-w-xl flex-col gap-4">
+	<h2 id="appearance-heading" class="text-body-lg font-medium">
+		Appearance
+	</h2>
+	<AppearanceSettings client:load variant="profile" scheme={preferences.colorScheme} />
+</section>

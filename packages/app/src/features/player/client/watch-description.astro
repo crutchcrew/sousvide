@@ -1,0 +1,103 @@
+---
+import { Button } from '@sousvide/ui/button'
+
+import { linkify } from '#/lib/linkify'
+
+import type { WatchVideo } from '../api'
+
+interface Props {
+	video: Pick<WatchVideo, 'description' | 'license' | 'familySafe'>
+}
+
+const { video } = Astro.props
+
+/* Linkified here, with this site's own links; the document's `descriptionHtml` is the plain escaped text an app renders. */
+const descriptionHtml = video.description === '' ? null : linkify(video.description)
+
+/* License and family-safe status rows. */
+const metaRows: { label: string; value: string; danger?: boolean }[] = []
+
+if (video.license !== null && video.license !== '') {
+	metaRows.push({ label: 'License', value: video.license })
+}
+
+if (video.familySafe === false) {
+	metaRows.push({ label: 'Age restriction', value: 'Not family friendly', danger: true })
+}
+
+if (video.familySafe === true) {
+	metaRows.push({ label: 'Content', value: 'Family friendly' })
+}
+---
+
+{descriptionHtml && (
+	<div class="mt-4 rounded-2xl bg-muted p-3" data-description-wrap>
+		<div
+			class="line-clamp-3 text-body whitespace-pre-wrap [&_a]:font-medium [&_a:hover]:text-muted-foreground"
+			data-description-body
+			set:html={descriptionHtml}
+		/>
+		<Button
+			variant="ghost"
+			size="sm"
+			class="mt-0.5 -ml-3 font-semibold text-foreground"
+			aria-expanded="false"
+			data-description-toggle
+		>
+			More
+		</Button>
+	</div>
+)}
+
+{metaRows.length > 0 && (
+	<dl class="mt-3 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 text-label-sm font-normal text-muted-foreground">
+		{metaRows.map((row) => (
+			<>
+				<dt class="font-medium">{row.label}</dt>
+				<dd class={row.danger ? 'font-medium text-destructive' : ''}>{row.value}</dd>
+			</>
+		))}
+	</dl>
+)}
+
+<script>
+	// oxlint-disable-next-line eslint/no-implicit-globals
+	function bind() {
+		document.querySelectorAll('[data-description-wrap]').forEach((wrap) => {
+			if (!(wrap instanceof HTMLElement) || wrap.dataset.descBound) {
+				return
+			}
+
+			wrap.dataset.descBound = '1'
+			const body = wrap.querySelector('[data-description-body]')
+			const toggle = wrap.querySelector('[data-description-toggle]')
+
+			if (!(body instanceof HTMLElement) || !(toggle instanceof HTMLElement)) {
+				return
+			}
+
+			// Hide toggle when text is short enough to fit without clamping.
+			if (body.scrollHeight <= body.clientHeight) {
+				toggle.hidden = true
+
+				return
+			}
+
+			let expanded = false
+			toggle.addEventListener('click', () => {
+				expanded = !expanded
+				toggle.setAttribute('aria-expanded', String(expanded))
+
+				if (expanded) {
+					body.classList.remove('line-clamp-3')
+					toggle.textContent = 'Less'
+				} else {
+					body.classList.add('line-clamp-3')
+					toggle.textContent = 'More'
+				}
+			})
+		})
+	}
+
+	document.addEventListener('astro:page-load', bind)
+</script>

@@ -1,0 +1,87 @@
+---
+title: Einstellungen
+description: Einstellungen für Profil, Darstellung, Player, Sicherheit, Daten, Empfehlungen und ausgeblendete Inhalte.
+---
+
+Öffne **Settings** über das Benutzermenü in der Kopfzeile. Es hat sieben Tabs. Darstellung und
+Empfehlungen werden gespeichert, sobald du sie änderst; die anderen Formulare haben eine
+Speichern-Schaltfläche.
+
+## Profil
+
+Lege deinen Anzeigenamen und eine optionale E-Mail-Adresse fest. Zum Profil gehört außerdem dein
+Avatar:
+
+- Lade ein Bild hoch (JPEG, PNG, WebP, GIF oder AVIF). Der Server kodiert es neu als WebP, und
+  Uploads sind auf 2 MiB begrenzt.
+- Oder importiere dein Gravatar. Wenn du dich mit einer E-Mail-Adresse registrierst, sucht der
+  Server einmal nach einem Gravatar. Ohne Bild stehen deine Initialen an seiner Stelle.
+
+## Darstellung
+
+- **Theme**: system, light oder dark. System folgt deinem Gerät.
+
+Die Auswahl gilt sofort und wird in deinem Konto und in einem Cookie gespeichert, sodass auch Seiten
+ohne Anmeldung dazu passen.
+
+## Player
+
+- **Send playback diagnostics**: standardmäßig aus. Siehe
+  [Probleme bei der Wiedergabe](../troubleshooting/playback.md#wiedergabe-diagnosen-senden).
+- **Arrow key skip**: wie weit die linke und rechte Pfeiltaste und ein Doppeltippen auf eine der
+  beiden Seiten des Videos springen, von 5 bis 60 Sekunden in Schritten von 5.
+  Der Standard ist 10.
+- **Preferred quality**: Auto, eine Auflösung von 144p bis 2160p oder Max. Der Standard ist Auto.
+- **Preferred quality on cellular**: dieselben Optionen, genutzt bei einer Mobilfunkverbindung.
+- **Minimum offered quality**: die niedrigste Auflösung von 144p bis 2160p, die der Player anbietet.
+  Der Standard ist 144p.
+- **Show dislikes**: standardmäßig an. Zeigt die geschätzte Dislike-Zahl von Return YouTube Dislike
+  neben der Dislike-Schaltfläche. Siehe [Dislike-Zahlen](watching.md#dislike-zahlen).
+- **SponsorBlock**: ein Schalter, um Segmente zu nutzen, ein Schalter
+  **Show segments only on hover** (standardmäßig aus; auf einem Touchscreen sind die Segmente immer
+  dann zu sehen, wenn auch die Steuerung des Players eingeblendet ist) und zwei Checkboxen pro
+  Kategorie: **Segment** und **Skip button**. Standardmäßig ist nur die Überspringen-Schaltfläche an,
+  und zwar für Sponsoren, Pausen und Intros, Endcards und Abspann, Nicht-Musik-Abschnitte und
+  Exclusive Access. Nichts wird automatisch übersprungen. Siehe [SponsorBlock](watching.md#sponsorblock).
+
+Wähle **Save player settings**, um deine Änderungen zu behalten.
+
+## Sicherheit
+
+Ändere dein Passwort (mindestens 8 Zeichen) oder lösche dein Konto. Wenn du dein Passwort änderst,
+werden deine anderen Browser und jede verbundene App abgemeldet. Wenn auf der Instanz die
+Invidious-kompatible API eingeschaltet ist, listet **Connected apps** die Apps, die du mit einem
+Token angemeldet hast; widerrufe eines, um die App abzumelden (siehe [Apps verbinden](apps.md)).
+
+Wenn du ein Konto löschst, werden deine Abos, Playlists, Playlist-Videos, dein Verlauf und deine
+Likes dauerhaft entfernt. Der letzte Admin kann sein Konto nicht löschen; befördere zuerst einen
+anderen Benutzer.
+
+## Daten
+
+Importiere Abos, Playlists und Wiedergabeverlauf aus Google Takeout, Invidious, NewPipe, FreeTube
+oder einer OPML-Datei. Siehe [Deine Daten importieren](subscriptions.md#deine-daten-importieren).
+
+## Empfehlungen
+
+Wähle, welche Arten von Videos in deinen Empfehlungen auftauchen dürfen: VODs (vergangene
+Livestreams), Livestreams und Stations (24/7-Streams). VODs und Stations sind standardmäßig an,
+Livestreams sind aus. Deine Abos zeigen weiterhin alles.
+
+Unter **History** entscheiden **Watch History** und **Video watch progress**, ob die Videos, die du
+schaust, und deine Position darin gespeichert werden. Beide sind standardmäßig an. Schaltest du den
+Verlauf aus, wird nichts mehr gespeichert; was schon da ist, bleibt, bis du es auf der Seite History
+löschst.
+
+Wenn die Instanz die [AiSList](../reference/environment-variables.md#aislist-filter) nutzt, hält
+**Hide AI-generated channels** Kanäle von dieser Community-Liste mit KI-generierten Inhalten aus
+deinen Empfehlungen heraus. Das ist standardmäßig an; schalte es aus, um sie wieder zu sehen. Die
+Checkbox wird nicht angezeigt, wenn die AiSList auf der Instanz abgeschaltet ist.
+
+Dieser Tab listet außerdem die Kanäle und Videos, die sousvide dir nicht empfehlen soll, jeweils mit
+einer Aktion **Allow**.
+
+## Ausgeblendete Inhalte
+
+Ausgeblendete Kanäle und Videos, jeweils mit einer Aktion, um sie zurückzuholen. Siehe
+[ausgeblendete Inhalte](library.md#ausgeblendete-inhalte).

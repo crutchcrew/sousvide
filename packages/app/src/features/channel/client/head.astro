@@ -1,0 +1,95 @@
+---
+import { Avatar } from '@sousvide/ui/avatar'
+import { Tab, Tabs } from '@sousvide/ui/tabs'
+import { Image } from 'astro:assets'
+
+import type { ChannelProfile, ChannelTab } from '#/features/channel/server'
+import { BANNER_HEIGHT, BANNER_WIDTH } from '#/lib/image-widths'
+import { signInUrl } from '#/server/auth/next-path'
+import { userPictureUrl } from '#/server/proxy-url'
+import { isSubscribed } from '#/server/user'
+
+import { channelHasTab, tabPath } from '../load'
+import ChannelHeader from './head.svelte'
+
+interface Props {
+	profile: ChannelProfile
+}
+
+const { tab = 'videos' } = Astro.params
+
+const { profile } = Astro.props
+
+const banner = userPictureUrl(profile.bannerUrl, 2560)
+
+const avatar = userPictureUrl(profile.avatarUrl, 176)
+
+const { user } = Astro.locals
+
+const subscribed = user ? await isSubscribed(user, profile.id) : false
+
+/** Tab labels ordered as they appear in the nav bar. */
+const ALL_TABS: { tab: ChannelTab; label: string }[] = [
+	{ tab: 'videos', label: 'Videos' },
+	{ tab: 'streams', label: 'Live' },
+	{ tab: 'shorts', label: 'Shorts' },
+	{ tab: 'playlists', label: 'Playlists' },
+	{ tab: 'podcasts', label: 'Podcasts' },
+	{ tab: 'releases', label: 'Releases' },
+	{ tab: 'shows', label: 'Shows' },
+	{ tab: 'courses', label: 'Courses' },
+	{ tab: 'posts', label: 'Community' },
+]
+
+const visibleTabs = ALL_TABS.filter((t) => channelHasTab(profile, t.tab))
+
+const searchHref = profile.hasSearch ? tabPath(profile, 'search') : null
+---
+
+<ChannelHeader
+	client:load
+	{profile}
+	initialSubscribed={subscribed}
+	isAuthenticated={Boolean(user)}
+	signInHref={signInUrl(Astro.url)}
+	{searchHref}
+	searchOpen={tab === 'search'}
+	searchQuery={tab === 'search' ? Astro.url.searchParams.get('q') : null}
+>
+	{banner && (
+		<div
+			slot="banner"
+			transition:persist={`channel-banner-${profile.id}`}
+			class="aspect-4/1 overflow-hidden smooth-corner-2xl bg-muted sm:aspect-5/1 md:aspect-6/1"
+		>
+			<Image
+				src={banner}
+				alt=""
+				width={BANNER_WIDTH}
+				height={BANNER_HEIGHT}
+				class="size-full object-cover"
+				loading="eager"
+				fetchpriority="high"
+			/>
+		</div>
+	)}
+	{/* Persisted per channel so the images stay the same nodes across tab switches instead of re-decoding. */}
+	<div slot="avatar" transition:persist={`channel-avatar-${profile.id}`} class="contents">
+		<Avatar size="lg" src={avatar ?? undefined} name={profile.displayName ?? profile.handle} />
+	</div>
+	{visibleTabs.length > 0 && (
+		<Tabs
+			slot="tabs"
+			client:load
+			label="Channel sections"
+			variant="underline"
+			class="[scrollbar-width:none] border-b-0 [mask-image:none] [&::-webkit-scrollbar]:hidden"
+		>
+			{visibleTabs.map((t) => (
+				<Tab href={tabPath(profile, t.tab)} selected={tab === t.tab}>
+					{t.label}
+				</Tab>
+			))}
+		</Tabs>
+	)}
+</ChannelHeader>

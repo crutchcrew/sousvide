@@ -1,0 +1,4 @@
+{
+	"extends": "@configg/bases/tsconfig/bun",
+	"include": ["src", "scripts", "vite.config.ts"]
+}

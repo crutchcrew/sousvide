@@ -1,0 +1,15 @@
+.env
+.env.production
+
+# Local data when running from source: the database, its backups, the image cache, the generated
+# auth-secret signing key, and the `.data/` directory the source install guide uses
+sousvide.db*
+/backups/
+/image-cache/
+/auth-secret
+/.data/
+
+playwright-report/
+test-results/
+# Parser canary diagnostic captures
+/canary/

@@ -1,0 +1,12 @@
+node_modules
+dist
+.cache
+.DS_Store
+.astro
+.env
+.env.*
+!.env.example
+
+# A server started outside packages/app writes its database and auth-secret signing key where it runs
+sousvide.db*
+auth-secret

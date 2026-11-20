@@ -1,0 +1,30 @@
+{/* idle → loading → done → idle. The long ease-out on "loading" makes the bar creep
+	   towards 90% without ever arriving, so slow pages still look like they're moving.
+	   The root only fades and carries the state. The fill scales from the left, so its
+	   pink-to-violet gradient always spans the current width. The tip glow can't be a child
+	   of the scaled fill (it would squash), so it rides a full-width carrier that slides in
+	   step with the fill and puts the glow at the carrier's right edge. It is NProgress's
+	   "peg": a transparent 100px block at the tip whose box-shadow streaks along the bar's
+	   last stretch and lifts slightly (rotate/translate). A shorter violet block at the very
+	   tip lets the glow blend from violet to pink. */}
+<div
+	id="navigation-progress"
+	transition:persist="navigation-progress"
+	transition:animate="none"
+	data-state="idle"
+	aria-hidden="true"
+	class="group/nav pointer-events-none fixed inset-x-0 top-0 z-50 h-0.75 data-[state=done]:opacity-0 data-[state=done]:[transition:opacity_250ms_ease-out_200ms] data-[state=idle]:opacity-0 data-[state=loading]:opacity-100 motion-reduce:data-[state=loading]:transition-opacity motion-reduce:data-[state=loading]:duration-normal"
+>
+	<div class="h-full origin-left bg-linear-to-r from-brand-pink to-brand-violet group-data-[state=done]/nav:scale-x-100 group-data-[state=done]/nav:transition-[scale] group-data-[state=done]/nav:duration-200 group-data-[state=done]/nav:ease-out group-data-[state=idle]/nav:scale-x-0 group-data-[state=loading]/nav:scale-x-90 group-data-[state=loading]/nav:transition-[scale] group-data-[state=loading]/nav:duration-[10s] group-data-[state=loading]/nav:ease-emphasized motion-reduce:group-data-[state=loading]/nav:scale-x-100 motion-reduce:group-data-[state=loading]/nav:transition-none"></div>
+	<div class="absolute inset-0 group-data-[state=done]/nav:translate-x-0 group-data-[state=done]/nav:transition-[translate] group-data-[state=done]/nav:duration-200 group-data-[state=done]/nav:ease-out group-data-[state=idle]/nav:-translate-x-full group-data-[state=loading]/nav:-translate-x-[10%] group-data-[state=loading]/nav:transition-[translate] group-data-[state=loading]/nav:duration-[10s] group-data-[state=loading]/nav:ease-emphasized motion-reduce:group-data-[state=loading]/nav:translate-x-0 motion-reduce:group-data-[state=loading]/nav:transition-none">
+		<span class="absolute top-0 right-0 block h-full w-24 [transform:rotate(3deg)_translate(0,-4px)] shadow-[0_0_10px_var(--brand-pink),0_0_5px_var(--brand-pink)] group-data-[state=done]/nav:animate-glow-pulse group-data-[state=loading]/nav:animate-glow-pulse motion-reduce:animate-none">
+			<span class="absolute top-0 right-0 block h-full w-8 shadow-[0_0_10px_var(--brand-violet),0_0_5px_var(--brand-violet)]"></span>
+		</span>
+	</div>
+</div>
+
+<script>
+	import { trackNavigationProgress } from './navigation-progress.client'
+
+	trackNavigationProgress()
+</script>

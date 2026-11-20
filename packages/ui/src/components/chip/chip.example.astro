@@ -1,0 +1,27 @@
+---
+import type { ComponentProps } from 'svelte'
+
+import Chip from './chip.svelte'
+
+type ChipProps = ComponentProps<typeof Chip>
+
+interface Props {
+	filters: (Omit<ChipProps, 'children'> & { label: string })[]
+}
+
+const { filters } = Astro.props
+---
+
+<div>
+	<nav
+		aria-label="Result type"
+		class="-m-1.5 flex max-w-80 [scrollbar-width:none] gap-2 overflow-x-auto p-1.5 [&::-webkit-scrollbar]:hidden"
+	>
+		{filters.map(({ label, ...filter }) => (
+			<Chip {...filter}>{label}</Chip>
+		))}
+	</nav>
+	<p id="chip-link-target" class="mt-4 text-body text-muted-foreground">
+		Link target
+	</p>
+</div>

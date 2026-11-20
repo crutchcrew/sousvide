@@ -1,0 +1,74 @@
+---
+import { ArrowRightIcon, ExternalLinkIcon, SparklesIcon } from '@lucide/svelte'
+
+import { t, type Locale } from '#/i18n/index'
+import { docsRoute } from '#/routes'
+
+import { richParts } from '../lib/rich'
+import CodeBlock from './code-block.astro'
+import CopyButton from './copy-button.astro'
+import Eyebrow from './eyebrow.astro'
+
+interface Props {
+	locale: Locale
+}
+
+const { locale } = Astro.props
+
+const skills = docsRoute('ai/skills', { locale })
+
+const text = richParts(locale, 'home.ai.text', ['llms'])
+
+const prompt = t(locale, 'home.start.promptText')
+---
+
+<section class="band" id="ai" aria-labelledby="ai-title">
+	<div class="rail rail--pad">
+		<div class="split2">
+			<div>
+				<div class="section-head">
+					<Eyebrow text={t(locale, 'home.ai.label')} />
+					<h2 id="ai-title">{t(locale, 'home.ai.title')}</h2>
+					<p>
+						{text.map((part) => ('text' in part ? part.text : <code class="mono">llms.txt</code>))}
+					</p>
+				</div>
+				<div class="links">
+					<a class="text-link" href={skills}>
+						<span>{t(locale, 'home.ai.cta')}</span>
+						<ArrowRightIcon aria-hidden="true" class="i" />
+					</a>
+					<a class="text-link" href="/llms.txt">
+						<span>llms.txt</span>
+						<ExternalLinkIcon aria-hidden="true" class="i" />
+					</a>
+				</div>
+			</div>
+			<div class="stack">
+				<CodeBlock
+					locale={locale}
+					code="npx skills add crutchcrew/sousvide"
+					lang="sh"
+					title={t(locale, 'home.ai.install')}
+					class="my-0"
+				/>
+				<figure class="prompt">
+					<figcaption class="prompt__head">
+						<SparklesIcon aria-hidden="true" class="i" />
+						{t(locale, 'home.ai.promptLabel')}
+					</figcaption>
+					<blockquote>{prompt}</blockquote>
+					<div class="prompt__foot">
+						<CopyButton
+							locale={locale}
+							text={prompt}
+							label={t(locale, 'home.start.prompt')}
+							icon="sparkles"
+							variant="outline"
+						/>
+					</div>
+				</figure>
+			</div>
+		</div>
+	</div>
+</section>

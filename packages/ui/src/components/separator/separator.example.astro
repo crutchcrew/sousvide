@@ -1,0 +1,19 @@
+---
+import type { ComponentProps } from 'astro/types'
+
+import Separator from './separator.astro'
+
+interface Props {
+	orientation?: ComponentProps<typeof Separator>['orientation']
+	before: string
+	after: string
+}
+
+const { orientation = 'horizontal', before, after } = Astro.props
+---
+
+<div class:list={[orientation === 'vertical' ? 'flex h-12 items-center gap-4' : 'space-y-4']}>
+	{orientation === 'vertical' ? <span>{before}</span> : <p>{before}</p>}
+	<Separator {orientation} />
+	{orientation === 'vertical' ? <span>{after}</span> : <p>{after}</p>}
+</div>

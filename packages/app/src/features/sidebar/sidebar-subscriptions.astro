@@ -1,0 +1,21 @@
+---
+import { Avatar } from '@sousvide/ui/avatar'
+
+import { userPictureUrl } from '#/server/proxy-url'
+import { getSubscriptionList } from '#/server/user'
+
+import SidebarRow from './sidebar-row.astro'
+
+const subscriptions = Astro.locals.user ? await getSubscriptionList(Astro.locals.user) : []
+---
+
+<ul aria-label="Subscribed channels" class="flex flex-col gap-0.5">
+	{subscriptions.map(({ channelId, handle, displayName, avatarUrl }) => (
+		<li>
+			<SidebarRow href={handle ? `/@${handle}` : `/channel/${channelId}`} title={displayName}>
+				<Avatar size="xs" src={userPictureUrl(avatarUrl) ?? undefined} name={displayName} />
+				<span class="min-w-0 flex-1 truncate">{displayName}</span>
+			</SidebarRow>
+		</li>
+	))}
+</ul>
