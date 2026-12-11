@@ -11,6 +11,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # To dispatch Checks for the pushed branch: main requires them to merge
+  actions: write
 
 concurrency:
   group: aislist
@@ -53,9 +55,11 @@ jobs:
           git add packages/aislist/data/aislist.csv
           git commit -m "chore(aislist): refresh channel list" -m "$SUMMARY"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" aislist/refresh
-          body="$(printf 'Refreshes `packages/aislist/data/aislist.csv` from the upstream AiSList blocklist.\n\n%s\n\nChecks on pull requests created with `GITHUB_TOKEN` do not run, which is why the workflow runs the package tests itself before pushing. Review the diff, then merge.' "$SUMMARY")"
+          body="$(printf 'Refreshes `packages/aislist/data/aislist.csv` from the upstream AiSList blocklist.\n\n%s\n\nPushes made with `GITHUB_TOKEN` start no `pull_request` checks, so the workflow dispatches Checks for this branch itself. Review the diff, then merge.' "$SUMMARY")"
           if [ -n "$(gh pr list --head aislist/refresh --json number --jq '.[].number')" ]; then
             gh pr edit aislist/refresh --body "$body"
           else
             gh pr create --head aislist/refresh --base main --title "chore(aislist): refresh channel list" --body "$body"
           fi
+          # A GITHUB_TOKEN push starts no pull_request run, so dispatch the checks main requires
+          gh workflow run checks.yml --ref aislist/refresh
