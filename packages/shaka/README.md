@@ -7,7 +7,7 @@ build; [`npm-readme.md`](npm-readme.md) is the package's own README on npm, whic
 into `dist/`.
 
 ```sh
-bun packages/shaka/scripts/build.ts 5.3.6     # fetch, patch and bundle into dist/
+bun packages/shaka/scripts/build.ts 5.3.8     # fetch, patch and bundle into dist/
 bun packages/shaka/scripts/smoke.ts           # check the bundle's shape, behaviour and gzip size
 bun packages/shaka/scripts/deps.ts [version]  # report what lib/variant.ts keeps of the latest (or given) version
 bun packages/shaka/scripts/check.ts [version] # print whether that version (default: upstream latest) is unpublished
