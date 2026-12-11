@@ -9,7 +9,8 @@
 # event, so this workflow follows the Release workflow with `workflow_run` instead and builds the
 # docs for the latest release. Run it by hand with `workflow_dispatch` to rebuild a given tag.
 name: Website
-# Following Release, the title repeats that run's (`Release v<version>` or `Nightly · ...`, whose build is skipped)
+# Following Release, the title repeats that run's: `Release v<version>`, or `Release v<version>-nightly.<N> · ...`,
+# whose build is skipped
 run-name: ${{ github.event_name == 'workflow_run' && format('Website · {0}', github.event.workflow_run.display_title) || format('Website · {0}', inputs.tag || 'latest release') }}
 
 on:
@@ -32,7 +33,7 @@ concurrency:
 jobs:
   build:
     name: Build the site
-    # Follows stable tag releases only, not the nightly that Release publishes for every push to main
+    # Follows stable tag releases only (a `push` run), not the nightlies checks.yml dispatches for every push to main
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
