@@ -2,7 +2,7 @@ import { clearPlaylist, resolvePlaylist } from '#/features/library/server/librar
 import { listPlaylistEntries } from '#/features/library/server/playlist-entries'
 import { invidiousAuthRoute } from '#/server/auth/invidious/route'
 import { queryInt } from '#/server/http'
-import { invidiousJson } from '#/server/invidious/http'
+import { INVIDIOUS_JSON } from '#/server/invidious/http'
 
 export const GET = invidiousAuthRoute(({ user, url }) => {
 	const page = queryInt(url, 'page', { min: 1, max: 100_000, default: 1 })
@@ -10,7 +10,10 @@ export const GET = invidiousAuthRoute(({ user, url }) => {
 	const history = resolvePlaylist(user, 'HL', { write: false })
 	const { entries } = listPlaylistEntries(history.id, { offset: (page - 1) * limit, limit })
 
-	return invidiousJson(entries.map(({ videoId }) => videoId))
+	return Response.json(
+		entries.map(({ videoId }) => videoId),
+		INVIDIOUS_JSON,
+	)
 })
 
 export const DELETE = invidiousAuthRoute(({ user }) => {

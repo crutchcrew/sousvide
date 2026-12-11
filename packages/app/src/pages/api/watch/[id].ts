@@ -13,15 +13,7 @@ import { watchGate } from '#/features/player/server/ticket-gate'
 import { loadWatchDocument } from '#/features/player/server/watch-document'
 import { RATING_VALUES } from '#/lib/rating'
 import { siteOrigin } from '#/server/csrf'
-import {
-	HttpError,
-	json,
-	parseJson,
-	queryEnum,
-	queryString,
-	route,
-	videoIdParam,
-} from '#/server/http'
+import { HttpError, parseJson, queryEnum, queryString, route, videoIdParam } from '#/server/http'
 import { BODY_LIMITS, tooManyRequests } from '#/server/limits'
 import { youtubeRateLimited } from '#/server/native-api'
 
@@ -89,7 +81,7 @@ export const GET: APIRoute = route.public(
 			throw new HttpError(404, 'VIDEO_NOT_FOUND', 'Video not found')
 		}
 
-		const response = json(document)
+		const response = Response.json(document)
 
 		if (gate.retryAfter !== undefined) {
 			response.headers.set('Retry-After', String(gate.retryAfter))
@@ -141,7 +133,10 @@ export const PATCH: APIRoute = route.authorized(
 			invalidateRecommendationPool(user.id)
 		}
 
-		return json({ viewer: update.viewer, skipped: update.skipped } satisfies WatchPatchResult)
+		return Response.json({
+			viewer: update.viewer,
+			skipped: update.skipped,
+		} satisfies WatchPatchResult)
 	},
 	{ noStore: true },
 )

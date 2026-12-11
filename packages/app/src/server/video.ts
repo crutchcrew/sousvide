@@ -135,9 +135,8 @@ const GONE_STATUS = type({ status: "'ERROR'" })
  * error's `info`, before there is a video info to hand to `isUnavailableInfo` (`MediaInfo`,
  * 18.3.0). Seen 2026-11-14 for `00000000000`, a well-formed id YouTube has no video for.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A caught value.
-function isGoneError(error: unknown): boolean {
-	return error instanceof Utils.InnertubeError && GONE_STATUS.allows(error.info)
+function isGoneError(cause: unknown): boolean {
+	return cause instanceof Utils.InnertubeError && GONE_STATUS.allows(cause.info)
 }
 
 /** Thrown by `fetchVideoInfoFromYoutube` when the player reports the video gone. */
@@ -212,8 +211,7 @@ async function fetchVideoInfoFromYoutube(videoId: string): Promise<VideoInfo> {
 			)
 		},
 		{ retry: true },
-		// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A caught value.
-	).catch((error: unknown) => {
+	).catch((error) => {
 		unavailableInvariant(!isGoneError(error), () => videoId)
 
 		throw error

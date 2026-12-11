@@ -2,7 +2,7 @@ import { apiChannelId, type ChannelApiContext } from '#/features/channel/server/
 import { getRelatedChannels } from '#/features/search/server/related-channels'
 import { siteOrigin } from '#/server/csrf'
 import type { relatedChannelsContract } from '#/server/invidious/contracts/related-channels'
-import { invidiousJson, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
 import { searchChannel } from '#/server/invidious/items'
 
 /* Upstream's `channels` action: the channels a channel features, as `relatedChannels`. */
@@ -20,7 +20,7 @@ export const GET = invidiousRoute({ access: 'instance' }, async (ctx: ChannelApi
 		body.continuation = page.continuation
 	}
 
-	return invidiousJson(body)
+	return Response.json(body, INVIDIOUS_JSON)
 })
 
 export { invidiousOptions as OPTIONS } from '#/server/invidious/http'

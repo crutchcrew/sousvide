@@ -5,7 +5,7 @@ import { invariant } from '@crutchcrew/invariant'
 import { userFactory } from '#tests/factories/user'
 
 import { HttpError } from '../http'
-import { invidiousJson, invidiousOptions, invidiousRoute } from './http'
+import { INVIDIOUS_JSON, invidiousOptions, invidiousRoute } from './http'
 
 const anonymous = { locals: { user: null } }
 
@@ -22,8 +22,14 @@ describe('http', () => {
 	})
 
 	it('open routes are anonymous and instance routes follow instance access', async () => {
-		const open = invidiousRoute({ access: 'open' }, () => invidiousJson({ ok: true }))
-		const instance = invidiousRoute({ access: 'instance' }, () => invidiousJson({ ok: true }))
+		const open = invidiousRoute({ access: 'open' }, () =>
+			Response.json({ ok: true }, INVIDIOUS_JSON),
+		)
+
+		const instance = invidiousRoute({ access: 'instance' }, () =>
+			Response.json({ ok: true }, INVIDIOUS_JSON),
+		)
+
 		const openResponse = await open(anonymous, true, false)
 		expect(openResponse.status).toBe(200)
 		const publicResponse = await instance(anonymous, true, true)
@@ -77,7 +83,7 @@ describe('http', () => {
 	})
 
 	it('JSON and preflight carry the compatibility headers', () => {
-		const response = invidiousJson({}, 201)
+		const response = Response.json({}, { ...INVIDIOUS_JSON, status: 201 })
 		expect(response.status).toBe(201)
 		expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8')
 		const preflight = invidiousOptions(anonymous, true)

@@ -3,7 +3,7 @@ import { getRegionalTrending, trendingRegion } from '#/features/search/server/tr
 import { hidesAiChannels } from '#/server/aislist'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { invidiousJson, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
 import type { User } from '#/server/user'
 
 export const GET = invidiousRoute(
@@ -19,7 +19,7 @@ export const GET = invidiousRoute(
 			hideAiChannels: hidesAiChannels(ctx.locals.user),
 		})
 
-		return invidiousJson(invidiousSearch(items, siteOrigin(ctx.request)))
+		return Response.json(invidiousSearch(items, siteOrigin(ctx.request)), INVIDIOUS_JSON)
 	},
 )
 

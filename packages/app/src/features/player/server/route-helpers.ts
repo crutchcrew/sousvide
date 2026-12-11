@@ -49,17 +49,16 @@ export function nativePlayerLimited(caller: Caller): Response | null {
 	return retryAfter === null ? null : tooManyRequests(retryAfter)
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters
-export function errorResponse(videoId: string, error: unknown): Response {
-	if (error instanceof YoutubeBlockedError) {
+export function errorResponse(videoId: string, cause: unknown): Response {
+	if (cause instanceof YoutubeBlockedError) {
 		return fail(503, { error: 'blocked' })
 	}
 
-	if (error instanceof UnplayableError) {
-		return fail(error.status, { error: 'unplayable', reason: error.reason })
+	if (cause instanceof UnplayableError) {
+		return fail(cause.status, { error: 'unplayable', reason: cause.reason })
 	}
 
-	invariant.error('[player]', videoId, error)
+	invariant.error('[player]', videoId, cause)
 
 	return fail(502, { error: 'upstream' })
 }

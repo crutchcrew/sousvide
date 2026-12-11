@@ -8,7 +8,7 @@ import { likedPlaylistChanged } from '#/pages/api/playlists/_liked'
 import { invidiousAuthRoute } from '#/server/auth/invidious/route'
 import { siteOrigin } from '#/server/csrf'
 import { HttpError, parseJson } from '#/server/http'
-import { invidiousJson } from '#/server/invidious/http'
+import { INVIDIOUS_JSON } from '#/server/invidious/http'
 
 const bodySchema = type({ 'videoId?': 'string' }).onUndeclaredKey('delete')
 
@@ -29,7 +29,11 @@ export const POST = invidiousAuthRoute(async ({ user, params, request }) => {
 
 	// Where the entry is now: the top for a new one, its own place for a video that was already in.
 	const index = entryIndex(head.id, written.entry.rank)
-	const response = invidiousJson(playlistEntry(written.entry, index, origin), 201)
+
+	const response = Response.json(playlistEntry(written.entry, index, origin), {
+		...INVIDIOUS_JSON,
+		status: 201,
+	})
 
 	response.headers.set(
 		'Location',

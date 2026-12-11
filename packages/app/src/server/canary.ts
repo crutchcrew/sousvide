@@ -62,8 +62,10 @@ class CanaryShapeError extends Error {
 const MAX_REASON = 200
 
 /** Validates a probe payload; a mismatch throws the shape error that `runCanary` reports as `shape`. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters
-export function assertSchema(schema: Type, value: unknown): void {
+export function assertSchema<Schema extends Type>(
+	schema: Schema,
+	value: unknown,
+): asserts value is Schema['infer'] {
 	const result = schema(value)
 
 	if (!(result instanceof type.errors)) {

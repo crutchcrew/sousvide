@@ -4,7 +4,7 @@ import { Utils } from 'youtubei.js'
 import { getChannelTabPage } from '#/features/channel/server/tab-page'
 import { getCommunityTab } from '#/features/search/server/community.native'
 import { siteOrigin } from '#/server/csrf'
-import { channelIdParam, HttpError, json, queryEnum, queryString, route } from '#/server/http'
+import { channelIdParam, HttpError, queryEnum, queryString, route } from '#/server/http'
 import { badRequest } from '#/server/native-api'
 import { nativeSearchItem, withItemProgress } from '#/server/search-item.native'
 
@@ -41,13 +41,13 @@ export const GET: APIRoute = route.public(async ({ params, request, locals }) =>
 
 	try {
 		if (tab === 'posts') {
-			return json(await getCommunityTab(id, siteOrigin(request), cursor))
+			return Response.json(await getCommunityTab(id, siteOrigin(request), cursor))
 		}
 
 		const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 		const page = await getChannelTabPage(id, tab, { cursor, sortBy })
 
-		return json({
+		return Response.json({
 			items: await withItemProgress(
 				locals.user,
 				page.items.map((entry) => nativeSearchItem(entry, options)),

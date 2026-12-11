@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 
+import type { JsonValue } from '#/lib/json'
+
 import { parseFreeTube } from './freetube'
 
 const id = `UC${'a'.repeat(22)}`
 
 describe('FreeTube import', () => {
 	it('prefers All Channels and otherwise unions profiles', () => {
-		const profiles = [
+		const profiles: JsonValue[] = [
 			{ name: 'Other', subscriptions: [{ id: `UC${'b'.repeat(22)}` }] },
 			{ name: 'All Channels', subscriptions: [{ id, name: 'Channel' }, { id: 'bad' }] },
 		]

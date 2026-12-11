@@ -1,4 +1,4 @@
-import { invidiousJson, invidiousLimited, invidiousRoute } from '../../invidious/http'
+import { INVIDIOUS_JSON, invidiousLimited, invidiousRoute } from '../../invidious/http'
 import type { RouteOptions } from '../../route-options'
 import type { User } from '../../user'
 import { scopeIncludesScope } from './scopes'
@@ -39,13 +39,16 @@ export function invidiousAuthRoute<C extends AuthContext>(
 		const { user } = ctx.locals
 
 		if (user === null) {
-			return invidiousJson({ error: 'Request must be authenticated' }, 403)
+			return Response.json(
+				{ error: 'Request must be authenticated' },
+				{ ...INVIDIOUS_JSON, status: 403 },
+			)
 		}
 
 		const subject = `${ctx.request.method}:${ctx.url.pathname.slice('/api/v1/auth/'.length)}`
 
 		if (!credentialCovers(ctx.locals.apiToken, subject)) {
-			return invidiousJson({ error: 'Invalid scope' }, 403)
+			return Response.json({ error: 'Invalid scope' }, { ...INVIDIOUS_JSON, status: 403 })
 		}
 
 		return invidiousLimited(options.limit, ctx) ?? handler(Object.assign(ctx, { user }))

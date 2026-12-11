@@ -44,15 +44,14 @@ function once<Value>(load: () => Promise<Value>): () => Promise<Value> {
 	}
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A caught value.
-function videoFailure(error: unknown): WatchFailure {
-	if (error instanceof YoutubeBlockedError) {
+function videoFailure(cause: unknown): WatchFailure {
+	if (cause instanceof YoutubeBlockedError) {
 		return 'blocked'
 	}
 
 	if (
-		error instanceof UnavailableVideoError ||
-		(error instanceof HttpError && error.status === 404)
+		cause instanceof UnavailableVideoError ||
+		(cause instanceof HttpError && cause.status === 404)
 	) {
 		return null
 	}

@@ -1,4 +1,3 @@
-import { json } from '../http'
 import { publicUser, type User } from '../user'
 import type { AppSession } from './session'
 
@@ -15,7 +14,7 @@ export function noStore(response: Response): Response {
  */
 export function appSessionResponse(session: AppSession, user: User, status: 200 | 201): Response {
 	return noStore(
-		json(
+		Response.json(
 			{
 				accessToken: session.accessToken,
 				tokenType: 'Bearer',
@@ -25,7 +24,7 @@ export function appSessionResponse(session: AppSession, user: User, status: 200 
 				session: { id: session.sessionId },
 				user: publicUser(user),
 			},
-			status,
+			{ status },
 		),
 	)
 }

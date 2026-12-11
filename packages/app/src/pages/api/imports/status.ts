@@ -1,12 +1,12 @@
 import type { APIRoute } from 'astro'
 
-import { json, noContent, route } from '#/server/http'
+import { noContent, route } from '#/server/http'
 import { cancelWarming, warmingProgress } from '#/server/import-warming'
 
 /** `GET /api/imports/status`, polled by `ImportInProgress`: the running import's progress, or `null` once feeds are ready. */
 export const GET: APIRoute = route.authorized(
 	'user',
-	({ user }) => json({ progress: warmingProgress(user.id) }),
+	({ user }) => Response.json({ progress: warmingProgress(user.id) }),
 	{ noStore: true },
 )
 

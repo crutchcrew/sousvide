@@ -81,20 +81,19 @@ export async function playbackPart(
 }
 
 /** Why a part failed, for `errors`. Anything YouTube did not explain is logged and reported as `UPSTREAM`. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A caught value.
-export function partError(videoId: string, part: WatchPart, error: unknown): WatchPartError {
-	if (error instanceof YoutubeBlockedError) {
+export function partError(videoId: string, part: WatchPart, cause: unknown): WatchPartError {
+	if (cause instanceof YoutubeBlockedError) {
 		return {
 			code: 'BLOCKED',
 			message: 'YouTube is blocking this server right now. Try again later.',
 		}
 	}
 
-	if (error instanceof UnplayableError) {
-		return { code: 'UNPLAYABLE', message: error.reason }
+	if (cause instanceof UnplayableError) {
+		return { code: 'UNPLAYABLE', message: cause.reason }
 	}
 
-	invariant.error(`[watch] ${videoId} ${part}`, error)
+	invariant.error(`[watch] ${videoId} ${part}`, cause)
 
 	return { code: 'UPSTREAM', message: 'This could not be loaded. Try again.' }
 }
@@ -106,10 +105,9 @@ export function partError(videoId: string, part: WatchPart, error: unknown): Wat
  */
 export async function playbackError(
 	context: WatchContext,
-	// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A caught value.
-	error: unknown,
+	cause: unknown,
 ): Promise<WatchPartError> {
-	const refusal = partError(context.videoId, 'playback', error)
+	const refusal = partError(context.videoId, 'playback', cause)
 
 	if (refusal.code !== 'UNPLAYABLE') {
 		return refusal

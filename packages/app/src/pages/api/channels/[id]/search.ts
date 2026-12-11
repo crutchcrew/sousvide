@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro'
 import { searchChannelPage } from '#/features/search/server/channel-search'
 import { channelSearchCursor, cursorPage, nextPageCursor } from '#/features/search/server/cursor'
 import { siteOrigin } from '#/server/csrf'
-import { channelIdParam, json, queryString, route } from '#/server/http'
+import { channelIdParam, queryString, route } from '#/server/http'
 import { badRequest } from '#/server/native-api'
 import { nativeSearchItem, withItemProgress } from '#/server/search-item.native'
 
@@ -26,7 +26,7 @@ export const GET: APIRoute = route.public(async ({ params, request, locals }) =>
 	const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 	const found = await searchChannelPage({ query, channelId, page })
 
-	return json({
+	return Response.json({
 		items: await withItemProgress(
 			locals.user,
 			found.items.map((entry) => nativeSearchItem(entry, options)),

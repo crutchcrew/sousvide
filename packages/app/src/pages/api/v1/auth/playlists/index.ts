@@ -11,15 +11,16 @@ import {
 import { invidiousAuthRoute } from '#/server/auth/invidious/route'
 import { siteOrigin } from '#/server/csrf'
 import { HttpError, parseJson } from '#/server/http'
-import { invidiousJson } from '#/server/invidious/http'
+import { INVIDIOUS_JSON } from '#/server/invidious/http'
 
 const bodySchema = type({ 'title?': 'string', 'privacy?': 'string' }).onUndeclaredKey('delete')
 
 export const GET = invidiousAuthRoute(({ user, request }) => {
 	const origin = siteOrigin(request)
 
-	return invidiousJson(
+	return Response.json(
 		listPlaylists(user).map((head) => invidiousPlaylist(head, { entries: [], offset: 0 }, origin)),
+		INVIDIOUS_JSON,
 	)
 })
 
@@ -39,7 +40,11 @@ export const POST = invidiousAuthRoute(async ({ user, request }) => {
 
 	const head = await createPlaylist(user, { title, privacy }).catch(invidiousTitleError)
 	const origin = siteOrigin(request)
-	const response = invidiousJson(invidiousPlaylist(head, { entries: [], offset: 0 }, origin), 201)
+
+	const response = Response.json(invidiousPlaylist(head, { entries: [], offset: 0 }, origin), {
+		...INVIDIOUS_JSON,
+		status: 201,
+	})
 
 	response.headers.set('Location', `${origin}/api/v1/auth/playlists/${head.id}`)
 

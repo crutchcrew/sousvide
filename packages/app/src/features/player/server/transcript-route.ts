@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro'
 
 import type { TranscriptCue, TranscriptResponse, TranscriptTrack } from '#/lib/transcript'
 import { cachedFor } from '#/server/cache'
-import { HttpError, json, route, videoIdParam } from '#/server/http'
+import { HttpError, route, videoIdParam } from '#/server/http'
 import { badRequest, youtubeRateLimited } from '#/server/native-api'
 import { getVideoDocument, type VideoDocument } from '#/server/video-document'
 
@@ -135,7 +135,7 @@ export const transcript: APIRoute = route.public(
 			const cues = await loadCues(videoId, source, document.liveNow)
 			const body: TranscriptResponse = { tracks, track, cues }
 
-			return json(body)
+			return Response.json(body)
 		} catch (error) {
 			if (error instanceof TranscriptRateLimitedError) {
 				return youtubeRateLimited()

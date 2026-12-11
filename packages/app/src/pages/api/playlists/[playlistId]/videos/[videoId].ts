@@ -11,7 +11,7 @@ import { nativePlaylistEntry } from '#/features/library/server/playlist.native'
 import { isVideoId } from '#/lib/video-query'
 import { likedPlaylistChanged } from '#/pages/api/playlists/_liked'
 import { siteOrigin } from '#/server/csrf'
-import { json, noContent, parseJson, playlistIdParam, route, videoIdParam } from '#/server/http'
+import { noContent, parseJson, playlistIdParam, route, videoIdParam } from '#/server/http'
 import { tooManyRequests } from '#/server/limits'
 import { limitRetryAfter } from '#/server/route-options'
 
@@ -61,10 +61,9 @@ export const PUT: APIRoute = route.authorized(
 
 		likedPlaylistChanged(written, user)
 
-		return json(
-			nativePlaylistEntry(written.entry, imageOptions(request)),
-			written.added ? 201 : 200,
-		)
+		return Response.json(nativePlaylistEntry(written.entry, imageOptions(request)), {
+			status: written.added ? 201 : 200,
+		})
 	},
 	{ noStore: true },
 )
@@ -84,7 +83,7 @@ export const PATCH: APIRoute = route.authorized(
 		const { after } = await parseJson(request, moveSchema, { maxBytes: 256 })
 		const { entry } = moveVideo(user, { ...video, after })
 
-		return json(nativePlaylistEntry(entry, imageOptions(request)))
+		return Response.json(nativePlaylistEntry(entry, imageOptions(request)))
 	},
 	{ noStore: true },
 )

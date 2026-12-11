@@ -2,7 +2,7 @@ import { apiChannelId, channelTabGet, type ChannelApiContext } from '#/features/
 import { channelTabJson } from '#/features/channel/server/channel.invidious'
 import { getChannelTab } from '#/features/channel/server/tabs'
 import { siteOrigin } from '#/server/csrf'
-import { invidiousJson, invidiousNotFound, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousNotFound, invidiousRoute } from '#/server/invidious/http'
 
 type TabHandler = ReturnType<typeof channelTabGet>
 
@@ -16,7 +16,7 @@ const showsGet = invidiousRoute({ access: 'instance' }, async (ctx: ChannelApiCo
 	const continuation = ctx.url.searchParams.get('continuation') ?? undefined
 	const page = await getChannelTab(id, 'shows', { continuation })
 
-	return invidiousJson(channelTabJson(page, 'playlists', siteOrigin(ctx.request)))
+	return Response.json(channelTabJson(page, 'playlists', siteOrigin(ctx.request)), INVIDIOUS_JSON)
 })
 
 /*
@@ -27,7 +27,7 @@ const latestGet = invidiousRoute({ access: 'instance' }, async (ctx: ChannelApiC
 	const id = await apiChannelId(ctx.params.ucid ?? '')
 	const page = await getChannelTab(id, 'videos')
 
-	return invidiousJson(channelTabJson(page, 'videos', siteOrigin(ctx.request)))
+	return Response.json(channelTabJson(page, 'videos', siteOrigin(ctx.request)), INVIDIOUS_JSON)
 })
 
 /* The tab actions of upstream's `routes/api/v1/channels.cr` at UPSTREAM.sha that one loader serves. */

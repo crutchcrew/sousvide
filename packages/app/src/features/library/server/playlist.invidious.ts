@@ -101,11 +101,10 @@ export function invidiousPlaylist(
  * Upstream has no unique titles; ours answer 409 from the command, which an Invidious client
  * reads as a 400 like every other refused input. Rethrows anything else.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A catch handler takes whatever was thrown.
-export function invidiousTitleError(error: unknown): never {
-	if (error instanceof HttpError && error.code === 'PLAYLIST_TITLE_TAKEN') {
-		throw new HttpError(400, 'BAD_REQUEST', error.message)
+export function invidiousTitleError(cause: unknown): never {
+	if (cause instanceof HttpError && cause.code === 'PLAYLIST_TITLE_TAKEN') {
+		throw new HttpError(400, 'BAD_REQUEST', cause.message)
 	}
 
-	throw error
+	throw cause
 }

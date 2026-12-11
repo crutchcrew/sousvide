@@ -10,7 +10,7 @@ import { commentsCursor } from '#/features/comments/server/cursor'
 import { readComments } from '#/features/comments/server/read'
 import { siteOrigin } from '#/server/csrf'
 import { decodeCursor } from '#/server/cursor'
-import { json, queryEnum, queryString, route, videoIdParam } from '#/server/http'
+import { queryEnum, queryString, route, videoIdParam } from '#/server/http'
 import { youtubeRateLimited } from '#/server/native-api'
 
 /**
@@ -36,11 +36,11 @@ export const GET: APIRoute = route.public(
 			const document = await readComments(id, { continuation: cursor, sortBy: sort })
 			const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 
-			return json(nativeComments(document, options))
+			return Response.json(nativeComments(document, options))
 		} catch (error) {
 			if (error instanceof Error) {
 				if (isCommentsDisabledError(error)) {
-					return json(COMMENTS_DISABLED)
+					return Response.json(COMMENTS_DISABLED)
 				}
 
 				if (isCommentsUpstreamFailure(error)) {

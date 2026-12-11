@@ -2,11 +2,10 @@ import { invariant } from '@crutchcrew/invariant'
 
 import { requestNumber } from './sabr-logging'
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- Transport errors are narrowed at this logging boundary.
-function upstreamError(error: unknown) {
-	const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error
-	const code = cause instanceof Error && 'code' in cause ? cause.code : null
-	const name = error instanceof Error ? error.name : ''
+function upstreamError(cause: unknown) {
+	const origin = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause
+	const code = origin instanceof Error && 'code' in origin ? origin.code : null
+	const name = cause instanceof Error ? cause.name : ''
 
 	if (name === 'TimeoutError' || code === 'ETIMEDOUT' || code === 'ESOCKETTIMEDOUT') {
 		return { name: 'TimeoutError', code: 'timeout' }
@@ -25,12 +24,11 @@ function upstreamError(error: unknown) {
 
 export function logUpstream(
 	metadata: { target: URL; status: number; startedAt: number },
-	// oxlint-disable-next-line anti-slop/no-unknown-parameters -- Transport errors are narrowed before logging; no messages are emitted.
-	error?: unknown,
+	cause?: unknown,
 ): void {
 	const { target, status, startedAt } = metadata
 
-	if (error === undefined && status < 400) {
+	if (cause === undefined && status < 400) {
 		return
 	}
 
@@ -41,6 +39,6 @@ export function logUpstream(
 
 	invariant.log(
 		'[proxy]',
-		JSON.stringify(error === undefined ? summary : { ...summary, ...upstreamError(error) }),
+		JSON.stringify(cause === undefined ? summary : { ...summary, ...upstreamError(cause) }),
 	)
 }

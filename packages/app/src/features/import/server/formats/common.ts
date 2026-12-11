@@ -1,5 +1,7 @@
 import { type } from 'arktype'
 
+import type { JsonValue } from '#/lib/json'
+
 import {
 	TakeoutFormatError,
 	type Parsed,
@@ -29,56 +31,60 @@ export function emptyExport(format: string): ParsedExport {
 	}
 }
 
-// Each field remains unknown until the format parser validates it.
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- untrusted export fields are validated individually
-type ExportRecord = Record<string, unknown>
+// Each field is checked by the helpers below as the format parser reads it; a missing one is `undefined`.
+export type JsonRecord = Record<string, JsonValue | undefined>
 
-const object = type({ '[string]': 'unknown' })
+/** A NewPipe database cell: what `bun:sqlite` returns for a column. */
+export type SqliteCell = string | number | bigint | Uint8Array | null
+
+/** A NewPipe database row, keyed by column name. */
+export type SqliteRow = Record<string, SqliteCell>
+
+/** A field a format parser reads: from a JSON or OPML document, or a database cell. A missing one is `undefined`. */
+export type ExportField = JsonValue | JsonRecord | SqliteCell | undefined
+
+const object = type('object')
+
+/** A parsed document whose every value is JSON: what a parser hands over before its fields are read. */
+export const jsonObject = type('object.json')
 
 const string = type('string')
 
 const number = type('number')
 
-const array = type('unknown[]')
-
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- validates untrusted export fields at the parser boundary
-export function record(value: unknown): ExportRecord {
-	return object.allows(value) ? value : {}
+export function record(value: ExportField): JsonRecord {
+	return object.allows(value) && !Array.isArray(value) && !(value instanceof Uint8Array)
+		? value
+		: {}
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- validates untrusted export fields at the parser boundary
-export function text(value: unknown): string {
+export function text(value: ExportField): string {
 	return string.allows(value) ? value : ''
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- validates untrusted export fields at the parser boundary
-export function rows(value: unknown): unknown[] {
-	return array.allows(value) ? value : []
+export function rows(value: ExportField): JsonValue[] {
+	return Array.isArray(value) ? value : []
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- validates untrusted export fields at the parser boundary
-export function timestamp(value: unknown): number | null {
+export function timestamp(value: ExportField): number | null {
 	const time = number.allows(value) ? value : Date.parse(text(value))
 
 	return Number.isFinite(time) && time >= 0 && time <= 8.64e15 ? time : null
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- validates untrusted export fields at the parser boundary
-export function channelId(value: unknown): string | null {
+export function channelId(value: ExportField): string | null {
 	const id = text(value)
 
 	return /^UC[A-Za-z0-9_-]{22}$/u.test(id) ? id : null
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- validates untrusted export fields at the parser boundary
-export function videoId(value: unknown): string | null {
+export function videoId(value: ExportField): string | null {
 	const id = text(value)
 
 	return /^[A-Za-z0-9_-]{11}$/u.test(id) ? id : null
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- validates untrusted export fields at the parser boundary
-export function urlId(value: unknown, kind: 'channel' | 'video'): string | null {
+export function urlId(value: ExportField, kind: 'channel' | 'video'): string | null {
 	try {
 		const url = new URL(text(value))
 

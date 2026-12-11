@@ -1,6 +1,6 @@
 import { checkCsrf, siteOrigin } from '../../csrf'
 import { HttpError } from '../../http'
-import { invidiousJson } from '../../invidious/http'
+import { INVIDIOUS_JSON } from '../../invidious/http'
 import type { User } from '../../user'
 import { summarizeUserAgent } from '../tokens'
 import { API_TOKEN_IDLE_MS, apiTokens } from './api-tokens'
@@ -117,7 +117,7 @@ export function prepareConsent(
 				})
 	} catch (error) {
 		if (error instanceof HttpError) {
-			return invidiousJson({ error: error.message }, error.status)
+			return Response.json({ error: error.message }, { ...INVIDIOUS_JSON, status: error.status })
 		}
 
 		throw error

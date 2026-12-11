@@ -68,15 +68,17 @@ const event = v.object({
 	segs: v.optional(v.array(segment)),
 })
 
-const json3 = v.object({ events: v.array(v.unknown()) })
+const json3Document = v.object({ events: v.array(v.unknown()) })
+
+const json3 = v.pipe(v.string(), v.parseJson(), json3Document)
 
 /**
  * The cues of a YouTube `fmt=json3` caption body. Window and `aAppend` (newline) events carry no
  * text of their own and are skipped, as are cues that are empty after whitespace is collapsed.
- * A body of another shape yields no cues, so the caller sees an empty transcript either way.
+ * A body that isn't JSON, or is of another shape, yields no cues, so the caller sees an empty
+ * transcript either way.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- This is the parser for an upstream body.
-export function parseJson3(body: unknown): TranscriptCue[] {
+export function parseJson3(body: string): TranscriptCue[] {
 	const document = v.safeParse(json3, body)
 
 	if (!document.success) {

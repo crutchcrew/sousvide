@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro'
 import { subscribeToChannel, unsubscribeFromChannel } from '#/features/account/server'
 import { refreshChannelNow } from '#/features/channel/jobs/refresh-channels'
 import { siteOrigin } from '#/server/csrf'
-import { channelIdParam, json, noContent, route } from '#/server/http'
+import { channelIdParam, noContent, route } from '#/server/http'
 import { nativeSubscription } from '#/server/subscription.native'
 
 /**
@@ -21,7 +21,7 @@ export const PUT: APIRoute = route.authorized(
 
 		const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 
-		return json(nativeSubscription(subscription, options))
+		return Response.json(nativeSubscription(subscription, options))
 	},
 	{ noStore: true },
 )

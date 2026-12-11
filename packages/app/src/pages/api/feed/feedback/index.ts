@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro'
 
 import { siteOrigin } from '#/server/csrf'
 import { listBlockedChannels, listNotInterestedVideos } from '#/server/hidden'
-import { json, route } from '#/server/http'
+import { route } from '#/server/http'
 import { signedAvatarUrl } from '#/server/video.native'
 
 /**
@@ -16,7 +16,7 @@ export const GET: APIRoute = route.authorized(
 	({ request, user }) => {
 		const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 
-		return json({
+		return Response.json({
 			channels: listBlockedChannels(user.id).map((channel) =>
 				Object.assign(channel, { avatarUrl: signedAvatarUrl(channel.avatarUrl, options) }),
 			),

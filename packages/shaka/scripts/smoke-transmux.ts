@@ -215,10 +215,10 @@ async function transmuxInWorker(workerPath: string, segment: Uint8Array): Promis
 			addEventListener: (_type: string, listener: Listener): void => {
 				listeners.push(listener)
 			},
-			// oxlint-disable-next-line anti-slop/no-unknown-parameters -- the worker bundle's output boundary; the reply is parsed with valibot below
-			postMessage: (message: unknown): void => {
+			// The worker bundle's output boundary: the reply is parsed with valibot below
+			postMessage: ((message) => {
 				posted.push(message)
-			},
+			}) satisfies typeof postMessage,
 			console,
 		}),
 	})

@@ -16,7 +16,7 @@ import {
 import { invidiousAuthRoute } from '#/server/auth/invidious/route'
 import { siteOrigin } from '#/server/csrf'
 import { HttpError, parseJson, queryInt } from '#/server/http'
-import { invidiousJson } from '#/server/invidious/http'
+import { INVIDIOUS_JSON } from '#/server/invidious/http'
 
 type PlaylistUpdates = Omit<PlaylistUpdate, 'playlistId'>
 
@@ -32,7 +32,10 @@ export const GET = invidiousAuthRoute(({ user, params, request, url }) => {
 	const offset = (page - 1) * PLAYLIST_PAGE_SIZE
 	const { entries } = listPlaylistEntries(head.id, { offset })
 
-	return invidiousJson(invidiousPlaylist(head, { entries, offset }, siteOrigin(request)))
+	return Response.json(
+		invidiousPlaylist(head, { entries, offset }, siteOrigin(request)),
+		INVIDIOUS_JSON,
+	)
 })
 
 export const PATCH = invidiousAuthRoute(async ({ user, params, request }) => {

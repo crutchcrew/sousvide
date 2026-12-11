@@ -41,9 +41,8 @@ export const goog = {
 	},
 	DEBUG: false,
 	asserts: {
-		// oxlint-disable-next-line anti-slop/no-unknown-parameters -- goog.asserts.assert takes a value of any type, and this no-op never reads it
-		assert(_condition: unknown, _message?: string): void {
-			// Asserts are off in this build
+		assert(): void {
+			// Asserts are off in this build, so the condition and message go unread
 		},
 		ENABLE_ASSERTS: false,
 	},

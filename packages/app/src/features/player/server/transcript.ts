@@ -101,11 +101,5 @@ export async function fetchTranscriptCues(
 		return []
 	}
 
-	try {
-		const parsed: unknown = JSON.parse(body)
-
-		return parseJson3(parsed)
-	} catch {
-		return []
-	}
+	return parseJson3(body)
 }

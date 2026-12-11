@@ -12,11 +12,11 @@ import {
 import { signInUrl } from '#/server/auth/next-path'
 import { resolveSession } from '#/server/auth/session'
 import { config } from '#/server/config'
-import { invidiousJson } from '#/server/invidious/http'
+import { INVIDIOUS_JSON } from '#/server/invidious/http'
 
 if (!config.invidiousApi) {
 	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter returns an HTTP response.
-	return invidiousJson({ error: 'Not found' }, 404)
+	return Response.json({ error: 'Not found' }, { ...INVIDIOUS_JSON, status: 404 })
 }
 
 Astro.response.headers.set('Cache-Control', 'no-store')

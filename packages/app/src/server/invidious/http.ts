@@ -17,16 +17,13 @@ export function invidiousUser(ctx: InvidiousContext): User | null {
 	return ctx.locals.user
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- JSON serialization is the output boundary shared by endpoint-specific contracts.
-export function invidiousJson(body: unknown, status = 200): Response {
-	return Response.json(body, {
-		status,
-		headers: {
-			'Content-Type': 'application/json; charset=utf-8',
-			'Access-Control-Allow-Origin': '*',
-		},
-	})
-}
+/** The init for every Invidious JSON answer: upstream's content type, open to any origin. Spread it to add a status. */
+export const INVIDIOUS_JSON = {
+	headers: {
+		'Content-Type': 'application/json; charset=utf-8',
+		'Access-Control-Allow-Origin': '*',
+	},
+} as const satisfies ResponseInit
 
 export function invidiousOptions(_ctx: InvidiousContext, enabled = config.invidiousApi): Response {
 	return enabled
@@ -39,7 +36,7 @@ export function invidiousOptions(_ctx: InvidiousContext, enabled = config.invidi
 					'Access-Control-Max-Age': '86400',
 				},
 			})
-		: invidiousJson({ error: 'Not found' }, 404)
+		: Response.json({ error: 'Not found' }, { ...INVIDIOUS_JSON, status: 404 })
 }
 
 /**
@@ -56,7 +53,11 @@ export function invidiousLimited(
 		return null
 	}
 
-	const response = invidiousJson({ error: 'Too many requests. Try again later' }, 429)
+	const response = Response.json(
+		{ error: 'Too many requests. Try again later' },
+		{ ...INVIDIOUS_JSON, status: 429 },
+	)
+
 	response.headers.set('Retry-After', String(retryAfter))
 
 	return response
@@ -73,11 +74,11 @@ export function invidiousRoute<C extends InvidiousContext>(
 ): (ctx: C, enabled?: boolean, publicMode?: boolean) => Promise<Response> {
 	async function run(ctx: C, enabled: boolean, publicMode: boolean): Promise<Response> {
 		if (!enabled) {
-			return invidiousJson({ error: 'Not found' }, 404)
+			return Response.json({ error: 'Not found' }, { ...INVIDIOUS_JSON, status: 404 })
 		}
 
 		if (options.access === 'instance' && !publicMode && invidiousUser(ctx) === null) {
-			return invidiousJson({ error: 'Sign in required' }, 403)
+			return Response.json({ error: 'Sign in required' }, { ...INVIDIOUS_JSON, status: 403 })
 		}
 
 		try {
@@ -93,12 +94,12 @@ export function invidiousRoute<C extends InvidiousContext>(
 			})
 		} catch (error) {
 			if (error instanceof HttpError) {
-				return invidiousJson({ error: error.message }, error.status)
+				return Response.json({ error: error.message }, { ...INVIDIOUS_JSON, status: error.status })
 			}
 
 			invariant.error('[invidious]', error)
 
-			return invidiousJson({ error: 'Internal server error' }, 500)
+			return Response.json({ error: 'Internal server error' }, { ...INVIDIOUS_JSON, status: 500 })
 		}
 	}
 
@@ -108,5 +109,5 @@ export function invidiousRoute<C extends InvidiousContext>(
 
 /** The answer to a path upstream has no route for. Open, since an unknown path says nothing about the instance. */
 export const invidiousNotFound = invidiousRoute({ access: 'open' }, () =>
-	invidiousJson({ error: 'Not found' }, 404),
+	Response.json({ error: 'Not found' }, { ...INVIDIOUS_JSON, status: 404 }),
 )

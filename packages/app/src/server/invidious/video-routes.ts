@@ -5,7 +5,7 @@ import { upstreamFetch } from '../upstream-fetch'
 import { getVideoDocument } from '../video-document'
 import { invidiousVideo } from '../video.invidious'
 import { isVideoId } from '../youtube'
-import { invidiousJson } from './http'
+import { INVIDIOUS_JSON } from './http'
 import { mediaRoute, type MediaContext } from './media-http'
 import { storyboardUrl } from './media-urls'
 import { parseStoryboards, storyboardItems, storyboardVtt } from './storyboards'
@@ -31,7 +31,7 @@ export const video = mediaRoute('instance', async (ctx) => {
 		userId: ctx.locals.user?.id,
 	})
 
-	return invidiousJson(value)
+	return Response.json(value, INVIDIOUS_JSON)
 })
 
 export const captions = mediaRoute('instance', async (ctx) => {
@@ -40,13 +40,16 @@ export const captions = mediaRoute('instance', async (ctx) => {
 	const lang = ctx.url.searchParams.get('lang')
 
 	if (label === null && lang === null) {
-		return invidiousJson({
-			captions: doc.captionTracks.map((track) => ({
-				label: track.name,
-				languageCode: track.languageCode,
-				url: `/api/v1/captions/${doc.videoId}?label=${encodeURIComponent(track.name)}`,
-			})),
-		})
+		return Response.json(
+			{
+				captions: doc.captionTracks.map((track) => ({
+					label: track.name,
+					languageCode: track.languageCode,
+					url: `/api/v1/captions/${doc.videoId}?label=${encodeURIComponent(track.name)}`,
+				})),
+			},
+			INVIDIOUS_JSON,
+		)
 	}
 
 	const track = doc.captionTracks.find((candidate) =>
@@ -99,7 +102,7 @@ export const storyboards = mediaRoute('instance', async (ctx) => {
 	const sprite = queryInt(ctx.url, 'storyboard', { min: 0, max: 100_000, default: -1 })
 
 	if (width === 0 && height === 0 && sprite < 0) {
-		return invidiousJson({ storyboards: storyboardItems(doc, origin) })
+		return Response.json({ storyboards: storyboardItems(doc, origin) }, INVIDIOUS_JSON)
 	}
 
 	const levels = parseStoryboards(doc)

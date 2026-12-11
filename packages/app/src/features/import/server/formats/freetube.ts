@@ -7,11 +7,12 @@ import {
 	text,
 	timestamp,
 	videoId,
+	type ExportField,
 	type ParsedExport,
 } from './common'
 
 export function parseFreeTube(
-	values: unknown[],
+	values: ExportField[],
 	section: 'profiles' | 'playlists' | 'history',
 	now = Date.now(),
 ): ParsedExport {

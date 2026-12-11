@@ -792,13 +792,12 @@ export class PlayerState {
 
 				await engine.load(videoId, startTime, readProtocol(this.#kind))
 			})
-			// oxlint-disable-next-line unicorn/catch-error-name, anti-slop/no-unknown-parameters
-			.catch((err: unknown) => {
+			.catch((error) => {
 				if (cancelled) {
 					return
 				}
 
-				invariant.error('[player] engine failed to load', err)
+				invariant.error('[player] engine failed to load', error)
 				this.#s.status = 'error'
 				this.#s.error = 'Player failed to load'
 			})
@@ -818,8 +817,8 @@ export class PlayerState {
 			clearTimeout(this.#volumeTimer)
 			this.#engine
 				?.dispose()
-				// oxlint-disable-next-line typescript/no-confusing-void-expression, unicorn/catch-error-name, anti-slop/no-unknown-parameters
-				.catch((err: unknown) => invariant.error('[player] engine dispose failed', err))
+				// oxlint-disable-next-line typescript/no-confusing-void-expression
+				.catch((error) => invariant.error('[player] engine dispose failed', error))
 			this.#engine = null
 			this.#video = null
 			this.#root = null

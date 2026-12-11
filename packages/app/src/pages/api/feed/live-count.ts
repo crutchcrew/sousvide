@@ -1,10 +1,10 @@
 import type { APIRoute } from 'astro'
 
 import { countLiveChannels } from '#/features/feed/server/feed'
+import { noStore } from '#/server/auth/app-session-response'
 import type { getChannelStreams } from '#/server/channel'
 import type { LibraryDb } from '#/server/db/types'
 import { route } from '#/server/http'
-import { noStoreJson } from '#/server/native-api'
 
 /**
  * Factory for `GET /api/feed/live-count` with an injectable database and live-stream fetch for
@@ -17,7 +17,7 @@ export function createGetHandler(
 	return route.authorized('user', async ({ user }) => {
 		const count = await countLiveChannels(user, db, fetchStreams)
 
-		return noStoreJson({ count })
+		return noStore(Response.json({ count }))
 	})
 }
 

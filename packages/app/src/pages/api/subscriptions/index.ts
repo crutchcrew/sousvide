@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro'
 
 import { siteOrigin } from '#/server/csrf'
 import type { LibraryDb } from '#/server/db/types'
-import { json, route } from '#/server/http'
+import { route } from '#/server/http'
 import { nativeSubscription } from '#/server/subscription.native'
 import { getSubscriptionList } from '#/server/user'
 
@@ -14,7 +14,7 @@ export function createGetHandler(db?: LibraryDb): APIRoute {
 			const subscriptions = await getSubscriptionList(user, db)
 			const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 
-			return json({
+			return Response.json({
 				channels: subscriptions.map((subscription) => nativeSubscription(subscription, options)),
 			})
 		},

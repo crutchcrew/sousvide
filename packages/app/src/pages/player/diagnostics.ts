@@ -1,7 +1,7 @@
 import { invariant } from '@crutchcrew/invariant'
 
 import { diagnosticBatch } from '#/features/player/diagnostics'
-import { HttpError, json, parseJson, route } from '#/server/http'
+import { HttpError, parseJson, route } from '#/server/http'
 import { BODY_LIMITS, checkLimits, LIMITS, tooManyRequests } from '#/server/limits'
 
 export const POST = route.authorized('user', async ({ request, user }) => {
@@ -27,5 +27,5 @@ export const POST = route.authorized('user', async ({ request, user }) => {
 		invariant.log('[playback-diag]', JSON.stringify({ userId: user.id, ...context, ...event }))
 	}
 
-	return json({ accepted: events.length })
+	return Response.json({ accepted: events.length })
 })
