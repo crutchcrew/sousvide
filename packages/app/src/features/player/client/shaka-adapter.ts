@@ -488,10 +488,9 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 			requestMetadata.isInit // oxlint-disable-line typescript/strict-boolean-expressions
 				? this.cacheManager.getInitSegment(segmentKey)
 				: this.cacheManager.getSegment(segmentKey)
-		)?.buffer as ArrayBuffer
+		)?.buffer as ArrayBuffer | undefined
 
-		// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/strict-boolean-expressions
-		if (!arrayBuffer) {
+		if (arrayBuffer === undefined) {
 			return null
 		}
 
@@ -1073,8 +1072,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 			if (modifiedRequest) {
 				request.uris = modifiedRequest.url ? [modifiedRequest.url] : request.uris
 				request.method = modifiedRequest.method || request.method
-				// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/strict-boolean-expressions
-				request.headers = modifiedRequest.headers || request.headers
+				request.headers = modifiedRequest.headers
 				// oxlint-disable-next-line typescript/prefer-nullish-coalescing
 				request.body = modifiedRequest.body || request.body
 			}

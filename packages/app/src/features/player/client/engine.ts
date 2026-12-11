@@ -1740,8 +1740,8 @@ export class Player {
 							'[player]',
 							'streaming failure',
 							error.code,
-							// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/no-unsafe-call, typescript/no-unsafe-member-access
-							JSON.stringify(error.data?.slice(1))?.slice(0, 300),
+							// oxlint-disable-next-line typescript/no-unsafe-call, typescript/no-unsafe-member-access
+							JSON.stringify(error.data?.slice(1) ?? []).slice(0, 300),
 							error.message,
 						)
 						this.#setStatus('error')
@@ -1932,8 +1932,8 @@ export class Player {
 					'[player]',
 					'shaka error',
 					error.code,
-					// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/no-unsafe-call, typescript/no-unsafe-member-access
-					JSON.stringify(error.data?.slice(1))?.slice(0, 300),
+					// oxlint-disable-next-line typescript/no-unsafe-call, typescript/no-unsafe-member-access
+					JSON.stringify(error.data?.slice(1) ?? []).slice(0, 300),
 					error.message,
 				)
 				this.#setStatus('error')

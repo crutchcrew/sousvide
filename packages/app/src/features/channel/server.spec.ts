@@ -355,15 +355,9 @@ describe('channel server', () => {
 			testDb.insert(channelsTable).values({ id: 'UCdeleted', title: 'Old', deleted: true }).run()
 			upsertChannelRow({ id: 'UCdeleted', title: 'New Title' }, testDb)
 
-			const [row] = testDb
-				.select()
-				.from(channelsTable)
-				.where(eq(channelsTable.id, 'UCdeleted'))
-				.all()
+			const row = testDb.select().from(channelsTable).where(eq(channelsTable.id, 'UCdeleted')).get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.deleted).toBe(false)
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.title).toBe('New Title')
 		})
 
@@ -371,13 +365,12 @@ describe('channel server', () => {
 			testDb.insert(channelsTable).values({ id: 'UCknowntitle', title: 'Known Title' }).run()
 			upsertChannelRow({ id: 'UCknowntitle', refreshedAt: new Date() }, testDb)
 
-			const [row] = testDb
+			const row = testDb
 				.select()
 				.from(channelsTable)
 				.where(eq(channelsTable.id, 'UCknowntitle'))
-				.all()
+				.get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.title).toBe('Known Title')
 		})
 
@@ -414,9 +407,8 @@ describe('channel server', () => {
 			const merged = mergeStreamsTypes(rss, new Map())
 			upsertVideo(uploadToVideoInfo(merged[0]), testDb)
 
-			const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, 'livevideo01')).all()
+			const row = testDb.select().from(videosTable).where(eq(videosTable.id, 'livevideo01')).get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.type).toBe('livestream')
 		})
 
@@ -453,11 +445,9 @@ describe('channel server', () => {
 			const merged = mergeStreamsTypes(rss, new Map([['upcoming01', streamEntry]]))
 			upsertVideo(uploadToVideoInfo(merged[0]), testDb)
 
-			const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, 'upcoming01')).all()
+			const row = testDb.select().from(videosTable).where(eq(videosTable.id, 'upcoming01')).get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.scheduledAt).not.toBeNull()
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.scheduledAt?.getTime()).toBe(scheduledAt)
 		})
 
@@ -483,9 +473,8 @@ describe('channel server', () => {
 			const reUpload: Upload = { ...shortUpload, type: 'video', typeConfirmed: false }
 			upsertVideo(uploadToVideoInfo(reUpload), testDb)
 
-			const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, 'shortvideo1')).all()
+			const row = testDb.select().from(videosTable).where(eq(videosTable.id, 'shortvideo1')).get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.type).toBe('short')
 		})
 
@@ -510,9 +499,8 @@ describe('channel server', () => {
 			const confirmedVideo: Upload = { ...shortUpload, type: 'video', typeConfirmed: true }
 			upsertVideo(uploadToVideoInfo(confirmedVideo), testDb)
 
-			const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, 'shortvideo2')).all()
+			const row = testDb.select().from(videosTable).where(eq(videosTable.id, 'shortvideo2')).get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.type).toBe('short')
 		})
 
@@ -993,9 +981,8 @@ describe('channel server', () => {
 
 			await getChannelStreams(channelId, metaDb)
 
-			const [row] = metaDb.select().from(channelsTable).where(eq(channelsTable.id, channelId)).all()
+			const row = metaDb.select().from(channelsTable).where(eq(channelsTable.id, channelId)).get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.title).toBe('Known Title')
 			spy.mockRestore()
 		})

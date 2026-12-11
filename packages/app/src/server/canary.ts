@@ -34,7 +34,7 @@ export interface CanaryReport {
 
 let lastRunAt: string | null = null
 
-const checks: Record<string, CheckState> = {}
+const checks = new Map<string, CheckState>()
 
 let pending: Promise<CanaryReport> | null = null
 
@@ -49,7 +49,7 @@ collect('canary', () => {
 export function canaryStatus(): CanaryReport {
 	return {
 		lastRunAt,
-		checks: Object.fromEntries(Object.entries(checks).map(([name, state]) => [name, { ...state }])),
+		checks: Object.fromEntries([...checks].map(([name, state]) => [name, { ...state }])),
 	}
 }
 
@@ -122,13 +122,15 @@ function videoCardList(channel: Type) {
 		.narrow((videos, ctx) => {
 			const recorded = videos.filter((video) => video.type === 'video' || video.type === 'vod')
 
-			return (
-				(anyPositive(recorded.map((video) => video.duration)) ||
-					// oxlint-disable-next-line typescript/no-unnecessary-condition
-					ctx.mustBe('a list with a parsed duration on a recorded video')) &&
-				(anyPositive(recorded.map((video) => video.publishedAt)) ||
-					ctx.mustBe('a list with a parsed upload date on a recorded video'))
-			)
+			if (!anyPositive(recorded.map((video) => video.duration))) {
+				return ctx.mustBe('a list with a parsed duration on a recorded video')
+			}
+
+			if (!anyPositive(recorded.map((video) => video.publishedAt))) {
+				return ctx.mustBe('a list with a parsed upload date on a recorded video')
+			}
+
+			return true
 		})
 }
 
@@ -182,16 +184,14 @@ async function run(): Promise<CanaryReport> {
 						: 'shape'
 		}
 
-		const previous = checks[check]
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
+		const previous = checks.get(check)
 		const changed = previous?.status !== status
-		checks[check] = {
+		checks.set(check, {
 			status,
 			// oxlint-disable-next-line typescript/strict-boolean-expressions
 			...(reason && { reason }),
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			since: previous?.status === status ? previous.since : lastRunAt,
-		}
+		})
 
 		if (status !== 'shape') {
 			continue

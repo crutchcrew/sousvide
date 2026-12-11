@@ -130,13 +130,13 @@ export async function register(
 		return passwordError
 	}
 
-	const [existing] = await database
+	const existing = database
 		.select({ id: usersTable.id })
 		.from(usersTable)
 		.where(eq(usersTable.username, normalizedUsername))
+		.get()
 
-	// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/strict-boolean-expressions
-	if (existing) {
+	if (existing !== undefined) {
 		return 'USERNAME_IS_ALREADY_TAKEN'
 	}
 
@@ -192,16 +192,15 @@ export async function signIn(
 	username: string,
 	plainPassword: string,
 ): Promise<UserRow | AuthError> {
-	const [user] = await db
+	const user = db
 		.select()
 		.from(usersTable)
 		.where(eq(usersTable.username, username.trim().toLowerCase()))
+		.get()
 
-	// oxlint-disable-next-line typescript/no-unnecessary-condition
 	const valid = await verifyPassword(plainPassword, user?.passwordHash ?? DUMMY_HASH)
 
-	// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/strict-boolean-expressions
-	return user && valid ? user : 'INVALID_USERNAME_OR_PASSWORD'
+	return user !== undefined && valid ? user : 'INVALID_USERNAME_OR_PASSWORD'
 }
 
 /** Sets a new password after the caller has re-authenticated; returns the policy error, if any. */

@@ -227,8 +227,7 @@ export async function parseWatchHistory(
 function parseHistoryEntry(
 	entry: RawHistoryEntry,
 ): { entry: ParsedHistoryEntry; prefix: string | null } | null {
-	// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/strict-boolean-expressions, anti-slop/no-runtime-typeof
-	if (!entry || typeof entry !== 'object' || entry.header !== 'YouTube') {
+	if (entry.header !== 'YouTube') {
 		return null
 	}
 

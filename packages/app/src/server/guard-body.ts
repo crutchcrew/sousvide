@@ -21,8 +21,7 @@ export async function readBounded(
 	let total = 0
 
 	try {
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		while (true) {
+		for (;;) {
 			// oxlint-disable-next-line eslint/no-await-in-loop
 			const { done, value } = await reader.read()
 

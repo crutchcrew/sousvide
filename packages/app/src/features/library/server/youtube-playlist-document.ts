@@ -119,18 +119,17 @@ function count(text: string | undefined): number {
 
 function header(id: string, playlist: Playlist): Omit<YoutubePlaylistDocument, 'videos'> {
 	const { info } = playlist
+	// SAFETY: widens youtubei.js's type; `author` is absent when the page has neither a sidebar nor a header.
+	const author = info.author as typeof info.author | undefined
 	const description = info.description ?? ''
 	const updated = decodeDate(info.last_updated.replace(/^(?:Last updated on|Updated) /u, ''))
 
 	return {
 		id,
 		title: info.title ?? id,
-		// oxlint-disable-next-line typescript/no-unnecessary-condition -- author is absent without sidebar or header.
-		author: info.author?.name ?? '',
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		authorId: info.author?.id ?? '',
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		authorImage: userPictureUrl(info.author?.thumbnails[0]?.url, 176),
+		author: author?.name ?? '',
+		authorId: author?.id ?? '',
+		authorImage: userPictureUrl(author?.thumbnails[0]?.url, 176),
 		subtitle: info.subtitle?.toString() ?? null,
 		description,
 		descriptionHtml: description === '' ? '<p></p>' : linkify(description),

@@ -99,8 +99,7 @@ class MenuState {
 				item.getAttribute('aria-checked') === 'true',
 		)
 
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		;(checked ?? items[this.path.length > 0 ? 1 : 0] ?? items[0] ?? this.panel)?.focus()
+		;(checked ?? items.at(this.path.length > 0 ? 1 : 0) ?? items.at(0) ?? this.panel)?.focus()
 	}
 
 	/** Move focus by `step` rows (wrapping), or to the first/last one. */
@@ -261,8 +260,8 @@ class MenuState {
 
 			this.close()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-			const onOpener = Boolean((target as Element).closest?.('[aria-haspopup="menu"]'))
+			const onOpener =
+				target instanceof Element && target.closest('[aria-haspopup="menu"]') !== null
 
 			if (swallowsOutsideClick({ onBackdrop, onOpener }, this.swallowOutsideClick)) {
 				this.#unswallow?.()

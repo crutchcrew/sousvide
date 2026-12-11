@@ -57,8 +57,7 @@ async function fetchDislikeCount(baseUrl: string, videoId: string): Promise<numb
 		const chunks: Uint8Array[] = []
 		let total = 0
 
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		while (true) {
+		for (;;) {
 			// oxlint-disable-next-line eslint/no-await-in-loop
 			const { done, value } = await reader.read()
 

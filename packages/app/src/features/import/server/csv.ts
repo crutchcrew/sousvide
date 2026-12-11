@@ -75,9 +75,7 @@ export interface CsvTable {
  * is returned separately so callers can recognize a file by its header even when it has no rows.
  */
 export function parseCsvTable(text: string): CsvTable {
-	const [header, ...rows] = parseCsv(text)
-	// oxlint-disable-next-line typescript/no-unnecessary-condition
-	const names = header ?? []
+	const [names = [], ...rows] = parseCsv(text)
 
 	// Checked before any record is built: records cost rows × columns.
 	if (names.length > MAX_COLUMNS) {
@@ -106,8 +104,7 @@ export function columnsOf(
 		return english
 	}
 
-	const [first] = records
+	const first = records.at(0)
 
-	// oxlint-disable-next-line typescript/no-unnecessary-condition -- a file can have a header and no rows
 	return first !== undefined && isRow(columns.map((column) => first[column])) ? columns : null
 }

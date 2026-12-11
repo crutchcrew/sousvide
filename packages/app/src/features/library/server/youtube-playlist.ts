@@ -119,9 +119,8 @@ export async function getYoutubePlaylist(
 	const playlist = await loadYoutubePlaylist(id, opts?.fetchPlaylist)
 	const title = playlist.info.title ?? ''
 
-	// `author` can be undefined when neither secondary_info nor header is present
-	// oxlint-disable-next-line typescript/no-unnecessary-condition
-	const author = playlist.info.author?.name ?? ''
+	// SAFETY: widens youtubei.js's type; `author` is absent when neither secondary_info nor header is present.
+	const author = (playlist.info.author as typeof playlist.info.author | undefined)?.name ?? ''
 	// oxlint-disable-next-line unicorn/prefer-number-coercion
 	const videoCount = Number.parseInt(playlist.info.total_items, 10) || 0
 
@@ -207,26 +206,24 @@ export function playlistItemCard(
 		}
 
 		const isLive = pv.is_live
+		// SAFETY: widens youtubei.js's type; the byline can carry no channel id.
+		const channelId = pv.author.id as string | undefined
 		const isUpcoming = pv.is_upcoming
 
 		return {
 			id: pv.id,
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
-			title: pv.title?.toString() ?? '',
+			title: pv.title.toString(),
 			type: isLive ? 'livestream' : 'video',
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
-			duration: isLive || isUpcoming ? null : (pv.duration?.seconds ?? null),
+			duration: isLive || isUpcoming ? null : pv.duration.seconds,
 			views: 0,
 			publishedAt: null,
 			scheduledAt: isUpcoming && pv.upcoming ? pv.upcoming.getTime() : null,
 			startedAt: null,
 			membersOnly: false,
 			channel: {
-				// oxlint-disable-next-line typescript/no-unnecessary-condition
-				id: pv.author?.id ?? null,
+				id: channelId ?? null,
 				handle: null,
-				// oxlint-disable-next-line typescript/no-unnecessary-condition
-				displayName: pv.author?.name ?? '',
+				displayName: pv.author.name,
 				avatarUrl: null,
 			},
 		}

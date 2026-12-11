@@ -140,8 +140,7 @@ describe('library', () => {
 
 			// Type should remain 'station'.
 			const { videosTable: vt } = await import('#/server/db/schema/youtube')
-			const [row] = await db.select({ type: vt.type }).from(vt).where(eq(vt.id, testVideo.id))
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
+			const row = db.select({ type: vt.type }).from(vt).where(eq(vt.id, testVideo.id)).get()
 			expect(row?.type).toBe('station')
 		})
 
@@ -161,8 +160,7 @@ describe('library', () => {
 				db,
 			)
 			const { videosTable: vt } = await import('#/server/db/schema/youtube')
-			const [row] = await db.select({ type: vt.type }).from(vt).where(eq(vt.id, testVideo.id))
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
+			const row = db.select({ type: vt.type }).from(vt).where(eq(vt.id, testVideo.id)).get()
 			expect(row?.type).toBe('vod')
 		})
 
@@ -179,12 +177,12 @@ describe('library', () => {
 			// Re-upsert as video (what player returns — it cannot detect shorts).
 			upsertVideo(testVideo, db)
 
-			const [row] = await db
+			const row = db
 				.select({ type: videosTable.type })
 				.from(videosTable)
 				.where(eq(videosTable.id, testVideo.id))
+				.get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.type).toBe('short')
 		})
 
@@ -204,12 +202,12 @@ describe('library', () => {
 				db,
 			)
 
-			const [row] = await db
+			const row = db
 				.select({ type: videosTable.type })
 				.from(videosTable)
 				.where(eq(videosTable.id, testVideo.id))
+				.get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.type).toBe('station')
 		})
 

@@ -90,8 +90,7 @@ export function videoTypeFromBasicInfo(
 		return 'livestream'
 	}
 
-	// oxlint-disable-next-line typescript/no-unnecessary-condition
-	if (isLiveContent && !isLive && !isUpcoming) {
+	if (isLiveContent && !isUpcoming) {
 		return 'vod'
 	}
 
@@ -351,15 +350,15 @@ export async function readFreshVideo(
 	videoId: string,
 	database: Db,
 ): Promise<VideoInfo | 'unavailable' | null> {
-	const [row] = await database
+	const row = database
 		.select({ video: videosTable, details: videoDetailsTable, channel: channelsTable })
 		.from(videosTable)
 		.innerJoin(videoDetailsTable, eq(videoDetailsTable.videoId, videosTable.id))
 		.leftJoin(channelsTable, eq(channelsTable.id, videosTable.channelId))
 		.where(eq(videosTable.id, videoId))
+		.get()
 
-	// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/strict-boolean-expressions
-	if (!row || row.video.type === 'livestream') {
+	if (row === undefined || row.video.type === 'livestream') {
 		return null
 	}
 

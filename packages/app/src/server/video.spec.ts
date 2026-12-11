@@ -377,17 +377,15 @@ describe('video', () => {
 			expect(calls).toBe(1)
 			expect(info.title).toBe('New title')
 
-			const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).all()
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
+			const row = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).get()
 			expect(row?.title).toBe('New title')
 
-			const [details] = testDb
+			const details = testDb
 				.select()
 				.from(videoDetailsTable)
 				.where(eq(videoDetailsTable.videoId, videoId))
-				.all()
+				.get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(details?.description).toBe('new description')
 		})
 
@@ -448,10 +446,8 @@ describe('video', () => {
 				}).catch((error) => error),
 			).toBeInstanceOf(UnavailableVideoError)
 
-			const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).all()
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
+			const row = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).get()
 			expect(row?.unavailable).toBe(true)
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.updatedAt).not.toBeNull()
 		})
 
@@ -567,10 +563,8 @@ describe('video', () => {
 
 			expect(info.membersOnly).toBe(true)
 
-			const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).all()
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
+			const row = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).get()
 			expect(row?.membersOnly).toBe(true)
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.title).toBe('Members-only video')
 		})
 
@@ -616,8 +610,7 @@ describe('video', () => {
 
 			expect(info.title).toBe('Back')
 
-			const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).all()
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
+			const row = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).get()
 			expect(row?.unavailable).toBe(false)
 
 			const fresh = await readFreshVideo(videoId, testDb)

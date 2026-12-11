@@ -149,10 +149,11 @@ function trustList(entries: readonly string[]): BlockList {
 	const list = new BlockList()
 
 	for (const entry of entries) {
-		const [address = '', prefix] = entry.split('/')
+		const parts = entry.split('/')
+		const [address = ''] = parts
+		const prefix = parts.at(1)
 		const type = isIP(address) === 6 ? 'ipv6' : 'ipv4'
 
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
 		if (prefix === undefined) {
 			list.addAddress(address, type)
 		} else {
@@ -221,11 +222,11 @@ function ipv6Groups(address: string): string[] | null {
 		return null
 	}
 
-	const [head = '', tail] = host.split('::')
+	const halves = host.split('::')
+	const [head = '', tail = ''] = halves
 	const left = head ? head.split(':') : []
 	const right = tail ? tail.split(':') : []
-	// oxlint-disable-next-line typescript/no-unnecessary-condition
-	const fill = tail === undefined ? 0 : 8 - left.length - right.length
+	const fill = halves.length === 1 ? 0 : 8 - left.length - right.length
 
 	return [...left, ...Array.from({ length: fill }, () => '0'), ...right]
 }
