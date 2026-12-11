@@ -32,7 +32,7 @@
 		"@sousvide/aislist": "workspace:*",
 		"@sousvide/ui": "workspace:*",
 		"@sousvide/website": "workspace:*",
-		"arktype": "^2.2.10",
+		"arktype": "^3.0.5",
 		"astro": "^7.5.0",
 		"bgutils-js": "^4.0.3",
 		"drizzle-orm": "1.0.0-rc.6",
