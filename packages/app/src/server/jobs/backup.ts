@@ -75,15 +75,18 @@ export function parseBackupDate(filename: string): Date | null {
 	return isNaN(d.getTime()) ? null : d
 }
 
+/** Backup files split into those to keep and those to delete. */
+export interface RetentionPlan {
+	keep: string[]
+	remove: string[]
+}
+
 /**
  * Selects which backup files to keep: the 7 most recent daily backups plus the 4 most recent
  * weekly backups (taken on the most recent Sunday). Files not in the keep set are returned as the
  * delete list.
  */
-export function selectRetention(filenames: string[]): {
-	keep: string[]
-	remove: string[]
-} {
+export function selectRetention(filenames: string[]): RetentionPlan {
 	// Pair each filename with its parsed date; drop unparseable names.
 	// Only consider files whose names we can parse; silently ignore everything else.
 	// oxlint-disable-next-line anti-slop/no-array-filter-map
@@ -122,7 +125,6 @@ export function selectRetention(filenames: string[]): {
 	// Only parseable files are eligible to be pruned; unknown/foreign files are left untouched.
 	const remove = [...parseable].filter((f) => !keepSet.has(f))
 
-	// oxlint-disable-next-line anti-slop/no-known-value-widening
 	return { keep, remove }
 }
 

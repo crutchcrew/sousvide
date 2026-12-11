@@ -214,15 +214,14 @@ export function isThumbnailFile(filename: string) {
 	return /^(default|mqdefault|hqdefault|sddefault|maxresdefault|hq720)\.(jpg|webp)$/.test(filename)
 }
 
-// oxlint-disable-next-line anti-slop/no-known-value-widening
-const MULTIPLIERS: Record<string, number> = {
-	K: 1e3,
-	M: 1e6,
-	B: 1e9,
-	THOUSAND: 1e3,
-	MILLION: 1e6,
-	BILLION: 1e9,
-}
+const MULTIPLIERS = new Map([
+	['K', 1e3],
+	['M', 1e6],
+	['B', 1e9],
+	['THOUSAND', 1e3],
+	['MILLION', 1e6],
+	['BILLION', 1e9],
+])
 
 /**
  * Parses "1.9M views", "6.4M", "2.8 million views", "12,345 views", "No views" into a number.
@@ -241,27 +240,26 @@ export function parseViewCount(text: string | undefined): number {
 	}
 
 	// oxlint-disable-next-line typescript/no-unnecessary-condition
-	return Math.round(Number(match[1]) * (MULTIPLIERS[match[2]?.toUpperCase() ?? ''] ?? 1))
+	return Math.round(Number(match[1]) * (MULTIPLIERS.get(match[2]?.toUpperCase() ?? '') ?? 1))
 }
 
-// oxlint-disable-next-line anti-slop/no-known-value-widening
-const UNITS_MS: Record<string, number> = {
-	s: 1e3,
-	second: 1e3,
-	m: 60e3,
-	min: 60e3,
-	minute: 60e3,
-	h: 3600e3,
-	hour: 3600e3,
-	d: 86_400e3,
-	day: 86_400e3,
-	w: 7 * 86_400e3,
-	week: 7 * 86_400e3,
-	mo: 30 * 86_400e3,
-	month: 30 * 86_400e3,
-	y: 365 * 86_400e3,
-	year: 365 * 86_400e3,
-}
+const UNITS_MS = new Map([
+	['s', 1e3],
+	['second', 1e3],
+	['m', 60e3],
+	['min', 60e3],
+	['minute', 60e3],
+	['h', 3600e3],
+	['hour', 3600e3],
+	['d', 86_400e3],
+	['day', 86_400e3],
+	['w', 7 * 86_400e3],
+	['week', 7 * 86_400e3],
+	['mo', 30 * 86_400e3],
+	['month', 30 * 86_400e3],
+	['y', 365 * 86_400e3],
+	['year', 365 * 86_400e3],
+])
 
 /**
  * Parses "9 hours ago", "17h ago", "Streamed 2 days ago" into an approximate epoch (ms).
@@ -280,9 +278,9 @@ export function parseRelativeDate(text: string | undefined, now = Date.now()): n
 		return null
 	}
 
-	const unit = UNITS_MS[match[2].toLowerCase()]
+	const unit = UNITS_MS.get(match[2].toLowerCase())
 
-	return unit ? now - Number(match[1]) * unit : null
+	return unit === undefined ? null : now - Number(match[1]) * unit
 }
 
 export function isDuration(text: string | undefined): boolean {
@@ -576,6 +574,15 @@ export function parseLockup(
 // Internal helpers
 // ---------------------------------------------------------------------------
 
+/** A lockup's metadata rows, flattened parts, and channel identity fields. */
+interface LockupMeta {
+	rows: string[][]
+	parts: string[]
+	channelId: string | null
+	handle: string | undefined
+	avatarUrl: string | null
+}
+
 /**
  * Extracts the metadata rows, flat parts list, and channel identity fields
  * from a LockupView node (used by parseLockup for both VIDEO and STATION).
@@ -585,13 +592,7 @@ function extractLockupMeta(lockup: {
 		metadata?: { metadata_rows?: unknown[] }
 		image?: unknown
 	}
-}): {
-	rows: string[][]
-	parts: string[]
-	channelId: string | null
-	handle: string | undefined
-	avatarUrl: string | null
-} {
+}): LockupMeta {
 	// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, anti-slop/require-safety-comment-for-type-assertion
 	const rows: string[][] = ((lockup.metadata?.metadata?.metadata_rows ?? []) as any[]).map(
 		// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/no-unsafe-return
@@ -613,6 +614,5 @@ function extractLockupMeta(lockup: {
 	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
 	const avatarUrl: string | null = image?.avatar?.image?.[0]?.url ?? null
 
-	// oxlint-disable-next-line anti-slop/no-known-value-widening
 	return { rows, parts, channelId, handle, avatarUrl }
 }

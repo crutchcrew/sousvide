@@ -321,7 +321,7 @@ function pruneChannel(
 	channelId: string,
 	protectedIds: Set<string>,
 	idleCutoffMs: number,
-): { videos: number; channels: number } {
+): Pick<PruneCacheResult, 'videos' | 'channels'> {
 	let videos = 0
 
 	const ids = database
@@ -403,7 +403,6 @@ function pruneChannel(
 		)
 		.run().changes
 
-	// oxlint-disable-next-line anti-slop/no-known-value-widening
 	return { videos, channels }
 }
 

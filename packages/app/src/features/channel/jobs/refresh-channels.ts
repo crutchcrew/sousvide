@@ -77,6 +77,12 @@ interface BackoffEntry {
 	lastChannelErrorAt: number
 }
 
+/** A channel's `ChannelError` streak after recording one more sighting. */
+interface ChannelErrorStreak {
+	streak: number
+	lastChannelErrorAt: number
+}
+
 /**
  * Per-channel backoff/error state. Module-scoped so it survives across ticks; an app restart just
  * forgets it, which costs at most one extra attempt per broken channel. No DB migration for it
@@ -192,18 +198,13 @@ function backOff(
  * compare against). A too-soon repeat doesn't reset the streak either — it's simply not fresh
  * confirmation yet, so the existing streak and gap-start are left untouched.
  */
-function recordChannelError(
-	id: string,
-	nowMs: number,
-): { streak: number; lastChannelErrorAt: number } {
+function recordChannelError(id: string, nowMs: number): ChannelErrorStreak {
 	const entry = backoff.get(id)
 
 	if (entry === undefined || nowMs - entry.lastChannelErrorAt >= CHANNEL_ERROR_MIN_GAP_MS) {
-		// oxlint-disable-next-line anti-slop/no-known-value-widening
 		return { streak: (entry?.channelErrorStreak ?? 0) + 1, lastChannelErrorAt: nowMs }
 	}
 
-	// oxlint-disable-next-line anti-slop/no-known-value-widening
 	return { streak: entry.channelErrorStreak, lastChannelErrorAt: entry.lastChannelErrorAt }
 }
 

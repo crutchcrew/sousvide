@@ -145,6 +145,24 @@ describe('player routes', () => {
 			expect(await postSabr({ address, ticket: ticketFor(VIDEO, address) })).toBe(400)
 		})
 
+		it('answers 400 invalid to a body that is not JSON', async () => {
+			const address = freshAddress()
+
+			const response = await sabrReload(
+				context({
+					address,
+					ticket: ticketFor(VIDEO, address),
+					method: 'POST',
+					path: `/player/${VIDEO}/sabr`,
+					params: { id: VIDEO },
+					body: 'not json',
+				}),
+			)
+
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual({ error: 'invalid' })
+		})
+
 		it('rejects an expired ticket', async () => {
 			const address = freshAddress()
 			const ticket = ticketFor(VIDEO, address)

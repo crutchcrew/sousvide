@@ -55,7 +55,7 @@ export async function parseExport(bytes: Uint8Array, now = Date.now()): Promise<
 	}
 
 	let documents =
-		value === null
+		value === undefined
 			? content
 					.split(/\r?\n/u)
 					.filter(Boolean)
@@ -83,7 +83,10 @@ export async function parseExport(bytes: Uint8Array, now = Date.now()): Promise<
 	throw new UnrecognizedFormatError(SUPPORTED)
 }
 
-/** JSON results stay unknown until a format parser validates each field. */
+/**
+ * JSON results stay unknown until a format parser validates each field. `undefined` marks text that
+ * isn't JSON, a value `JSON.parse` never returns.
+ */
 // oxlint-disable-next-line anti-slop/no-unknown-returns -- JSON remains untrusted until the selected parser validates fields
 function parseJson(content: string): unknown {
 	try {
@@ -91,8 +94,7 @@ function parseJson(content: string): unknown {
 
 		return parsed
 	} catch {
-		// oxlint-disable-next-line anti-slop/no-known-value-widening -- invalid JSON is represented by null at this boundary
-		return null
+		return undefined
 	}
 }
 
