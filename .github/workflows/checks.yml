@@ -4,8 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
-  # The notices workflow starts a run after pushing regenerated notices to a PR branch: a push made
-  # with GITHUB_TOKEN starts no pull_request run of its own
+  # The notices, AiSList and Shaka workflows start a run after pushing to a PR branch: a push made
+  # with GITHUB_TOKEN starts no pull_request run of its own, and main requires these checks
   workflow_dispatch:
 
 permissions:

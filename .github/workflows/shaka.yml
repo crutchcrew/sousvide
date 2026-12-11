@@ -15,6 +15,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # To dispatch Checks for the pushed branch: main requires them to merge
+  actions: write
   # npm trusted publishing: npm checks this workflow's OIDC token instead of a stored secret
   id-token: write
 
@@ -113,9 +115,11 @@ jobs:
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
           body="Moves the app to [\`@crutchcrew/shaka@$VERSION\`](https://www.npmjs.com/package/@crutchcrew/shaka/v/$VERSION), built and smoke-tested by the Shaka workflow.
 
-          Pull requests opened with \`GITHUB_TOKEN\` don't start other workflows: push an empty commit or close and reopen this one to run the checks."
+          Pushes made with \`GITHUB_TOKEN\` start no \`pull_request\` checks, so the Shaka workflow dispatches Checks for this branch itself."
           if [ -n "$(gh pr list --head "$branch" --json number --jq '.[].number')" ]; then
             gh pr edit "$branch" --body "$body"
           else
             gh pr create --base "$BASE" --head "$branch" --title "chore(player): move to @crutchcrew/shaka@$VERSION" --body "$body"
           fi
+          # A GITHUB_TOKEN push starts no pull_request run, so dispatch the checks main requires
+          gh workflow run checks.yml --ref "$branch"
