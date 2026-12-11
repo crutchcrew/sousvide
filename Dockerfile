@@ -13,7 +13,9 @@ COPY packages/app/package.json packages/app/package.json
 COPY packages/shaka/package.json packages/shaka/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/website/package.json packages/website/package.json
-RUN bun install --frozen-lockfile --ignore-scripts --filter @sousvide/app
+# The root package (`sousvide`) is installed too: its devDependencies hold the tsconfig bases
+# (@configg/bases, @tsconfig/bases) that workspace tsconfigs extend, and the build resolves them.
+RUN bun install --frozen-lockfile --ignore-scripts --filter sousvide --filter @sousvide/app
 
 COPY packages/ui packages/ui
 COPY packages/aislist packages/aislist

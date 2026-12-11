@@ -4,6 +4,9 @@
 # release. A `v<major>.<minor>.<patch>` tag publishes `<version>`, `<major>.<minor>` and `latest`, with
 # that version's CHANGELOG.md section as its GitHub release.
 name: Release
+# A tag run shows its version. A nightly's number is only known inside the job (see its summary), so
+# its title names the commit, by the title of the Checks run it follows.
+run-name: ${{ github.event_name == 'push' && format('Release {0}', github.ref_name) || format('Nightly · {0}', github.event.workflow_run.display_title) }}
 
 on:
   workflow_run:
@@ -124,6 +127,11 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release \`$version\`"
+            echo
+            echo "Commit \`$SHA\`, images: \`${tags//,/\`, \`}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stamp package version
         if: steps.current.outputs.ok == 'true'
