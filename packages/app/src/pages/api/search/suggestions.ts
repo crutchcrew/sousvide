@@ -2,7 +2,7 @@ import { invariant } from '@crutchcrew/invariant'
 import type { APIRoute } from 'astro'
 
 import { searchSuggestions } from '#/features/search/server/discovery'
-import { HttpError, json, route } from '#/server/http'
+import { HttpError, route } from '#/server/http'
 import { checkLimits, LIMITS, subjectGroup, subjectKey, tooManyRequests } from '#/server/limits'
 import { badRequest } from '#/server/native-api'
 
@@ -28,7 +28,7 @@ export const GET: APIRoute = route.public(async ({ request, locals, clientAddres
 	}
 
 	if (query === '') {
-		return json({ query, suggestions: [] })
+		return Response.json({ query, suggestions: [] })
 	}
 
 	const subject = subjectKey(locals.user, request, clientAddress)
@@ -40,7 +40,7 @@ export const GET: APIRoute = route.public(async ({ request, locals, clientAddres
 	}
 
 	try {
-		return json({ query, suggestions: await searchSuggestions(query) })
+		return Response.json({ query, suggestions: await searchSuggestions(query) })
 	} catch (error) {
 		invariant.error('[search suggestions]', error)
 

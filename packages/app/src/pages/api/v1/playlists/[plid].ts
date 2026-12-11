@@ -8,7 +8,7 @@ import { playlistJson } from '#/features/library/server/youtube-playlist.invidio
 import { credentialCovers } from '#/server/auth/invidious/route'
 import { siteOrigin } from '#/server/csrf'
 import { queryInt, queryString } from '#/server/http'
-import { invidiousJson, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
 import type { User } from '#/server/user'
 import { isPlaylistId } from '#/server/youtube'
 
@@ -54,16 +54,25 @@ export const GET = invidiousRoute(
 			const offset = (page - 1) * PAGE_SIZE
 			const { entries } = listPlaylistEntries(head.id, { offset })
 
-			return invidiousJson(invidiousPlaylist(head, { entries, offset }, siteOrigin(ctx.request)))
+			return Response.json(
+				invidiousPlaylist(head, { entries, offset }, siteOrigin(ctx.request)),
+				INVIDIOUS_JSON,
+			)
 		}
 
 		if (!plid.startsWith('UC') && !isPlaylistId(plid)) {
-			return invidiousJson({ error: 'Playlist does not exist.' }, 404)
+			return Response.json(
+				{ error: 'Playlist does not exist.' },
+				{ ...INVIDIOUS_JSON, status: 404 },
+			)
 		}
 
 		/* Mixes are a separate upstream endpoint we don't serve. */
 		if (plid.startsWith('RD')) {
-			return invidiousJson({ error: 'Playlist does not exist.' }, 404)
+			return Response.json(
+				{ error: 'Playlist does not exist.' },
+				{ ...INVIDIOUS_JSON, status: 404 },
+			)
 		}
 
 		try {
@@ -73,10 +82,13 @@ export const GET = invidiousRoute(
 				{ offset: playlistOffset(ctx.url), continuation: queryString(ctx.url, 'continuation') },
 			)
 
-			return invidiousJson(playlistJson(document, siteOrigin(ctx.request)))
+			return Response.json(playlistJson(document, siteOrigin(ctx.request)), INVIDIOUS_JSON)
 		} catch (error) {
 			if (error instanceof PlaylistNotFoundError) {
-				return invidiousJson({ error: 'Playlist does not exist.' }, 404)
+				return Response.json(
+					{ error: 'Playlist does not exist.' },
+					{ ...INVIDIOUS_JSON, status: 404 },
+				)
 			}
 
 			throw error

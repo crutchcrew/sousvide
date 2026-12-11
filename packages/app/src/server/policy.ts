@@ -21,7 +21,7 @@ import { TOKEN_FREE_PATHS } from './auth/bearer'
 import { signInUrl } from './auth/next-path'
 import { apiUnauthenticated, needsChallenge } from './auth/unauthenticated'
 import { config } from './config'
-import { invidiousJson } from './invidious/http'
+import { INVIDIOUS_JSON } from './invidious/http'
 import type { User } from './user'
 
 /**
@@ -115,7 +115,7 @@ export function anonymousDenial({
 		url.pathname.startsWith('/companion/api/v1/')
 	) {
 		if (!invidiousApi) {
-			return invidiousJson({ error: 'Not found' }, 404)
+			return Response.json({ error: 'Not found' }, { ...INVIDIOUS_JSON, status: 404 })
 		}
 
 		if (request.method === 'OPTIONS') {
@@ -123,13 +123,13 @@ export function anonymousDenial({
 		}
 
 		if (needsSignIn(user, publicMode) && !isOpenPath(url.pathname)) {
-			return invidiousJson(
+			return Response.json(
 				{
 					error: url.pathname.startsWith('/api/v1/auth/')
 						? 'Request must be authenticated'
 						: 'Sign in required',
 				},
-				403,
+				{ ...INVIDIOUS_JSON, status: 403 },
 			)
 		}
 	}

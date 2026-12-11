@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro'
 
 import { publicPreferences } from '#/features/account/server'
 
-import { json, parseJson, route } from '../../../server/http'
+import { parseJson, route } from '../../../server/http'
 import { preferencesBody, savePreferences } from './_save-preferences'
 
 /**
@@ -20,7 +20,7 @@ export const PATCH: APIRoute = route.authorized(
 			locals.credential === 'bearer' ? null : cookies,
 		)
 
-		return json(publicPreferences(preferences))
+		return Response.json(publicPreferences(preferences))
 	},
 	{ noStore: true },
 )

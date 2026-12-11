@@ -2,7 +2,7 @@ import { Utils } from 'youtubei.js'
 
 import { siteOrigin } from '#/server/csrf'
 import { HttpError, queryEnum } from '#/server/http'
-import { invidiousJson, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
 import type { User } from '#/server/user'
 import { isChannelId } from '#/server/youtube'
 
@@ -37,14 +37,21 @@ export const channelGet = invidiousRoute({ access: 'instance' }, async (ctx: Cha
 	const id = await apiChannelId(input)
 
 	if (input !== id) {
-		const response = invidiousJson({ error: 'Channel is unavailable', authorId: id }, 302)
+		const response = Response.json(
+			{ error: 'Channel is unavailable', authorId: id },
+			{ ...INVIDIOUS_JSON, status: 302 },
+		)
+
 		response.headers.set('Location', `/api/v1/channels/${id}${ctx.url.search}`)
 
 		return response
 	}
 
 	try {
-		return invidiousJson(channelJson(await getChannelDocument(id), siteOrigin(ctx.request)))
+		return Response.json(
+			channelJson(await getChannelDocument(id), siteOrigin(ctx.request)),
+			INVIDIOUS_JSON,
+		)
 	} catch (error) {
 		if (error instanceof Utils.ChannelError) {
 			throw new HttpError(404, 'NOT_FOUND', error.message)
@@ -61,6 +68,6 @@ export function channelTabGet(tab: ApiChannelTab): typeof channelGet {
 		const continuation = ctx.url.searchParams.get('continuation') ?? undefined
 		const page = await getChannelTab(id, tab, { continuation, sortBy })
 
-		return invidiousJson(channelTabJson(page, tab, siteOrigin(ctx.request)))
+		return Response.json(channelTabJson(page, tab, siteOrigin(ctx.request)), INVIDIOUS_JSON)
 	})
 }

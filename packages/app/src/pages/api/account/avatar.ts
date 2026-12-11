@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro'
 
 import { importAccountGravatar } from '#/features/account/commands'
 import { removeAvatar, setAvatar } from '#/server/avatar'
-import { json, noContent, parseJson, queryEnum, route } from '#/server/http'
+import { noContent, parseJson, queryEnum, route } from '#/server/http'
 import { BODY_LIMITS, readBodyLimited, tooManyRequests } from '#/server/limits'
 
 const gravatarBody = type({ 'email?': 'string <= 320' }).onUndeclaredKey('delete')
@@ -26,7 +26,7 @@ export const PUT: APIRoute = route.authorized(
 
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- the command returns the URL or the wait.
 			return typeof imported === 'string'
-				? json({ avatarUrl: imported })
+				? Response.json({ avatarUrl: imported })
 				: tooManyRequests(imported.retryAfter)
 		}
 
@@ -34,7 +34,7 @@ export const PUT: APIRoute = route.authorized(
 		const source = queryEnum(url, 'source', SOURCES, 'upload')
 		const bytes = await readBodyLimited(request, BODY_LIMITS.avatar)
 
-		return json({ avatarUrl: await setAvatar(user.id, bytes, source) })
+		return Response.json({ avatarUrl: await setAvatar(user.id, bytes, source) })
 	},
 	{ noStore: true },
 )
@@ -42,7 +42,7 @@ export const PUT: APIRoute = route.authorized(
 /** `GET /api/account/avatar`: `{ avatarUrl }`, null when the account has none. */
 export const GET: APIRoute = route.authorized(
 	'user',
-	({ user }) => json({ avatarUrl: user.avatarUrl }),
+	({ user }) => Response.json({ avatarUrl: user.avatarUrl }),
 	{
 		noStore: true,
 	},

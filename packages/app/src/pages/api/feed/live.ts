@@ -11,7 +11,7 @@ import {
 import type { getChannelStreams } from '#/server/channel'
 import { siteOrigin } from '#/server/csrf'
 import type { LibraryDb } from '#/server/db/types'
-import { json, queryString, route } from '#/server/http'
+import { queryString, route } from '#/server/http'
 import { warmingProgress } from '#/server/import-warming'
 import { getSubscriptions } from '#/server/user'
 import { nativeVideoCard } from '#/server/video-card.native'
@@ -37,7 +37,7 @@ export function createGetHandler(
 
 			// While an import warms the feed the page shows its progress and skips the feed work.
 			if (importing) {
-				return json({
+				return Response.json({
 					items: [],
 					nextCursor: null,
 					live: [],
@@ -61,7 +61,7 @@ export function createGetHandler(
 			const caughtUp =
 				firstPage && (await isCaughtUp(user, { query: pastStreamsQuery(), page }, db))
 
-			return json({
+			return Response.json({
 				items: page.videos.map((video) => nativeVideoCard(video, options)),
 				nextCursor: encodeSubscriptionCursor('live', page.nextCursor),
 				live: live.map((video) => nativeVideoCard(video, options)),

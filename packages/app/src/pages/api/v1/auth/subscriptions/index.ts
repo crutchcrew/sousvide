@@ -1,12 +1,13 @@
 import { invidiousAuthRoute } from '#/server/auth/invidious/route'
-import { invidiousJson } from '#/server/invidious/http'
+import { INVIDIOUS_JSON } from '#/server/invidious/http'
 import { getSubscriptionList } from '#/server/user'
 
 export const GET = invidiousAuthRoute(async ({ user }) => {
 	const channels = await getSubscriptionList(user)
 
-	return invidiousJson(
+	return Response.json(
 		channels.map(({ displayName, channelId }) => ({ author: displayName, authorId: channelId })),
+		INVIDIOUS_JSON,
 	)
 })
 

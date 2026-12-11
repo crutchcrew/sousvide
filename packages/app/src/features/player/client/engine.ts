@@ -167,6 +167,9 @@ const TICKET_RETRY_MS = 15_000
 
 const PLAYBACK_POSITION_KEY = 'youtube_playback_positions'
 
+/** Seconds into each video, by video id, where playback last stopped. */
+type PlaybackPositions = Record<string, number>
+
 const SAVE_POSITION_INTERVAL_MS = 10_000
 
 const WIDEVINE_DRM_SYSTEM = 'com.widevine.alpha'
@@ -304,20 +307,19 @@ function failedRequestPath(error: shaka.util.Error): string | null {
 	return typeof uri === 'string' ? new URL(uri, location.origin).pathname : null
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters
-function errorMessage(error: unknown) {
+function errorMessage(cause: unknown) {
 	if (
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof
-		typeof error === 'object' &&
-		error !== null &&
-		'code' in error &&
+		typeof cause === 'object' &&
+		cause !== null &&
+		'code' in cause &&
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof
-		typeof error.code === 'number'
+		typeof cause.code === 'number'
 	) {
-		return `Playback failed (Shaka ${error.code})`
+		return `Playback failed (Shaka ${cause.code})`
 	}
 
-	return error instanceof Error ? error.message : String(error)
+	return cause instanceof Error ? cause.message : String(cause)
 }
 
 export type PlaybackStatus = 'loading' | 'ready' | 'buffering' | 'error'
@@ -389,8 +391,7 @@ function readStorage<T>(key: string, fallback: T): T {
 	}
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters
-function writeStorage(key: string, value: unknown) {
+function writeStorage(key: string, value: PlaybackPositions) {
 	try {
 		localStorage.setItem(key, JSON.stringify(value))
 	} catch {
@@ -399,7 +400,7 @@ function writeStorage(key: string, value: unknown) {
 }
 
 function getPlaybackPosition(videoId: string): number {
-	return readStorage<Record<string, number>>(PLAYBACK_POSITION_KEY, {})[videoId] ?? 0
+	return readStorage<PlaybackPositions>(PLAYBACK_POSITION_KEY, {})[videoId] ?? 0
 }
 
 function savePlaybackPosition(videoId: string, time: number) {
@@ -407,7 +408,7 @@ function savePlaybackPosition(videoId: string, time: number) {
 		return
 	}
 
-	const positions = readStorage<Record<string, number>>(PLAYBACK_POSITION_KEY, {})
+	const positions = readStorage<PlaybackPositions>(PLAYBACK_POSITION_KEY, {})
 	positions[videoId] = time
 	writeStorage(PLAYBACK_POSITION_KEY, positions)
 }

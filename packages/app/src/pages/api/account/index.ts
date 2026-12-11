@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro'
 
 import { deleteOwnAccount, updateProfile } from '#/features/account/commands'
 import { publicPreferences } from '#/features/account/server'
-import { json, noContent, parseJson, route } from '#/server/http'
+import { noContent, parseJson, route } from '#/server/http'
 import { tooManyRequests } from '#/server/limits'
 import { publicUser } from '#/server/user'
 
@@ -25,7 +25,8 @@ const deletionBody = type({ username: 'string', password: 'string >= 1' }).onUnd
 /** `GET /api/account`: the signed-in account and its preferences. */
 export const GET: APIRoute = route.authorized(
 	'user',
-	({ user }) => json({ user: publicUser(user), preferences: publicPreferences(user.preferences) }),
+	({ user }) =>
+		Response.json({ user: publicUser(user), preferences: publicPreferences(user.preferences) }),
 	{ noStore: true },
 )
 
@@ -35,7 +36,7 @@ export const PATCH: APIRoute = route.authorized(
 	async ({ request, user }) => {
 		const changes = await parseJson(request, profileBody, { maxBytes: 2048 })
 
-		return json({ user: publicUser(await updateProfile(user, changes)) })
+		return Response.json({ user: publicUser(await updateProfile(user, changes)) })
 	},
 	{ noStore: true },
 )

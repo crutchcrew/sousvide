@@ -4,7 +4,7 @@ import type { APIRoute } from 'astro'
 import { appSessionResponse, noStore } from '../../../../server/auth/app-session-response'
 import { pairings } from '../../../../server/auth/pairings'
 import { loadUser, openAppSession } from '../../../../server/auth/session'
-import { HttpError, json, parseJson, route } from '../../../../server/http'
+import { HttpError, parseJson, route } from '../../../../server/http'
 
 const tokenBody = type({ deviceCode: '0 < string <= 64' }).onUndeclaredKey('delete')
 
@@ -19,7 +19,7 @@ export const POST: APIRoute = route.public(async ({ request }) => {
 	switch (result.status) {
 		case 'pending':
 		case 'opened': {
-			return noStore(json({ status: result.status }))
+			return noStore(Response.json({ status: result.status }))
 		}
 
 		case 'slow-down': {

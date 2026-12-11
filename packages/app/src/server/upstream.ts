@@ -134,53 +134,52 @@ function hasTransportCode(error: Error): boolean {
 }
 
 /** Only transport failures count; caller cancellation and parser/domain errors do not. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters
-export function isUpstreamFailure(error: unknown, depth = 0): boolean {
-	if (!(error instanceof Error) || depth > 5) {
+export function isUpstreamFailure(cause: unknown, depth = 0): boolean {
+	if (!(cause instanceof Error) || depth > 5) {
 		return false
 	}
 
-	if (error instanceof CircuitOpenError) {
+	if (cause instanceof CircuitOpenError) {
 		return false
 	}
 
-	if (error instanceof DOMException) {
-		if (error.name === 'AbortError') {
+	if (cause instanceof DOMException) {
+		if (cause.name === 'AbortError') {
 			return false
 		}
 
-		if (error.name === 'TimeoutError') {
+		if (cause.name === 'TimeoutError') {
 			return true
 		}
 	}
 
-	if (error instanceof UpstreamHttpError) {
-		return error.status >= 500 && error.status < 600
+	if (cause instanceof UpstreamHttpError) {
+		return cause.status >= 500 && cause.status < 600
 	}
 
-	if (error instanceof Utils.InnertubeError && !(error instanceof Utils.ParsingError)) {
+	if (cause instanceof Utils.InnertubeError && !(cause instanceof Utils.ParsingError)) {
 		// `youtubei.js`'s HTTPClient exposes the status in the message; info holds the raw body.
 		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-		const status = Number(/\bstatus code (\d{3})\b/i.exec(error.message)?.[1])
+		const status = Number(/\bstatus code (\d{3})\b/i.exec(cause.message)?.[1])
 
 		if (Number.isFinite(status)) {
 			return status >= 500 && status < 600
 		}
 	}
 
-	if (hasTransportCode(error)) {
+	if (hasTransportCode(cause)) {
 		return true
 	}
 
 	if (
-		error instanceof TypeError &&
+		cause instanceof TypeError &&
 		// oxlint-disable-next-line eslint/require-unicode-regexp
-		/fetch failed|failed to fetch|network|unable to connect|connection|socket/i.test(error.message)
+		/fetch failed|failed to fetch|network|unable to connect|connection|socket/i.test(cause.message)
 	) {
 		return true
 	}
 
-	return isUpstreamFailure(error.cause, depth + 1)
+	return isUpstreamFailure(cause.cause, depth + 1)
 }
 
 // oxlint-disable-next-line eslint/complexity, eslint/max-statements

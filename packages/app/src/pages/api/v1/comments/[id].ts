@@ -2,7 +2,7 @@ import { commentsJson } from '#/features/comments/server/comments.invidious'
 import { readComments } from '#/features/comments/server/read'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { invidiousJson, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
 import type { User } from '#/server/user'
 import { isVideoId } from '#/server/youtube'
 
@@ -19,18 +19,21 @@ export const GET = invidiousRoute(
 
 		if (source === 'reddit') {
 			/* Reddit threads need Reddit's API, which we never call. */
-			return invidiousJson({ error: 'No reddit threads found' }, 404)
+			return Response.json({ error: 'No reddit threads found' }, { ...INVIDIOUS_JSON, status: 404 })
 		}
 
 		/* HTML comment fragments are server-rendered by upstream's frontend only. */
 		if (source !== 'youtube' || (queryString(ctx.url, 'format') ?? 'json') !== 'json') {
-			return invidiousJson({ error: 'Unsupported comments source or format' }, 400)
+			return Response.json(
+				{ error: 'Unsupported comments source or format' },
+				{ ...INVIDIOUS_JSON, status: 400 },
+			)
 		}
 
 		const id = ctx.params.id ?? ''
 
 		if (!isVideoId(id)) {
-			return invidiousJson({ error: 'Comments not found.' }, 404)
+			return Response.json({ error: 'Comments not found.' }, { ...INVIDIOUS_JSON, status: 404 })
 		}
 
 		const continuation = queryString(ctx.url, 'continuation')
@@ -40,7 +43,7 @@ export const GET = invidiousRoute(
 			sortBy: queryString(ctx.url, 'sort_by')?.toLowerCase() === 'new' ? 'new' : 'top',
 		})
 
-		return invidiousJson(commentsJson(document, siteOrigin(ctx.request)))
+		return Response.json(commentsJson(document, siteOrigin(ctx.request)), INVIDIOUS_JSON)
 	},
 )
 

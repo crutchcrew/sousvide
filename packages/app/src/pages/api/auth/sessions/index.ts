@@ -5,7 +5,7 @@ import { appSessionResponse, noStore } from '../../../../server/auth/app-session
 import { attemptSignIn } from '../../../../server/auth/attempt'
 import { openAppSession } from '../../../../server/auth/session'
 import { tokenService } from '../../../../server/auth/token-service'
-import { HttpError, json, parseJson, route } from '../../../../server/http'
+import { HttpError, parseJson, route } from '../../../../server/http'
 import { tooManyRequests } from '../../../../server/limits'
 import { PASSWORD_BUSY_RETRY_AFTER } from '../../../../server/password-work'
 import { toUser } from '../../../../server/user'
@@ -21,7 +21,7 @@ const signInBody = type({
 /** `GET /api/auth/sessions`: the signed-in devices, newest activity first, with the caller's own marked. */
 export const GET: APIRoute = route.authorized('user', ({ user, locals }) =>
 	noStore(
-		json({
+		Response.json({
 			sessions: tokenService
 				.listSessions(user.id)
 				.map(({ id, client, deviceName, userAgent, createdAt, lastUsedAt, expiresAt }) => ({

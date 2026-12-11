@@ -12,15 +12,22 @@ import {
 	text,
 	timestamp,
 	urlId,
+	type ExportField,
+	type JsonRecord,
 	type ParsedExport,
+	type SqliteCell,
+	type SqliteRow,
 } from './common'
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- validates raw subscription rows
-export function parseNewPipeSubscriptions(value: unknown): ParsedExport {
+export function parseNewPipeSubscriptions(value: ExportField): ParsedExport {
+	return subscriptionExport(rows(record(value).subscriptions).map((entry) => record(entry)))
+}
+
+/** Subscriptions from the JSON export's entries or the database's `subscriptions` rows; both share the column names. */
+function subscriptionExport(entries: (JsonRecord | SqliteRow)[]): ParsedExport {
 	const result = emptyExport('NewPipe')
 
-	for (const entry of rows(record(value).subscriptions)) {
-		const row = record(entry)
+	for (const row of entries) {
 		const id = row.service_id === 0 ? urlId(row.url, 'channel') : null
 
 		if (id === null) {
@@ -47,17 +54,20 @@ export async function parseNewPipeDatabase(
 	try {
 		await write(tempPath, bytes, { mode: 0o600 })
 		database = new Database(tempPath, { readonly: true })
-		const subscriptions = database.query('SELECT service_id, url, name FROM subscriptions').all()
-		const result = parseNewPipeSubscriptions({ subscriptions })
+
+		const subscriptions = database
+			.query<SqliteRow, []>('SELECT service_id, url, name FROM subscriptions')
+			.all()
+
+		const result = subscriptionExport(subscriptions)
 
 		const history = database
-			.query(
+			.query<SqliteRow, []>(
 				'SELECT s.service_id, s.url, s.title, h.access_date FROM stream_history h JOIN streams s ON s.uid = h.stream_id',
 			)
 			.all()
 
-		for (const value of history) {
-			const row = record(value)
+		for (const row of history) {
 			const id = row.service_id === 0 ? urlId(row.url, 'video') : null
 			const time = timestamp(row.access_date)
 
@@ -68,16 +78,17 @@ export async function parseNewPipeDatabase(
 			}
 		}
 
-		const playlists = database.query('SELECT uid, name FROM playlists ORDER BY uid').all()
+		const playlists = database
+			.query<SqliteRow, []>('SELECT uid, name FROM playlists ORDER BY uid')
+			.all()
 
 		const streams = database
-			.query(
+			.query<SqliteRow, []>(
 				'SELECT j.playlist_id, j.join_index, s.service_id, s.url FROM playlist_stream_join j JOIN streams s ON s.uid = j.stream_id ORDER BY j.playlist_id, j.join_index',
 			)
 			.all()
-			.map((value) => record(value))
 
-		const byPlaylist = new Map<unknown, typeof streams>()
+		const byPlaylist = new Map<SqliteCell | undefined, SqliteRow[]>()
 
 		for (const stream of streams) {
 			const group = byPlaylist.get(stream.playlist_id) ?? []
@@ -85,8 +96,7 @@ export async function parseNewPipeDatabase(
 			byPlaylist.set(stream.playlist_id, group)
 		}
 
-		for (const value of playlists) {
-			const row = record(value)
+		for (const row of playlists) {
 			const title = text(row.name).trim()
 
 			if (title) {

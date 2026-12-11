@@ -9,15 +9,7 @@ import { PlaylistNotFoundError } from '#/features/library/server/youtube-playlis
 import { getYoutubePlaylistPage } from '#/features/library/server/youtube-playlist-document'
 import { siteOrigin } from '#/server/csrf'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
-import {
-	HttpError,
-	json,
-	noContent,
-	parseJson,
-	playlistIdParam,
-	queryString,
-	route,
-} from '#/server/http'
+import { HttpError, noContent, parseJson, playlistIdParam, queryString, route } from '#/server/http'
 import { playlistThumbnail } from '#/server/invidious/urls'
 import { parseHistoryQuery } from '#/server/library'
 import { enumType } from '#/server/validation'
@@ -64,7 +56,7 @@ export const GET: APIRoute = route.public(
 			/* Every library playlist shows the viewer's progress, as the web page does. On history the probe joins the same rows, so it is the entry's own. */
 			const page = listPlaylistEntries(head.id, { cursor, query, viewer: locals.user })
 
-			return json({
+			return Response.json({
 				...nativePlaylist(head, locals.user?.id ?? null),
 				videos: page.entries.map((entry) => nativePlaylistEntry(entry, options)),
 				nextCursor: page.nextCursor,
@@ -80,7 +72,7 @@ export const GET: APIRoute = route.public(
 		try {
 			const document = await getYoutubePlaylistPage(youtubeId, cursor)
 
-			return json({
+			return Response.json({
 				...document,
 				authorImage: signedAvatarUrl(document.authorImage, options),
 				thumbnail: playlistThumbnail(options.origin, document.thumbnail, options.now),
@@ -111,7 +103,7 @@ export const PATCH: APIRoute = route.authorized(
 
 		const body = await parseJson(request, updateSchema, { maxBytes: 4096 })
 
-		return json(nativePlaylist(updatePlaylist(user, { playlistId, ...body }), user.id))
+		return Response.json(nativePlaylist(updatePlaylist(user, { playlistId, ...body }), user.id))
 	},
 	{ noStore: true },
 )

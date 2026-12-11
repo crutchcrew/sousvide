@@ -6,11 +6,11 @@ import {
 	rows,
 	text,
 	videoId,
+	type ExportField,
 	type ParsedExport,
 } from './common'
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- validates raw export rows
-export function parseInvidious(value: unknown, now = Date.now()): ParsedExport {
+export function parseInvidious(value: ExportField, now = Date.now()): ParsedExport {
 	const source = record(value)
 	const result = emptyExport('Invidious')
 

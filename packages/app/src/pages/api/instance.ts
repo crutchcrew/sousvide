@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
 
-import { json, route } from '../../server/http'
+import { route } from '../../server/http'
 import { instanceDocument } from '../../server/instance'
 
 /**
@@ -8,4 +8,6 @@ import { instanceDocument } from '../../server/instance'
  * fresh instance) and enabled features. Open on a private
  * instance (server/policy.ts) so the app can pick its sign-in screen before it holds a token.
  */
-export const GET: APIRoute = route.public(() => json(instanceDocument()), { noStore: true })
+export const GET: APIRoute = route.public(() => Response.json(instanceDocument()), {
+	noStore: true,
+})

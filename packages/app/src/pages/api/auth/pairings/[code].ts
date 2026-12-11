@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro'
 
 import { pairingBody } from '../../../../server/auth/pairing-access'
 import { pairings } from '../../../../server/auth/pairings'
-import { HttpError, json, noContent, parseJson, route } from '../../../../server/http'
+import { HttpError, noContent, parseJson, route } from '../../../../server/http'
 
 /*
  * One try at a code per request, spent before the code is read, so a wrong guess costs the same as a
@@ -33,7 +33,7 @@ export const GET: APIRoute = route.authorized(
 			throw notFound()
 		}
 
-		return json(pairingBody(pairing))
+		return Response.json(pairingBody(pairing))
 	},
 	options,
 )

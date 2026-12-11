@@ -13,7 +13,7 @@ import {
 	statuses,
 } from '#tests/setup/route-callers'
 
-import { HttpError, json, route } from './http'
+import { HttpError, route } from './http'
 import { invidiousRoute } from './invidious/http'
 import { checkLimits } from './limits'
 import type { RouteOptions } from './route-options'
@@ -51,7 +51,7 @@ const wrappers = [
 ]
 
 function ok(): Response {
-	return json({ ok: true })
+	return Response.json({ ok: true })
 }
 
 describe('route options', () => {

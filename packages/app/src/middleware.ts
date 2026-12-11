@@ -17,7 +17,7 @@ import { compressResponse } from './server/compression'
 import { config } from './server/config'
 import { checkCsrf, csrfExempt, siteOrigin } from './server/csrf'
 import { docsCachePolicy, requestDenial } from './server/docs-access'
-import { invidiousJson } from './server/invidious/http'
+import { INVIDIOUS_JSON } from './server/invidious/http'
 import './bootstrap'
 import './jobs'
 import './server/jobs'
@@ -277,7 +277,7 @@ async function serve(context: APIContext, next: MiddlewareNext): Promise<Respons
 			context.url.pathname.startsWith('/api/v1/') ||
 			['/login', '/login/', '/authorize_token', '/authorize_token/'].includes(context.url.pathname))
 	) {
-		return invidiousJson({ error: 'Not found' }, 404)
+		return Response.json({ error: 'Not found' }, { ...INVIDIOUS_JSON, status: 404 })
 	}
 
 	beginRequest()

@@ -41,18 +41,6 @@ export function constantTimeEqual(a: string, b: string): boolean {
 	return difference === 0
 }
 
-/** Serialise `body` as JSON with an optional status (default 200). */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters
-export function json(body: unknown, status = 200): Response {
-	return Response.json(body, { status })
-}
-
-/** 201 for a `POST` that created `body`, with the new resource's path in `Location`. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- Any serialisable body, like json().
-export function created(body: unknown, location: string): Response {
-	return Response.json(body, { status: 201, headers: { Location: location } })
-}
-
 /** 204 for a write that has nothing to return: every `DELETE`, a password change, a pairing decision. */
 export function noContent(): Response {
 	return new Response(null, { status: 204 })
@@ -80,9 +68,9 @@ function mapErrors<C>(handler: Handler<C>): (ctx: C) => Promise<Response> {
 			return await handler(ctx)
 		} catch (error) {
 			if (error instanceof HttpError) {
-				return json(
+				return Response.json(
 					{ error: { code: error.code, message: error.message } } satisfies ErrorBody,
-					error.status,
+					{ status: error.status },
 				)
 			}
 
@@ -97,11 +85,11 @@ function mapErrors<C>(handler: Handler<C>): (ctx: C) => Promise<Response> {
 
 			invariant.error('[route]', error)
 
-			return json(
+			return Response.json(
 				{
 					error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' },
 				} satisfies ErrorBody,
-				500,
+				{ status: 500 },
 			)
 		}
 	}

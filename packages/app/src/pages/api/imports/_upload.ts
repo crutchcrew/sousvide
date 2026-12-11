@@ -20,27 +20,26 @@ export function fail(status: number, code: string, message: string): Response {
 /** What a failure means for the library: a read changed nothing; a save may have written part of the file before it failed. */
 export type Effect = 'read' | 'save'
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters
-export function failure(error: unknown, kind: ImportKind, effect: Effect = 'save'): Response {
-	if (error instanceof HttpError) {
-		return fail(error.status, error.code, error.message)
+export function failure(cause: unknown, kind: ImportKind, effect: Effect = 'save'): Response {
+	if (cause instanceof HttpError) {
+		return fail(cause.status, cause.code, cause.message)
 	}
 
 	/* The client cancelled and went away before anything was saved. */
-	if (error instanceof DOMException && error.name === 'AbortError') {
+	if (cause instanceof DOMException && cause.name === 'AbortError') {
 		return new Response(null, { status: 499 })
 	}
 
 	/* In a file-first import no parser claiming the content is a state of its own, not a read error. */
-	if (kind === 'auto' && error instanceof UnrecognizedFormatError) {
+	if (kind === 'auto' && cause instanceof UnrecognizedFormatError) {
 		return fail(422, 'UNRECOGNIZED_FORMAT', 'Data format is not recognized')
 	}
 
-	if (error instanceof TakeoutFormatError) {
-		return fail(400, 'INVALID_TAKEOUT', error.message)
+	if (cause instanceof TakeoutFormatError) {
+		return fail(400, 'INVALID_TAKEOUT', cause.message)
 	}
 
-	invariant.error(`[import] ${kind} failed:`, error)
+	invariant.error(`[import] ${kind} failed:`, cause)
 
 	return effect === 'read'
 		? fail(500, 'IMPORT_FAILED', 'Reading the file failed. Nothing was added')

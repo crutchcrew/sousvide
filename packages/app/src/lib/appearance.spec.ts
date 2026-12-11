@@ -69,8 +69,7 @@ describe('client appearance', () => {
 		try {
 			const result = await saveColorScheme('dark').then(
 				() => 'saved',
-				// oxlint-disable-next-line anti-slop/no-unknown-parameters -- rejected fetch promises can contain any value
-				(error: unknown) => (error instanceof Error ? error.message : String(error)),
+				(error) => (error instanceof Error ? error.message : String(error)),
 			)
 
 			expect(result).toBe('Could not save your color scheme')

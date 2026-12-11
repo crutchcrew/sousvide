@@ -1,6 +1,6 @@
 // oxlint-disable eslint/max-lines
 
-import { Innertube } from 'youtubei.js'
+import { Innertube, type Helpers } from 'youtubei.js'
 
 import { captureResponse } from './canary-response'
 import type { VideoType } from './db/schema/youtube'
@@ -383,8 +383,7 @@ function shortsLabelViews(label: string): string {
  */
 // oxlint-disable-next-line eslint/complexity, eslint/max-statements, eslint/max-lines-per-function
 export function parseLockup(
-	// oxlint-disable-next-line anti-slop/no-unknown-parameters
-	node: unknown,
+	node: Helpers.YTNode,
 	opts?: { now?: number; fromStreamsTab?: boolean },
 ): LockupVideo | null {
 	// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion

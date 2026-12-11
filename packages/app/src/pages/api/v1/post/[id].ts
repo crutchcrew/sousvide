@@ -2,7 +2,7 @@ import { getCommunityPost, resolvePostChannel } from '#/features/search/server/c
 import { communityJson } from '#/features/search/server/community.invidious'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { invidiousJson, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
 import type { User } from '#/server/user'
 import { isChannelId } from '#/server/youtube'
 
@@ -19,12 +19,12 @@ export const GET = invidiousRoute(
 		const ucid = given ?? (await resolvePostChannel(id)) ?? undefined
 
 		if (!isChannelId(ucid)) {
-			return invidiousJson({ error: 'Invalid post ID' }, 400)
+			return Response.json({ error: 'Invalid post ID' }, { ...INVIDIOUS_JSON, status: 400 })
 		}
 
 		const document = await getCommunityPost(ucid, id)
 
-		return invidiousJson(communityJson(document, siteOrigin(ctx.request)))
+		return Response.json(communityJson(document, siteOrigin(ctx.request)), INVIDIOUS_JSON)
 	},
 )
 

@@ -11,7 +11,7 @@ import { parseSubscriptionsTab } from '#/features/feed/tabs'
 import { siteOrigin } from '#/server/csrf'
 import type { LibraryDb } from '#/server/db/types'
 import { hiddenIds } from '#/server/hidden'
-import { HttpError, json, queryString, route } from '#/server/http'
+import { HttpError, queryString, route } from '#/server/http'
 import { warmingProgress } from '#/server/import-warming'
 import { getSubscriptions } from '#/server/user'
 import { nativeVideoCard } from '#/server/video-card.native'
@@ -38,7 +38,7 @@ export function createGetHandler(db?: LibraryDb): APIRoute {
 
 			// While an import warms the feed the page shows its progress and skips the feed work.
 			if (importing) {
-				return json({
+				return Response.json({
 					tab,
 					items: [],
 					nextCursor: null,
@@ -61,7 +61,7 @@ export function createGetHandler(db?: LibraryDb): APIRoute {
 				cursor === undefined &&
 				(await isCaughtUp(user, { query: subscriptionTabQuery(tab), page }, db))
 
-			return json({
+			return Response.json({
 				tab,
 				items: page.videos.map((video) => nativeVideoCard(video, options)),
 				nextCursor: encodeSubscriptionCursor(tab, page.nextCursor),

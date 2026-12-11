@@ -2,7 +2,7 @@ import { getHashtagPage } from '#/features/search/server/hashtag'
 import { invidiousSearch } from '#/features/search/server/search.invidious'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { invidiousJson, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
 import type { User } from '#/server/user'
 
 /* Crystal's to_i? ignores malformed numbers instead of failing, and so does upstream's route. */
@@ -23,10 +23,16 @@ export const GET = invidiousRoute(
 		try {
 			const items = await getHashtagPage(ctx.params.tag ?? '', lenientPage(ctx.url))
 
-			return invidiousJson({ results: invidiousSearch(items, siteOrigin(ctx.request)) })
+			return Response.json(
+				{ results: invidiousSearch(items, siteOrigin(ctx.request)) },
+				INVIDIOUS_JSON,
+			)
 		} catch (error) {
 			/* Upstream answers every fetch failure with 400 and the exception message. */
-			return invidiousJson({ error: error instanceof Error ? error.message : 'Bad request' }, 400)
+			return Response.json(
+				{ error: error instanceof Error ? error.message : 'Bad request' },
+				{ ...INVIDIOUS_JSON, status: 400 },
+			)
 		}
 	},
 )

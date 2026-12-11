@@ -133,10 +133,9 @@ export function cachedFor<T>(
  * Stores a value computed elsewhere as a settled entry, as if `cached` had just loaded it, so a
  * caller that already holds a fresh answer spares the next `cached` call a second computation. It
  * replaces any entry for the key; a load or refresh still in flight when this runs can no longer
- * overwrite the primed value.
+ * overwrite the primed value. Returns `value`, so a caller can hand on what it stored.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- The cache holds any settled value; the caller owns its type.
-export function primeCached(key: string, ttlMs: number, value: unknown): void {
+export function primeCached<T>(key: string, ttlMs: number, value: T): T {
 	const now = Date.now()
 	const existing = store.get(key)
 
@@ -169,6 +168,8 @@ export function primeCached(key: string, ttlMs: number, value: unknown): void {
 
 	store.set(key, node)
 	pushFront(node)
+
+	return value
 }
 
 function loadEntry<T>(key: string, ttlFor: (value: T) => number, fn: () => Promise<T>): Entry<T> {

@@ -1,8 +1,10 @@
 import { XMLParser } from 'fast-xml-parser'
 import { SyntaxValidator } from 'fast-xml-validator'
 
+import type { JsonValue } from '#/lib/json'
+
 import { TakeoutFormatError } from '../takeout'
-import { emptyExport, record, text, urlId, type ParsedExport } from './common'
+import { emptyExport, jsonObject, record, text, urlId, type ParsedExport } from './common'
 
 export function parseOpml(xml: string): ParsedExport {
 	const root = parseDocument(xml)
@@ -12,7 +14,7 @@ export function parseOpml(xml: string): ParsedExport {
 	}
 
 	const result = emptyExport('OPML')
-	const pending: unknown[] = [record(root.opml).body]
+	const pending: (JsonValue | undefined)[] = [record(root.opml).body]
 
 	while (pending.length > 0) {
 		const row = record(pending.pop())
@@ -54,7 +56,9 @@ function parseDocument(xml: string): ReturnType<typeof record> {
 			parseAttributeValue: false,
 		})
 
-		return record(parser.parse(xml))
+		const parsed: unknown = parser.parse(xml)
+
+		return jsonObject.allows(parsed) ? record(parsed) : {}
 	} catch {
 		throw new TakeoutFormatError('Invalid OPML export')
 	}

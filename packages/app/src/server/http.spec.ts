@@ -4,7 +4,7 @@ import { type } from 'arktype'
 
 import { userFactory } from '#tests/factories/user'
 
-import { created, HttpError, json, noContent, parseJson, route } from './http'
+import { HttpError, noContent, parseJson, route } from './http'
 import type { User } from './user'
 
 // ---------------------------------------------------------------------------
@@ -42,40 +42,12 @@ function ctx(opts: {
 const testUser = userFactory.build({ displayName: 'Test user' })
 
 // ---------------------------------------------------------------------------
-// json()
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // parseJson()
 // ---------------------------------------------------------------------------
 
 const schema = type({ name: 'string' }).onUndeclaredKey('delete')
 
 describe('http helpers', () => {
-	describe('json', () => {
-		it('returns 200 by default', () => {
-			const res = json({ ok: true })
-			expect(res.status).toBe(200)
-			expect(res.headers.get('content-type')).toContain('application/json')
-		})
-
-		it('passes custom status', () => {
-			expect(json({}, 201).status).toBe(201)
-		})
-	})
-
-	describe('created', () => {
-		it('answers 201 with the resource and its Location', async () => {
-			const response = created({ id: 'abc' }, '/api/playlists/abc')
-
-			expect({
-				status: response.status,
-				location: response.headers.get('location'),
-				body: await response.json(),
-			}).toEqual({ status: 201, location: '/api/playlists/abc', body: { id: 'abc' } })
-		})
-	})
-
 	describe('noContent', () => {
 		it('answers 204 without a body', async () => {
 			const response = noContent()
@@ -93,7 +65,7 @@ describe('http helpers', () => {
 
 	describe('route', () => {
 		it('passes through a successful response', async () => {
-			const handler = route.public(() => json({ ok: true }))
+			const handler = route.public(() => Response.json({ ok: true }))
 			const res = await handler(ctx({}))
 			expect(res.status).toBe(200)
 			expect(await res.json()).toEqual({ ok: true })
@@ -127,7 +99,7 @@ describe('http helpers', () => {
 		})
 
 		it('hands a null user through', async () => {
-			const handler = route.public(({ locals }) => json({ user: locals.user }))
+			const handler = route.public(({ locals }) => Response.json({ user: locals.user }))
 			const res = await handler(ctx({ user: null }))
 			expect(await res.json()).toEqual({ user: null })
 		})
@@ -142,7 +114,7 @@ describe('http helpers', () => {
 			const handler = route.authorized('user', () => {
 				ran = true
 
-				return json({})
+				return Response.json({})
 			})
 
 			const res = await handler(ctx({ user: null }))
@@ -154,7 +126,7 @@ describe('http helpers', () => {
 		})
 
 		it('answers 403 for a non-admin on an admin route', async () => {
-			const handler = route.authorized('admin', () => json({}))
+			const handler = route.authorized('admin', () => Response.json({}))
 			const res = await handler(ctx({ user: testUser }))
 			expect(res.status).toBe(403)
 			expect(await res.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
@@ -162,7 +134,7 @@ describe('http helpers', () => {
 
 		it('passes the typed user and the original context to the handler', async () => {
 			const handler = route.authorized('admin', ({ user, params }) =>
-				json({ id: user.id, role: user.role, slug: params.slug }),
+				Response.json({ id: user.id, role: user.role, slug: params.slug }),
 			)
 
 			const res = await handler({ ...ctx({ user: admin }), params: { slug: 'x' } })

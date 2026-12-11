@@ -4,7 +4,7 @@ import type { APIRoute } from 'astro'
 import { noStore } from '../../../../server/auth/app-session-response'
 import { verificationUrls } from '../../../../server/auth/pairing-access'
 import { cleanDeviceName, PAIRING_TTL_MS, pairings } from '../../../../server/auth/pairings'
-import { HttpError, json, parseJson, route } from '../../../../server/http'
+import { HttpError, parseJson, route } from '../../../../server/http'
 import {
 	checkLimits,
 	clientIp,
@@ -48,7 +48,7 @@ export const POST: APIRoute = route.public(async ({ request, clientAddress }) =>
 	}
 
 	return noStore(
-		json(
+		Response.json(
 			{
 				deviceCode: started.deviceCode,
 				userCode: started.userCode,
@@ -57,7 +57,7 @@ export const POST: APIRoute = route.public(async ({ request, clientAddress }) =>
 				expiresIn: PAIRING_TTL_MS / 1000,
 				interval: started.interval,
 			},
-			201,
+			{ status: 201 },
 		),
 	)
 })

@@ -5,7 +5,7 @@ import { nativeChannel } from '#/features/channel/server/channel.native'
 import { getChannelDocument } from '#/features/channel/server/document'
 import { resolveHandle } from '#/features/channel/server/resolve'
 import { siteOrigin } from '#/server/csrf'
-import { channelIdParam, HttpError, json, route } from '#/server/http'
+import { channelIdParam, HttpError, route } from '#/server/http'
 
 /** Astro leaves the segment percent-encoded: an encoded "@" or a non-Latin handle. */
 function decodedSegment(param: string | undefined): string {
@@ -43,7 +43,7 @@ export const GET: APIRoute = route.public(async ({ params, request }) => {
 	try {
 		const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 
-		return json(nativeChannel(await getChannelDocument(id), options))
+		return Response.json(nativeChannel(await getChannelDocument(id), options))
 	} catch (error) {
 		if (error instanceof Utils.ChannelError) {
 			throw new HttpError(404, 'NOT_FOUND', error.message)

@@ -3,7 +3,7 @@
 import { invariant } from '@crutchcrew/invariant'
 import { and, eq, inArray } from 'drizzle-orm'
 import { XMLParser } from 'fast-xml-parser'
-import { Utils, YTNodes } from 'youtubei.js'
+import { Utils, YTNodes, type Helpers } from 'youtubei.js'
 
 import type { VideoType } from '#/lib/video-type'
 import { cached, mapLimit, recordYoutubeRequest } from '#/server/cache'
@@ -645,7 +645,7 @@ async function getChannelVideos(id: string, database: Db = db): Promise<Upload[]
 function toUploads(
 	channelId: string,
 	channelTitle: string,
-	nodes: readonly unknown[],
+	nodes: readonly Helpers.YTNode[],
 	opts?: { fromStreamsTab?: boolean },
 ): Upload[] {
 	return nodes.flatMap((node) => {

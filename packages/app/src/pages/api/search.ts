@@ -4,7 +4,7 @@ import { cursorPage, nextPageCursor, searchCursor } from '#/features/search/serv
 import { loadSearchPage } from '#/features/search/server/load'
 import { parseSearchQuery } from '#/features/search/server/query'
 import { siteOrigin } from '#/server/csrf'
-import { json, queryString, route } from '#/server/http'
+import { queryString, route } from '#/server/http'
 import { badRequest } from '#/server/native-api'
 import { nativeSearchItem, withItemProgress } from '#/server/search-item.native'
 
@@ -25,7 +25,7 @@ export const GET: APIRoute = route.public(
 		const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 		const found = await loadSearchPage({ ...parseSearchQuery(url.searchParams), page })
 
-		return json({
+		return Response.json({
 			items: await withItemProgress(
 				locals.user,
 				found.items.map((entry) => nativeSearchItem(entry, options)),

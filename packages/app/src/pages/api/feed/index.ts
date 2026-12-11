@@ -3,10 +3,10 @@ import type { APIRoute } from 'astro'
 
 import { fetchFeedFull } from '#/features/feed/server/feed'
 import { recordImpressions } from '#/features/feed/server/metrics'
+import { noStore } from '#/server/auth/app-session-response'
 import { siteOrigin } from '#/server/csrf'
 import type { db as defaultDb } from '#/server/db'
 import { route } from '#/server/http'
-import { noStoreJson } from '#/server/native-api'
 import { nativeVideoCard } from '#/server/video-card.native'
 
 type FeedItem = Awaited<ReturnType<typeof fetchFeedFull>>[number]
@@ -38,9 +38,11 @@ export function createGetHandler(
 
 		const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 
-		return noStoreJson({
-			items: items.map((item) => nativeItem(item, options)),
-		})
+		return noStore(
+			Response.json({
+				items: items.map((item) => nativeItem(item, options)),
+			}),
+		)
 	})
 }
 

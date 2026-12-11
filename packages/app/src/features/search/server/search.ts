@@ -52,8 +52,7 @@ function parseSearchMemoItems(
 		videos: any[]
 		// oxlint-disable-next-line typescript/no-explicit-any
 		channels: any[]
-		// oxlint-disable-next-line typescript/no-explicit-any
-		lockups: any[]
+		lockups: (YTNodes.LockupView | YTNodes.ShortsLockupView)[]
 	},
 	opts?: { now?: number; type?: SearchType | null },
 ): Omit<SearchPage, 'nextCursor'> {
@@ -69,8 +68,7 @@ function parseSearchMemoItems(
 		}),
 		...items.lockups.flatMap((l) => {
 			// Shorts and playlists only show under their own chips.
-			// oxlint-disable-next-line typescript/no-unsafe-member-access
-			if (l.content_type === 'PLAYLIST') {
+			if (l instanceof YTNodes.LockupView && l.content_type === 'PLAYLIST') {
 				return []
 			}
 

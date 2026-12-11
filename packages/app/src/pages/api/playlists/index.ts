@@ -11,7 +11,7 @@ import {
 } from '#/features/library/server/playlist.native'
 import { siteOrigin } from '#/server/csrf'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
-import { created, json, parseJson, queryInt, queryString, route, videoIdParam } from '#/server/http'
+import { parseJson, queryInt, queryString, route, videoIdParam } from '#/server/http'
 import type { User } from '#/server/user'
 import { enumType } from '#/server/validation'
 
@@ -67,7 +67,7 @@ export const GET: APIRoute = route.authorized(
 			return playlist
 		})
 
-		return json({ playlists })
+		return Response.json({ playlists })
 	},
 	{ noStore: true },
 )
@@ -83,7 +83,10 @@ export const POST: APIRoute = route.authorized(
 		const body = await parseJson(request, createSchema, { maxBytes: 4096 })
 		const playlist = nativePlaylist(await createPlaylist(user, body), user.id)
 
-		return created(playlist, `/api/playlists/${playlist.id}`)
+		return Response.json(playlist, {
+			status: 201,
+			headers: { Location: `/api/playlists/${playlist.id}` },
+		})
 	},
 	{ noStore: true },
 )

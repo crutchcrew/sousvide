@@ -1,5 +1,5 @@
 import { resolveSearchUrl } from '#/features/search/server/discovery'
-import { invidiousJson, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
 import type { User } from '#/server/user'
 
 export const GET = invidiousRoute(
@@ -8,13 +8,13 @@ export const GET = invidiousRoute(
 		const url = ctx.url.searchParams.get('url')
 
 		if (url === null) {
-			return invidiousJson({ error: 'Missing URL to resolve' }, 400)
+			return Response.json({ error: 'Missing URL to resolve' }, { ...INVIDIOUS_JSON, status: 400 })
 		}
 
 		const result = await resolveSearchUrl(url)
 
 		if (result.kind === 'unknown') {
-			return invidiousJson({ error: 'Unknown url' }, 400)
+			return Response.json({ error: 'Unknown url' }, { ...INVIDIOUS_JSON, status: 400 })
 		}
 
 		if (result.kind === 'failed') {
@@ -22,7 +22,7 @@ export const GET = invidiousRoute(
 			throw result.error
 		}
 
-		return invidiousJson(result.result)
+		return Response.json(result.result, INVIDIOUS_JSON)
 	},
 )
 

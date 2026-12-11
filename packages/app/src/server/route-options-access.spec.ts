@@ -6,12 +6,12 @@ import type { APIContext } from 'astro'
 import { userFactory } from '#tests/factories/user'
 import { BURST, contextOf, HOME, OFFICE, ownLimit, statuses } from '#tests/setup/route-callers'
 
-import { json, route } from './http'
+import { route } from './http'
 import { invidiousRoute } from './invidious/http'
 import type { RouteOptions } from './route-options'
 
 function ok(): Response {
-	return json({ ok: true })
+	return Response.json({ ok: true })
 }
 
 /** An Invidious route as the runtime calls it: the API enabled or not, on a public or a private instance. */

@@ -3,7 +3,7 @@ import { postCommentsJson } from '#/features/comments/server/post-comments.invid
 import { resolvePostChannel } from '#/features/search/server/community'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { invidiousJson, invidiousRoute } from '#/server/invidious/http'
+import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
 import type { User } from '#/server/user'
 import { isChannelId } from '#/server/youtube'
 
@@ -31,7 +31,10 @@ export const GET = invidiousRoute(
 	}) => {
 		/* HTML comment fragments are server-rendered by upstream's frontend only. */
 		if ((queryString(ctx.url, 'format') ?? 'json') !== 'json') {
-			return invidiousJson({ error: 'Unsupported comments format' }, 400)
+			return Response.json(
+				{ error: 'Unsupported comments format' },
+				{ ...INVIDIOUS_JSON, status: 400 },
+			)
 		}
 
 		const id = ctx.params.id ?? ''
@@ -41,7 +44,7 @@ export const GET = invidiousRoute(
 		const ucid = given ?? (first ? await postChannel(id) : null) ?? ''
 
 		if (first && !isChannelId(ucid)) {
-			return invidiousJson({ error: 'Invalid post ID' }, 400)
+			return Response.json({ error: 'Invalid post ID' }, { ...INVIDIOUS_JSON, status: 400 })
 		}
 
 		const sortBy = queryString(ctx.url, 'sort_by')?.toLowerCase()
@@ -53,7 +56,7 @@ export const GET = invidiousRoute(
 			sortBy: sortBy === 'new' || sortBy === 'newest' ? 'new' : 'top',
 		})
 
-		return invidiousJson(postCommentsJson(document, siteOrigin(ctx.request)))
+		return Response.json(postCommentsJson(document, siteOrigin(ctx.request)), INVIDIOUS_JSON)
 	},
 )
 
