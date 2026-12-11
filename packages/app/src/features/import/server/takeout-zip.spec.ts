@@ -224,6 +224,7 @@ describe('Takeout ZIP', () => {
 
 	it('streams a decompression bomb of a history without holding it in memory', async () => {
 		const SIZE = 150 * 1024 * 1024
+		const GC_EVERY = 16 * 1024 * 1024
 		const archiveBlob = new Blob([zipSync({ 'history/watch-history.json': new Uint8Array(SIZE) })])
 		const compressed = archiveBlob.size
 
@@ -233,19 +234,29 @@ describe('Takeout ZIP', () => {
 		const before = memoryUsage().rss
 		let peak = 0
 		let total = 0
+		let sinceCollected = 0
 
 		// oxlint-disable-next-line typescript/no-non-null-assertion
 		for await (const chunk of archive.history!) {
 			total += chunk.length
+			sinceCollected += chunk.length
+
+			/*
+			 * Chunks the stream let go of still count in RSS until the GC runs, and nothing makes it run
+			 * during the loop: left alone, it has let all 150 MB pile up on a CI runner. Collecting every
+			 * 16 MB measures what the stream holds on to, not when the GC gets around to it.
+			 */
+			if (sinceCollected >= GC_EVERY) {
+				sinceCollected = 0
+				gc(true)
+			}
+
 			peak = Math.max(peak, memoryUsage().rss - before)
 		}
 
 		expect(compressed).toBeLessThan(1024 * 1024)
 		expect(total).toBe(SIZE)
-		/*
-		 * Reading it whole would add the full 150 MB (and a copy while joining the chunks). RSS lags
-		 * the GC: streaming peaks anywhere from 50 to 90 MB on CI runners, so the bound is the size.
-		 */
+		// Reading it whole would add the full 150 MB, which no collection can free, and a copy while joining the chunks.
 		expect(peak).toBeLessThan(SIZE)
 	})
 })
