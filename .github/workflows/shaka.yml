@@ -1,7 +1,7 @@
 # Builds and smoke-tests @crutchcrew/shaka, publishes a new version to npm through trusted publishing
-# (configured on npmjs.com for this repository and this workflow), then opens a pull request that moves
-# the app to it. Opening that pull request needs "Allow GitHub Actions to create and approve pull
-# requests" in the repository's Actions settings.
+# (configured on npmjs.com for this repository and this workflow), mirrors it to GitHub Packages, then
+# opens a pull request that moves the app to it. Opening that pull request needs "Allow GitHub Actions to
+# create and approve pull requests" in the repository's Actions settings.
 name: Shaka
 
 on:
@@ -19,6 +19,8 @@ permissions:
   actions: write
   # npm trusted publishing: npm checks this workflow's OIDC token instead of a stored secret
   id-token: write
+  # To mirror the package to GitHub's npm registry with this workflow's GITHUB_TOKEN
+  packages: write
 
 concurrency:
   group: shaka
@@ -70,6 +72,91 @@ jobs:
         if: steps.check.outputs.needed == 'true'
         working-directory: packages/shaka/dist
         run: npm publish --provenance --access public --tag latest
+
+      # npm can take minutes to show a version it just accepted (about 3 in run 48881908799), and both the
+      # mirror's `npm pack` and the app's `bun install` resolve against it. Poll what bun reads: the
+      # abbreviated packument as npm's CDN serves it (the no-cache headers don't get past that cache). bun
+      # caches manifests too, so retrying `bun install` alone could keep missing the version.
+      - name: Wait for npm to show the version
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 600))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            if curl -fsS --max-time 30 \
+              -H 'Accept: application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*' \
+              -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
+              'https://registry.npmjs.org/@crutchcrew%2fshaka' |
+              jq -e --arg v "$VERSION" '.versions | has($v)' > /dev/null; then
+              echo "npm shows @crutchcrew/shaka@$VERSION."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::npm still doesn't show @crutchcrew/shaka@$VERSION after 10 minutes. Re-run this workflow once https://www.npmjs.com/package/@crutchcrew/shaka/v/$VERSION exists."
+          exit 1
+
+      # Mirrors the version to GitHub's npm registry, which links it to this repository through the
+      # package's `repository` field. Runs whether or not this run published, so a re-run, or a dispatch
+      # for a version npm already has, backfills one the mirror lacks.
+      #
+      # It republishes npm's own tarball rather than dist/, so both registries hold byte-identical
+      # artifacts (same integrity) and a backfill doesn't need a rebuild that might not reproduce them.
+      #
+      # The GitHub token lives only in this step's userconfig. The npm publish above keeps setup-node's
+      # userconfig, where npmjs has no token and npm trades this workflow's OIDC token for one. A second
+      # setup-node would instead write to that same file and point every @crutchcrew install after it at
+      # GitHub. npm also skips its OIDC exchange here, because GitHub's registry has no trusted publishing
+      # or provenance. The tarball's provenance stays on npmjs.
+      - name: Mirror to GitHub Packages
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          PUBLISHED: ${{ steps.check.outputs.needed }}
+          GITHUB_PACKAGES_TOKEN: ${{ github.token }}
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/shaka-mirror/.npmrc
+        run: |
+          set -euo pipefail
+          mirror=$(dirname "$NPM_CONFIG_USERCONFIG")
+          mkdir -p "$mirror"
+          # npm expands the variable when it reads the file, so the token itself is never written out
+          # shellcheck disable=SC2016
+          echo '//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+
+          # Anonymous requests 404 even for public packages. With the token, a 404 means nothing is
+          # published there yet.
+          status=$(curl -sS -o "$mirror/packument.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $GITHUB_PACKAGES_TOKEN" \
+            'https://npm.pkg.github.com/@crutchcrew%2fshaka')
+          case "$status" in
+            200)
+              if jq -e --arg v "$VERSION" '.versions | has($v)' "$mirror/packument.json" > /dev/null; then
+                echo "GitHub Packages already has @crutchcrew/shaka@$VERSION."
+                exit 0
+              fi
+              ;;
+            404) ;;
+            *)
+              echo "::error::Could not read @crutchcrew/shaka from GitHub Packages (HTTP $status)."
+              cat "$mirror/packument.json"
+              exit 1
+              ;;
+          esac
+
+          tarball=$(npm pack "@crutchcrew/shaka@$VERSION" --registry https://registry.npmjs.org \
+            --prefer-online --pack-destination "$mirror" --json | jq -r '.[0].filename')
+
+          # npm refuses a version it reads as a prerelease (5.3.6-r1) without a tag. A version this run
+          # published is `latest`, as on npmjs, whose dist-tags may not show it yet. A backfill takes
+          # the tag the version has on npmjs (`latest` first), so an older one doesn't take `latest` back.
+          tag=latest
+          [ "$PUBLISHED" = true ] || tag=$(npm view @crutchcrew/shaka dist-tags --json --registry https://registry.npmjs.org --prefer-online |
+            jq -r --arg v "$VERSION" '[to_entries[] | select(.value == $v) | .key] |
+              if index("latest") then "latest" elif length > 0 then .[0] else "backfill" end')
+
+          # Without the id-token variables npm skips its OIDC exchange, which GitHub doesn't offer
+          env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
+            npm publish "$mirror/$tarball" --registry https://npm.pkg.github.com --tag "$tag"
 
       # Runs whether or not this run published, so a retry finishes a version whose PR step failed
       - name: Move the app to the published version

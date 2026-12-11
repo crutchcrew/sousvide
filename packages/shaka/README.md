@@ -24,6 +24,39 @@ to npm, then opens a pull request that moves the app to it. To publish by hand, 
 npm publish --access public
 ```
 
+## GitHub Packages mirror
+
+The workflow also publishes each version to GitHub's npm registry
+([`npm.pkg.github.com`](https://github.com/crutchcrew/sousvide/pkgs/npm/shaka)), linked to this
+repository. It republishes the npmjs tarball byte for byte, so both registries serve the same
+integrity. Provenance stays on npmjs, because GitHub's registry doesn't support it. The mirror step
+runs on every workflow run and publishes only what GitHub lacks. To backfill a version npm already
+has, dispatch the workflow for it:
+
+```sh
+gh workflow run shaka.yml -f version=5.3.8
+```
+
+GitHub's registry requires a token even for public packages. That's why the app installs from
+npmjs. To install from the mirror, point the scope at it with a token that can read packages (a
+classic personal access token with `read:packages`, or `GITHUB_TOKEN` in Actions):
+
+```ini
+# .npmrc
+@crutchcrew:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+```toml
+# bunfig.toml
+[install.scopes]
+"@crutchcrew" = { url = "https://npm.pkg.github.com", token = "$GITHUB_TOKEN" }
+```
+
+This sends every `@crutchcrew` package to GitHub, and only `@crutchcrew/shaka` is mirrored there. A
+project that also depends on another one, such as `@crutchcrew/invariant`, has to keep installing
+from npmjs.
+
 ## Patches
 
 `patches/*.patch` are applied in order on every build; one that no longer applies fails the build.
