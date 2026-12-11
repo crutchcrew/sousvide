@@ -9,6 +9,8 @@
 # event, so this workflow follows the Release workflow with `workflow_run` instead and builds the
 # docs for the latest release. Run it by hand with `workflow_dispatch` to rebuild a given tag.
 name: Website
+# Following Release, the title repeats that run's (`Release v<version>` or `Nightly · ...`, whose build is skipped)
+run-name: ${{ github.event_name == 'workflow_run' && format('Website · {0}', github.event.workflow_run.display_title) || format('Website · {0}', inputs.tag || 'latest release') }}
 
 on:
   workflow_run:
