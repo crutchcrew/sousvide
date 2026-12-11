@@ -1,6 +1,6 @@
 import { type, type Type } from 'arktype'
 
-import { validationMessage } from '../../validation'
+import { firstValidationMessage } from '../../validation'
 
 export function assertContract<Schema extends Type>(
 	schema: Schema,
@@ -9,6 +9,6 @@ export function assertContract<Schema extends Type>(
 	const result = schema(value)
 
 	if (result instanceof type.errors) {
-		throw new TypeError(validationMessage(result[0]))
+		throw new TypeError(firstValidationMessage(result))
 	}
 }

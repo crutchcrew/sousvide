@@ -68,7 +68,7 @@ describe('parser canary', () => {
 				thrown(() => {
 					assertSchema(rssUploads, [upload])
 				}).message,
-			).toContain('length')
+			).toContain('at least 3 items')
 		})
 
 		it('rejects an empty title and an invalid id', () => {

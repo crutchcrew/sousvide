@@ -1,60 +1,98 @@
-import { type, type ArkError, type Type } from 'arktype'
+import { lineOf, type, type ArkError, type ArkErrors, type Type } from 'arktype'
+
+const INTEGER_MESSAGE = 'Invalid input: expected int, received number'
 
 /** Build a string enum schema with a compatible invalid-option message. */
-// oxlint-disable-next-line typescript/explicit-module-boundary-types
-export function enumType<const Values extends readonly [string, ...string[]]>(values: Values) {
+export function enumType<const Value extends string>(
+	values: readonly [Value, ...Value[]],
+): Type<Value>
+export function enumType(values: readonly [string, ...string[]]): Type<string> {
 	const options = values.map((value) => JSON.stringify(value)).join('|')
-	// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
-	const schema = type.enumerated(...values) as Type<Values[number]>
 
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-	return (schema.configure as (config: { message: string }) => Type<Values[number]>)({
-		message: `Invalid option: expected one of ${options}`,
-	})
+	return type
+		.enumerated(...values)
+		.configure({ message: `Invalid option: expected one of ${options}` })
 }
 
-/** Format an ArkType validation error using the existing API message conventions. */
-// oxlint-disable-next-line eslint/complexity, eslint/max-statements
-export function validationMessage(error: ArkError): string {
-	// oxlint-disable-next-line anti-slop/no-runtime-typeof
-	if (typeof error.meta?.message === 'string') {
-		return error.meta.message
+/** Whether an error rejects a non-integer for a divisor such as `number.integer`'s. */
+function rejectsFraction(error: ArkError): boolean {
+	return error.code === 'divisor' && !Number.isInteger(error.data)
+}
+
+/**
+ * Choose which of a path's errors to report. ArkType 3 reports each failed check of an
+ * intersection apart, where ArkType 2 reported one error naming them all, so keep its order:
+ * a non-integer first, then the minimum, then the maximum, then whichever failed first.
+ */
+function reportedAtPath(errors: readonly [ArkError, ...ArkError[]]): ArkError {
+	return (
+		errors.find((error) => rejectsFraction(error)) ??
+		errors.find((error) => error.code === 'min') ??
+		errors.find((error) => error.code === 'max') ??
+		errors[0]
+	)
+}
+
+/** One error for each path that failed, in the order its first error failed. */
+export function reportedIssues(errors: ArkErrors): ArkError[] {
+	const byPath = new Map<string, [ArkError, ...ArkError[]]>()
+
+	for (const error of errors.issues) {
+		const key = JSON.stringify(error.path.map(String))
+		const group = byPath.get(key)
+
+		if (group === undefined) {
+			byPath.set(key, [error])
+		} else {
+			group.push(error)
+		}
 	}
 
+	return [...byPath.values()].map((group) => reportedAtPath(group))
+}
+
+/** The message for the first path that failed. */
+export function firstValidationMessage(errors: ArkErrors): string {
+	return validationMessage(reportedIssues(errors)[0])
+}
+
+/** The message for a number that's the wrong type, out of range or not a multiple. */
+function numberMessage(error: ArkError): string | undefined {
 	if (error.code === 'domain') {
 		if (error.expected === 'an integer') {
-			return 'Invalid input: expected int, received number'
+			return INTEGER_MESSAGE
 		}
 
-		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp, typescript/no-unnecessary-condition
-		const expected = error.expected?.replace(/^(a|an) /, '') ?? 'valid input'
-		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp, typescript/no-unnecessary-condition
-		const received = error.actual?.replace(/^(a|an) /, '') ?? 'unknown'
-
-		return `Invalid input: expected ${expected}, received ${received}`
+		return `Invalid input: expected ${error.domain}, received ${error.actual.replace(/^an? /u, '')}`
 	}
 
 	if (error.code === 'min') {
-		// oxlint-disable-next-line eslint/require-unicode-regexp
-		const minimum = /-?\d+(?:\.\d+)?/.exec(error.expected)?.[0] ?? '0'
-
-		return `Too small: expected number to be >=${minimum}`
+		return `Too small: expected number to be >=${error.rule}`
 	}
 
 	if (error.code === 'max') {
-		// oxlint-disable-next-line eslint/require-unicode-regexp
-		const maximum = /-?\d+(?:\.\d+)?/.exec(error.expected)?.[0] ?? '0'
-
-		return `Too big: expected number to be <=${maximum}`
+		return `Too big: expected number to be <=${error.rule}`
 	}
 
-	if (error.code === 'predicate') {
-		if (error.expected === 'a URL string') {
-			return 'Invalid URL'
-		}
+	if (error.code === 'divisor') {
+		return rejectsFraction(error)
+			? INTEGER_MESSAGE
+			: `Invalid number: must be a multiple of ${error.rule}`
+	}
 
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		return error.expected ?? 'Invalid input'
+	return undefined
+}
+
+const PATTERN_MESSAGES: ReadonlyMap<string, string> = new Map([
+	['a URL string', 'Invalid URL'],
+	['an IPv4 address', 'Invalid IPv4 address'],
+	['an IPv6 address', 'Invalid IPv6 address'],
+])
+
+/** The message for a string of the wrong pattern or length, or a value a predicate rejects. */
+function constraintMessage(error: ArkError): string | undefined {
+	if (error.code === 'predicate') {
+		return error.expected === 'a URL string' ? 'Invalid URL' : error.expected
 	}
 
 	if (error.code === 'union') {
@@ -62,71 +100,32 @@ export function validationMessage(error: ArkError): string {
 	}
 
 	if (error.code === 'pattern') {
-		if (error.expected === 'a URL string') {
-			return 'Invalid URL'
-		}
-
-		if (error.expected === 'an IPv4 address') {
-			return 'Invalid IPv4 address'
-		}
-
-		if (error.expected === 'an IPv6 address') {
-			return 'Invalid IPv6 address'
-		}
+		return PATTERN_MESSAGES.get(error.expected)
 	}
 
-	if (error.code === 'minLength' || error.code === 'maxLength') {
-		// oxlint-disable-next-line eslint/require-unicode-regexp
-		const length = /\d+/.exec(error.expected)?.[0] ?? '1'
-		const tooSmall = error.code === 'minLength'
-
-		return `Too ${tooSmall ? 'small' : 'big'}: expected string to have ${tooSmall ? '>=' : '<='}${length} characters`
+	if (error.code === 'minLength') {
+		return `Too small: expected string to have >=${error.rule} characters`
 	}
 
-	if (error.code === 'divisor') {
-		if (!Number.isInteger(Number(error.actual))) {
-			return 'Invalid input: expected int, received number'
-		}
-
-		// oxlint-disable-next-line eslint/require-unicode-regexp
-		const divisor = /\d+/.exec(error.expected)?.[0] ?? ''
-
-		return `Invalid number: must be a multiple of ${divisor}`
+	if (error.code === 'maxLength') {
+		return `Too big: expected string to have <=${error.rule} characters`
 	}
 
-	if (error.code === 'intersection') {
-		const actual = Number(error.actual)
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		const expectsInteger = error.expected?.includes('integer') ?? false
-		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-		const divisor = /multiple of (\d+)/.exec(error.expected)?.[1]
+	return undefined
+}
 
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (!Number.isInteger(actual) && (expectsInteger || divisor)) {
-			return 'Invalid input: expected int, received number'
-		}
-
-		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-		const minimum = /at least (\d+)/.exec(error.expected)?.[1]
-
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (minimum && actual < Number(minimum)) {
-			return `Too small: expected number to be >=${minimum}`
-		}
-
-		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-		const maximum = /at most (\d+)/.exec(error.expected)?.[1]
-
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (maximum && actual > Number(maximum)) {
-			return `Too big: expected number to be <=${maximum}`
-		}
-
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (divisor) {
-			return `Invalid number: must be a multiple of ${divisor}`
-		}
+/** Format an ArkType validation error using the existing API message conventions. */
+export function validationMessage(error: ArkError): string {
+	// A missing key names itself, even beside a configured message
+	if (error.code === 'required') {
+		return lineOf(error)
 	}
 
-	return error.message
+	// A configured message is its error's whole message
+	if (error.meta?.message !== undefined) {
+		return error.message
+	}
+
+	// ArkType 3's `message` leaves out the path, which its summary line names
+	return numberMessage(error) ?? constraintMessage(error) ?? lineOf(error)
 }

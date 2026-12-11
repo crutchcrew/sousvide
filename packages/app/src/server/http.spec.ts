@@ -15,6 +15,17 @@ function makeLocals(testUser: User | null) {
 	return { user: testUser }
 }
 
+/** The error a pending call rejects with, or `null` if it resolves. */
+async function rejection<Result>(pending: Promise<Result>): Promise<Error | null> {
+	try {
+		await pending
+
+		return null
+	} catch (error) {
+		return error instanceof Error ? error : null
+	}
+}
+
 /** Minimal context shape accepted by route(). */
 function ctx(opts: {
 	request?: Request
@@ -233,6 +244,23 @@ describe('http helpers', () => {
 			expect(err).toBeInstanceOf(HttpError)
 
 			expect(err).toMatchObject({ status: 400, code: 'INVALID_BODY' })
+		})
+
+		it('names a missing key in its message', async () => {
+			const request = new Request('http://localhost/', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({}),
+			})
+
+			const error = await rejection(parseJson(request, schema, { maxBytes: 1024 }))
+
+			expect(error).toBeInstanceOf(HttpError)
+			expect(error).toMatchObject({
+				status: 400,
+				code: 'INVALID_BODY',
+				message: 'name must be a string (was missing)',
+			})
 		})
 
 		it('throws 413 when Content-Length exceeds maxBytes', async () => {

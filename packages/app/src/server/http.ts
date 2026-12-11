@@ -10,7 +10,7 @@ import { tooManyRequests } from './limits'
 import { PASSWORD_BUSY_RETRY_AFTER, PasswordBusyError } from './password-work'
 import { applyNoStore, limitRetryAfter, type RouteOptions } from './route-options'
 import type { User } from './user'
-import { validationMessage } from './validation'
+import { firstValidationMessage } from './validation'
 
 /*
  * Routes import every HTTP helper from here. The error type and the parameter parsers have their own
@@ -226,7 +226,7 @@ export async function parseJson<Schema extends Type>(
 	const result = schema(body)
 
 	if (result instanceof type.errors) {
-		throw new HttpError(400, 'INVALID_BODY', validationMessage(result[0]))
+		throw new HttpError(400, 'INVALID_BODY', firstValidationMessage(result))
 	}
 
 	return result
@@ -260,7 +260,7 @@ export async function parseForm<Schema extends Type>(
 	const result = schema(await readFormRecord(request, maxBytes))
 
 	if (result instanceof type.errors) {
-		throw new HttpError(400, 'INVALID_BODY', validationMessage(result[0]))
+		throw new HttpError(400, 'INVALID_BODY', firstValidationMessage(result))
 	}
 
 	return result

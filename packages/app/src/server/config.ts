@@ -8,7 +8,7 @@ import { AISLIST_CSV_URL } from '@sousvide/aislist/constants'
 import { type } from 'arktype'
 
 import { renamedSettingsMessage } from './config-renamed'
-import { validationMessage } from './validation'
+import { reportedIssues, validationMessage } from './validation'
 
 // oxlint-disable-next-line eslint/func-style
 const commaSeparated = (value: string): string[] =>
@@ -248,7 +248,7 @@ export function parseConfig(
 		return result
 	}
 
-	const message = `Invalid configuration:\n${result
+	const message = `Invalid configuration:\n${reportedIssues(result)
 		.map((issue) => `${issue.path.join('.')}: ${validationMessage(issue)}`)
 		.join('\n')}`
 
@@ -259,7 +259,7 @@ export function parseConfig(
 	invariant.warn(message)
 	// ArkType defaults apply to missing properties, not invalid values. Revalidate a fresh
 	// snapshot without invalid variables so defaults and CSV morphs stay owned by the schema.
-	const invalidKeys = new Set(result.map((issue) => String(issue.path[0])))
+	const invalidKeys = new Set(result.issues.map((issue) => String(issue.path[0])))
 
 	return configSchema.assert(
 		Object.fromEntries(Object.entries(environment).filter(([key]) => !invalidKeys.has(key))),
