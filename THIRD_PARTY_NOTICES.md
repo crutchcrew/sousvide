@@ -209,7 +209,7 @@ SOFTWARE.
 
 ## @crutchcrew/shaka
 
-**Version:** 5.3.6-t1  
+**Version:** 5.3.8  
 **License:** Apache-2.0
 
 ### License text

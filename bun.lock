@@ -27,7 +27,7 @@
         "@astrojs/node": "^11.2.0",
         "@astrojs/svelte": "^9.1.7",
         "@crutchcrew/invariant": "^1.1.1",
-        "@crutchcrew/shaka": "5.3.6-t1",
+        "@crutchcrew/shaka": "5.3.8",
         "@floating-ui/dom": "^1.8.0",
         "@lucide/svelte": "^1.89.0",
         "@sousvide/aislist": "workspace:*",
@@ -266,7 +266,7 @@
 
     "@crutchcrew/invariant": ["@crutchcrew/invariant@1.1.1", "", {}, "sha512-pprhHcLNZR9/sxvKjQmUt9RDs1Txq54ChzWu9nWSI7DvJ7GjkzGHHbYN49H2GeLTQ4zgas+D5a4uiRJBzKQyfA=="],
 
-    "@crutchcrew/shaka": ["@crutchcrew/shaka@5.3.6-t1", "", {}, "sha512-TCEXZmMt6OPWgd8T2Un7WbqQatWrn2hDQuwE7C4+LsO7mmcmMrCmtfMbXBAMPyrwiRmczM1c4//rMXehNCXCQQ=="],
+    "@crutchcrew/shaka": ["@crutchcrew/shaka@5.3.8", "", {}, "sha512-LqYI0WTimhPCU5p+m3S+d7j1Q82E9MKR1c0QCvV+7fYsiHKkrCy+XawBVHdOTULN9HuNlTvi1Vj78uZlwaiczA=="],
 
     "@emmetio/abbreviation": ["@emmetio/abbreviation@2.3.3", "", { "dependencies": { "@emmetio/scanner": "^1.0.4" } }, "sha512-mgv58UrU3rh4YgbE/TzgLQwJ3pFsHHhCLqY20aJq+9comytTXUDNGG/SMtSeMJdkpxgXSXunBGLD8Boka3JyVA=="],
 
