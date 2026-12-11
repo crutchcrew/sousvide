@@ -59,6 +59,13 @@ export interface SessionMeta {
 	appVersion?: string | null
 }
 
+/** A newly created session and the first refresh token for it. */
+export interface NewSession {
+	sessionId: string
+	refreshToken: string
+	expiresAt: Date
+}
+
 /** A revoked session's access token can't outlive its expiry plus the verification tolerance. */
 const REVOKED_WINDOW_MS = (ACCESS_TTL_SECONDS + CLOCK_TOLERANCE_SECONDS) * 1000
 
@@ -353,7 +360,7 @@ export function createTokenService({
 		userId: string,
 		userAgent?: string | null,
 		meta?: SessionMeta,
-	): { sessionId: string; refreshToken: string; expiresAt: Date } {
+	): NewSession {
 		const client = meta?.client ?? 'web'
 		const sessionId = randomToken(16)
 		const refreshToken = randomToken(32)
@@ -377,7 +384,6 @@ export function createTokenService({
 				.run()
 		})
 
-		// oxlint-disable-next-line anti-slop/no-known-value-widening
 		return { sessionId, refreshToken, expiresAt }
 	}
 

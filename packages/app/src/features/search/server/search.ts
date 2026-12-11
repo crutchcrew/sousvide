@@ -56,7 +56,7 @@ function parseSearchMemoItems(
 		lockups: any[]
 	},
 	opts?: { now?: number; type?: SearchType | null },
-): { channels: SearchChannelResult[]; playlists: SearchPlaylistResult[]; videos: VideoCardData[] } {
+): Omit<SearchPage, 'nextCursor'> {
 	const channels: SearchChannelResult[] = items.channels
 		.map((c) => parseSearchChannel(c))
 		.filter((c): c is SearchChannelResult => c !== null)
@@ -90,7 +90,6 @@ function parseSearchMemoItems(
 		return playlist ? [playlist] : []
 	})
 
-	// oxlint-disable-next-line anti-slop/no-known-value-widening
 	return { channels, playlists, videos }
 }
 

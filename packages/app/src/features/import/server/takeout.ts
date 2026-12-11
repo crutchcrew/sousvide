@@ -93,7 +93,7 @@ export function parsePlaylist(
 	const [idColumn, addedColumn] = names
 
 	const title = playlistTitle(fileName)
-	const kind = TAKEOUT_PLAYLIST_KINDS[title.toLowerCase()] ?? null
+	const kind = TAKEOUT_PLAYLIST_KINDS.get(title.toLowerCase()) ?? null
 
 	const videos = new Map<string, number>()
 
@@ -118,11 +118,10 @@ export function parsePlaylist(
 	}
 }
 
-// oxlint-disable-next-line anti-slop/no-known-value-widening
-const TAKEOUT_PLAYLIST_KINDS: Record<string, ParsedPlaylist['kind']> = {
-	'watch later': 'watch_later',
-	'liked videos': 'liked',
-}
+const TAKEOUT_PLAYLIST_KINDS = new Map<string, ParsedPlaylist['kind']>([
+	['watch later', 'watch_later'],
+	['liked videos', 'liked'],
+])
 
 /** `Watch later-videos.csv` / `Watch later videos.csv` → `Watch later`. */
 export function playlistTitle(fileName: string): string {

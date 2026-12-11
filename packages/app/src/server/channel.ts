@@ -172,8 +172,7 @@ export function upsertChannelRow(
 	},
 	database: Db = db,
 ): void {
-	// oxlint-disable-next-line anti-slop/no-known-value-widening, anti-slop/no-unsafe-dictionary-type
-	const set: Record<string, unknown> = { deleted: false }
+	const set: Partial<typeof channelsTable.$inferInsert> = { deleted: false }
 
 	if (row.title !== undefined) {
 		set.title = row.title

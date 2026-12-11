@@ -15,15 +15,9 @@ export function asMap<K, V>(object: Record<string, V>): Map<K, V> {
 }
 
 export function headersToGenericObject(headers: Headers): Record<string, string> {
-	const headersObj: Record<string, string> = {}
-	headers.forEach((value, key) => {
-		// Since Edge incorrectly returns the header with a leading new line
-		// character ('\n'), we trim the header here.
-		headersObj[key.trim()] = value
-	})
-
-	// oxlint-disable-next-line anti-slop/no-known-value-widening
-	return headersObj
+	// Since Edge incorrectly returns the header with a leading new line
+	// character ('\n'), we trim the header here.
+	return Object.fromEntries(Array.from(headers, ([key, value]) => [key.trim(), value]))
 }
 
 // oxlint-disable-next-line eslint/max-params

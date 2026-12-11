@@ -93,8 +93,7 @@ export const sabrReload: APIRoute = async ({ params, request, locals, clientAddr
 	try {
 		body = JSON.parse(new TextDecoder().decode(rawBody))
 	} catch {
-		// oxlint-disable-next-line anti-slop/no-known-value-widening
-		body = null
+		return fail(400, { error: 'invalid' })
 	}
 
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion

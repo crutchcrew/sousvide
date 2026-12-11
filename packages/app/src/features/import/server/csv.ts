@@ -64,14 +64,17 @@ export function parseCsv(text: string): string[][] {
 	return rows
 }
 
+/** A CSV's lower-cased, trimmed header names and its rows keyed by them. */
+export interface CsvTable {
+	columns: string[]
+	records: Record<string, string>[]
+}
+
 /**
  * Parses a CSV with a header row into objects keyed by lower-cased, trimmed header names. `columns`
  * is returned separately so callers can recognize a file by its header even when it has no rows.
  */
-export function parseCsvTable(text: string): {
-	columns: string[]
-	records: Record<string, string>[]
-} {
+export function parseCsvTable(text: string): CsvTable {
 	const [header, ...rows] = parseCsv(text)
 	// oxlint-disable-next-line typescript/no-unnecessary-condition
 	const names = header ?? []
@@ -87,7 +90,6 @@ export function parseCsvTable(text: string): {
 		Object.fromEntries(columns.map((key, i) => [key, (row[i] ?? '').trim()])),
 	)
 
-	// oxlint-disable-next-line anti-slop/no-known-value-widening
 	return { columns, records }
 }
 
@@ -96,7 +98,7 @@ export function parseCsvTable(text: string): {
  * file without the English one is read by position, once its first row shows it is that kind of file.
  */
 export function columnsOf(
-	{ columns, records }: ReturnType<typeof parseCsvTable>,
+	{ columns, records }: CsvTable,
 	english: readonly string[],
 	isRow: (cells: readonly string[]) => boolean,
 ): readonly string[] | null {
