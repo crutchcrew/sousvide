@@ -6,7 +6,8 @@ import type { HTMLAttributes } from 'astro/types'
  * views glyph). The viewBox is the 100×68 mark padded by half the 6.8 stroke so the stroke isn't
  * clipped, and the stroke scales with the glyph. The mark itself is 0.92cap tall, one step
  * smaller than the text it follows; the svg adds the stroke padding to that. It is decorative:
- * the text beside it says "views".
+ * the text beside it says "views". It is sized with utilities, not a scoped <style>: the home feed
+ * swaps in /partials/home-feed, and a partial's HTML arrives without its components' styles.
  */
 type Props = Omit<HTMLAttributes<'svg'>, 'viewBox'>
 
@@ -23,22 +24,8 @@ const { class: className, ...props } = Astro.props
 	stroke-linejoin="round"
 	viewBox="-3.4 -3.4 106.8 74.8"
 	data-slot="views-glyph"
-	class:list={['views-glyph', className]}
+	class:list={['inline-block h-[1.012cap] w-[1.445cap] shrink-0 align-baseline', className]}
 	{...props}
 >
 	<path d="M21.08 0C33.04 0 42.73 15.22 42.73 34C42.73 52.78 33.03 68 21.08 68C12.67 68 5.38 60.47 1.8 49.47Q0 41.77 7.49 39.22L24.35 33.47Q27.14 31.52 24.35 29.57L7.34 23.76Q0.92 21.57 3.07 15.14C6.96 6.01 13.57 0 21.08 0ZM78.47-0.02C90.35-0.02 100 15.08 100 33.7C100 52.32 90.36 67.44 78.47 67.44C70.11 67.44 62.86 59.97 59.31 49.05Q57.52 41.41 64.95 38.88L81.72 33.17Q84.51 31.24 81.72 29.3L64.8 23.54Q58.44 21.37 60.57 14.99C64.42 5.94 71 -0.02 78.47 -0.02Z"></path>
 </svg>
-
-<style>
-	@layer theme, base, components, utilities;
-
-	@layer components {
-		.views-glyph {
-			display: inline-block;
-			flex-shrink: 0;
-			width: 1.445cap;
-			height: 1.012cap;
-			vertical-align: baseline;
-		}
-	}
-</style>
