@@ -193,7 +193,9 @@ jobs:
   nightly:
     name: Move the nightly image
     needs: image
-    if: github.event_name == 'workflow_dispatch'
+    # Even when the image job fails after pushing (at the prerelease, say): this job only checks main's
+    # tip and moves `nightly` to its published image, whatever this run built
+    if: ${{ !cancelled() && github.repository == 'crutchcrew/sousvide' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
