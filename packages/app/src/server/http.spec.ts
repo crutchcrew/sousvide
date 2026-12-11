@@ -15,6 +15,17 @@ function makeLocals(testUser: User | null) {
 	return { user: testUser }
 }
 
+/** The error a pending call rejects with, or `null` if it resolves. */
+async function rejection<Result>(pending: Promise<Result>): Promise<Error | null> {
+	try {
+		await pending
+
+		return null
+	} catch (error) {
+		return error instanceof Error ? error : null
+	}
+}
+
 /** Minimal context shape accepted by route(). */
 function ctx(opts: {
 	request?: Request
@@ -242,12 +253,10 @@ describe('http helpers', () => {
 				body: JSON.stringify({}),
 			})
 
-			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-			const err = (await parseJson(request, schema, { maxBytes: 1024 }).catch(
-				(error) => error,
-			)) as HttpError
+			const error = await rejection(parseJson(request, schema, { maxBytes: 1024 }))
 
-			expect(err).toMatchObject({
+			expect(error).toBeInstanceOf(HttpError)
+			expect(error).toMatchObject({
 				status: 400,
 				code: 'INVALID_BODY',
 				message: 'name must be a string (was missing)',
