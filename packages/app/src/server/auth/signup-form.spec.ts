@@ -170,17 +170,18 @@ describe('submitSignUpForm', () => {
 	})
 
 	describe('a refused registration', () => {
+		// The limiter is process-wide, so each posts from an address of its own that no other spec uses.
 		it.each([
 			[
 				'a repeat that differs',
 				{ repeatPassword: 'correct horse batterz' },
-				'PASSWORDS_DO_NOT_MATCH',
+				['PASSWORDS_DO_NOT_MATCH', '198.51.100.234'],
 			],
-			['an email that is taken', { email }, 'EMAIL_IS_ALREADY_TAKEN'],
-			['an invalid email', { email: 'invalid' }, 'INVALID_EMAIL'],
-		])(
+			['an email that is taken', { email }, ['EMAIL_IS_ALREADY_TAKEN', '198.51.100.235']],
+			['an invalid email', { email: 'invalid' }, ['INVALID_EMAIL', '198.51.100.236']],
+		] as const)(
 			'renders the form again for %s: no session, no password, the invitation unspent',
-			async (_name, wrong, error) => {
+			async (_name, wrong, [error, address]) => {
 				const { result, cookies } = await submit(
 					{
 						username: refusedUsername,
@@ -190,7 +191,7 @@ describe('submitSignUpForm', () => {
 						next: '/watch?v=abc',
 						...wrong,
 					},
-					`198.51.100.${error.length}`,
+					address,
 				)
 
 				expect(result).toEqual({

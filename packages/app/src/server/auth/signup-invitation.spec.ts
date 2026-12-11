@@ -111,7 +111,11 @@ describe('submitSignUpForm with the invitation intent', () => {
 	})
 
 	beforeEach(() => {
-		/* Every test starts with refilled buckets. */
+		/*
+		 * Every test starts with refilled buckets, but only the ones this spec alone spends: the fake
+		 * clock is decades behind the real one, so a bucket another spec spent on the real clock never
+		 * refills here. The limiter is process-wide, so these addresses must stay unique to this spec.
+		 */
 		now += 4 * 3_600_000
 		state = spyOn(auth, 'registrationState').mockReturnValue('invite')
 	})
