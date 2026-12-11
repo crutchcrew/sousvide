@@ -1,6 +1,7 @@
+import type { JsonValue } from '#/lib/json'
+
 import { TakeoutFormatError } from '../csv'
 import { UnrecognizedFormatError } from '../format-errors'
-import type { JsonValue } from '../json-array'
 import { record, rows, type ParsedExport } from './common'
 import { parseFreeTube } from './freetube'
 import { parseInvidious } from './invidious'
@@ -90,8 +91,7 @@ export async function parseExport(bytes: Uint8Array, now = Date.now()): Promise<
  */
 function parseJson(content: string): JsonValue | undefined {
 	try {
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: JSON.parse without a reviver only returns JSON values.
-		return JSON.parse(content) as JsonValue
+		return JSON.parse(content)
 	} catch {
 		return undefined
 	}

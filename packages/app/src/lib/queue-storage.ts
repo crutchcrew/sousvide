@@ -1,3 +1,5 @@
+import * as v from 'valibot'
+
 import type { QueueItem } from './queue'
 import { isVideoId } from './video-query'
 
@@ -11,6 +13,14 @@ const LOOP_KEY = 'sousvide_queue_loop'
 const LIST_KEY = 'sousvide_queue_list'
 
 const ORDER_KEY = 'sousvide_queue_order'
+
+/** An ad-hoc queue entry as `writeAdhoc` stores it. */
+const storedItem = v.object({
+	id: v.string(),
+	title: v.string(),
+	channel: v.string(),
+	duration: v.nullable(v.number()),
+})
 
 /** Fired on `window` when the ad-hoc queue changes, so an open queue panel can refresh. */
 export const QUEUE_CHANGED = 'queue:changed'
@@ -49,24 +59,11 @@ export function readAdhoc(): QueueItem[] {
 			return []
 		}
 
-		const items = parsed.flatMap((item): QueueItem[] =>
-			item instanceof Object &&
-			'id' in item &&
-			'title' in item &&
-			'channel' in item &&
-			'duration' in item
-				? [
-						{
-							id: String(item.id),
-							title: String(item.title),
-							channel: String(item.channel),
-							duration: Number(item.duration) || null,
-						},
-					]
-				: [],
-		)
+		return parsed.flatMap((item) => {
+			const stored = v.safeParse(storedItem, item)
 
-		return items.filter((item) => isVideoId(item.id))
+			return stored.success && isVideoId(stored.output.id) ? [stored.output] : []
+		})
 	} catch {
 		return []
 	}

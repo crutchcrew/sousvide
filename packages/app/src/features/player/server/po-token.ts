@@ -255,7 +255,7 @@ async function buildMinter(): Promise<Minter> {
 		playerInvariant(integrityToken, 'BotGuard attestation was rejected')
 
 		// `bgutils`' WebPoMinter would do this, but its `instanceof` checks fail across realms.
-		// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+		// SAFETY: BotGuard's first signal output is its mint getter; the typeof invariant below rejects anything else it returns.
 		const getMint = signalOutput[0] as GetMintFunction | undefined
 		const mint = await getMint?.(toWindowBytes(window, base64UrlToBytes(integrityToken)))
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof

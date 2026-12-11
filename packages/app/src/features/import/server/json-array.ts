@@ -1,3 +1,5 @@
+import type { JsonValue } from '#/lib/json'
+
 /** Why the input isn't a JSON array: it parses as something else, or doesn't parse at all. */
 export class JsonArrayError extends Error {
 	public readonly reason: 'not-an-array' | 'invalid-json'
@@ -22,15 +24,6 @@ const CODE = {
 	openBrace: 123,
 	closeBrace: 125,
 } as const
-
-/** What `JSON.parse` returns. */
-export type JsonValue =
-	| string
-	| number
-	| boolean
-	| null
-	| JsonValue[]
-	| { [key: string]: JsonValue }
 
 function isJsonValue(value: unknown): value is JsonValue {
 	const tag = Object.prototype.toString.call(value)
