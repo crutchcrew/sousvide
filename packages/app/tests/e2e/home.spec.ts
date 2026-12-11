@@ -50,4 +50,51 @@ test.describe('home feed', () => {
 		await page.getByRole('link', { name: 'Home', exact: true }).first().click()
 		await expect(page.getByRole('heading', { name: 'Nothing new to recommend' })).toBeVisible()
 	})
+
+	test('a home feed card keeps the views glyph inline with its count', async ({ page }) => {
+		const testUser = credentialsFactory.build()
+		await register(page, testUser)
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+
+		expect(env.E2E_DATABASE_PATH).toBeTruthy()
+		using db = new Database(env.E2E_DATABASE_PATH)
+
+		const user = db
+			.query<{ id: string }, [string]>('select id from users where username = ?')
+			.get(testUser.username)
+
+		const userId = user?.id ?? ''
+
+		expect(userId).not.toBe('')
+
+		const channelId = 'UCHomeFeedViewsGlyphTest'
+		const now = Date.now()
+		db.query('insert into channels (id, title, deleted, createdAt) values (?, ?, ?, ?)').run(
+			channelId,
+			'Views glyph test',
+			0,
+			now,
+		)
+		db.query(
+			'insert into videos (id, channelId, title, duration, views, publishedAt, updatedAt) values (?, ?, ?, ?, ?, ?, ?)',
+		).run('glyphTest01', channelId, 'Views glyph test video', 1249, 1_100_000, now - 3_600_000, now)
+		db.query('insert into subscriptions (userId, channelId, createdAt) values (?, ?, ?)').run(
+			userId,
+			channelId,
+			now,
+		)
+
+		await page.goto('/')
+		const glyph = page.locator('[data-feed-grid] [data-slot="views-glyph"]').first()
+		await expect(glyph).toBeVisible()
+
+		// The feed arrives as a partial, so the glyph's size must not depend on page-scoped CSS.
+		await expect(glyph).toHaveCSS('display', 'inline-block')
+		const glyphBox = await glyph.boundingBox()
+		const countBox = await page.locator('[data-feed-grid]').getByText('1.1M').first().boundingBox()
+
+		expect(glyphBox?.height).toBeLessThan(countBox?.height ?? 0)
+		expect(Math.abs((glyphBox?.y ?? 0) - (countBox?.y ?? 0))).toBeLessThan(countBox?.height ?? 0)
+	})
 })
