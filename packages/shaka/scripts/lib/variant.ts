@@ -23,10 +23,12 @@ export const EXCLUDE: readonly string[] = [
 	 * unpolyfilled (Safari 17.4, Chrome 119, Firefox 121), and each of these installs nothing there.
 	 * PatchedMediaKeysApple and PatchedMediaKeysWebkit: prefixed EME (Safari < 12.1, EME v0.1b). Aria:
 	 * Firefox < 119. Symbol: `description`, ES2019. TypedArray: indexOf, lastIndexOf, includes.
-	 * VideoPlaybackQuality: webkitDroppedFrameCount. */
+	 * VideoPlaybackQuality: webkitDroppedFrameCount. ElementClosest: Element.closest and matches
+	 * (Chromium < 41, Safari < 9). */
 	'shaka.polyfill.PatchedMediaKeysApple',
 	'shaka.polyfill.PatchedMediaKeysWebkit',
 	'shaka.polyfill.Aria',
+	'shaka.polyfill.ElementClosest',
 	'shaka.polyfill.Symbol',
 	'shaka.polyfill.TypedArray',
 	'shaka.polyfill.URLSearchParams',

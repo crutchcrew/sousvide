@@ -1,6 +1,6 @@
 SegmentPrefetch: never hand out or keep a prefetch whose operation was aborted
 
-Upstream bug, present in 5.2.12, 5.2.18 and 5.3.6 (not reported upstream).
+Upstream bug, present in 5.2.12, 5.2.18, 5.3.6 and 5.3.8 (not reported upstream).
 
 getPrefetchedSegment() returns the prefetch's own operation, so StreamingEngine
 aborts it when it aborts mediaState.operation, as seeked() does. clearBuffer_()
@@ -15,10 +15,10 @@ Delete this patch once it stops applying and a seek that aborts an in-flight
 init-segment prefetch no longer leaves it in initSegmentPrefetchMap_.
 
 diff --git a/lib/media/segment_prefetch.js b/lib/media/segment_prefetch.js
-index 859c47e..d5e47bb 100644
+index 892327d..db5ecc9 100644
 --- a/lib/media/segment_prefetch.js
 +++ b/lib/media/segment_prefetch.js
-@@ -119,6 +119,7 @@ shaka.media.SegmentPrefetch = class {
+@@ -120,6 +120,7 @@ shaka.media.SegmentPrefetch = class {
    prefetchSegmentsByTime(currTime, skipFirst = false) {
      goog.asserts.assert(this.prefetchLimit_ > 0,
          'SegmentPrefetch can not be used when prefetchLimit <= 0.');
@@ -26,7 +26,7 @@ index 859c47e..d5e47bb 100644
  
      const logPrefix = shaka.media.SegmentPrefetch.logPrefix_(this.stream_);
      if (!this.stream_.segmentIndex) {
-@@ -189,6 +190,7 @@ shaka.media.SegmentPrefetch = class {
+@@ -207,6 +208,7 @@ shaka.media.SegmentPrefetch = class {
    prefetchInitSegment(initSegmentReference) {
      goog.asserts.assert(this.prefetchLimit_ > 0,
          'SegmentPrefetch can not be used when prefetchLimit <= 0.');
@@ -34,7 +34,7 @@ index 859c47e..d5e47bb 100644
  
      const logPrefix = shaka.media.SegmentPrefetch.logPrefix_(this.stream_);
      if (!this.stream_.segmentIndex) {
-@@ -253,6 +255,7 @@ shaka.media.SegmentPrefetch = class {
+@@ -271,6 +273,7 @@ shaka.media.SegmentPrefetch = class {
    getPrefetchedSegment(reference, streamDataCallback) {
      goog.asserts.assert(this.prefetchLimit_ > 0,
          'SegmentPrefetch can not be used when prefetchLimit <= 0.');
@@ -42,8 +42,8 @@ index 859c47e..d5e47bb 100644
  
      const logPrefix = shaka.media.SegmentPrefetch.logPrefix_(this.stream_);
  
-@@ -294,6 +297,20 @@ shaka.media.SegmentPrefetch = class {
-     }
+@@ -352,6 +355,20 @@ shaka.media.SegmentPrefetch = class {
+     return false;
    }
  
 +  /**
@@ -63,7 +63,7 @@ index 859c47e..d5e47bb 100644
    /**
     * Clear All Helper
     * @param {!Map<T,
-@@ -566,6 +583,15 @@ shaka.media.SegmentPrefetchOperation = class {
+@@ -624,6 +641,15 @@ shaka.media.SegmentPrefetchOperation = class {
      return this.operation_;
    }
  

@@ -4,7 +4,7 @@ import { defineConfig } from 'vite-plus'
 export default defineConfig({
 	run: {
 		tasks: {
-			build: { command: 'bun scripts/build.ts 5.3.6' },
+			build: { command: 'bun scripts/build.ts 5.3.8' },
 			// Smoke-tests this build, then the published copy the app installs, which is what users get
 			test: {
 				command: [
