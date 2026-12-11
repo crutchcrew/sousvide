@@ -7,6 +7,12 @@ import { credentialsFactory } from './setup/factories'
 import { register } from './setup/helpers'
 
 test.describe('home feed', () => {
+	// Registration is limited to three per address, so each test registers from its own one.
+	test.beforeEach(async ({ page }) => {
+		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
+		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+	})
+
 	test('home feed loads after client-side navigation', async ({ page, baseURL }) => {
 		// Fail on any external browser request: the local suite must stay offline.
 		await page.route('**/*', async (route) => {
