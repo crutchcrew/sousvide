@@ -235,6 +235,25 @@ describe('http helpers', () => {
 			expect(err).toMatchObject({ status: 400, code: 'INVALID_BODY' })
 		})
 
+		it('names a missing key in its message', async () => {
+			const request = new Request('http://localhost/', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({}),
+			})
+
+			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
+			const err = (await parseJson(request, schema, { maxBytes: 1024 }).catch(
+				(error) => error,
+			)) as HttpError
+
+			expect(err).toMatchObject({
+				status: 400,
+				code: 'INVALID_BODY',
+				message: 'name must be a string (was missing)',
+			})
+		})
+
 		it('throws 413 when Content-Length exceeds maxBytes', async () => {
 			const request = new Request('http://localhost/', {
 				method: 'POST',

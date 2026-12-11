@@ -1,4 +1,4 @@
-import { type, type ArkError, type Type } from 'arktype'
+import { lineOf, type, type ArkError, type ArkErrors, type Type } from 'arktype'
 
 /** Build a string enum schema with a compatible invalid-option message. */
 // oxlint-disable-next-line typescript/explicit-module-boundary-types
@@ -13,9 +13,56 @@ export function enumType<const Values extends readonly [string, ...string[]]>(va
 	})
 }
 
+/** Whether an error rejects a non-integer for a divisor such as `number.integer`'s. */
+function rejectsFraction(error: ArkError): boolean {
+	return error.code === 'divisor' && !Number.isInteger(error.data)
+}
+
+/**
+ * Choose which of a path's errors to report. ArkType 3 reports each failed check of an
+ * intersection apart, where ArkType 2 reported one error naming them all, so keep its order:
+ * a non-integer first, then the minimum, then the maximum, then whichever failed first.
+ */
+function reportedAtPath(errors: readonly [ArkError, ...ArkError[]]): ArkError {
+	return (
+		errors.find((error) => rejectsFraction(error)) ??
+		errors.find((error) => error.code === 'min') ??
+		errors.find((error) => error.code === 'max') ??
+		errors[0]
+	)
+}
+
+/** One error for each path that failed, in the order its first error failed. */
+export function reportedIssues(errors: ArkErrors): ArkError[] {
+	const byPath = new Map<string, [ArkError, ...ArkError[]]>()
+
+	for (const error of errors.issues) {
+		const key = JSON.stringify(error.path.map(String))
+		const group = byPath.get(key)
+
+		if (group === undefined) {
+			byPath.set(key, [error])
+		} else {
+			group.push(error)
+		}
+	}
+
+	return [...byPath.values()].map((group) => reportedAtPath(group))
+}
+
+/** The message for the first path that failed. */
+export function firstValidationMessage(errors: ArkErrors): string {
+	return validationMessage(reportedIssues(errors)[0])
+}
+
 /** Format an ArkType validation error using the existing API message conventions. */
 // oxlint-disable-next-line eslint/complexity, eslint/max-statements
 export function validationMessage(error: ArkError): string {
+	// A missing key names itself, even beside a configured message
+	if (error.code === 'required') {
+		return lineOf(error)
+	}
+
 	// oxlint-disable-next-line anti-slop/no-runtime-typeof
 	if (typeof error.meta?.message === 'string') {
 		return error.meta.message
@@ -84,7 +131,7 @@ export function validationMessage(error: ArkError): string {
 	}
 
 	if (error.code === 'divisor') {
-		if (!Number.isInteger(Number(error.actual))) {
+		if (rejectsFraction(error)) {
 			return 'Invalid input: expected int, received number'
 		}
 
@@ -94,39 +141,6 @@ export function validationMessage(error: ArkError): string {
 		return `Invalid number: must be a multiple of ${divisor}`
 	}
 
-	if (error.code === 'intersection') {
-		const actual = Number(error.actual)
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		const expectsInteger = error.expected?.includes('integer') ?? false
-		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-		const divisor = /multiple of (\d+)/.exec(error.expected)?.[1]
-
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (!Number.isInteger(actual) && (expectsInteger || divisor)) {
-			return 'Invalid input: expected int, received number'
-		}
-
-		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-		const minimum = /at least (\d+)/.exec(error.expected)?.[1]
-
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (minimum && actual < Number(minimum)) {
-			return `Too small: expected number to be >=${minimum}`
-		}
-
-		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-		const maximum = /at most (\d+)/.exec(error.expected)?.[1]
-
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (maximum && actual > Number(maximum)) {
-			return `Too big: expected number to be <=${maximum}`
-		}
-
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (divisor) {
-			return `Invalid number: must be a multiple of ${divisor}`
-		}
-	}
-
-	return error.message
+	// ArkType 3's `message` leaves out the path, which its summary line names
+	return lineOf(error)
 }

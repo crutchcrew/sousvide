@@ -3,7 +3,7 @@ import { describe, expect, it, spyOn } from 'bun:test'
 import { type } from 'arktype'
 
 import { configSchema, environmentSnapshot, parseConfig } from './config'
-import { validationMessage } from './validation'
+import { firstValidationMessage, validationMessage } from './validation'
 
 describe('config', () => {
 	describe('Invidious API config', () => {
@@ -106,14 +106,14 @@ describe('config', () => {
 			expect(invalidUrl).toBeInstanceOf(type.errors)
 
 			if (invalidUrl instanceof type.errors) {
-				expect(validationMessage(invalidUrl[0])).toBe('Invalid URL')
+				expect(firstValidationMessage(invalidUrl)).toBe('Invalid URL')
 			}
 
 			const invalidAccess = configSchema({ SOUSVIDE_ACCESS: 'internal' })
 			expect(invalidAccess).toBeInstanceOf(type.errors)
 
 			if (invalidAccess instanceof type.errors) {
-				expect(validationMessage(invalidAccess[0])).toBe(
+				expect(firstValidationMessage(invalidAccess)).toBe(
 					'Invalid option: expected one of "public"|"private"',
 				)
 			}
@@ -147,7 +147,9 @@ describe('config', () => {
 				expect(result).toBeInstanceOf(type.errors)
 
 				if (result instanceof type.errors) {
-					expect(result.some((issue) => issue.path[0] === 'SOUSVIDE_HTTP_REDIRECT_PORT')).toBe(true)
+					expect(
+						result.issues.some((issue) => issue.path[0] === 'SOUSVIDE_HTTP_REDIRECT_PORT'),
+					).toBe(true)
 				}
 			}
 
@@ -171,7 +173,7 @@ describe('config', () => {
 				expect(result).toBeInstanceOf(type.errors)
 
 				if (result instanceof type.errors) {
-					const redirectIssue = result.find(
+					const redirectIssue = result.issues.find(
 						(issue) => issue.path[0] === 'SOUSVIDE_HTTP_REDIRECT_PORT',
 					)
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { type } from 'arktype'
 
 import { resolveSponsorBlockPreferences } from '#/lib/sponsorblock'
-import { validationMessage } from '#/server/validation'
+import { firstValidationMessage } from '#/server/validation'
 
 import { playerPreferencesForm, postedSponsorBlockCategories } from './preferences'
 
@@ -44,7 +44,7 @@ describe('playerPreferencesForm', () => {
 		expect(result).toBeInstanceOf(type.errors)
 
 		if (result instanceof type.errors) {
-			expect(validationMessage(result[0])).toBe('Invalid input: expected int, received number')
+			expect(firstValidationMessage(result)).toBe('Invalid input: expected int, received number')
 		}
 	})
 
@@ -60,7 +60,27 @@ describe('playerPreferencesForm', () => {
 			expect(result).toBeInstanceOf(type.errors)
 
 			if (result instanceof type.errors) {
-				expect(validationMessage(result[0])).toBe('Invalid input: expected int, received number')
+				expect(firstValidationMessage(result)).toBe('Invalid input: expected int, received number')
+			}
+		}
+	})
+
+	it('prioritizes range errors over divisibility errors', () => {
+		for (const [seekStep, message] of [
+			['3', 'Too small: expected number to be >=5'],
+			['62', 'Too big: expected number to be <=60'],
+		]) {
+			const result = playerPreferencesForm({
+				seekStep,
+				quality: 'auto',
+				cellularQuality: 'max',
+				minimumQuality: '144p',
+			})
+
+			expect(result).toBeInstanceOf(type.errors)
+
+			if (result instanceof type.errors) {
+				expect(firstValidationMessage(result)).toBe(message)
 			}
 		}
 	})
@@ -76,7 +96,7 @@ describe('playerPreferencesForm', () => {
 		expect(result).toBeInstanceOf(type.errors)
 
 		if (result instanceof type.errors) {
-			expect(validationMessage(result[0])).toBe('Too small: expected number to be >=5')
+			expect(firstValidationMessage(result)).toBe('Too small: expected number to be >=5')
 		}
 	})
 
