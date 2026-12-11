@@ -140,6 +140,21 @@ describe('youtube lockup parsing', () => {
 			expect(result!.membersOnly).toBe(false)
 		})
 
+		it('short: reads views from the accessibility label', async () => {
+			const node = await loadLockup('short')
+			expect(parseLockup(node, { now: NOW })?.views).toBe(2_800_000)
+		})
+
+		it('short: a view count in the title does not count as views', () => {
+			const node = Parser.parseItem(
+				youtubeLockupFactory
+					.transient({ ...lockupCases.short, title: 'How I got 1 million views' })
+					.build(),
+			)
+
+			expect(parseLockup(node, { now: NOW })?.views).toBe(2_800_000)
+		})
+
 		// -----------------------------------------------------------------------
 		// livestream (live now)
 		// -----------------------------------------------------------------------

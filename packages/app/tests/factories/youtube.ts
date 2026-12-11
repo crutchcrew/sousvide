@@ -52,11 +52,9 @@ export const youtubeLockupFactory = Factory.define<Record<string, unknown>, Yout
 		if (transientParams.contentType === 'SHORT') {
 			return {
 				shortsLockupViewModel: {
+					accessibilityText: `${title}, 2.8 million views - play Short`,
 					onTap: { innertubeCommand: { reelWatchEndpoint: { videoId: id } } },
-					overlayMetadata: {
-						primaryText: { content: title },
-						secondaryText: { content: '1,234 views' },
-					},
+					overlayMetadata: { primaryText: { content: title } },
 				},
 			}
 		}
