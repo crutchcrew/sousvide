@@ -65,7 +65,7 @@ const MAX_REASON = 200
 export function assertSchema<Schema extends Type>(
 	schema: Schema,
 	value: unknown,
-): asserts value is Schema['infer'] {
+): asserts value is Schema['inferIn'] {
 	const result = schema(value)
 
 	if (!(result instanceof type.errors)) {
