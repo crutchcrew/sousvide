@@ -215,10 +215,17 @@ export function isThumbnailFile(filename: string) {
 }
 
 // oxlint-disable-next-line anti-slop/no-known-value-widening
-const MULTIPLIERS: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 }
+const MULTIPLIERS: Record<string, number> = {
+	K: 1e3,
+	M: 1e6,
+	B: 1e9,
+	THOUSAND: 1e3,
+	MILLION: 1e6,
+	BILLION: 1e9,
+}
 
 /**
- * Parses "1.9M views", "6.4M", "12,345 views", "No views" into a number.
+ * Parses "1.9M views", "6.4M", "2.8 million views", "12,345 views", "No views" into a number.
  */
 export function parseViewCount(text: string | undefined): number {
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
@@ -227,7 +234,7 @@ export function parseViewCount(text: string | undefined): number {
 	}
 
 	// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-	const match = /([\d.]+)\s*([KMB])?/i.exec(text.replaceAll(',', ''))
+	const match = /([\d.]+)\s*(thousand|million|billion|[KMB])?/i.exec(text.replaceAll(',', ''))
 
 	if (!match) {
 		return 0
@@ -355,6 +362,18 @@ export interface LockupVideo {
 }
 
 /**
+ * The view count in a Shorts tile's label, which reads "<title>, 2.8 million views - play Short".
+ * The title can hold numbers too, so the last count before "views" is the one.
+ */
+function shortsLabelViews(label: string): string {
+	const counts = [
+		...label.matchAll(/[\d.,]+(?:\s*(?:thousand|million|billion|[KMB]))?(?=\s+views?\b)/giu),
+	]
+
+	return counts.at(-1)?.[0] ?? ''
+}
+
+/**
  * Extracts a video from a LockupView or ShortsLockupView node.
  *
  * - `opts.now` pins the clock for `uploadedAt` so tests are reproducible.
@@ -387,6 +406,8 @@ export function parseLockup(
 
 		// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
 		const secondaryText: string = lockup.overlay_metadata?.secondary_text?.text ?? ''
+		// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
+		const label: string = lockup.accessibility_text ?? ''
 
 		return {
 			id: videoId,
@@ -396,7 +417,7 @@ export function parseLockup(
 			membersOnly: false,
 			durationSeconds: null,
 			scheduledAt: null,
-			views: parseViewCount(secondaryText),
+			views: parseViewCount(secondaryText === '' ? shortsLabelViews(label) : secondaryText),
 			uploadedAt: null,
 			channelId: null,
 			channelName: null,
