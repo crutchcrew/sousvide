@@ -3,6 +3,22 @@
 All notable changes to sousvide are documented here.
 This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.1]
+
+Fixes for the home feed and channel pages, and a newer player.
+
+### Changed
+
+- The player runs on Shaka Player 5.3.8 (`@crutchcrew/shaka`), with sousvide's segment-prefetch
+  fix carried over.
+
+### Fixed
+
+- A channel's Shorts tab shows each Short's view count again instead of 0, after YouTube moved
+  where it sends the count.
+- On the home feed, the views icon stays inline after each video's view count instead of showing
+  large on its own line.
+
 ## [0.1.0]
 
 The first release from the public repository. sousvide is now safe to run on the internet.
@@ -137,4 +153,5 @@ The first alpha release, built before this repository was public. Suitable for t
 - No persistent cache across restarts (data refetches from YouTube on cold
   start); nightly backups are planned after the server hardening changes merge.
 
+[0.1.1]: https://github.com/crutchcrew/sousvide/releases/tag/v0.1.1
 [0.1.0]: https://github.com/crutchcrew/sousvide/releases/tag/v0.1.0
