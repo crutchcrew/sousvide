@@ -121,8 +121,7 @@ function loadRssEntry(caseName: keyof typeof rssCases): Record<string, unknown> 
 	return feed?.feed?.entry
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-returns
-function loadLockupNode(caseName: keyof typeof lockupCases): unknown {
+function loadLockupNode(caseName: keyof typeof lockupCases): ReturnType<typeof Parser.parseItem> {
 	return Parser.parseItem(youtubeLockupFactory.transient(lockupCases[caseName]).build())
 }
 

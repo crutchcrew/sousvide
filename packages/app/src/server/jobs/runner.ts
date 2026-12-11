@@ -24,8 +24,7 @@ interface JobStats {
 
 interface Runner {
 	stop: () => Promise<void>
-	// oxlint-disable-next-line anti-slop/no-unknown-returns
-	finished: () => Promise<unknown>
+	finished: () => Promise<void>
 }
 
 declare global {

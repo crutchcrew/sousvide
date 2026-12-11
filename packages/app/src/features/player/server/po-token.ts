@@ -65,6 +65,9 @@ type MintFunction = (
 	contentBinding: Uint8Array,
 ) => Promise<Uint8Array | undefined> | Uint8Array | undefined
 
+/** BotGuard's first signal output: exchanges an integrity token for a minter. */
+type GetMintFunction = (integrityToken: Uint8Array) => Promise<MintFunction | undefined>
+
 interface Minter {
 	mint: MintFunction
 	expiresAt: number
@@ -252,8 +255,8 @@ async function buildMinter(): Promise<Minter> {
 		playerInvariant(integrityToken, 'BotGuard attestation was rejected')
 
 		// `bgutils`' WebPoMinter would do this, but its `instanceof` checks fail across realms.
-		// oxlint-disable-next-line anti-slop/no-unknown-returns, anti-slop/require-safety-comment-for-type-assertion
-		const getMint = signalOutput[0] as ((token: Uint8Array) => Promise<unknown>) | undefined
+		// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+		const getMint = signalOutput[0] as GetMintFunction | undefined
 		const mint = await getMint?.(toWindowBytes(window, base64UrlToBytes(integrityToken)))
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof
 		playerInvariant(typeof mint === 'function', 'BotGuard returned no minter')
@@ -261,8 +264,7 @@ async function buildMinter(): Promise<Minter> {
 		const lifetimeMs = (ttlSecs - Math.max(refreshThresholdSecs || 0, 0)) * 1000
 
 		return {
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-			mint: mint as MintFunction,
+			mint,
 			expiresAt: Date.now() + Math.max(lifetimeMs - REFRESH_MARGIN_MS, 60_000),
 			window,
 			shutdown: () => {

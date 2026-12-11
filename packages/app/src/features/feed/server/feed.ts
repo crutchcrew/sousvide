@@ -29,6 +29,7 @@ import {
 	getChannelUploads,
 	uploadToVideoInfo,
 	upsertChannelRow,
+	type Upload,
 } from '#/server/channel'
 import { cursorKind, decodeCursor, encodeCursor, type CursorKind } from '#/server/cursor'
 import { db as defaultDb } from '#/server/db'
@@ -897,8 +898,7 @@ export async function listSubscriptionVideos(
 export async function ensureChannelsSeeded(
 	channelIds: string[],
 	db: Db,
-	// oxlint-disable-next-line anti-slop/no-unknown-returns
-	seedChannel: (id: string) => Promise<unknown> = getChannelUploads,
+	seedChannel: (id: string) => Promise<Upload[]> | Promise<void> = getChannelUploads,
 	onSeeded?: (done: number, total: number) => void,
 	signal?: AbortSignal,
 ): Promise<void> {
