@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import { Utils } from 'youtubei.js'
 
 import { mapLimit } from '#/server/cache'
-import { refreshChannel } from '#/server/channel'
+import { refreshChannel, type Upload } from '#/server/channel'
 import { db as defaultDb } from '#/server/db'
 import { subscriptionsTable } from '#/server/db/schema/library'
 import { channelsTable } from '#/server/db/schema/youtube'
@@ -208,8 +208,10 @@ function recordChannelError(id: string, nowMs: number): ChannelErrorStreak {
 	return { streak: entry.channelErrorStreak, lastChannelErrorAt: entry.lastChannelErrorAt }
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-returns
-type Refresher = (id: string, opts: { streams: boolean; db?: Db }) => Promise<unknown>
+type Refresher = (
+	id: string,
+	opts: { streams: boolean; db?: Db },
+) => Promise<Upload[]> | Promise<void>
 
 async function refreshOne(
 	channel: { id: string; hasStreams: boolean | null },

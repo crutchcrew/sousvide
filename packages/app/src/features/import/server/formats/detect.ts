@@ -1,3 +1,5 @@
+import type { JsonValue } from '#/lib/json'
+
 import { TakeoutFormatError } from '../csv'
 import { UnrecognizedFormatError } from '../format-errors'
 import { record, rows, type ParsedExport } from './common'
@@ -84,15 +86,12 @@ export async function parseExport(bytes: Uint8Array, now = Date.now()): Promise<
 }
 
 /**
- * JSON results stay unknown until a format parser validates each field. `undefined` marks text that
- * isn't JSON, a value `JSON.parse` never returns.
+ * Parses JSON text; format parsers still validate each field. `undefined` marks text that isn't
+ * JSON, a value `JSON.parse` never returns.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-returns -- JSON remains untrusted until the selected parser validates fields
-function parseJson(content: string): unknown {
+function parseJson(content: string): JsonValue | undefined {
 	try {
-		const parsed: unknown = JSON.parse(content)
-
-		return parsed
+		return JSON.parse(content)
 	} catch {
 		return undefined
 	}
