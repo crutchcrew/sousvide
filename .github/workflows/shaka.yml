@@ -84,7 +84,7 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          jq --arg v "$VERSION" '.dependencies["@crutchcrew/shaka"] = $v' packages/app/package.json > packages/app/package.json.tmp
+          jq --tab --arg v "$VERSION" '.dependencies["@crutchcrew/shaka"] = $v' packages/app/package.json > packages/app/package.json.tmp
           mv packages/app/package.json.tmp packages/app/package.json
           bun install
           (cd packages/app && bun run notices)
