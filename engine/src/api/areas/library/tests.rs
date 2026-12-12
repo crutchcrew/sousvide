@@ -330,6 +330,39 @@ fn ratings_keep_liked_in_step_and_the_pool_is_reset() {
 	assert_eq!(built, 0);
 }
 
+/// A row error from `INSERT … RETURNING` (a trigger's `RAISE`, a constraint) is an error, not a row:
+/// the write's transaction rolls back instead of committing half of it.
+#[test]
+fn an_insert_that_fails_fails_the_write() {
+	let mut db = database();
+	let alice = viewer(&db, ALICE);
+	ok(db.execute_batch(&format!(
+		"CREATE TRIGGER boom BEFORE INSERT ON playlist_videos WHEN NEW.videoId = '{}' BEGIN SELECT RAISE(ABORT, 'boom'); END",
+		video(5)
+	)));
+
+	assert!(store::add_to_playlist(&db, &format!("WL{ALICE}"), &video(5), 100).is_err());
+	assert!(store::record_watch(&db, &alice, &video(5), 100).is_err());
+
+	// The rating and its Liked row are one write: neither is left behind
+	{
+		let transaction = ok(db.transaction());
+		assert!(store::rate_video(&transaction, &alice, &video(5), 1, 100).is_err());
+	}
+	assert_eq!(ok(store::rating(&db, ALICE, &video(5))), 0);
+	assert_eq!(count(&db, &format!("LL{ALICE}")), 0);
+	assert_eq!(count(&db, &format!("WL{ALICE}")), 0);
+	assert_eq!(count(&db, &format!("HL{ALICE}")), 0);
+
+	// Other videos still go in
+	assert!(ok(store::add_to_playlist(
+		&db,
+		&format!("WL{ALICE}"),
+		&video(6),
+		100
+	)));
+}
+
 #[test]
 fn moves_take_keys_between_the_neighbours() {
 	let db = database();
