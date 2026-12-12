@@ -6,6 +6,7 @@ import { Database } from 'bun:sqlite'
 
 import type { Case } from './case'
 import { BASE_URL, PERF_USER } from './env'
+import { importsRead, importsWrite } from './imports-bench'
 
 /** A video id `videoIdParam` accepts (its last character is one of sixteen), from a number. */
 function benchVideoId(index: number): string {
@@ -99,4 +100,6 @@ export const apiAreas: Case[] = [
 			}
 		},
 	},
+	importsRead,
+	importsWrite,
 ]
