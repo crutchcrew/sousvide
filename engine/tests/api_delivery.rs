@@ -158,6 +158,7 @@ fn api(port: u16, routes: Vec<Route>) -> (Api, Counted) {
 			child: ChildLink {
 				port,
 				secret: SECRET.to_owned(),
+				socket: None,
 			},
 			features: &[],
 			observer: None,

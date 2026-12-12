@@ -27,9 +27,10 @@
 //! and can't be reached, the request goes to Bun, as a declared limit's would), as Bun's
 //! `checkLimits` does: one token for `PUT /api/playlists/HL/videos/<id>`, one for a watch patch that names
 //! `played`, `progress` or `watched`; a rating alone spends none. The bucket is Bun's (a client can
-//! reach these routes unspent, see [`crate::api::limits`]), so a request Bun takes (a stub or an
-//! unknown video, which Bun fetches) isn't spent here: Bun's route spends it once. Only a prune
-//! race (the row went between the check and the write) spends it twice.
+//! reach these routes unspent, see [`crate::api::limits`]). It is spent before the video is looked
+//! at, as Bun spends it before its fetch, so a request then handed to Bun (a stub or an unknown
+//! video, which Bun fetches; a row pruned between the check and the write) names the key it spent
+//! (`limits::SPENT_HEADER`), and Bun's route counts it once.
 //!
 //! The preferences a write obeys are read inside its `BEGIN IMMEDIATE` transaction. A write that
 //! changes a like (`LL`'s videos, a rating that changed) resets the recommendation pool:
@@ -797,9 +798,9 @@ async fn add_video(call: Call) -> Result<Reply, HttpError> {
 	// Bun fetches the video before it writes: a video without a row, or a stub, is its to add
 	let forwards = row != Some(false);
 
-	// Bun's route spends `progress` for a watch before `addVideo` fetches anything; a request Bun
-	// takes is left to it
-	if head.kind() == Some(Kind::History) && !forwards {
+	// Bun's route spends `progress` for a watch before `addVideo` fetches anything; a request then
+	// handed to Bun names the key, which Bun's route doesn't spend again
+	if head.kind() == Some(Kind::History) {
 		match call.spend(PROGRESS).await {
 			Ok(None) => {}
 			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
@@ -1028,23 +1029,27 @@ async fn patch_viewer(mut call: Call) -> Result<Reply, HttpError> {
 	let row = {
 		let video_id = video_id.clone();
 		call.read(move |connection| store::video_row(connection, &video_id))
-			.await?
 	};
 
-	// A rating, a watch or "watched" fetches the video first in Bun (see the module docs)
-	let forwards = patch.fetches_video() && row != Some(false);
+	// `updateViewerState` spends `progress` before it fetches the video, as in `add_video`; the row
+	// read only looks, so it runs while Bun spends
+	let row = if patch.writes_history() {
+		let (spent, row) = tokio::join!(call.spend(PROGRESS), row);
 
-	// `updateViewerState` spends `progress` before it fetches the video; as in `add_video`
-	if patch.writes_history() && !forwards {
-		match call.spend(PROGRESS).await {
+		match spent {
 			Ok(None) => {}
 			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
 			// As in `add_video`
 			Err(_) => return Ok(call.forward()),
 		}
-	}
 
-	if forwards {
+		row?
+	} else {
+		row.await?
+	};
+
+	// A rating, a watch or "watched" fetches the video first in Bun (see the module docs)
+	if patch.fetches_video() && row != Some(false) {
 		return Ok(call.forward());
 	}
 

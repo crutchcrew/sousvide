@@ -73,16 +73,30 @@ export const preferencesOff: Step[] = [
  * untouched until here, so the burst runs out at the same request in both stacks: each stack has
  * its own bucket, and a long run of refusals would leave room for a refill to land between the two
  * requests of a pair.
+ *
+ * Every other request of the burst is a watch of a stub: the engine spends its token, then hands
+ * it to Bun, which fetches the video. Bun's route must not spend it again (`X-Sousvide-Spent`), or
+ * the engine stack's burst runs out at the 41st request.
  */
-export const limited: Step[] = [
+const burst: Step[] = Array.from({ length: 31 }, (_, index): Step[] => [
 	{
-		name: 'PATCH positions until limited',
+		name: `PATCH a position, burst ${index + 1}`,
 		method: 'PATCH',
 		path: `/api/watch/${seeded(18)}`,
 		as: 'bob',
 		json: { progress: 1 },
-		repeat: 62,
 	},
+	{
+		name: `PATCH a watch of a stub, burst ${index + 1}`,
+		method: 'PATCH',
+		path: `/api/watch/${STUB_VIDEO}`,
+		as: 'bob',
+		json: { played: true },
+	},
+]).flat()
+
+export const limited: Step[] = [
+	...burst,
 	{
 		name: 'PUT into history, limited',
 		method: 'PUT',

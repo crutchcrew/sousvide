@@ -64,4 +64,18 @@ describe('engine', () => {
 		expect(behind.isEngineProbe(request({ 'x-sousvide-probe': '1' }))).toBe(false)
 		expect(alone.isEngineProbe(request({ 'x-sousvide-probe': '1' }))).toBe(false)
 	})
+
+	it('reads the limit keys the engine spent only from the engine', () => {
+		const spent = 'user:u1:progress,ip:1.2.3.4:signin:a%2Cb%20%C3%A9,%E0%A4%A'
+
+		expect(
+			behind.spentKeys(request({ 'x-sousvide-engine': SECRET, 'x-sousvide-spent': spent })),
+		).toEqual(new Set(['user:u1:progress', 'ip:1.2.3.4:signin:a,b é']))
+		expect(behind.spentKeys(request({ 'x-sousvide-engine': SECRET }))).toBeNull()
+		// A client's copy counts for nothing, behind the engine or not
+		expect(behind.spentKeys(request({ 'x-sousvide-spent': 'user:u1:progress' }))).toBeNull()
+		expect(
+			alone.spentKeys(request({ 'x-sousvide-engine': '', 'x-sousvide-spent': 'user:u1:progress' })),
+		).toBeNull()
+	})
 })

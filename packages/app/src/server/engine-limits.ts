@@ -3,8 +3,9 @@ import { type } from 'arktype'
 import { logFailedSignIn } from './auth'
 import { engine, engineOwnsAny } from './engine'
 import { type EngineCallOptions, MAX_BODY_BYTES, notFound } from './engine-calls'
+import { limitsBody, spendNamedChecks } from './engine-limit-checks'
 import { parseJson } from './http'
-import { checkLimits, ipKey, LIMITS, type Rule } from './limits'
+import { ipKey } from './limits'
 import { reserveSignInAttempt, type SignInBackoff } from './signin-backoff'
 
 /*
@@ -13,8 +14,6 @@ import { reserveSignInAttempt, type SignInBackoff } from './signin-backoff'
  * Like `engine-calls.ts`, each answers only the engine's own requests.
  */
 
-const limitsBody = type({ checks: type(['string', 'string', 'string']).array() })
-
 /** A sign-in the engine checked: the normalized username, the client's IP, and what the check found. */
 const signInAttemptBody = type({
 	username: 'string <= 64',
@@ -22,15 +21,11 @@ const signInAttemptBody = type({
 	outcome: "'ok' | 'failed' | 'busy'",
 })
 
-function isLimitName(name: string): name is keyof typeof LIMITS {
-	return Object.hasOwn(LIMITS, name)
-}
-
 /**
  * `POST /api/engine/limits`: `{ checks: [key, limit name, group][] }`, spent as `checkLimits`
  * spends a route's declared limit. Answers `{ retryAfter }`, null when the request may go ahead.
  * The engine asks here for every bucket a route in this process also spends, so one bucket counts
- * both (`engine/src/api/limits.rs`).
+ * both (`engine/src/api/limits.rs`), when its socket (`engine-socket.ts`) isn't there.
  */
 export async function engineLimits(
 	request: Request,
@@ -41,17 +36,11 @@ export async function engineLimits(
 	}
 
 	const body = await parseJson(request, limitsBody, { maxBytes: MAX_BODY_BYTES })
-	const checks: [string, Rule, string][] = []
+	const retryAfter = spendNamedChecks(body.checks)
 
-	for (const [key, name, group] of body.checks) {
-		if (!isLimitName(name)) {
-			return new Response(null, { status: 400 })
-		}
-
-		checks.push([key, LIMITS[name], group])
-	}
-
-	return Response.json({ retryAfter: checkLimits(...checks) })
+	return retryAfter === undefined
+		? new Response(null, { status: 400 })
+		: Response.json({ retryAfter })
 }
 
 export interface SignInAttemptOptions extends EngineCallOptions {

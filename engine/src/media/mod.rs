@@ -87,6 +87,8 @@ pub type RequestObserver = Box<dyn Fn(&str, &str, u16, f64) + Send + Sync>;
 pub struct ChildLink {
 	pub port: u16,
 	pub secret: String,
+	/// Bun's limits socket (`SOUSVIDE_ENGINE_SOCKET`, [`crate::api::bun_socket`]), when there is one.
+	pub socket: Option<std::path::PathBuf>,
 }
 
 /// What a media request comes to.
