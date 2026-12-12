@@ -11,10 +11,10 @@ export default defineConfig({
 			},
 			test: { command: 'bun test' },
 			// Builds the site, then checks that dist/ holds every file a deployment needs. The docs
-			// describe the release in SOUSVIDE_VERSION, which file tracking can't see.
+			// describe the release in SOUSVIDE_VERSION and optionally include analytics; file tracking can't see env changes.
 			build: {
 				command: ['bun --bun astro build', 'bun scripts/check-dist.ts'],
-				cache: { env: ['SOUSVIDE_VERSION'] },
+				cache: { env: ['SOUSVIDE_VERSION', 'SOUSVIDE_WEBSITE_CF_BEACON_TOKEN'] },
 			},
 		},
 	},

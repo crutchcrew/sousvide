@@ -33,3 +33,10 @@ Run `bun run dev` from this directory for a dev server. From the repository root
 formats, lints and type-checks the site, `bun run test` runs its unit tests and `bun run build` builds
 it and checks that `dist/` holds every file a deployment needs. `SOUSVIDE_VERSION` sets the release
 the docs describe.
+
+## Analytics
+
+Set `SOUSVIDE_WEBSITE_CF_BEACON_TOKEN` at build time (CI uses the repository variable
+`CF_BEACON_TOKEN`) to enable Cloudflare Web Analytics on the project website—cookieless and
+without fingerprinting per Cloudflare; empty or unset disables it, and sousvide instances are
+unaffected and send nothing to Cloudflare Web Analytics.
