@@ -35,7 +35,7 @@ export function upstreamFetch(url: URL, init: UpstreamInit): Promise<Response> {
 		if (signal?.aborted) {
 			// oxlint-disable-next-line typescript/no-unsafe-assignment
 			const { reason } = signal
-			reject(reason instanceof Error ? reason : new Error(String(reason)))
+			reject(reason instanceof Error ? reason : new Error(`${reason}`))
 
 			return
 		}

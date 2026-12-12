@@ -190,7 +190,7 @@ describe('Shaka adapter', () => {
 
 				if (playerTimeMs !== undefined) {
 					request.body = VideoPlaybackAbrRequest.encode({
-						clientAbrState: { playerTimeMs: String(playerTimeMs) },
+						clientAbrState: { playerTimeMs: `${playerTimeMs}` },
 						initializationFormatIds: [],
 						selectedAudioFormatIds: [],
 						selectedVideoFormatIds: [],

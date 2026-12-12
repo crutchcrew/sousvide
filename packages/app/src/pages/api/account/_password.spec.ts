@@ -58,7 +58,7 @@ async function change(body: string, credential: 'bearer' | 'cookie' = 'bearer') 
 }
 
 describe('PUT /api/account/password', () => {
-	describeAuthz([{ method: 'PUT', path: `/api/account/password`, handler: PUT }])
+	describeAuthz([{ method: 'PUT', path: '/api/account/password', handler: PUT }])
 
 	describe('with a password', () => {
 		let restoreHashing: () => void

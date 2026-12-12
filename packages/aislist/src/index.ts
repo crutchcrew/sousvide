@@ -124,7 +124,10 @@ export async function loadAislist({
 			throw error
 		}
 
-		const failure = error instanceof Error ? error : new Error(String(error))
+		const failure =
+			error instanceof Error
+				? error
+				: new Error('the download threw a non-Error value', { cause: error })
 
 		return { source: 'bundled', channels: bundledAislist(), failure }
 	}

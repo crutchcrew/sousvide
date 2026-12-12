@@ -43,7 +43,7 @@ type Send = (url: string, init?: RequestInit) => Promise<Response>
 export async function listPlaylists(videoId: string, send: Send = fetch): Promise<PlaylistItem[]> {
 	const response = await send(`/api/playlists?contains=${encodeURIComponent(videoId)}`)
 
-	invariant(response.ok, () => String(response.status))
+	invariant(response.ok, () => `${response.status}`)
 
 	const { playlists } = v.parse(playlistsDocument, await response.json())
 

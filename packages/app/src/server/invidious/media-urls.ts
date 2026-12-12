@@ -73,7 +73,7 @@ export function videoplaybackUrl(
 
 	url.searchParams.set('host', upstream.hostname)
 	url.searchParams.set('svv', videoId)
-	url.searchParams.set('sve', String(Math.min(expire, now + TTL)))
+	url.searchParams.set('sve', `${Math.min(expire, now + TTL)}`)
 
 	if (userId !== undefined && userId !== '') {
 		url.searchParams.set('svu', userId)
@@ -198,7 +198,7 @@ function auxClaims(url: URL): SignedClaims {
 
 export function auxUrl(origin: string, path: string, now = Math.floor(Date.now() / 1000)): string {
 	const url = new URL(path, origin)
-	url.searchParams.set('sve', String((Math.floor(now / BUCKET) + 2) * BUCKET))
+	url.searchParams.set('sve', `${(Math.floor(now / BUCKET) + 2) * BUCKET}`)
 	url.searchParams.set('sigh', invidiousMediaSigner.sign(auxClaims(url)))
 
 	return url.href

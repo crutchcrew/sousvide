@@ -793,7 +793,7 @@ export async function fetchRss(id: string): Promise<Upload[]> {
 // oxlint-disable-next-line typescript/no-explicit-any, eslint/complexity, typescript/explicit-module-boundary-types
 export function parseRssEntry(entry: any, channelId: string): Upload | null {
 	// oxlint-disable-next-line typescript/no-unsafe-member-access
-	const videoId = String(entry?.['yt:videoId'] ?? '')
+	const videoId = `${entry?.['yt:videoId'] ?? ''}`
 	// oxlint-disable-next-line typescript/no-unsafe-argument, typescript/no-unsafe-member-access
 	const uploadedAt = Date.parse(entry?.published ?? '')
 
@@ -806,7 +806,7 @@ export function parseRssEntry(entry: any, channelId: string): Upload | null {
 	const href: string = entry?.link?.['@href'] ?? ''
 	const type: VideoType = href.includes('/shorts/') ? 'short' : 'video'
 	// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/strict-boolean-expressions
-	const authorName = entry?.author?.name ? String(entry.author.name) : undefined
+	const authorName = entry?.author?.name ? `${entry.author.name}` : undefined
 
 	return {
 		id: videoId,
@@ -814,7 +814,7 @@ export function parseRssEntry(entry: any, channelId: string): Upload | null {
 		// Undefined (not ''): an empty string would overwrite a known channel title.
 		channelTitle: authorName,
 		// oxlint-disable-next-line typescript/no-unsafe-member-access
-		title: String(entry?.title ?? ''),
+		title: `${entry?.title ?? ''}`,
 		type,
 		// A short is confirmed by the /shorts/ link; a plain 'video' is only a default RSS doesn't
 		// otherwise classify — mergeStreamsTypes resolves the rest against the streams-tab cross-check.

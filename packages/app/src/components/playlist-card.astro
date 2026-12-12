@@ -50,7 +50,7 @@ const {
 	...rest
 } = Astro.props
 
-const countValue = String(count ?? 0).trim()
+const countValue = `${count ?? 0}`.trim()
 
 const countText = /^\d[\d,.]*[KkMm]?$/u.test(countValue)
 	? `${countValue} ${countValue === '1' ? 'video' : 'videos'}`

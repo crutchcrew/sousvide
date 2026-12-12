@@ -20,17 +20,17 @@ function buildMpd(
 	type: 'dynamic' | 'static' = 'dynamic',
 	{ periodStart, offset }: { periodStart?: string; offset?: number } = {},
 ): TXmlNode {
-	const sElem = node('S', { t: String(t0), d: String(d), r: String(count - 1) })
+	const sElem = node('S', { t: `${t0}`, d: `${d}`, r: `${count - 1}` })
 	const segTimeline = node('SegmentTimeline', {}, [sElem])
 
 	const segTpl = node(
 		'SegmentTemplate',
 		{
-			startNumber: String(first),
+			startNumber: `${first}`,
 			timescale: '1000',
 			media: 'sq/$Number$',
 			// oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread
-			...(offset === undefined ? {} : { presentationTimeOffset: String(offset) }),
+			...(offset === undefined ? {} : { presentationTimeOffset: `${offset}` }),
 		},
 		[segTimeline],
 	)
@@ -73,14 +73,14 @@ describe('extendLiveDvrTimeline', () => {
 
 		// `head = 100002`, 43200 s / 5 s = 8640 segments back.
 		const start = 100_002 - 8640
-		expect(template(mpd).attributes.startNumber).toBe(String(start))
+		expect(template(mpd).attributes.startNumber).toBe(`${start}`)
 		const [prefix, original] = timeline(mpd).children
 		expect(prefix.attributes.d).toBe('5000')
-		expect(prefix.attributes.r).toBe(String(first - start - 1))
+		expect(prefix.attributes.r).toBe(`${first - start - 1}`)
 		// The prefix ends where the advertised timeline starts.
 		const end = Number(prefix.attributes.t) + (Number(prefix.attributes.r) + 1) * 5000
 		expect(end).toBe(t0)
-		expect(original.attributes.t).toBe(String(t0))
+		expect(original.attributes.t).toBe(`${t0}`)
 	})
 
 	it('extends 2 s segments with the same rule', () => {
@@ -89,7 +89,7 @@ describe('extendLiveDvrTimeline', () => {
 
 		const mpd = buildMpd(first, 3, t0, 2000)
 		extendLiveDvrTimeline(mpd, WINDOW)
-		expect(template(mpd).attributes.startNumber).toBe(String(50_002 - 21_600))
+		expect(template(mpd).attributes.startNumber).toBe(`${50_002 - 21_600}`)
 	})
 
 	it('stops at the broadcast start for a short stream', () => {

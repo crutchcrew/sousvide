@@ -97,13 +97,11 @@
 			const parsed = v.parse(transcriptResponse, body)
 
 			;({ tracks, cues } = parsed)
-			selected = String(
-				parsed.tracks.findIndex(
-					(candidate) =>
-						candidate.languageCode === parsed.track.languageCode &&
-						candidate.kind === parsed.track.kind,
-				),
-			)
+			selected = `${parsed.tracks.findIndex(
+				(candidate) =>
+					candidate.languageCode === parsed.track.languageCode &&
+					candidate.kind === parsed.track.kind,
+			)}`
 			status = parsed.cues.length === 0 ? 'empty' : 'ready'
 		} catch (error) {
 			if (!(error instanceof DOMException && error.name === 'AbortError')) {

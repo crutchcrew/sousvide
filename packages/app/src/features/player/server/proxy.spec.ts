@@ -213,7 +213,7 @@ describe('player proxy server', () => {
 					expect(log).not.toHaveBeenCalled()
 					expect(new Uint8Array(await response.arrayBuffer())).toEqual(payload)
 					expect(log).toHaveBeenCalledTimes(1)
-					expect(JSON.parse(String(log.mock.calls[0]?.[1] ?? '{}'))).toMatchObject({
+					expect(JSON.parse(`${log.mock.calls[0]?.[1] ?? '{}'}`)).toMatchObject({
 						rn: 9,
 						status: 200,
 						bytes: payload.length,
@@ -254,7 +254,7 @@ describe('player proxy server', () => {
 
 				expect({ status: response.status, released }).toEqual({ status: 502, released: true })
 				expect(log).toHaveBeenCalledTimes(1)
-				expect(JSON.parse(String(log.mock.calls[0]?.[1] ?? '{}'))).toMatchObject({
+				expect(JSON.parse(`${log.mock.calls[0]?.[1] ?? '{}'}`)).toMatchObject({
 					status: 502,
 					path: 'videoplayback',
 					rn: 12,
@@ -287,7 +287,7 @@ describe('player proxy server', () => {
 
 				expect(await drained(response)).toBe(403)
 				expect(log).toHaveBeenCalledTimes(1)
-				expect(JSON.parse(String(log.mock.calls[0]?.[1] ?? '{}'))).toMatchObject({
+				expect(JSON.parse(`${log.mock.calls[0]?.[1] ?? '{}'}`)).toMatchObject({
 					status: 403,
 					path: 'videoplayback',
 					rn: 3,

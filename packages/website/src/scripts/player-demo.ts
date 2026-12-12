@@ -98,7 +98,7 @@ function renderPlayer(refs: PlayerRefs, state: PlayerState): void {
 	renderChapters(refs, state)
 
 	if (refs.sponsorBtn) {
-		refs.sponsorBtn.setAttribute('aria-checked', String(state.sponsorOn))
+		refs.sponsorBtn.setAttribute('aria-checked', `${state.sponsorOn}`)
 	}
 
 	if (refs.skipBtn) {

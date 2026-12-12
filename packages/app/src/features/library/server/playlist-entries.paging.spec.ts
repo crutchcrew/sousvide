@@ -265,7 +265,7 @@ describe('listPlaylistEntries paging', () => {
 			)
 
 			expect(second.entries.map((entry) => entry.videoId)).toEqual(
-				Array.from({ length: 50 }, (_, index) => `perf${String(99_949 - index).padStart(7, '0')}`),
+				Array.from({ length: 50 }, (_, index) => `perf${`${99_949 - index}`.padStart(7, '0')}`),
 			)
 		})
 	})

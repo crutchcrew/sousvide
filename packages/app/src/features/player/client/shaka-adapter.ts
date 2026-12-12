@@ -91,7 +91,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 			// oxlint-disable-next-line typescript/no-unsafe-assignment
 			const { reason } = signal
 
-			reject(reason instanceof Error ? reason : new Error(String(reason)))
+			reject(reason instanceof Error ? reason : new Error(`${reason}`))
 
 			return
 		}
@@ -106,7 +106,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 			clearTimeout(timer)
 			// oxlint-disable-next-line typescript/no-unsafe-assignment
 			const { reason } = signal
-			reject(reason instanceof Error ? reason : new Error(String(reason)))
+			reject(reason instanceof Error ? reason : new Error(`${reason}`))
 		}
 
 		signal.addEventListener('abort', onAbort, { once: true })

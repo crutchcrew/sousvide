@@ -346,7 +346,7 @@ function errorMessage(cause: unknown) {
 		return `Playback failed (Shaka ${cause.code})`
 	}
 
-	return cause instanceof Error ? cause.message : String(cause)
+	return cause instanceof Error ? cause.message : 'Playback failed'
 }
 
 export type PlaybackStatus = 'loading' | 'ready' | 'buffering' | 'error'

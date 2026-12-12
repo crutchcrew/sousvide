@@ -67,7 +67,7 @@ export const youtubePlaylistFactory = Factory.define<YT.Playlist, YoutubePlaylis
 					transientParams.authorId,
 				),
 				description: transientParams.description,
-				total_items: String(transientParams.totalItems ?? 0),
+				total_items: `${transientParams.totalItems ?? 0}`,
 				views: transientParams.views ?? 'No views',
 				last_updated: transientParams.lastUpdated ?? 'Updated today',
 				thumbnails:

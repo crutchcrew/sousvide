@@ -61,7 +61,7 @@ if (Astro.request.method === 'POST') {
 	Astro.response.headers.set('Cache-Control', 'no-store')
 
 	if (render.gravatar.status === 'limited') {
-		Astro.response.headers.set('Retry-After', String(render.gravatar.retryAfter))
+		Astro.response.headers.set('Retry-After', `${render.gravatar.retryAfter}`)
 	}
 }
 

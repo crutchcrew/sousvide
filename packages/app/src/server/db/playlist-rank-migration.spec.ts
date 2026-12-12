@@ -51,7 +51,7 @@ function videoCounts(): { id: string; videoCount: number }[] {
 function names(type: 'trigger' | 'index'): string[] {
 	return sqlite
 		.query<{ name: string }, [string]>(
-			`SELECT name FROM sqlite_master WHERE type = ? AND tbl_name = 'playlist_videos' ORDER BY name`,
+			"SELECT name FROM sqlite_master WHERE type = ? AND tbl_name = 'playlist_videos' ORDER BY name",
 		)
 		.all(type)
 		.map((row) => row.name)
@@ -61,7 +61,7 @@ function rating(videoId: string): number | null {
 	return (
 		sqlite
 			.query<{ value: number }, [string]>(
-				`SELECT value FROM video_ratings WHERE userId = 'alice' AND videoId = ?`,
+				"SELECT value FROM video_ratings WHERE userId = 'alice' AND videoId = ?",
 			)
 			.get(videoId)?.value ?? null
 	)
@@ -82,7 +82,7 @@ describe('playlist_rank migration', () => {
 		}
 
 		sqlite.run(
-			`INSERT INTO users (id, username, passwordHash, createdAt, updatedAt) VALUES ('alice', 'alice', 'x', 0, 0)`,
+			"INSERT INTO users (id, username, passwordHash, createdAt, updatedAt) VALUES ('alice', 'alice', 'x', 0, 0)",
 		)
 
 		sqlite.run(`
@@ -155,7 +155,7 @@ describe('playlist_rank migration', () => {
 		it('writes valid keys: a new one fits above, below and between any two neighbours', () => {
 			const ranks = sqlite
 				.query<{ rank: string }, []>(
-					`SELECT rank FROM playlist_videos WHERE playlistId = 'HLalice' ORDER BY rank`,
+					"SELECT rank FROM playlist_videos WHERE playlistId = 'HLalice' ORDER BY rank",
 				)
 				.all()
 				.map((row) => row.rank)
@@ -177,11 +177,11 @@ describe('playlist_rank migration', () => {
 	describe('table', () => {
 		it('stays WITHOUT ROWID, with rank in place of position', () => {
 			const table = sqlite
-				.query<{ sql: string }, []>(`SELECT sql FROM sqlite_master WHERE name = 'playlist_videos'`)
+				.query<{ sql: string }, []>("SELECT sql FROM sqlite_master WHERE name = 'playlist_videos'")
 				.get()
 
 			const columns = sqlite
-				.query<{ name: string; notnull: number }, []>(`PRAGMA table_info('playlist_videos')`)
+				.query<{ name: string; notnull: number }, []>("PRAGMA table_info('playlist_videos')")
 				.all()
 
 			expect([
@@ -235,7 +235,7 @@ describe('playlist_rank migration', () => {
 
 		it('clear the rating and the count when it is removed from LL', () => {
 			sqlite.run(
-				`DELETE FROM playlist_videos WHERE playlistId = 'LLalice' AND videoId = 'video000100'`,
+				"DELETE FROM playlist_videos WHERE playlistId = 'LLalice' AND videoId = 'video000100'",
 			)
 
 			expect([rating('video000100'), videoCounts().find((row) => row.id === 'LLalice')]).toEqual([

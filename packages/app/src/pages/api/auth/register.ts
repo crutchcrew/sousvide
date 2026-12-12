@@ -47,7 +47,7 @@ export const POST: APIRoute = route.public(async ({ request, clientAddress }) =>
 			return noStore(
 				Response.json(
 					{ error: { code: 'SERVER_BUSY', message: signupErrorMessage('SERVER_BUSY') } },
-					{ status: 503, headers: { 'Retry-After': String(result.retryAfter) } },
+					{ status: 503, headers: { 'Retry-After': `${result.retryAfter}` } },
 				),
 			)
 		}

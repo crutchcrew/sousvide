@@ -62,7 +62,7 @@ describe('stream tickets', () => {
 				.signTicket(VIDEO, CLIENT)
 				.split('.')
 
-			const later = String(Number(exp) + 3600)
+			const later = `${Number(exp) + 3600}`
 			expect(tickets.verifyTicket(`${iat}.${later}.${video}.${signature}`, VIDEO, CLIENT)).toBe(
 				false,
 			)

@@ -137,7 +137,7 @@
 
 	/* The document names the sheet route as a template, so the path is never built here. */
 	function sheetPath(sheet: number): string {
-		return storyboard?.sheetUrl.replace('{sheet}', String(sheet)) ?? ''
+		return storyboard?.sheetUrl.replace('{sheet}', `${sheet}`) ?? ''
 	}
 
 	// `<img>` and CSS cannot send the ticket header, so the sheet is fetched and shown from an object URL.

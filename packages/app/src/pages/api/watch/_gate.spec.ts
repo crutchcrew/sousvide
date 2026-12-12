@@ -33,7 +33,7 @@ describe('GET /api/watch/:id gate', () => {
 			const { body } = await get()
 
 			expect(body).toMatchObject({ playback: { mode: 'direct' }, errors: {} })
-			expect(tickets.verifyTicket(String(body.ticket), call.videoId, call.address)).toBe(true)
+			expect(tickets.verifyTicket(`${body.ticket}`, call.videoId, call.address)).toBe(true)
 		})
 
 		it('refuses playback alone without a ticket', async () => {
@@ -106,7 +106,7 @@ describe('GET /api/watch/:id gate', () => {
 			const ticket = tickets.signTicket(call.videoId, call.address)
 			const { body } = await get({ query: '?parts=ticket', ticket })
 
-			expect(tickets.verifyTicket(String(body.ticket), call.videoId, call.address)).toBe(true)
+			expect(tickets.verifyTicket(`${body.ticket}`, call.videoId, call.address)).toBe(true)
 			expect(body.errors).toEqual({})
 		})
 

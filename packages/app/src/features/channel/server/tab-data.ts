@@ -30,7 +30,7 @@ async function nativeData(page: ChannelTabPage, enrich: boolean): Promise<Channe
 						id: entry.item.id,
 						title: entry.item.title,
 						thumbnailUrl: ytimgThumbnailUrl(entry.item.thumbnailUrl),
-						videoCount: String(entry.item.videoCount),
+						videoCount: `${entry.item.videoCount}`,
 					},
 				]
 			: [],

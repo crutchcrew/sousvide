@@ -35,7 +35,7 @@ export function playerLimited(caller: Caller): Response | null {
 
 	return retryAfter === null
 		? null
-		: fail(429, { error: 'rate-limited' }, { 'retry-after': String(retryAfter) })
+		: fail(429, { error: 'rate-limited' }, { 'retry-after': `${retryAfter}` })
 }
 
 /**

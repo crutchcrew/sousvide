@@ -39,13 +39,13 @@ describe('PUT, DELETE /api/subscriptions/:channelId', () => {
 	describeAuthz([
 		{
 			method: 'PUT',
-			path: `/api/subscriptions/UCuAXFkgsw1L7xaCfnd5JJOw`,
+			path: '/api/subscriptions/UCuAXFkgsw1L7xaCfnd5JJOw',
 			handler: PUT,
 			params: { channelId: 'UCuAXFkgsw1L7xaCfnd5JJOw' },
 		},
 		{
 			method: 'DELETE',
-			path: `/api/subscriptions/UCuAXFkgsw1L7xaCfnd5JJOw`,
+			path: '/api/subscriptions/UCuAXFkgsw1L7xaCfnd5JJOw',
 			handler: DELETE,
 			params: { channelId: 'UCuAXFkgsw1L7xaCfnd5JJOw' },
 		},

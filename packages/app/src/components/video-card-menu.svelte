@@ -65,7 +65,7 @@
 
 	$effect(() => {
 		const trigger = target?.trigger
-		trigger?.setAttribute('aria-expanded', String(open))
+		trigger?.setAttribute('aria-expanded', `${open}`)
 		const card = trigger?.closest<HTMLElement>('[data-slot="video-card"]')
 		card?.toggleAttribute('data-open', open)
 
