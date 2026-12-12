@@ -68,6 +68,7 @@ describe('anonymousDenial on the native API', () => {
 					'/api/engine/po-token-ignored',
 					'/api/engine/invalidate',
 					'/api/engine/limits',
+					'/api/engine/signin-attempt',
 				].toSorted(),
 			)
 		},
