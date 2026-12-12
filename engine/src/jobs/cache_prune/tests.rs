@@ -269,7 +269,7 @@ async fn a_large_channel_goes_in_short_batches() {
 		db.column::<String>("SELECT id FROM videos ORDER BY id"),
 		["v00010", "v01111"]
 	);
-	// The first batch is 32 videos, so a 1,198-video channel takes several transactions
+	// The first batch is 2 videos, so a 1,198-video channel takes several transactions
 	assert!(report.stats["writeTransactions"].as_u64() > Some(2));
 	assert!(report.stats["longestWriteMs"].as_f64().is_some());
 }
@@ -328,6 +328,74 @@ async fn expired_details_lists_and_unreferenced_comments_go_in_batches() {
 	);
 	assert_eq!(db.column::<i64>("SELECT count(*) FROM comments"), [550]);
 	assert_eq!(db.column::<i64>("SELECT count(*) FROM videos"), [1_100]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_writer_waiting_for_the_lock_gets_it_between_batches() {
+	let db = TestDb::new("prune-fair").await;
+	users(&db);
+	channel(&db, "UCbig", None, idle());
+	let mut sql = String::from("BEGIN;");
+	// A long history, so each video's foreign-key check of playlist_videos costs something
+	for n in 0..3_000 {
+		push(
+			&mut sql,
+			format_args!(
+				"INSERT INTO videos (id, title) VALUES ('h{n:05}', 't');
+				 INSERT INTO playlist_videos (playlistId, videoId, rank, addedAt) VALUES ('HLu1', 'h{n:05}', 'r{n:05}', 0);"
+			),
+		);
+	}
+	for n in 0..300 {
+		push(
+			&mut sql,
+			format_args!(
+				"INSERT INTO videos (id, channelId, title) VALUES ('v{n:05}', 'UCbig', 't');"
+			),
+		);
+	}
+	sql.push_str("COMMIT;");
+	db.exec(&sql);
+
+	// Bun, saving a position every 2 ms on its own connection
+	let path = db.database.path().to_path_buf();
+	let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+	let writer = {
+		let stop = Arc::clone(&stop);
+
+		std::thread::spawn(move || {
+			let connection = ok(Connection::open(&path));
+			ok(connection.busy_timeout(Duration::from_secs(5)));
+			let mut longest = Duration::ZERO;
+
+			while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+				let start = Instant::now();
+				ok(connection.execute(
+					"UPDATE playlist_videos SET progress = coalesce(progress, 0) + 1 WHERE playlistId = 'HLu1' AND videoId = 'h00001'",
+					[],
+				));
+				longest = longest.max(start.elapsed());
+				std::thread::sleep(Duration::from_millis(2));
+			}
+
+			longest
+		})
+	};
+
+	let report = ok(run(&db.database, NOW).await);
+	stop.store(true, std::sync::atomic::Ordering::Relaxed);
+	let waited = writer.join().unwrap_or(Duration::MAX);
+	let held =
+		Duration::from_secs_f64(report.stats["longestWriteMs"].as_f64().unwrap_or(0.0) / 1000.0);
+
+	assert_eq!(report.stats["videos"], 300);
+	// It waits out at most about one hold and one of its own sleeps, never the run
+	assert!(
+		waited < held * 3 + Duration::from_millis(50),
+		"the writer waited {waited:?}; the job held the lock for up to {held:?} over {} transactions in {} ms",
+		report.stats["writeTransactions"],
+		report.stats["writeMs"]
+	);
 }
 
 #[test]
