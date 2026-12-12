@@ -11,7 +11,6 @@ use std::time::Duration;
 use axum::body::Body;
 use bytes::Bytes;
 use http::header::{self, HeaderMap, HeaderName, HeaderValue};
-use http::uri::{Authority, PathAndQuery, Scheme};
 use http::{Request, Response, StatusCode, Uri, Version};
 use http_body_util::BodyExt as _;
 use hyper::body::Incoming;
@@ -160,9 +159,8 @@ pub fn forwarded_for(headers: &HeaderMap) -> Option<String> {
 pub struct Upstream {
 	client: Client<HttpConnector, Body>,
 	port: u16,
-	/// `127.0.0.1:<port>`: the `Host` of the engine's own requests and the authority of every
-	/// forwarded request's URI.
-	authority: Authority,
+	base: String,
+	authority: String,
 	secret: String,
 }
 
@@ -181,12 +179,12 @@ impl Upstream {
 			.pool_max_idle_per_host(256)
 			.build(connector);
 
-		let authority = Authority::try_from(format!("127.0.0.1:{port}"))
-			.unwrap_or_else(|_| Authority::from_static("127.0.0.1"));
+		let authority = format!("127.0.0.1:{port}");
 
 		Self {
 			client,
 			port,
+			base: format!("http://{authority}"),
 			authority,
 			secret,
 		}
@@ -204,14 +202,8 @@ impl Upstream {
 		&self.secret
 	}
 
-	/// The child's URI for a path: built from parts, so forwarding a request copies its path and
-	/// query once instead of formatting and parsing a whole URL.
-	fn uri(&self, path_and_query: PathAndQuery) -> Result<Uri, http::Error> {
-		Uri::builder()
-			.scheme(Scheme::HTTP)
-			.authority(self.authority.clone())
-			.path_and_query(path_and_query)
-			.build()
+	fn uri(&self, path_and_query: &str) -> Result<Uri, http::Error> {
+		Ok(format!("{}{path_and_query}", self.base).parse::<Uri>()?)
 	}
 
 	/// A `GET` of the engine's own to the child, carrying the secret, with a deadline for the whole
@@ -223,10 +215,9 @@ impl Upstream {
 		probe: bool,
 		deadline: Duration,
 	) -> Result<(StatusCode, HeaderMap, Bytes), String> {
-		let path = PathAndQuery::try_from(path).map_err(|e| e.to_string())?;
 		let mut request = Request::builder()
 			.uri(self.uri(path).map_err(|e| e.to_string())?)
-			.header(header::HOST, self.authority.as_str())
+			.header(header::HOST, &self.authority)
 			.header(ENGINE_HEADER, &self.secret)
 			.body(Body::empty())
 			.map_err(|e| e.to_string())?;
@@ -274,8 +265,7 @@ impl Upstream {
 		let path = parts
 			.uri
 			.path_and_query()
-			.cloned()
-			.unwrap_or_else(|| PathAndQuery::from_static("/"));
+			.map_or_else(|| "/".to_owned(), ToString::to_string);
 
 		let prepared = forward_headers(
 			&mut parts.headers,
@@ -286,7 +276,7 @@ impl Upstream {
 				proto,
 			},
 		)
-		.and_then(|()| self.uri(path.clone()));
+		.and_then(|()| self.uri(&path));
 
 		let uri = match prepared {
 			Ok(uri) => uri,

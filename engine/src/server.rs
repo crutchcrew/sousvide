@@ -3,6 +3,7 @@
 
 use std::convert::Infallible;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use axum::Router;
@@ -20,7 +21,7 @@ use tokio_rustls::TlsAcceptor;
 use tower::ServiceExt as _;
 
 use crate::forwarding::peer_text;
-use crate::metrics::Metrics;
+use crate::metrics::{IN_FLIGHT, Metrics};
 use crate::routes::Peer;
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -31,17 +32,28 @@ pub struct Finish {
 	/// `Strict-Transport-Security`, which the engine owns (the child never sends it behind the engine).
 	pub hsts: Option<HeaderValue>,
 	pub metrics: Option<Arc<Metrics>>,
+	pub in_flight: Arc<AtomicI64>,
 }
 
 impl Finish {
 	#[must_use]
 	pub fn new(hsts: Option<HeaderValue>, metrics: Option<Arc<Metrics>>) -> Self {
-		Self { hsts, metrics }
+		Self {
+			hsts,
+			metrics,
+			in_flight: Arc::new(AtomicI64::new(0)),
+		}
 	}
 
 	fn track(&self, delta: i64) {
+		let now = self.in_flight.fetch_add(delta, Ordering::Relaxed) + delta;
+
 		if let Some(metrics) = &self.metrics {
-			metrics.track_in_flight(delta);
+			#[expect(
+				clippy::cast_precision_loss,
+				reason = "a request count stays far below 2^52"
+			)]
+			metrics.set(IN_FLIGHT, &[], now as f64);
 		}
 	}
 }
