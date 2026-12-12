@@ -1,0 +1,4 @@
+# Seeded databases, per-run data directories and logs
+/.data/
+# Generated image fixtures
+/.cache/

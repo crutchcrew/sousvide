@@ -1,5 +1,8 @@
+import { Agent as PlainAgent, request as plainRequest } from 'node:http'
 import { Agent, request } from 'node:https'
 import { Readable } from 'node:stream'
+
+import { upstreamTarget } from './upstream-override'
 
 /**
  * `googlevideo` stream URLs are locked to the IP that asked for them (`ip=` in the URL), and every
@@ -12,6 +15,9 @@ import { Readable } from 'node:stream'
 const FAMILY = 4
 
 const agent = new Agent({ keepAlive: true, family: FAMILY })
+
+// Only the benchmark override (`SOUSVIDE_UPSTREAM_OVERRIDE`) points upstream requests at plain HTTP.
+const plainAgent = new PlainAgent({ keepAlive: true, family: FAMILY })
 
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
 
@@ -40,9 +46,17 @@ export function upstreamFetch(url: URL, init: UpstreamInit): Promise<Response> {
 			return
 		}
 
-		const req = request(
-			url,
-			{ method: init.method, headers: Object.fromEntries(init.headers), family: FAMILY, agent },
+		const target = upstreamTarget(url)
+		const plain = target.protocol === 'http:'
+
+		const req = (plain ? plainRequest : request)(
+			target,
+			{
+				method: init.method,
+				headers: Object.fromEntries(init.headers),
+				family: FAMILY,
+				agent: plain ? plainAgent : agent,
+			},
 			(res) => {
 				const headers = new Headers()
 
