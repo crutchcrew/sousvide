@@ -695,6 +695,35 @@ Where it differs from Bun:
 - The 500 for a malformed stored scope logs `[invidious] a token scope without a path` instead of
   Bun's stack trace.
 
+### `api:imports`
+
+The import uploads, preview and status (`src/api/areas/imports/`, whose module docs walk through
+the job, the gate and the warm-up hand-off). Every parser answers as Bun's does, which
+`bench/imports/differential.ts` checks input by input. Where it differs from Bun, on purpose:
+
+- **An uploaded `NewPipe` database is read with bounds** (`upload_db.rs`). Bun opens it read-only
+  and collects every row its queries return (`features/import/server/formats/newpipe.ts:56`), so a
+  20 KB file whose `subscriptions` is a recursive view makes 100,000 rows, or rows without end. The
+  engine opens it `immutable` and `query_only` (no attached databases, the defensive flag on, the
+  schema untrusted) and refuses anything but real tables for the five it reads: a view, a virtual
+  table or a generated column fails. SQLite stops after 5·10⁸ instructions (a 30 MB database of
+  920,000 rows takes 7.3·10⁶) or once the import is cancelled; a value or row past 1 MiB, more
+  than 1,000,000 rows or 256 MiB of text over all the queries fail too. Each refusal is Bun's
+  error for a database it can't read (`Invalid or unsupported NewPipe database export`), and a WAL
+  database, which Bun's read-only open can't read, is refused alike.
+- **The Takeout CSVs keep only the cells a record is read for** (`csv.rs`). Bun builds every cell
+  of every row before it checks the header's width (`features/import/server/csv.ts:12` and `:81`):
+  5 MB of commas under a 3-column header took 134 MB. The engine fails a header past 64 columns as
+  it reads it and never stores a cell past the header's width; the records are the same.
+- **`subscriptions` and `playlists` imports wait for one of four turns** to parse and save their
+  buffered multipart body. Bun has no bound; the answer is the same, only later under load.
+- **A large JSON export stops parsing once the client leaves**, as the other parsers do.
+- **A cancel stops the save** (`DELETE /api/imports/status`) between two 200-row transactions; Bun's
+  save always ends and the cancel only stops its warm-up. The result says so: `added` and
+  `existing` count the rows the save reached, and it ends with `"cancelled": true` and `unsaved`,
+  the rows never written (each section of a file import carries its own `unsaved`). The history
+  is still re-ranked, and no `warm-feeds` is sent.
+
 ## Supervision and shutdown
 
 - **Start.** With `migrations`, the engine first migrates the database (above). It then binds its

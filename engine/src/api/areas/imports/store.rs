@@ -4,7 +4,9 @@
 //!
 //! Unlike the TS, a save stops between two transactions once the user cancels the import
 //! (`DELETE /api/imports/status`): what was committed stays, as after a failed chunk, and the
-//! history is still re-ranked.
+//! history is still re-ranked. Bun has no such stop (its save always ends, and the cancel only
+//! stops the warm-up), so the counts say what happened: `added` and `existing` cover the rows the
+//! save reached, and `unsaved` the rows it never wrote.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,6 +50,8 @@ pub struct Store<'a> {
 pub struct Counts {
 	pub added: i64,
 	pub existing: i64,
+	/// Rows a cancel left unwritten.
+	pub unsaved: i64,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -55,6 +59,8 @@ pub struct PlaylistCounts {
 	pub playlists: i64,
 	pub added: i64,
 	pub existing: i64,
+	/// Videos a cancel left unwritten.
+	pub unsaved: i64,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -62,6 +68,8 @@ pub struct HistoryCounts {
 	pub added: i64,
 	pub existing: i64,
 	pub capped: i64,
+	/// Watch rows (as `existing` counts them) of the videos a cancel left unwritten.
+	pub unsaved: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,12 +147,14 @@ impl Store<'_> {
 		subscriptions: &[Subscription],
 	) -> Result<Counts, ImportError> {
 		let mut added = 0;
+		let mut reached = 0;
 		let now = self.now_ms;
 
 		for chunk in subscriptions.chunks(CHUNK_TX) {
 			if self.cancelled() {
 				break;
 			}
+			reached += chunk.len();
 
 			added += self.transaction(|tx| {
 				let mut added = 0_i64;
@@ -163,7 +173,8 @@ impl Store<'_> {
 
 		Ok(Counts {
 			added,
-			existing: int(subscriptions.len()) - added,
+			existing: int(reached) - added,
+			unsaved: int(subscriptions.len() - reached),
 		})
 	}
 
@@ -205,29 +216,47 @@ impl Store<'_> {
 		let reranked = self.database.write_blocking(|connection: &mut Connection| {
 			rerank_by_added_at(connection, &playlist_id).map_err(ImportError::from)
 		});
-		let added = saved?;
+		let (added, reached) = saved?;
 		reranked?;
+
+		// The watch rows of the videos the save never reached.
+		let unreached: HashSet<&str> = pending[reached..]
+			.iter()
+			.map(|entry| entry.video_id.as_str())
+			.collect();
+		let unsaved = if unreached.is_empty() {
+			0
+		} else {
+			entries
+				.iter()
+				.filter(|entry| unreached.contains(entry.video_id.as_str()))
+				.count()
+		};
 
 		Ok(HistoryCounts {
 			added,
-			existing: int(entries.len()) - added - int(selection.capped_rows),
+			existing: int(entries.len()) - added - int(selection.capped_rows) - int(unsaved),
 			capped: int(selection.capped),
+			unsaved: int(unsaved),
 		})
 	}
 
+	/// The videos added, and how many of `pending` the save reached.
 	fn history_chunks(
 		&mut self,
 		playlist_id: &str,
 		pending: &[&HistoryEntry],
 		mode: MergeMode,
-	) -> Result<i64, ImportError> {
+	) -> Result<(i64, usize), ImportError> {
 		let mut added = 0;
+		let mut reached = 0;
 		let now = self.now_ms;
 
 		for chunk in pending.chunks(CHUNK_TX) {
 			if self.cancelled() {
 				break;
 			}
+			reached += chunk.len();
 
 			let before = self.video_count(playlist_id)?;
 			self.transaction(|tx| {
@@ -264,7 +293,7 @@ impl Store<'_> {
 			added += self.video_count(playlist_id)? - before;
 		}
 
-		Ok(added)
+		Ok((added, reached))
 	}
 
 	/// `importPlaylists`: Watch later and Liked videos into the built-in playlists, the others by
@@ -278,7 +307,8 @@ impl Store<'_> {
 
 		for playlist in playlists {
 			if self.cancelled() {
-				break;
+				total.unsaved += int(playlist.videos.len());
+				continue;
 			}
 
 			let playlist_id = match playlist.kind {
@@ -290,11 +320,13 @@ impl Store<'_> {
 			oldest_first.sort_by(|a, b| a.added_at.total_cmp(&b.added_at));
 
 			let mut added = 0;
+			let mut reached = 0;
 
 			for chunk in oldest_first.chunks(CHUNK_TX) {
 				if self.cancelled() {
 					break;
 				}
+				reached += chunk.len();
 
 				let before = self.video_count(&playlist_id)?;
 				self.transaction(|tx| {
@@ -322,7 +354,8 @@ impl Store<'_> {
 
 			total.playlists += 1;
 			total.added += added;
-			total.existing += int(playlist.videos.len()) - added;
+			total.existing += int(reached) - added;
+			total.unsaved += int(playlist.videos.len() - reached);
 		}
 
 		Ok(total)
@@ -498,5 +531,194 @@ pub fn select_history_to_store<'a>(
 		keep: known,
 		capped,
 		capped_rows,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use std::path::{Path, PathBuf};
+	use std::sync::Arc;
+
+	use super::*;
+	use crate::api::areas::imports::takeout::PlaylistVideo;
+	use crate::db::migrate;
+
+	const USER: &str = "alice00000000001";
+
+	fn ok<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
+		result.unwrap_or_else(|e| panic!("{e:?}"))
+	}
+
+	/// A migrated database with one user and her built-in playlists, and a cancel the writer raises
+	/// once `commits` transactions have committed on it.
+	fn database(commits: usize) -> (PathBuf, Database, Arc<AtomicBool>) {
+		let path =
+			std::env::temp_dir().join(format!("sousvide-import-store-{}.db", super::super::uuid()));
+		let mut connection = ok(Connection::open(&path));
+		let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../packages/app/src/db/migrations");
+		let migrations = ok(migrate::read_migrations(&dir));
+		ok(migrate::run(&mut connection, &migrations, || 1));
+		ok(connection.execute(
+			"INSERT INTO users (id, username, passwordHash, createdAt, updatedAt) VALUES (?, 'alice', '', 1, 1)",
+			[USER],
+		));
+		for kind in [
+			SystemKind::WatchLater,
+			SystemKind::Liked,
+			SystemKind::History,
+		] {
+			ok(connection.execute(
+				"INSERT INTO playlists (id, userId, kind, title, createdAt, updatedAt) VALUES (?, ?, ?, ?, 1, 1)",
+				params![format!("{}{USER}", kind.prefix()), USER, format!("{kind:?}"), kind.title()],
+			));
+		}
+		drop(connection);
+
+		let database = Database::new(&path);
+		let cancel = Arc::new(AtomicBool::new(false));
+		let raise = Arc::clone(&cancel);
+		let mut left = commits;
+		ok(database.write_blocking(move |connection: &mut Connection| {
+			connection.commit_hook(Some(move || {
+				left = left.saturating_sub(1);
+				if left == 0 {
+					raise.store(true, Ordering::SeqCst);
+				}
+				false
+			}))?;
+			Ok::<_, ImportError>(())
+		}));
+
+		(path, database, cancel)
+	}
+
+	fn store<'a>(database: &'a Database, cancel: &'a AtomicBool) -> Store<'a> {
+		Store {
+			database,
+			cancel,
+			now_ms: 1_700_000_000_000,
+			holds: Holds::default(),
+		}
+	}
+
+	fn count(database: &Database, sql: &str) -> i64 {
+		ok(database.read_blocking(|connection: &Connection| {
+			connection
+				.query_row(sql, [USER], |row| row.get(0))
+				.map_err(ImportError::from)
+		}))
+	}
+
+	/// The counts said `existing` for every row the cancel left unwritten (the TS's sums, over rows
+	/// it would have written); now they hold the rows the save reached, and `unsaved` the rest.
+	#[test]
+	fn a_cancelled_subscriptions_save_counts_what_it_reached() {
+		// The first commit saves five subscriptions beforehand, the second is the save's first.
+		let (path, database, cancel) = database(2);
+		let channel = |i: usize| format!("UC{i:022}");
+		let subscriptions: Vec<Subscription> = (0..450)
+			.map(|i| Subscription {
+				channel_id: channel(i),
+				title: format!("C{i}"),
+			})
+			.collect();
+		ok(store(&database, &AtomicBool::new(false)).subscriptions(USER, &subscriptions[..5]));
+		assert!(!cancel.load(Ordering::SeqCst));
+
+		let counts = ok(store(&database, &cancel).subscriptions(USER, &subscriptions));
+		assert_eq!(
+			counts,
+			Counts {
+				added: 195,
+				existing: 5,
+				unsaved: 250,
+			}
+		);
+		assert_eq!(
+			count(
+				&database,
+				"SELECT count(*) FROM subscriptions WHERE userId = ?"
+			),
+			200
+		);
+		let _ = std::fs::remove_file(path);
+	}
+
+	#[test]
+	fn a_cancelled_history_save_counts_what_it_reached_and_reranks_it() {
+		let (path, database, cancel) = database(1);
+		let entry = |i: usize, older: f64| HistoryEntry {
+			video_id: format!("v{i:010}"),
+			#[expect(clippy::cast_precision_loss, reason = "small test numbers")]
+			watched_at: 1_600_000_000_000.0 + i as f64 * 1000.0 - older,
+			title: None,
+			channel_id: None,
+			channel_title: None,
+		};
+		// 300 videos, the first 150 watched twice: the newest 200 are the first transaction.
+		let mut entries: Vec<HistoryEntry> = (0..300).map(|i| entry(i, 0.0)).collect();
+		entries.extend((0..150).map(|i| entry(i, 500.0)));
+
+		let counts = ok(store(&database, &cancel).history(USER, &entries, MergeMode::Latest));
+		assert_eq!(
+			counts,
+			HistoryCounts {
+				added: 200,
+				// The second watches of videos 100–149, which were saved.
+				existing: 50,
+				capped: 0,
+				// Videos 0–99, two watches each.
+				unsaved: 200,
+			}
+		);
+
+		let ranked: Vec<String> = ok(database.read_blocking(|connection: &Connection| {
+			let mut statement = connection.prepare(
+				"SELECT videoId FROM playlist_videos WHERE playlistId = ? ORDER BY rank",
+			)?;
+			let ids = statement
+				.query_map([format!("HL{USER}")], |row| row.get(0))?
+				.collect::<Result<Vec<String>, _>>()?;
+			Ok::<_, ImportError>(ids)
+		}));
+		let newest_first: Vec<String> = (100..300).rev().map(|i| format!("v{i:010}")).collect();
+		assert_eq!(ranked, newest_first);
+		let _ = std::fs::remove_file(path);
+	}
+
+	#[test]
+	fn a_cancelled_playlists_save_counts_what_it_reached() {
+		let (path, database, cancel) = database(1);
+		let playlist = |title: &str, videos: usize| Playlist {
+			title: title.to_owned(),
+			kind: Some(SystemKind::WatchLater),
+			videos: (0..videos)
+				.map(|i| PlaylistVideo {
+					video_id: format!("{title}{i:09}"),
+					#[expect(clippy::cast_precision_loss, reason = "small test numbers")]
+					added_at: i as f64,
+				})
+				.collect(),
+		};
+
+		let counts =
+			ok(store(&database, &cancel).playlists(USER, &[playlist("a", 250), playlist("b", 10)]));
+		assert_eq!(
+			counts,
+			PlaylistCounts {
+				playlists: 1,
+				added: 200,
+				existing: 0,
+				unsaved: 60,
+			}
+		);
+		assert_eq!(
+			count(
+				&database,
+				"SELECT count(*) FROM playlist_videos WHERE playlistId = 'WL' || ?"
+			),
+			200
+		);
+		let _ = std::fs::remove_file(path);
 	}
 }

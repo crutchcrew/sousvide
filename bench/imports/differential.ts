@@ -4,7 +4,7 @@
  * of them, and large generated Takeout archives), and the results must be the same object, error
  * class and message included. The Rust side is `engine/src/api/areas/imports/diff.rs`.
  *
- *   bun bench/imports/differential.ts [--mutants 400] [--tz UTC,America/Los_Angeles,Asia/Kolkata]
+ *   bun bench/imports/differential.ts [--mutants 400] [--tz UTC,America/Los_Angeles,Asia/Kolkata,…]
  */
 import { $, file, write } from 'bun'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
@@ -22,7 +22,10 @@ import { bytesOf, corpus } from './corpus'
 const { values } = parseArgs({
 	options: {
 		mutants: { type: 'string', default: '400' },
-		tz: { type: 'string', default: 'UTC,America/Los_Angeles,Asia/Kolkata' },
+		tz: {
+			type: 'string',
+			default: 'UTC,America/Los_Angeles,Asia/Kolkata,Europe/Berlin,Australia/Lord_Howe',
+		},
 		keep: { type: 'boolean', default: false },
 	},
 })

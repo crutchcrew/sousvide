@@ -65,7 +65,8 @@ percent-encoding = "2"
 # listener uses, and the platform's roots.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"] }
 # The app's SQLite database (M2.a); `backup` for the db-maintenance job's online backup (M2.b).
-rusqlite = { version = "0.44", features = ["bundled", "backup"] }
+# `hooks` and `limits` bound the read of an uploaded NewPipe database (M3 review).
+rusqlite = { version = "0.44", features = ["bundled", "backup", "hooks", "limits"] }
 rustls = { version = "0.23", default-features = false, features = [
 	"aws-lc-rs",
 	"prefer-post-quantum",

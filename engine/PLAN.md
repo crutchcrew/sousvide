@@ -472,6 +472,32 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
     profile, 0 mismatches; `--area invidious-auth --without api:library` (251) and `--area library
     --without api:invidious-auth` (380), 0 mismatches in both profiles. e2e behind the release
     engine: 36/36 (the non-`@youtube` suite).
+  - **`api:imports`, S1–S5, all fixed, each with a test:**
+    - S1: `JSON.parse` indexes an object past 16 members, which makes it linear (200,000 keys:
+      27.5 s → 43 ms in release), and a large export stops parsing once the client leaves.
+    - S2: an uploaded `NewPipe` database is read with bounds (`upload_db.rs`). It is opened
+      `immutable`, `query_only` and untrusted. Its five tables must be real tables, with no views,
+      virtual tables or generated columns. SQLite stops after 5·10⁸ instructions or on a cancel,
+      and the read caps rows, text and value size. A 20 KB recursive view made 100,000 rows
+      before; it is now Bun's "invalid database" error.
+    - S3: the CSV reader never stores a cell past the header's width. 5 MB of commas: +122 MB
+      peak RSS → +0.1 MB, with records still read as the TS does (every input up to 6 characters
+      of an 8-symbol alphabet is checked against the TS's algorithm). Multipart imports now wait
+      for one of four turns.
+    - S4: a local time in a DST gap takes its instant from the resolved time (New York's
+      02:30 on 2026-03-08 was an hour early). The differential gains gap and overlap dates, and
+      runs in `Europe/Berlin` and `Australia/Lord_Howe` too.
+    - S5: a cancelled save reports accurate partial counts, with `"cancelled": true` and
+      `unsaved`. It still re-ranks the history and sends no `warm-feeds`.
+    - **Also found:** the engine read a WAL-header `NewPipe` database that Bun's read-only open
+      refuses (a differential mismatch the corpus didn't have). It now refuses it as Bun does.
+    - **Deviations from Bun** (README, "`api:imports`"): the `NewPipe` bounds, the CSV's early
+      column error, the multipart turns and the cancelled result.
+    - **Checked:** the parser differential has 483 inputs × 5 zones and 0 mismatches. The full
+      contract harness has 1,051 requests per profile and 0 mismatches. Imports throughput is even
+      (`bench/results/m3-review-imports-engine.md`): Takeout 795 → 782 ms, CSV 47 → 41 ms, preview
+      61 → 65 ms and OPML 37 → 44 ms, all with overlapping ranges. e2e behind the release engine
+      passes 36/36.
 
 **Parallel split.** Wave 1 runs four agents at once: M3.b, M3.c, M3.d and M3.f. They share no
 route, no SQL module and no bucket row except `progress` (M3.b only). Wave 2 is M3.e, alone, after

@@ -30,6 +30,7 @@ mod store;
 mod takeout;
 mod text;
 mod upload;
+mod upload_db;
 mod xml;
 mod zip;
 
@@ -49,12 +50,12 @@ use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use serde_json::value::RawValue;
 use tokio::io::AsyncWriteExt as _;
-use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::sync::{Notify, Semaphore, mpsc, oneshot};
 use url::Url;
 
 use self::error::{FormatKind, ImportError};
 use self::store::{Holds, MergeMode, Store};
-use self::upload::{KindResult, ParsedUpload, PlaylistsResult, Section};
+use self::upload::{KindResult, ParsedUpload, PlaylistsResult, Section, Stopped};
 use crate::api::invalidate::bun_request;
 use crate::api::{Call, HttpError, Invalidation, Reply, Route, Shared};
 
@@ -63,6 +64,9 @@ const MULTIPART_OVERHEAD: u64 = 64 * 1024;
 const MAX_PLAYLIST_FILES: usize = 200;
 /// `IMPORT_LIMITS.concurrentHistory`.
 const CONCURRENT_UPLOADS: usize = 2;
+/// `subscriptions` and `playlists` imports parsing and saving at once across the instance; more
+/// wait their turn. Bun has no bound: its gate only covers the uploads saved to disk first.
+const CONCURRENT_MULTIPART: usize = 4;
 /// `IMPORT_LIMITS.busyRetryAfterSec`.
 const BUSY_RETRY_AFTER: u64 = 30;
 /// `SUPERSEDE_WAIT_MS`: how long a newer read waits for the one it replaces to let go.
@@ -221,7 +225,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// An `AbortSignal`: raised once, awaited by many.
 #[derive(Default)]
 struct Flag {
-	raised: AtomicBool,
+	/// Shared with what reads it off the request's task (an uploaded database's progress handler).
+	raised: Arc<AtomicBool>,
 	notify: Notify,
 }
 
@@ -296,6 +301,10 @@ struct State {
 }
 
 static STATE: LazyLock<State> = LazyLock::new(State::default);
+
+/// The turns of [`CONCURRENT_MULTIPART`]: a buffered multipart body is split, parsed and saved
+/// holding one, which bounds the memory concurrent requests take past their bodies.
+static MULTIPART_TURNS: Semaphore = Semaphore::const_new(CONCURRENT_MULTIPART);
 
 /// Releases a claimed processing slot when dropped.
 struct Slot;
@@ -637,6 +646,14 @@ impl Job {
 			}
 			Err(_) => return fail(400, "INVALID_UPLOAD", "Invalid upload"),
 		};
+		// Waiting changes nothing the client sees but when the answer comes, as Bun answers.
+		let Ok(turn) = MULTIPART_TURNS.acquire().await else {
+			return failure(
+				ImportError::internal("the multipart gate closed"),
+				kind,
+				Effect::Save,
+			);
+		};
 		let content_type = crate::js::header(&self.headers, "content-type").unwrap_or_default();
 		let Ok(files) = multipart::files(&content_type, &body) else {
 			return fail(400, "INVALID_UPLOAD", "Invalid upload");
@@ -705,10 +722,12 @@ impl Job {
 						existing: counts.existing,
 						skipped: i64::try_from(parsed.skipped).unwrap_or(i64::MAX),
 						errors: Vec::new(),
+						stopped: Stopped::of(counts.unsaved),
 					};
+					// No warm-up once the user cancelled: Bun starts it cancelled.
 					Outcome::Warm {
 						result: serde_json::to_vec(&result).map_err(ImportError::internal)?,
-						warm: !abort.is_raised(),
+						warm: !abort.is_raised() && !cancel.is_raised(),
 					}
 				} else {
 					playlists_upload(&mut store, &user_id, &files, &abort)?
@@ -719,6 +738,7 @@ impl Job {
 			},
 		)
 		.await;
+		drop(turn);
 
 		self.finish(kind, Effect::Save, outcome).await
 	}
@@ -1195,6 +1215,7 @@ fn playlists_upload(
 		existing: counts.existing,
 		skipped: i64::try_from(skipped).unwrap_or(i64::MAX),
 		errors,
+		stopped: Stopped::of(counts.unsaved),
 	})
 }
 
@@ -1208,10 +1229,11 @@ fn upload_kind(
 	abort: &Flag,
 ) -> Result<Outcome, ImportError> {
 	let file = File::open(path)?;
-	let warm = |result: &upload::ImportResult| -> Result<Outcome, ImportError> {
+	// No warm-up once the user cancelled: Bun starts it cancelled.
+	let warm = |result: &upload::ImportResult, cancelled: bool| -> Result<Outcome, ImportError> {
 		Ok(Outcome::Warm {
 			result: serde_json::to_vec(result).map_err(ImportError::internal)?,
-			warm: !abort.is_raised() && result.subscriptions_saved() > 0,
+			warm: !abort.is_raised() && !cancelled && result.subscriptions_saved() > 0,
 		})
 	};
 
@@ -1232,25 +1254,25 @@ fn upload_kind(
 			check(&abort.raised)?;
 			let errors = parsed.errors.clone();
 			let result = upload::import_parsed(store, user_id, &parsed, selected, errors)?;
-			warm(&result)
+			warm(&result, store.cancel.load(Ordering::SeqCst))
 		}
 		Kind::File => {
 			let bytes = std::fs::read(path)?;
 			let parsed = ParsedUpload {
-				export: formats::parse_export(&bytes, now_ms())?,
+				export: formats::parse_export(&bytes, now_ms(), &abort.raised)?,
 				errors: Vec::new(),
 			};
 			drop(bytes);
 			check(&abort.raised)?;
 			let result = upload::import_parsed(store, user_id, &parsed, &Section::ALL, Vec::new())?;
-			warm(&result)
+			warm(&result, store.cancel.load(Ordering::SeqCst))
 		}
 		Kind::Takeout => {
 			let parsed = upload::parse_takeout(&file, &abort.raised, now_ms())?;
 			check(&abort.raised)?;
 			let errors = parsed.errors.clone();
 			let result = upload::import_parsed(store, user_id, &parsed, &Section::ALL, errors)?;
-			warm(&result)
+			warm(&result, store.cancel.load(Ordering::SeqCst))
 		}
 		_ => {
 			let mut chunks = zip::FileChunks {
@@ -1266,6 +1288,7 @@ fn upload_kind(
 				existing: counts.existing,
 				skipped: i64::try_from(parsed.skipped).unwrap_or(i64::MAX) + counts.capped,
 				errors: Vec::new(),
+				stopped: Stopped::of(counts.unsaved),
 			})
 		}
 	}

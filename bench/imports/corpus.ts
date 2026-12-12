@@ -79,6 +79,22 @@ function dateCorpus(): string[] {
 		'2015-07-08T18:31:29.338Z',
 		'2026-10-01T10:00:00+00:00',
 		'2023-05-01T10:00:00+00:00 extra',
+		// Local times in a DST gap (spring forward) and overlap (fall back), in the zones the
+		// differential runs: US, EU, and Lord Howe's half-hour shift.
+		'2026-03-08T02:30:00',
+		'2026-03-08T02:00:00',
+		'2026-03-08T02:59:59.999',
+		'2026-03-08 02:30',
+		'March 8, 2026 02:30',
+		'2026-11-01T01:30:00',
+		'Nov 1 2026 1:30 AM',
+		'2026-03-29T01:30:00',
+		'2026-03-29T02:30:00',
+		'2026-10-25T01:30:00',
+		'2026-10-25T02:30:00',
+		'2026-10-04T02:15:00',
+		'2026-04-05T01:45:00',
+		'2026-04-05T01:30:00.250',
 	]
 }
 
@@ -134,7 +150,8 @@ function isSeed([name]: Case): boolean {
 		!name.includes('large') &&
 		!name.includes('bomb') &&
 		!name.includes('batch') &&
-		!name.includes('too-big')
+		!name.includes('too-big') &&
+		!name.includes('newpipe-wal')
 	)
 }
 

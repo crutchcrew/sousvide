@@ -1,17 +1,18 @@
 //! Other apps' exports: `formats/{detect,common,invidious,freetube,newpipe,opml}.ts`. The format is
 //! recognized from the content alone, never the file's name or type.
 
+use std::collections::HashMap;
 use std::io::Write as _;
 use std::os::unix::fs::OpenOptionsExt as _;
-
-use rusqlite::types::ValueRef;
-use rusqlite::{Connection, OpenFlags};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use super::date;
 use super::error::{FormatKind, ImportError};
 use super::json::{self, Value};
 use super::takeout::{HistoryEntry, Parsed, Playlist, PlaylistVideo, Subscription, search_param};
 use super::text;
+use super::upload_db::{Failure, Limits, Table, UploadedDatabase};
 use super::xml::{self, Element};
 use super::zip::extract_newpipe_database;
 use crate::api::params::is_channel_id;
@@ -155,16 +156,21 @@ fn non_empty(text: &str) -> Option<String> {
 	(!text.is_empty()).then(|| text.to_owned())
 }
 
-/// `parseExport`: recognizes the upload and parses it with its format's parser.
-pub fn parse_export(bytes: &[u8], now: f64) -> Result<ParsedExport, ImportError> {
+/// `parseExport`: recognizes the upload and parses it with its format's parser. `cancel` stops a
+/// long parse (a large JSON document, the `NewPipe` database).
+pub fn parse_export(
+	bytes: &[u8],
+	now: f64,
+	cancel: &Arc<AtomicBool>,
+) -> Result<ParsedExport, ImportError> {
 	let prefix = text::decode(&bytes[..bytes.len().min(16)]);
 
 	if prefix.starts_with("PK\u{3}\u{4}") {
-		return parse_newpipe_database(&extract_newpipe_database(bytes)?, now);
+		return parse_newpipe_database(&extract_newpipe_database(bytes)?, now, cancel);
 	}
 
 	if prefix == "SQLite format 3\0" {
-		return parse_newpipe_database(bytes, now);
+		return parse_newpipe_database(bytes, now, cancel);
 	}
 
 	let decoded = text::decode(bytes);
@@ -174,7 +180,9 @@ pub fn parse_export(bytes: &[u8], now: f64) -> Result<ParsedExport, ImportError>
 		return parse_xml_export(content);
 	}
 
-	let value = json::parse(content);
+	let parse =
+		|text: &str| json::parse_cancellable(text, cancel).map_err(|_| ImportError::Aborted);
+	let value = parse(content)?;
 	let source = Value::record(value.as_ref());
 	let profile = source.has("name") || source.has("_id");
 
@@ -206,8 +214,8 @@ pub fn parse_export(bytes: &[u8], now: f64) -> Result<ParsedExport, ImportError>
 				.split('\n')
 				.map(|line| line.strip_suffix('\r').unwrap_or(line))
 				.filter(|line| !line.is_empty())
-				.map(json::parse)
-				.collect();
+				.map(parse)
+				.collect::<Result<_, _>>()?;
 			lines.iter().map(Option::as_ref).collect()
 		}
 	};
@@ -393,17 +401,21 @@ fn freetube_history(records: &[&json::Object]) -> ParsedExport {
 /// A subscriptions row of `NewPipe`'s JSON export or of its database: both share the columns.
 enum Row<'a> {
 	Json(&'a json::Object),
-	Cells(&'a [(String, Cell)]),
+	Cells {
+		names: &'a [String],
+		cells: &'a [Cell],
+	},
 }
 
 impl<'a> Row<'a> {
 	fn field(&self, name: &str) -> Field<'a> {
 		match self {
 			Self::Json(object) => Field::json(object.get(name)),
-			Self::Cells(cells) => cells
+			Self::Cells { names, cells } => names
 				.iter()
-				.find(|(column, _)| column == name)
-				.map_or(Field::Missing, |(_, cell)| Field::Cell(cell)),
+				.position(|column| column == name)
+				.and_then(|at| cells.get(at))
+				.map_or(Field::Missing, Field::Cell),
 		}
 	}
 }
@@ -434,50 +446,21 @@ fn newpipe_subscriptions<'a>(rows: impl Iterator<Item = Row<'a>>) -> ParsedExpor
 	result
 }
 
-fn cell(value: ValueRef<'_>) -> Cell {
-	match value {
-		ValueRef::Null => Cell::Null,
-		#[expect(
-			clippy::cast_precision_loss,
-			reason = "bun:sqlite reads an INTEGER as a JavaScript number, rounding past 2^53 alike"
-		)]
-		ValueRef::Integer(n) => Cell::Number(n as f64),
-		ValueRef::Real(n) => Cell::Number(n),
-		ValueRef::Text(text) => Cell::Text(String::from_utf8_lossy(text).into_owned()),
-		ValueRef::Blob(_) => Cell::Blob,
+/// The cells of a `NewPipe` database row, by column name.
+fn get<'a>(table: &'a Table, row: &'a [Cell], name: &str) -> Field<'a> {
+	Row::Cells {
+		names: &table.names,
+		cells: row,
 	}
-}
-
-fn query(connection: &Connection, sql: &str) -> rusqlite::Result<Vec<Vec<(String, Cell)>>> {
-	let mut statement = connection.prepare(sql)?;
-	let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
-	let mut rows = statement.query([])?;
-	let mut out = Vec::new();
-
-	while let Some(row) = rows.next()? {
-		let mut cells = Vec::with_capacity(names.len());
-		for (index, name) in names.iter().enumerate() {
-			cells.push((name.clone(), cell(row.get_ref(index)?)));
-		}
-		out.push(cells);
-	}
-
-	Ok(out)
-}
-
-/// A row of the `NewPipe` database: its cells by column.
-type DbRow = Vec<(String, Cell)>;
-
-fn get<'a>(row: &'a [(String, Cell)], name: &str) -> Field<'a> {
-	Row::Cells(row).field(name)
+	.field(name)
 }
 
 /// A `Map` key as JavaScript compares it (`SameValueZero`): numbers by value whatever their column
-/// type, a blob never equal to another.
-#[derive(PartialEq)]
+/// type (`-0` is `0`). A blob is a new object, equal to no other key: it has none.
+#[derive(PartialEq, Eq, Hash)]
 enum Key {
 	Null,
-	Number(f64),
+	Number(u64),
 	Text(String),
 	Missing,
 }
@@ -485,20 +468,45 @@ enum Key {
 fn key(field: Field<'_>) -> Option<Key> {
 	match field {
 		Field::Cell(Cell::Null) => Some(Key::Null),
-		Field::Cell(Cell::Number(n)) => Some(Key::Number(*n)),
+		Field::Cell(Cell::Number(n)) => Some(Key::Number(if *n == 0.0 {
+			0
+		} else if n.is_nan() {
+			f64::NAN.to_bits()
+		} else {
+			n.to_bits()
+		})),
 		Field::Cell(Cell::Text(text)) => Some(Key::Text(text.clone())),
 		Field::Cell(Cell::Blob) => None,
 		_ => Some(Key::Missing),
 	}
 }
 
+/// The tables `parseNewPipeDatabase` reads.
+const NEWPIPE_TABLES: [&str; 5] = [
+	"subscriptions",
+	"stream_history",
+	"streams",
+	"playlists",
+	"playlist_stream_join",
+];
+
 /// `parseNewPipeDatabase`: the database, written to a private temporary file and opened read-only.
-pub fn parse_newpipe_database(bytes: &[u8], now: f64) -> Result<ParsedExport, ImportError> {
+pub fn parse_newpipe_database(
+	bytes: &[u8],
+	now: f64,
+	cancel: &Arc<AtomicBool>,
+) -> Result<ParsedExport, ImportError> {
 	let path = std::env::temp_dir().join(format!("sousvide-newpipe-{}.db", random_id()));
-	let result = read_newpipe(&path, bytes, now);
+	let result = read_newpipe(&path, bytes, now, cancel, Limits::DEFAULT);
 	let _ = std::fs::remove_file(&path);
 
-	result.map_err(|_| ImportError::format("Invalid or unsupported NewPipe database export"))
+	result.map_err(|failure| match failure {
+		Failure::Cancelled => ImportError::Aborted,
+		Failure::Invalid(reason) => {
+			eprintln!("[import] cannot read a NewPipe database: {reason}");
+			ImportError::format("Invalid or unsupported NewPipe database export")
+		}
+	})
 }
 
 fn random_id() -> String {
@@ -507,85 +515,85 @@ fn random_id() -> String {
 	crate::api::areas::imports::hex(&bytes)
 }
 
-fn read_newpipe(path: &std::path::Path, bytes: &[u8], now: f64) -> Result<ParsedExport, String> {
+fn read_newpipe(
+	path: &std::path::Path,
+	bytes: &[u8],
+	now: f64,
+	cancel: &Arc<AtomicBool>,
+	limits: Limits,
+) -> Result<ParsedExport, Failure> {
+	let invalid = |error: std::io::Error| Failure::Invalid(error.to_string());
 	let mut file = std::fs::OpenOptions::new()
 		.write(true)
 		.create_new(true)
 		.mode(0o600)
 		.open(path)
-		.map_err(|error| error.to_string())?;
-	file.write_all(bytes).map_err(|error| error.to_string())?;
+		.map_err(invalid)?;
+	file.write_all(bytes).map_err(invalid)?;
 	drop(file);
 
-	let connection = Connection::open_with_flags(
-		path,
-		OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-	)
-	.map_err(|error| error.to_string())?;
-	let run = |sql: &str| query(&connection, sql).map_err(|error| error.to_string());
+	let mut database = UploadedDatabase::open(path, bytes, &NEWPIPE_TABLES, cancel, limits)?;
 
-	let subscriptions = run("SELECT service_id, url, name FROM subscriptions")?;
-	let mut result = newpipe_subscriptions(subscriptions.iter().map(|row| Row::Cells(row)));
+	let subscriptions = database.query("SELECT service_id, url, name FROM subscriptions")?;
+	let mut result = newpipe_subscriptions(subscriptions.rows.iter().map(|row| Row::Cells {
+		names: &subscriptions.names,
+		cells: row,
+	}));
+	drop(subscriptions);
 
-	let history = run(
+	let history = database.query(
 		"SELECT s.service_id, s.url, s.title, h.access_date FROM stream_history h JOIN streams s ON s.uid = h.stream_id",
 	)?;
 
-	for row in &history {
-		let id = if get(row, "service_id").is_zero() {
-			url_id(get(row, "url").text(), UrlKind::Video)
+	for row in &history.rows {
+		let id = if get(&history, row, "service_id").is_zero() {
+			url_id(get(&history, row, "url").text(), UrlKind::Video)
 		} else {
 			None
 		};
-		let time = timestamp(get(row, "access_date"));
+		let time = timestamp(get(&history, row, "access_date"));
 
 		match (id, time) {
 			(Some(id), Some(time)) => result.history.items.push(history_entry(
 				id,
 				time,
-				non_empty(get(row, "title").text()),
+				non_empty(get(&history, row, "title").text()),
 			)),
 			_ => result.history.skipped += 1,
 		}
 	}
+	drop(history);
 
-	let playlists = run("SELECT uid, name FROM playlists ORDER BY uid")?;
-	let streams = run(
+	let playlists = database.query("SELECT uid, name FROM playlists ORDER BY uid")?;
+	let streams = database.query(
 		"SELECT j.playlist_id, j.join_index, s.service_id, s.url FROM playlist_stream_join j JOIN streams s ON s.uid = j.stream_id ORDER BY j.playlist_id, j.join_index",
 	)?;
 
-	// `byPlaylist`: the streams by playlist id, in the order of their first appearance.
-	let mut groups: Vec<(Option<Key>, Vec<&DbRow>)> = Vec::new();
+	// `byPlaylist`: the streams by playlist id, in their order.
+	let mut groups: HashMap<Key, Vec<&[Cell]>> = HashMap::new();
 
-	for stream in &streams {
-		let id = key(get(stream, "playlist_id"));
-		match groups
-			.iter_mut()
-			.find(|(group, _)| group.is_some() && *group == id)
-		{
-			Some((_, members)) => members.push(stream),
-			None => groups.push((id, vec![stream])),
+	for stream in &streams.rows {
+		if let Some(id) = key(get(&streams, stream, "playlist_id")) {
+			groups.entry(id).or_default().push(stream);
 		}
 	}
 
-	for row in &playlists {
-		let title = js::trim(get(row, "name").text());
+	for row in &playlists.rows {
+		let title = js::trim(get(&playlists, row, "name").text());
 
 		if title.is_empty() {
 			result.playlists.skipped += 1;
 			continue;
 		}
 
-		let uid = key(get(row, "uid"));
-		let members = groups
-			.iter()
-			.find(|(group, _)| uid.is_some() && *group == uid)
-			.map_or(&[][..], |(_, members)| members.as_slice());
+		let members = key(get(&playlists, row, "uid"))
+			.and_then(|uid| groups.get(&uid))
+			.map_or(&[][..], Vec::as_slice);
 		let mut videos = Vec::new();
 
 		for (index, stream) in members.iter().enumerate() {
-			let id = if get(stream, "service_id").is_zero() {
-				url_id(get(stream, "url").text(), UrlKind::Video)
+			let id = if get(&streams, stream, "service_id").is_zero() {
+				url_id(get(&streams, stream, "url").text(), UrlKind::Video)
 			} else {
 				None
 			};
@@ -673,11 +681,16 @@ fn parse_xml_export(content: &str) -> Result<ParsedExport, ImportError> {
 mod tests {
 	use super::*;
 
+	fn never() -> Arc<AtomicBool> {
+		Arc::new(AtomicBool::new(false))
+	}
+
 	#[test]
 	fn reads_an_opml_export() {
 		let parsed = parse_export(
 			b"<?xml version=\"1.0\"?><opml version=\"1.1\"><body><outline text=\"YouTube\"><outline text=\"A\" xmlUrl=\"https://www.youtube.com/feeds/videos.xml?channel_id=UCuAXFkgsw1L7xaCfnd5JJOw\"/><outline xmlUrl=\"https://example.com/\"/></outline></body></opml>",
 			0.0,
+			&never(),
 		)
 		.unwrap_or_else(|e| panic!("{e:?}"));
 		assert_eq!(parsed.format, "OPML");
@@ -690,6 +703,7 @@ mod tests {
 		let invidious = parse_export(
 			br#"{"subscriptions":["UCuAXFkgsw1L7xaCfnd5JJOw","x"],"watch_history":["dQw4w9WgXcQ"],"playlists":[{"title":" P ","videos":["dQw4w9WgXcQ","bad"]}]}"#,
 			1000.0,
+			&never(),
 		)
 		.unwrap_or_else(|e| panic!("{e:?}"));
 		assert_eq!(invidious.format, "Invidious");
@@ -700,6 +714,7 @@ mod tests {
 		let freetube = parse_export(
 			b"{\"videoId\":\"dQw4w9WgXcQ\",\"timeWatched\":5,\"title\":\"T\"}\n{\"videoId\":\"x\",\"timeWatched\":5}\n",
 			0.0,
+			&never(),
 		)
 		.unwrap_or_else(|e| panic!("{e:?}"));
 		assert_eq!(freetube.format, "FreeTube");
@@ -707,25 +722,173 @@ mod tests {
 		assert_eq!(freetube.history.skipped, 1);
 
 		assert!(matches!(
-			parse_export(b"{}", 0.0),
+			parse_export(b"{}", 0.0, &never()),
 			Err(ImportError::Format {
 				kind: FormatKind::Unrecognized,
 				..
 			})
 		));
 		assert!(matches!(
-			parse_export(b"<html><body/></html>", 0.0),
+			parse_export(b"<html><body/></html>", 0.0, &never()),
 			Err(ImportError::Format {
 				kind: FormatKind::Unrecognized,
 				..
 			})
 		));
 		assert!(matches!(
-			parse_export(b"<opml>", 0.0),
+			parse_export(b"<opml>", 0.0, &never()),
 			Err(ImportError::Format {
 				kind: FormatKind::Takeout,
 				..
 			})
+		));
+	}
+
+	const NEWPIPE_SCHEMA: &str = "CREATE TABLE streams (uid INTEGER PRIMARY KEY, service_id INTEGER, url TEXT, title TEXT); CREATE TABLE stream_history (stream_id INTEGER, access_date INTEGER); CREATE TABLE playlists (uid INTEGER PRIMARY KEY, name TEXT); CREATE TABLE playlist_stream_join (playlist_id INTEGER, stream_id INTEGER, join_index INTEGER);";
+	const SUBSCRIPTIONS: &str =
+		"CREATE TABLE subscriptions (service_id INTEGER, url TEXT, name TEXT);";
+
+	/// A `NewPipe` database made by `sql`, as the bytes of its file.
+	fn database(sql: &str) -> Vec<u8> {
+		let path = std::env::temp_dir().join(format!("sousvide-newpipe-test-{}.db", random_id()));
+		let connection = rusqlite::Connection::open(&path).unwrap_or_else(|e| panic!("{e}"));
+		connection
+			.execute_batch(sql)
+			.unwrap_or_else(|e| panic!("{e}"));
+		drop(connection);
+		let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{e}"));
+		let _ = std::fs::remove_file(&path);
+		bytes
+	}
+
+	fn read(
+		bytes: &[u8],
+		cancel: &Arc<AtomicBool>,
+		limits: Limits,
+	) -> Result<ParsedExport, Failure> {
+		let path = std::env::temp_dir().join(format!("sousvide-newpipe-test-{}.db", random_id()));
+		let result = read_newpipe(&path, bytes, 0.0, cancel, limits);
+		let _ = std::fs::remove_file(&path);
+		result
+	}
+
+	fn is_invalid(result: Result<ParsedExport, ImportError>) -> bool {
+		matches!(result, Err(ImportError::Format { message, .. }) if message == "Invalid or unsupported NewPipe database export")
+	}
+
+	const CHANNEL: &str = "https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw";
+
+	#[test]
+	fn reads_a_newpipe_database() {
+		let bytes = database(&format!(
+			"{SUBSCRIPTIONS}{NEWPIPE_SCHEMA} INSERT INTO subscriptions VALUES (0, '{CHANNEL}', 'A'), (1, '{CHANNEL}', 'B'); INSERT INTO streams VALUES (1, 0, 'https://youtu.be/dQw4w9WgXcQ', 'T'); INSERT INTO stream_history VALUES (1, 1700000000000), (1, 1700000001000); INSERT INTO playlists VALUES (1, ' P '), (2, ''); INSERT INTO playlist_stream_join VALUES (1, 1, 0), (1.0, 1, 1);"
+		));
+		let parsed =
+			parse_newpipe_database(&bytes, 0.0, &never()).unwrap_or_else(|e| panic!("{e:?}"));
+		assert_eq!(parsed.subscriptions.items.len(), 1);
+		assert_eq!(parsed.subscriptions.skipped, 1);
+		assert_eq!(parsed.history.items.len(), 2);
+		assert_eq!(parsed.playlists.items.len(), 1);
+		assert_eq!(parsed.playlists.items[0].title, "P");
+		// `1` and `1.0` are one `Map` key, as in JavaScript.
+		assert_eq!(parsed.playlists.items[0].videos.len(), 2);
+		assert_eq!(parsed.playlists.skipped, 1);
+	}
+
+	/// A 20 KB database whose `subscriptions` view made 100,000 rows (without the `LIMIT`, rows
+	/// without end): Bun reads it, the engine refuses anything but a real table.
+	#[test]
+	fn refuses_views_and_virtual_tables() {
+		let recursive = |limit: &str| {
+			database(&format!(
+				"{NEWPIPE_SCHEMA} CREATE VIEW subscriptions AS WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n{limit}) SELECT 0 AS service_id, '{CHANNEL}' AS url, 'name' AS name FROM n;"
+			))
+		};
+		assert!(is_invalid(parse_newpipe_database(
+			&recursive(" LIMIT 100000"),
+			0.0,
+			&never()
+		)));
+		assert!(is_invalid(parse_newpipe_database(
+			&recursive(""),
+			0.0,
+			&never()
+		)));
+
+		let virtual_table = database(&format!(
+			"{NEWPIPE_SCHEMA} CREATE VIRTUAL TABLE subscriptions USING fts5(service_id, url, name);"
+		));
+		assert!(is_invalid(parse_newpipe_database(
+			&virtual_table,
+			0.0,
+			&never()
+		)));
+
+		let missing = database(NEWPIPE_SCHEMA);
+		assert!(is_invalid(parse_newpipe_database(&missing, 0.0, &never())));
+	}
+
+	#[test]
+	fn refuses_a_wal_database_as_bun_does() {
+		let mut bytes = database(&format!("{SUBSCRIPTIONS}{NEWPIPE_SCHEMA}"));
+		assert!(parse_newpipe_database(&bytes, 0.0, &never()).is_ok());
+		// Bun's read-only open fails on the WAL read version, whatever the write version.
+		bytes[19] = 2;
+		assert!(is_invalid(parse_newpipe_database(&bytes, 0.0, &never())));
+		bytes[18] = 2;
+		bytes[19] = 1;
+		assert!(parse_newpipe_database(&bytes, 0.0, &never()).is_ok());
+	}
+
+	/// A generated column runs its expression on every row read, as one instruction whatever it
+	/// costs; a stored value past `SQLITE_LIMIT_LENGTH` is refused too.
+	#[test]
+	fn refuses_generated_columns_and_huge_values() {
+		let generated = database(&format!(
+			"{NEWPIPE_SCHEMA} CREATE TABLE subscriptions (service_id INTEGER, url TEXT, name TEXT GENERATED ALWAYS AS (length(printf('%.*c', 900000, 'x'))) VIRTUAL); INSERT INTO subscriptions (service_id, url) VALUES (0, '{CHANNEL}');"
+		));
+		assert!(is_invalid(parse_newpipe_database(
+			&generated,
+			0.0,
+			&never()
+		)));
+
+		let huge = database(&format!(
+			"{SUBSCRIPTIONS}{NEWPIPE_SCHEMA} INSERT INTO subscriptions VALUES (0, '{CHANNEL}', printf('%.*c', 2000000, 'x'));"
+		));
+		assert!(is_invalid(parse_newpipe_database(&huge, 0.0, &never())));
+	}
+
+	#[test]
+	fn stops_at_the_limits_and_on_cancel() {
+		let bytes = database(&format!(
+			"{SUBSCRIPTIONS}{NEWPIPE_SCHEMA} WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n LIMIT 5000) INSERT INTO subscriptions SELECT 0, '{CHANNEL}', 'name ' || x FROM n;"
+		));
+		assert!(read(&bytes, &never(), Limits::DEFAULT).is_ok());
+
+		let limited =
+			|limits: Limits| matches!(read(&bytes, &never(), limits), Err(Failure::Invalid(_)));
+		assert!(limited(Limits {
+			rows: 4999,
+			..Limits::DEFAULT
+		}));
+		assert!(limited(Limits {
+			text: 1000,
+			..Limits::DEFAULT
+		}));
+		assert!(limited(Limits {
+			checks: 1,
+			..Limits::DEFAULT
+		}));
+
+		let cancelled = Arc::new(AtomicBool::new(true));
+		assert!(matches!(
+			read(&bytes, &cancelled, Limits::DEFAULT),
+			Err(Failure::Cancelled)
+		));
+		assert!(matches!(
+			parse_newpipe_database(&bytes, 0.0, &cancelled),
+			Err(ImportError::Aborted)
 		));
 	}
 }
