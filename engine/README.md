@@ -329,7 +329,10 @@ one process. Bun keeps every other job.
 previous run, a first delay that may be computed, one run of a job at a time, no retry before the next
 interval, and a lease in `job_leases` before every run (`engine-jobs`, 10 minutes, a separate row
 from Bun's `jobs` lease so neither waits on the other; it keeps two engines on one database from
-running the same job at once). Every SQLite call goes through the shared handle on the blocking pool.
+running the same job at once, and a run renews it every 2 minutes while it runs, so a long backup
+keeps it; a run that finds it taken by another owner counts as failed). A bench trigger whose client
+hangs up leaves its run in the runner's hands: it keeps its gate and `stop` still waits for it. Every
+SQLite call goes through the shared handle on the blocking pool.
 A failed run (an error or a panic) counts in `failures` and `consecutiveFailures`. Jobs return their
 errors instead of logging and swallowing them as the TS jobs did (audit 05), so
 `sousvide_job_consecutive_failures` and the shipped alert see a backup that keeps failing.
@@ -340,7 +343,8 @@ the jobs it runs and Bun the rest, so the merged `/metrics` has each job once.
 
 **`db-maintenance`** (daily; the first run a day after the newest backup on disk, at least a minute
 after boot): `PRAGMA optimize=0x10002` (every table, since the engine's connection didn't run the
-app's queries), `PRAGMA wal_checkpoint(TRUNCATE)`, then the backup. A failed step doesn't skip the
+app's queries), the WAL checkpoint (`PASSIVE`, then `TRUNCATE` without waiting, so it never
+holds the write lock against Bun while a reader is on the WAL), then the backup. A failed step doesn't skip the
 next; the run fails if any failed. The backup (`src/jobs/backup.rs`) fixes what the audit found in
 `backup.ts`:
 

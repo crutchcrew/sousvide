@@ -9,12 +9,17 @@
 //!   jittered interval and logs `failed to determine first delay`, as in TS.
 //! - **No overlap.** Each job has a gate: a scheduled run and a [`Runner::run_now`] (the bench
 //!   trigger) of the same job never run at once; the later one waits for the earlier. (TS's
-//!   `runJobNow` could overlap a scheduled run; nothing in TS relied on that.)
+//!   `runJobNow` could overlap a scheduled run; nothing in TS relied on that.) A run is a task of
+//!   the runner's own, so a caller that stops waiting (a client that hung up on the bench trigger)
+//!   leaves it holding its gate and counted for [`Runner::stop`] until it ends.
 //! - **Leadership.** Every run first takes the `engine-jobs` lease in `job_leases`, the table and the
 //!   compare-and-set `acquireLease` uses, with a 10-minute TTL, so two engines on one database
 //!   (a rolling restart) don't run the same job at once. Bun keeps its own `jobs` lease for the
 //!   jobs it still runs: the two never wait on each other. A run that doesn't get the lease is
-//!   skipped without counting, as in TS.
+//!   skipped without counting, as in TS. A run renews the lease every [`LEASE_RENEW`] while it
+//!   runs, so a run longer than the TTL keeps it (TS renewed only before a run). A run that finds
+//!   the lease taken by another owner while it runs logs it and counts as failed, so the alert sees
+//!   it; the other owner can only have taken it after this engine failed to renew for the whole TTL.
 //! - **Failures.** A job that returns [`JobError`] (or panics) counts as failed: `failures` and
 //!   `consecutiveFailures` go up, `lastError` keeps the message, and `[jobs] <name> failed: …` goes to
 //!   stderr. A success resets `consecutiveFailures`. There is no retry before the next interval, as in
@@ -60,6 +65,10 @@ pub const LEASE_NAME: &str = "engine-jobs";
 
 /// How long a lease holds without being renewed (`10 * 60_000` in `runner.ts`).
 pub const LEASE_TTL: Duration = Duration::from_mins(10);
+
+/// How often a run renews the lease while it runs: well inside [`LEASE_TTL`], so a renewal that
+/// waits out a busy timeout or two still lands in time.
+pub const LEASE_RENEW: Duration = Duration::from_mins(2);
 
 /// How long [`Runner::stop`] waits for running jobs during a shutdown (`stopJobs`'s 10 s).
 pub const STOP_WAIT: Duration = Duration::from_secs(10);
@@ -288,6 +297,8 @@ struct Entry {
 struct Inner {
 	jobs: Mutex<BTreeMap<String, Arc<Entry>>>,
 	lease: Option<Lease>,
+	/// [`LEASE_RENEW`]; shorter in tests.
+	renew_every: Duration,
 	stop: watch::Sender<bool>,
 	/// Runs in progress (scheduled or triggered).
 	active: watch::Sender<usize>,
@@ -341,10 +352,16 @@ impl Runner {
 	/// A runner that takes `lease` before each run, or none (tests, a single process).
 	#[must_use]
 	pub fn new(lease: Option<Lease>) -> Self {
+		Self::renewing(lease, LEASE_RENEW)
+	}
+
+	/// A runner that renews its lease every `renew_every` while a job runs.
+	fn renewing(lease: Option<Lease>, renew_every: Duration) -> Self {
 		Self {
 			inner: Arc::new(Inner {
 				jobs: Mutex::new(BTreeMap::new()),
 				lease,
+				renew_every,
 				stop: watch::channel(false).0,
 				active: watch::channel(0).0,
 				counters: Mutex::new(BTreeMap::new()),
@@ -481,7 +498,11 @@ impl Runner {
 			return None;
 		}
 
-		self.run_entry(&entry).await;
+		// The runner's task, not the caller's: dropping this future doesn't cut the run loose from
+		// its gate and from `stop`'s count while the job goes on
+		let runner = self.clone();
+		let run = Arc::clone(&entry);
+		let _ = tokio::spawn(async move { runner.run_entry(&run).await }).await;
 		Some(lock(&entry.stats).clone())
 	}
 
@@ -516,10 +537,31 @@ impl Runner {
 		}
 
 		// Its own task, so a panic is a failed run rather than a dead scheduler
-		let outcome = tokio::spawn((entry.job.run)()).await;
+		let mut task = tokio::spawn((entry.job.run)());
+		let mut lost = false;
+		let outcome = match &self.inner.lease {
+			None => task.await,
+			Some(lease) => loop {
+				tokio::select! {
+					outcome = &mut task => break outcome,
+					() = tokio::time::sleep(self.inner.renew_every) => {
+						match lease.acquire(crate::unix_ms()).await {
+							Ok(true) => {}
+							Ok(false) => lost = true,
+							// The next renewal tries again; the TTL leaves room for several
+							Err(error) => eprintln!("[jobs] {name}: cannot renew the job lease: {error}"),
+						}
+					}
+				}
+			},
+		};
 		let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
 
 		match outcome {
+			_ if lost => Self::failed(
+				entry,
+				"another process took the job lease while this run held it; it may have run the job too",
+			),
 			Ok(Ok(report)) => {
 				{
 					let mut stats = lock(&entry.stats);

@@ -3,13 +3,17 @@
 //! - `session-sweep` deletes exactly the rows the app's `sweepSessions` and `sweepApiTokens` deleted
 //!   (`fixtures/session-sweep.json`, written by those functions);
 //! - a backup the `db-maintenance` job published opens with the app's own database module under Bun
-//!   (which runs the startup foreign-key check and refuses a damaged copy), and holds the data.
+//!   (which runs the startup foreign-key check and refuses a damaged copy), and holds the data;
+//! - its WAL checkpoint never makes another process's writer wait.
 //!
 //! The Bun test needs `bun` and `bun install` at the repository root; without them it prints why and
 //! passes.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, OpenFlags};
 use serde::Deserialize;
@@ -295,4 +299,74 @@ async fn a_published_backup_restores_with_the_app() {
 	let refused = backup::run(&db, &backups, 1_790_519_400_000, &Stopping::never()).await;
 	assert!(refused.is_err());
 	ok(db.close(true).await);
+}
+
+/// The maintenance checkpoint never holds the write lock while it waits: with another process's
+/// reader pinned on an old snapshot (so a `TRUNCATE` can't finish), a writer in another process
+/// keeps writing without waiting out its busy timeout, and the job doesn't wait one out either.
+#[tokio::test]
+async fn the_maintenance_checkpoint_never_blocks_another_process_writing() {
+	let dir = TempDir::new("checkpoint");
+	let path = dir.0.join("sousvide.db");
+	let db = Database::new(&path);
+	ok(db.migrate(migrations()).await);
+
+	let insert = |connection: &Connection, id: &str| {
+		connection.execute(
+			"INSERT INTO users (id, username, passwordHash, createdAt, updatedAt) VALUES (?1, ?1, 'x', 0, 0)",
+			[id],
+		)
+	};
+
+	// Another process's reader, pinned on the snapshot it took
+	let reader = ok(Connection::open(&path));
+	ok(reader.execute_batch("BEGIN"));
+	let _: i64 = ok(reader.query_row("SELECT count(*) FROM users", [], |row| row.get(0)));
+
+	// Frames newer than its snapshot, which no checkpoint may reset while it reads
+	let writer = ok(Connection::open(&path));
+	ok(writer.busy_timeout(Duration::from_secs(5)));
+	ok(insert(&writer, "before"));
+
+	let stop = Arc::new(AtomicBool::new(false));
+	let other_process = {
+		let stop = Arc::clone(&stop);
+		std::thread::spawn(move || {
+			let mut slowest = Duration::ZERO;
+			let mut written = 0_u32;
+
+			while !stop.load(Ordering::Relaxed) {
+				let started = Instant::now();
+				ok(insert(&writer, &format!("w{written}")));
+				slowest = slowest.max(started.elapsed());
+				written += 1;
+				std::thread::sleep(Duration::from_millis(5));
+			}
+
+			(written, slowest)
+		})
+	};
+
+	let started = Instant::now();
+	let report = db_maintenance::run(
+		&db,
+		&dir.0.join("backups"),
+		1_790_433_000_000,
+		&Stopping::never(),
+	)
+	.await;
+	let took = started.elapsed();
+	stop.store(true, Ordering::Relaxed);
+	let (written, slowest) = other_process
+		.join()
+		.unwrap_or_else(|_| panic!("the writer panicked"));
+	ok(reader.execute_batch("COMMIT"));
+
+	ok(report);
+	assert!(written > 0, "the writer never wrote");
+	assert!(
+		slowest < Duration::from_secs(1),
+		"a write waited {slowest:?} for the checkpoint"
+	);
+	assert!(took < Duration::from_secs(3), "the job took {took:?}");
 }

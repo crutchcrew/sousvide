@@ -9,8 +9,14 @@
 //!   which had run the app's queries; the engine's writer hasn't, so the `0x10000` bit makes SQLite
 //!   check every table, as its docs advise for a long-lived connection. It analyzes only tables whose
 //!   statistics are missing or stale, with SQLite's built-in analysis limit.
-//! - `PRAGMA wal_checkpoint(TRUNCATE)`, as TS. A checkpoint a reader kept from finishing is logged,
-//!   not failed (TS ignored its result).
+//! - The WAL checkpoint, in two steps so it never holds the write lock while it waits:
+//!   `wal_checkpoint(PASSIVE)` copies what it can without the write lock, then
+//!   `wal_checkpoint(TRUNCATE)` runs with the busy timeout off. TS ran `TRUNCATE` with Bun's
+//!   5 s busy timeout, which in one process blocked nothing else; here Bun is another process, and a
+//!   `TRUNCATE` waiting for a reader holds the write lock while it waits, so Bun's writes would wait
+//!   the same 5 s and then fail with `SQLITE_BUSY`. A reader or writer in the way makes the second
+//!   step give up at once; that is logged, not failed (TS ignored the result), and the shutdown's
+//!   `TRUNCATE` runs after Bun exited.
 //! - The backup ([`super::backup`]), on a blocking thread.
 //!
 //! The first run is aligned with the newest backup on disk ([`super::backup::first_delay`]).
@@ -31,17 +37,27 @@ pub const INTERVAL: Duration = Duration::from_hours(24);
 /// `optimize` checking every table, not only those this connection queried.
 const OPTIMIZE: &str = "PRAGMA optimize=0x10002";
 
-/// The pragmas: optimize, then a truncating checkpoint. `Some` with the frames left when a reader
-/// kept the checkpoint from finishing.
+/// `PRAGMA wal_checkpoint(<mode>)`: busy, frames in the WAL, frames checkpointed.
+fn checkpoint(connection: &rusqlite::Connection, mode: &str) -> rusqlite::Result<(i64, i64, i64)> {
+	connection.query_row(&format!("PRAGMA wal_checkpoint({mode})"), [], |row| {
+		Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+	})
+}
+
+/// The pragmas: optimize, then the checkpoint (module docs). `Some` with the frames left when a
+/// reader or a writer kept the checkpoint from finishing.
 async fn pragmas(db: &Database) -> Result<Option<(i64, i64)>, JobError> {
 	let (busy, log, done) = db
 		.write(|connection| {
 			connection.execute_batch(OPTIMIZE)?;
-			let row: (i64, i64, i64) =
-				connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
-					Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-				})?;
-			Ok::<_, DbError>(row)
+			checkpoint(connection, "PASSIVE")?;
+
+			// No waiting: a waiting TRUNCATE would hold the write lock against Bun
+			connection.busy_timeout(Duration::ZERO)?;
+			let truncated = checkpoint(connection, "TRUNCATE");
+			connection.busy_timeout(crate::db::BUSY_TIMEOUT)?;
+
+			Ok::<_, DbError>(truncated?)
 		})
 		.await?;
 
@@ -64,7 +80,7 @@ pub async fn run(
 	match pragmas(db).await {
 		Ok(None) => {}
 		Ok(Some((done, log))) => eprintln!(
-			"[jobs] {NAME}: the WAL checkpoint could not finish ({done} of {log} frames): a reader was still on it"
+			"[jobs] {NAME}: the WAL checkpoint could not finish ({done} of {log} frames): a reader or a writer was in the way"
 		),
 		Err(error) => {
 			eprintln!("[jobs] {NAME}: pragma failed: {error}");
