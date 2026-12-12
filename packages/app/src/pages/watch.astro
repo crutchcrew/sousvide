@@ -22,6 +22,7 @@ import { isVideoId, watchUrl } from '#/lib/video-query'
 import { siteOrigin } from '#/server/csrf'
 import { hiddenIds } from '#/server/hidden'
 import { thumbnailUrl, userPictureUrl } from '#/server/proxy-url'
+import { clientUrl } from '#/server/public-url'
 
 import { watchLookups } from './api/watch/_lookups'
 
@@ -154,7 +155,9 @@ const ticket = plays
 
 <Layout
 	title={video?.title}
-	share={!error && watch && video ? watchShareMeta({ ...watch, video }, Astro.url) : null}
+	share={
+		!error && watch && video ? watchShareMeta({ ...watch, video }, clientUrl(Astro.request)) : null
+	}
 >
 	{error ? (
 		<Page>
