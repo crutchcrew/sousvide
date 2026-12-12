@@ -323,7 +323,7 @@ fn invalid(message: impl Into<std::borrow::Cow<'static, str>>) -> HttpError {
 }
 
 /// The root must be an object (an array is one, with none of the keys).
-fn object(body: &Js) -> Result<(), HttpError> {
+pub(crate) fn object(body: &Js) -> Result<(), HttpError> {
 	match body {
 		Js::Array(_) | Js::Object(_) => Ok(()),
 		other => Err(invalid(format!(
@@ -334,7 +334,7 @@ fn object(body: &Js) -> Result<(), HttpError> {
 }
 
 /// An optional `'string'` key.
-fn optional_string(body: &Js, key: &str) -> Result<Option<String>, HttpError> {
+pub(crate) fn optional_string(body: &Js, key: &str) -> Result<Option<String>, HttpError> {
 	match body.get(key) {
 		None => Ok(None),
 		Some(Js::String(text)) => Ok(Some(text.clone())),

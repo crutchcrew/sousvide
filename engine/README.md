@@ -73,16 +73,16 @@ and `SOUSVIDE_DATA_DIR` the same way (relative paths against `SOUSVIDE_WEB_DIR`)
 
 ### The engine's own
 
-| Variable                            | Default                  | Meaning                                                                                                                                                                                                                                                              |
-| ----------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                                                                                                       |
-| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                                                                                                       |
-| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                                                                                                  |
-| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                                                                                                           |
-| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                                                                                                   |
-| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                                                                                                             |
-| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                                                                                                     |
-| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`, `api:hidden`, `api:subscriptions`, `api:library`, `api:account`, `api:imports`), or `none` |
+| Variable                            | Default                  | Meaning                                                                                                                                                                                                                                                                                    |
+| ----------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                                                                                                                             |
+| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                                                                                                                             |
+| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                                                                                                                        |
+| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                                                                                                                                 |
+| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                                                                                                                         |
+| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                                                                                                                                   |
+| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                                                                                                                           |
+| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`, `api:hidden`, `api:subscriptions`, `api:library`, `api:account`, `api:imports`, `api:invidious-auth`), or `none` |
 
 ### What the child gets
 
@@ -442,13 +442,14 @@ behind its own `api:<area>` feature. Bun's route files stay as they are: Bun ans
 engine hands it, so turning an area off (`SOUSVIDE_ENGINE_FEATURES` without it) gives the route back
 to Bun at the next boot. The code is in `src/api/`; `src/api/mod.rs` documents the flow.
 
-| Feature             | Routes                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api:hidden`        | `GET /api/hidden`, `PUT`/`DELETE /api/hidden/{videos,channels}/<id>`, `DELETE /api/hidden/videos`, `GET /api/feed/feedback`, `PUT`/`DELETE /api/feed/feedback/{videos,channels}/<id>`                                                                                                                                                                                                          |
-| `api:subscriptions` | `GET /api/subscriptions`, `DELETE /api/subscriptions/<channelId>`, `POST /api/feed/click`; `PUT /api/subscriptions/<channelId>` is checked (CSRF, identity, the id) and handed to Bun, which needs YouTube for it                                                                                                                                                                              |
-| `api:library`       | `GET`/`POST /api/playlists`, `GET`/`PATCH`/`DELETE /api/playlists/<id>`, `DELETE /api/playlists/<id>/videos`, `PUT`/`PATCH`/`DELETE /api/playlists/<id>/videos/<videoId>`, `PATCH /api/watch/<id>`. To Bun: a copy of a YouTube playlist (`POST` with `source`), a YouTube playlist (`GET` of an id that is no library playlist), and a write that fetches the video first (no row, or a stub) |
-| `api:account`       | `GET`/`PATCH`/`DELETE /api/account`, `PUT /api/account/password`, `PATCH /api/account/preferences`, `GET`/`PUT`/`DELETE /api/account/avatar`, `GET /api/account/tokens`, `DELETE /api/account/tokens/<id>`, `POST /api/auth/register`, `POST /api/auth/refresh`, `GET`/`POST /api/auth/sessions`, `DELETE /api/auth/sessions/<id>`, `GET /api/instance`                                        |
-| `api:imports`       | `POST /api/imports/{subscriptions,playlists,history,file,takeout,auto}`, `POST /api/imports/preview`, `GET`/`DELETE /api/imports/status` (see `src/api/areas/imports/mod.rs`)                                                                                                                                                                                                                  |
+| Feature              | Routes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api:hidden`         | `GET /api/hidden`, `PUT`/`DELETE /api/hidden/{videos,channels}/<id>`, `DELETE /api/hidden/videos`, `GET /api/feed/feedback`, `PUT`/`DELETE /api/feed/feedback/{videos,channels}/<id>`                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `api:subscriptions`  | `GET /api/subscriptions`, `DELETE /api/subscriptions/<channelId>`, `POST /api/feed/click`; `PUT /api/subscriptions/<channelId>` is checked (CSRF, identity, the id) and handed to Bun, which needs YouTube for it                                                                                                                                                                                                                                                                                                                                                                             |
+| `api:library`        | `GET`/`POST /api/playlists`, `GET`/`PATCH`/`DELETE /api/playlists/<id>`, `DELETE /api/playlists/<id>/videos`, `PUT`/`PATCH`/`DELETE /api/playlists/<id>/videos/<videoId>`, `PATCH /api/watch/<id>`. To Bun: a copy of a YouTube playlist (`POST` with `source`), a YouTube playlist (`GET` of an id that is no library playlist), and a write that fetches the video first (no row, or a stub)                                                                                                                                                                                                |
+| `api:account`        | `GET`/`PATCH`/`DELETE /api/account`, `PUT /api/account/password`, `PATCH /api/account/preferences`, `GET`/`PUT`/`DELETE /api/account/avatar`, `GET /api/account/tokens`, `DELETE /api/account/tokens/<id>`, `POST /api/auth/register`, `POST /api/auth/refresh`, `GET`/`POST /api/auth/sessions`, `DELETE /api/auth/sessions/<id>`, `GET /api/instance`                                                                                                                                                                                                                                       |
+| `api:imports`        | `POST /api/imports/{subscriptions,playlists,history,file,takeout,auto}`, `POST /api/imports/preview`, `GET`/`DELETE /api/imports/status` (see `src/api/areas/imports/mod.rs`)                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `api:invidious-auth` | With `SOUSVIDE_ENABLE_INVIDIOUS_API=on`: `GET /api/v1/auth/feed`, `GET`/`DELETE /api/v1/auth/history`, `POST`/`DELETE /api/v1/auth/history/<id>`, `GET`/`POST /api/v1/auth/notifications`, `GET`/`POST /api/v1/auth/playlists`, `GET`/`PATCH`/`DELETE /api/v1/auth/playlists/<plid>`, `POST /api/v1/auth/playlists/<plid>/videos`, `DELETE /api/v1/auth/playlists/<plid>/videos/<indexId>`, `GET /api/v1/auth/subscriptions`, `DELETE /api/v1/auth/subscriptions/<ucid>`. To Bun: `POST /api/v1/auth/subscriptions/<ucid>` (YouTube), adding a video with no row or a stub, Basic credentials |
 
 ### A request
 
@@ -623,6 +624,42 @@ Where it differs from Bun:
   other.
 - `src/api/areas/account/common-passwords.txt` is a copy of the app's list, so the engine builds
   from `engine/` alone; a unit test fails when they differ.
+
+### `api:invidious-auth`
+
+The Invidious API's signed-in routes (`src/api/areas/invidious_auth/`, whose module docs list every
+branch). They exist only with `SOUSVIDE_ENABLE_INVIDIOUS_API=on`, in Bun and in the engine; the
+commands under them are `api:library`'s and `api:subscriptions`'s, as Bun's routes share
+`library.ts` and `server/user.ts`.
+
+- **Upstream's envelope.** Errors are `{"error": message}` with Invidious's
+  `application/json; charset=utf-8`; every answer, 204s included, carries
+  `Access-Control-Allow-Origin: *` and `Cache-Control: no-store`. The checks run in
+  `invidiousAuthRoute`'s order: a user (403 `Request must be authenticated`), the API token's
+  scopes against `METHOD:path` below `/api/v1/auth/` (`scopeIncludesScope`, 403 `Invalid scope`; a
+  cookie session covers everything), then the handler. A stored scope without `:` makes the TS
+  throw, so it is the 500 `Internal server error` here too.
+- **Credentials.** An API token by `Authorization: Bearer` or the `SID` cookie, or the session
+  cookie, all read fresh from SQLite. Basic credentials go to Bun (its password check and cache).
+- **Limits.** `POST history/<id>` spends `progress`, which is the engine's once `api:library` is on
+  too: spent after the scope check and before the video is looked at, as the TS route does.
+- **Caches.** A write to Liked's videos writes `builtAt = 0` in its transaction and sends
+  `recommendation-pool`, as `likedPlaylistChanged` does; nothing else these routes write is cached.
+- **To Bun:** subscribing (`subscribeToChannel` asks YouTube for the channel; the engine answers the
+  403s and the 400 for a bad id first), adding a video the database doesn't have or has as a stub
+  (checked before the write and again inside its `BEGIN IMMEDIATE` transaction), `OPTIONS` and
+  `HEAD`.
+- **Not ported:** `GET /api/v1/stats` (a constant document) and `GET /api/v1/popular` (Bun's
+  15-minute `cached()` of the AiSList and YouTube) stay Bun's.
+
+Where it differs from Bun:
+
+- A known video is added without Bun's best-effort `getVideoInfo` refresh, as in `api:library`.
+- A watch handed to Bun (a stub or an unknown video) has spent the engine's `progress` bucket and
+  then spends Bun's copy too. Bun's copy only sees those requests, so it never refuses one the
+  engine let through.
+- The 500 for a malformed stored scope logs `[invidious] a token scope without a path` instead of
+  Bun's stack trace.
 
 ## Supervision and shutdown
 

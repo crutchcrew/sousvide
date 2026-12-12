@@ -357,6 +357,44 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
     parsing, Bun's code hash), not by the contract, whose stacks run with open registration.
 - **M3.e `api:invidious-auth`:** `/api/v1/auth/*`. Reuses M3.b's and M3.c's SQL, so it starts after
   they merge. Every answer checked with the route's arktype contract (`contract(schema)` steps).
+  - **Result (2026-12-12):** `src/api/areas/invidious_auth/` has a route for each of the
+    seventeen exports of `pages/api/v1/auth/**` and answers sixteen when
+    `SOUSVIDE_ENABLE_INVIDIOUS_API=on`: the feed, History (`GET`/`DELETE`, `POST`/`DELETE <id>`),
+    notifications (`GET`, the open 404, and `POST`),
+    playlists (`GET`/`POST`, `GET`/`PATCH`/`DELETE <plid>`, `POST <plid>/videos`,
+    `DELETE <plid>/videos/<indexId>`), `GET subscriptions` and `DELETE subscriptions/<ucid>`.
+    Bun's envelope is ported as is (the user check, `scopeIncludesScope` on `METHOD:path`, upstream's
+    `{ error }`, CORS on every answer, `no-store`). The library and subscription commands are
+    `api:library`'s and `api:subscriptions`'s, shared within the crate in a separate
+    `refactor(engine/api)` commit (no behaviour change; their scripts rerun at 0 mismatches). To
+    Bun: `POST subscriptions/<ucid>` (YouTube, after the engine's 403s and 400), adding a video
+    with no row or a stub (checked again inside the `BEGIN IMMEDIATE` transaction), Basic
+    credentials, `OPTIONS` and `HEAD`. `progress` is now the engine's (both spenders served):
+    `POST history/<id>` spends it after the scope check, as the TS route does. A Liked write
+    resets the recommendation pool and sends `recommendation-pool`. Not ported: `GET /api/v1/stats`
+    (a constant) and `GET /api/v1/popular` (Bun's 15-minute `cached()` of the AiSList and YouTube).
+  - **Parity:** `bun bench/contract/run.ts --area invidious-auth` (release engine, Invidious API on):
+    241 requests per profile (54×200, 13×201, 87×204, 31×400, 22–23×403, 18–19×404, 3×409,
+    3×413, 5×429, 2×500, 2×502), 0 mismatches in status, headers, body or rows, every JSON answer
+    passing the app's arktype contract (errors: exactly `{"error":"…"}`); Bun answered 16 of its
+    `/api` requests in the engine stack (the forwards and the Bun-served reads of what the engine
+    wrote). All five areas together: 961 requests per profile, 0 mismatches.
+  - **Bench (`bench/results/m3e-engine.md`, the `api-areas` scenario, 3 runs each, back to back,
+    load average 2.6–3.7):** `invidious-read` (`GET` playlists, history, feed and a 100-entry page
+    of a 2,000-video playlist) p50 20.5 → 5.31 ms, p99 57.7 → 14.5 ms, 320 → 1868 req/s, CPU per
+    request +16% (probably the nine signed thumbnail URLs per video, like M3.c's avatars; not
+    profiled); `invidious-write` (`POST history/<id>` across 9,999 users) p50 1.73 → 0.50 ms,
+    p99 6.71 → 2.72 ms, 3725 → 13388 req/s, CPU per request −14%. Peak RSS −31%. With `progress`
+    the engine's, `library-progress` no longer spends over the loopback: 5427 → 20232 req/s, CPU per
+    request now even with Bun (it was +33% in M3.b).
+  - **e2e** behind the release engine: 36/36, no `SQLITE_` errors (the suite runs without the
+    Invidious API, so this checks that nothing else changed).
+  - **Deviations:** as in `api:library`, a known video is added without Bun's best-effort
+    `getVideoInfo` refresh; a watch handed to Bun has spent the engine's `progress` and spends
+    Bun's copy too (which never refuses earlier, as it only sees those); a stored scope without `:`
+    is the same 500 but logs `[invidious] a token scope without a path` instead of Bun's stack.
+  - **Open:** `bench/lib/api-areas.ts` was already over oxlint's 300-line `max-lines` (a warning
+    that makes `bun run check` exit 1 at the base too), and the two new cases make it longer.
 - **M3.f `api:imports`:** the import uploads, preview and status. Parsing Takeout zips, CSV, OPML,
   FreeTube, Invidious and NewPipe exports; the post-import feed warm-up reaches YouTube, so it needs
   a Bun event kind (`warm-feeds`). Gate: import throughput.
