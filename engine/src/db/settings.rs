@@ -17,6 +17,8 @@ pub struct DbSettings {
 	pub migrations_path: PathBuf,
 	/// `config.dataDir`: `SOUSVIDE_DATA_DIR`, else the database's directory.
 	pub data_dir: PathBuf,
+	/// `config.backupDir`: `SOUSVIDE_BACKUP_DIR`, else `backups/` beside the database.
+	pub backup_dir: PathBuf,
 }
 
 impl DbSettings {
@@ -46,10 +48,18 @@ impl DbSettings {
 				|dir| web_dir.join(dir),
 			);
 
+		let database_dir = database_path
+			.parent()
+			.map_or_else(|| web_dir.to_path_buf(), Path::to_path_buf);
+		let backup_dir = get("SOUSVIDE_BACKUP_DIR")
+			.filter(|value| !value.is_empty())
+			.map_or_else(|| database_dir.join("backups"), |dir| web_dir.join(dir));
+
 		Self {
 			database_path,
 			migrations_path,
 			data_dir,
+			backup_dir,
 		}
 	}
 }
@@ -76,6 +86,7 @@ mod tests {
 				database_path: PathBuf::from("/srv/app/sousvide.db"),
 				migrations_path: PathBuf::from("/srv/app/src/db/migrations"),
 				data_dir: PathBuf::from("/srv/app"),
+				backup_dir: PathBuf::from("/srv/app/backups"),
 			}
 		);
 	}
@@ -96,6 +107,7 @@ mod tests {
 			PathBuf::from("/app/packages/app/src/db/migrations")
 		);
 		assert_eq!(settings.data_dir, PathBuf::from("/data"));
+		assert_eq!(settings.backup_dir, PathBuf::from("/data/backups"));
 
 		let relative = self::settings(&[
 			("SOUSVIDE_DATABASE_PATH", "db/x.db"),
@@ -103,6 +115,12 @@ mod tests {
 		]);
 		assert_eq!(relative.database_path, PathBuf::from("/srv/app/db/x.db"));
 		assert_eq!(relative.data_dir, PathBuf::from("/srv/app/state"));
+		assert_eq!(relative.backup_dir, PathBuf::from("/srv/app/db/backups"));
+
+		let backups = self::settings(&[("SOUSVIDE_BACKUP_DIR", "/mnt/backups")]);
+		assert_eq!(backups.backup_dir, PathBuf::from("/mnt/backups"));
+		let backups = self::settings(&[("SOUSVIDE_BACKUP_DIR", "")]);
+		assert_eq!(backups.backup_dir, PathBuf::from("/srv/app/backups"));
 	}
 
 	#[test]

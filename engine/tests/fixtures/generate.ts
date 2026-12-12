@@ -19,6 +19,7 @@ import { clientAddressFixtures } from './gen/client-address'
 import { identityFixtures } from './gen/identity'
 import { limitFixtures } from './gen/limits'
 import { secretFixtures } from './gen/secrets'
+import { sessionSweepFixtures } from './gen/session-sweep'
 import { signedUrlFixtures } from './gen/signed-urls'
 import { ticketFixtures } from './gen/tickets'
 
@@ -31,6 +32,7 @@ const generators = [
 	signedUrlFixtures,
 	clientAddressFixtures,
 	identityFixtures,
+	sessionSweepFixtures,
 ]
 
 for (const generateFixture of generators) {
