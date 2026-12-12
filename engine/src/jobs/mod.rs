@@ -22,9 +22,19 @@
 //!   `sousvide_job_failures_total` and `sousvide_job_consecutive_failures` (and the alert on them)
 //!   report. Never log-and-swallow an error inside a job.
 
+pub mod backup;
+pub mod db_maintenance;
+mod runner;
+pub mod session_sweep;
+
 use std::fmt;
 
 use crate::db::DbError;
+
+pub use self::runner::{
+	CounterTotal, DelayFuture, Job, JobFuture, JobStats, LEASE_NAME, LEASE_TTL, Lease, Runner,
+	STOP_WAIT, Stopping,
+};
 
 /// What a successful run did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
