@@ -1,0 +1,243 @@
+/* Entries: adding videos (Liked, History, stubs, unknown ids) and removing them by `indexId`. */
+import type { Step } from '../../lib/script'
+import { ALICE_ID } from '../../lib/users'
+import {
+	BOB_PRIVATE,
+	BOB_PUBLIC,
+	CREATED,
+	MINE,
+	STUB_VIDEO,
+	UNKNOWN_VIDEO,
+	entryDocument,
+	failed,
+	indexId,
+	iv,
+	playlistDocument,
+	seeded,
+	upload,
+	write,
+} from './shared'
+
+export const videos: Step[] = [
+	write({
+		name: 'iv: add',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: { videoId: seeded(370) },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add again',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: { videoId: seeded(370) },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add one already in',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: { videoId: seeded(303) },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add a livestream on air',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${CREATED}/videos`,
+		json: { videoId: seeded(302) },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add a titled video',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${CREATED}/videos`,
+		json: { videoId: upload(200) },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add to WL',
+		method: 'POST',
+		path: '/api/v1/auth/playlists/WL/videos',
+		json: { videoId: seeded(371), more: 1 },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add to LL',
+		method: 'POST',
+		path: '/api/v1/auth/playlists/LL/videos',
+		json: { videoId: seeded(372) },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add to LL by its id',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/LL${ALICE_ID}/videos`,
+		json: { videoId: seeded(372) },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add to HL',
+		method: 'POST',
+		path: '/api/v1/auth/playlists/HL/videos',
+		json: { videoId: seeded(373) },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add to HL again',
+		method: 'POST',
+		path: '/api/v1/auth/playlists/HL/videos',
+		json: { videoId: seeded(373) },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add a stub (Bun)',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: { videoId: STUB_VIDEO },
+		contract: entryDocument,
+	}),
+	write({
+		name: 'iv: add an unknown video (Bun)',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: {
+			videoId: UNKNOWN_VIDEO,
+		},
+	}),
+	write({
+		name: 'iv: add a bad id',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: {
+			videoId: 'perf0000001',
+		},
+	}),
+	write({
+		name: 'iv: add without an id',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: {
+			video: seeded(370),
+		},
+	}),
+	write({
+		name: 'iv: add a numeric id',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: { videoId: 7 },
+	}),
+	write({
+		name: 'iv: add from null',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: null,
+	}),
+	iv({
+		name: 'iv: add too large',
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${MINE}/videos`,
+		json: { videoId: seeded(370), pad: 'x'.repeat(1100) },
+		contract: failed,
+	}),
+	write({
+		name: "iv: add to bob's public",
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${BOB_PUBLIC}/videos`,
+		json: {
+			videoId: seeded(370),
+		},
+	}),
+	iv({
+		name: "iv: add to bob's public, bad JSON",
+		method: 'POST',
+		path: `/api/v1/auth/playlists/${BOB_PUBLIC}/videos`,
+		text: '{',
+		contract: failed,
+	}),
+	write({
+		name: 'iv: add to a missing playlist',
+		method: 'POST',
+		path: '/api/v1/auth/playlists/nope/videos',
+		json: {
+			videoId: seeded(370),
+		},
+	}),
+	iv({
+		name: 'iv: my playlist after adds',
+		path: `/api/v1/auth/playlists/${MINE}`,
+		contract: playlistDocument,
+	}),
+	iv({ name: 'iv: LL after adds', path: '/api/v1/auth/playlists/LL', contract: playlistDocument }),
+	{ name: 'iv: GET /api/watch of a like (Bun)', path: `/api/watch/${seeded(372)}` },
+	iv({
+		name: 'iv: remove by index',
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/${MINE}/videos/${indexId('a1')}`,
+	}),
+	iv({
+		name: 'iv: remove by index again',
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/${MINE}/videos/${indexId('a1')}`,
+		contract: failed,
+	}),
+	iv({
+		name: 'iv: remove by a lowercase index',
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/${MINE}/videos/${indexId('a2').toLowerCase()}`,
+	}),
+	iv({
+		name: 'iv: remove by a bad index',
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/${MINE}/videos/zz`,
+		contract: failed,
+	}),
+	iv({
+		name: 'iv: remove by an odd index',
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/${MINE}/videos/613`,
+		contract: failed,
+	}),
+	iv({
+		name: 'iv: remove by a non-UTF-8 index',
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/${MINE}/videos/FF41`,
+		contract: failed,
+	}),
+	iv({
+		name: 'iv: remove from LL by index',
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/LL/videos/${indexId('a5')}`,
+	}),
+	iv({
+		name: "iv: remove from bob's public",
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/${BOB_PUBLIC}/videos/${indexId('a0')}`,
+		contract: failed,
+	}),
+	iv({
+		name: "iv: remove from bob's private",
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/${BOB_PRIVATE}/videos/${indexId('a0')}`,
+		contract: failed,
+	}),
+	iv({
+		name: 'iv: my playlist after removals',
+		path: `/api/v1/auth/playlists/${MINE}`,
+		contract: playlistDocument,
+	}),
+	iv({
+		name: 'iv: LL after removals',
+		path: '/api/v1/auth/playlists/LL',
+		contract: playlistDocument,
+	}),
+	{
+		name: 'iv: GET /api/v1/playlists of mine (Bun)',
+		path: `/api/v1/playlists/${MINE}`,
+		as: 'invidious',
+	},
+	iv({
+		name: 'iv: delete the created playlist',
+		method: 'DELETE',
+		path: `/api/v1/auth/playlists/${CREATED}`,
+	}),
+]
