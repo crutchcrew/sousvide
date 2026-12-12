@@ -22,15 +22,22 @@ danych, jak i całego katalogu danych, który zawiera `SOUSVIDE_DATA_DIR/auth-se
 jest tam generowany.
 
 Dla działającej instancji uruchomionej ze źródeł zainstaluj na hoście polecenie `sqlite3` i użyj
-`.backup`. Uruchom z `packages/app`, zastępując ścieżki, jeśli skonfigurowałeś inne:
+`.backup`. Uruchom z `packages/app`, ustawiając `db` na swój
+`SOUSVIDE_DATABASE_PATH` (`.data/sousvide.db` zgodnie z
+[przewodnikiem po instalacji ze źródeł](../install/source.md)), i zastąp ścieżkę kopii, jeśli chcesz
+inną. Z `mode=rw` `sqlite3` kończy się błędem, gdy tego pliku nie ma, zamiast tworzyć pustą bazę
+danych:
 
 ```sh
+db=.data/sousvide.db
 mkdir -p /srv/backups/sousvide
-sqlite3 sousvide.db ".backup '/srv/backups/sousvide/sousvide.db'"
-sqlite3 /srv/backups/sousvide/sousvide.db 'PRAGMA integrity_check;'
+sqlite3 "file:$db?mode=rw" ".backup '/srv/backups/sousvide/sousvide.db'"
+sqlite3 'file:/srv/backups/sousvide/sousvide.db?mode=rw' 'PRAGMA integrity_check; SELECT count(*) FROM users;'
 ```
 
-Sprawdzenie integralności powinno wypisać `ok`. Skopiuj też `SOUSVIDE_DATA_DIR/auth-secret`, jeśli
+Sprawdzenie powinno wypisać `ok`, a potem liczbę kont. Błąd w rodzaju `no such table: users`
+oznacza, że kopia jest pusta albo powstała z niewłaściwego pliku: sprawdź `db` i zrób kopię
+ponownie. Skopiuj też `SOUSVIDE_DATA_DIR/auth-secret`, jeśli
 został wygenerowany, i bezpiecznie zachowaj plik środowiskowy, skonfigurowane `SOUSVIDE_AUTH_SECRETS`,
 konfigurację Compose oraz wszystkie pliki TLS. Obraz Dockera nie zawiera CLI `sqlite3`. Kopia offline
 z kontenera nie wymaga dodatkowych narzędzi:

@@ -21,15 +21,21 @@ SQLite працуе ў рэжыме WAL. Не капіюйце толькі пр
 каталога даных, у якім ляжыць `SOUSVIDE_DATA_DIR/auth-secret`, калі ключ генеруецца там.
 
 Для працуючага экзэмпляра, усталяванага з зыходнага кода, усталюйце на хаст каманду `sqlite3` і
-выкарыстоўвайце `.backup`. Запускайце з `packages/app`, замяніўшы шляхі, калі вы наладзілі іншыя:
+выкарыстоўвайце `.backup`. Запускайце з `packages/app`, задаўшы ў `db` свой
+`SOUSVIDE_DATABASE_PATH` (`.data/sousvide.db` у [інструкцыі для зыходнага кода](../install/source.md)),
+і замяніце шлях да рэзервовай копіі, калі патрэбны іншы. З `mode=rw` `sqlite3` спыняецца з памылкай,
+калі гэтага файла няма, замест таго каб стварыць пустую базу даных:
 
 ```sh
+db=.data/sousvide.db
 mkdir -p /srv/backups/sousvide
-sqlite3 sousvide.db ".backup '/srv/backups/sousvide/sousvide.db'"
-sqlite3 /srv/backups/sousvide/sousvide.db 'PRAGMA integrity_check;'
+sqlite3 "file:$db?mode=rw" ".backup '/srv/backups/sousvide/sousvide.db'"
+sqlite3 'file:/srv/backups/sousvide/sousvide.db?mode=rw' 'PRAGMA integrity_check; SELECT count(*) FROM users;'
 ```
 
-Праверка цэласнасці павінна вывесці `ok`. Таксама скапіюйце `SOUSVIDE_DATA_DIR/auth-secret`, калі ён
+Праверка павінна вывесці `ok`, а потым колькасць уліковых запісаў. Памылка накшталт
+`no such table: users` азначае, што копія пустая або зроблена не з таго файла: праверце `db` і
+зрабіце копію зноў. Таксама скапіюйце `SOUSVIDE_DATA_DIR/auth-secret`, калі ён
 згенераваны, і надзейна захавайце файл асяроддзя, наладжаныя `SOUSVIDE_AUTH_SECRETS`, канфігурацыю Compose
 і ўсе файлы TLS. Вобраз Docker не ўтрымлівае CLI `sqlite3`. Для капіявання спыненага кантэйнера
 дадатковыя інструменты не патрэбныя:

@@ -10,15 +10,18 @@ SQLite は WAL モードで動作します。稼働中の `sousvide.db` だけ�
 バックアップジョブの最初の実行は、バックアップがまだない場合はサーバー起動の 1 分後、そうでない場合は最新のバックアップが 24 時間前のものになった時点（ただし起動から少なくとも 1 分後）です。その後は、±10% のゆらぎを持たせて約 24 時間ごとに実行されます。`VACUUM INTO` で整合性のあるデータベースのコピーを取り、その整合性を確認して、直近 7 日分の日次コピーと 4 回分の日曜日のコピーを保持します（この 2 つの集合は重なることがあります）。コピーは `SOUSVIDE_BACKUP_DIR`（デフォルトはデータベースの隣の `backups`）に書き込まれます。バックアップの失敗はログで確認し、コピーは別のディスクやホストにも保管してください。同じボリューム内のバックアップでは、そのボリュームを失ったときに守れません。これらのデータベースのコピーには、署名鍵や設定は含まれません。データベースと、鍵がそこで生成された場合は `SOUSVIDE_DATA_DIR/auth-secret` を含むデータディレクトリ全体の、両方をバックアップしてください。
 
 ソースから動かしている稼働中のインスタンスでは、ホストに `sqlite3` コマンドをインストールし、`.backup` を使います。
-`packages/app` で実行し、別のパスを設定している場合は置き換えてください。
+`packages/app` で実行し、`db` には設定した `SOUSVIDE_DATABASE_PATH`（[ソースのガイド](../install/source.md)では `.data/sousvide.db`）を指定してください。バックアップ先を変える場合はそのパスも置き換えます。
+`mode=rw` を付けると、そのファイルがない場合に `sqlite3` は空のデータベースを作らず、エラーで止まります。
 
 ```sh
+db=.data/sousvide.db
 mkdir -p /srv/backups/sousvide
-sqlite3 sousvide.db ".backup '/srv/backups/sousvide/sousvide.db'"
-sqlite3 /srv/backups/sousvide/sousvide.db 'PRAGMA integrity_check;'
+sqlite3 "file:$db?mode=rw" ".backup '/srv/backups/sousvide/sousvide.db'"
+sqlite3 'file:/srv/backups/sousvide/sousvide.db?mode=rw' 'PRAGMA integrity_check; SELECT count(*) FROM users;'
 ```
 
-整合性チェックでは `ok` と表示されるはずです。生成された `SOUSVIDE_DATA_DIR/auth-secret` があればそれもコピーし、環境ファイル、設定した `SOUSVIDE_AUTH_SECRETS`、Compose の設定、TLS 関連のファイルも安全に保存してください。
+チェックでは `ok` の次にアカウント数が表示されるはずです。`no such table: users` のようなエラーは、コピーが空か別のファイルから作られたことを示します。`db` を確認して、もう一度バックアップしてください。
+生成された `SOUSVIDE_DATA_DIR/auth-secret` があればそれもコピーし、環境ファイル、設定した `SOUSVIDE_AUTH_SECRETS`、Compose の設定、TLS 関連のファイルも安全に保存してください。
 Docker イメージには `sqlite3` CLI は含まれていません。コンテナーのオフラインコピーなら、追加のツールは不要です。
 
 ```sh
