@@ -97,7 +97,9 @@ export function createRevokedSessions(now: () => number = () => Date.now()): Rev
 
 	return {
 		add(sessionId, revokedAt) {
-			entries.set(sessionId, revokedAt + REVOKED_WINDOW_MS)
+			// The later window wins: an event the engine resends, or one that arrives after a newer
+			// revocation of the same session, never shortens it
+			entries.set(sessionId, Math.max(entries.get(sessionId) ?? 0, revokedAt + REVOKED_WINDOW_MS))
 
 			if (entries.size > 256) {
 				const currentTime = now()

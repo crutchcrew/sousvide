@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { userRowFactory } from '#tests/factories/user'
 
+import { tokenService } from './auth/token-service'
 import { cached } from './cache'
 import { db } from './db'
 import { engineTrust } from './engine'
@@ -224,6 +225,39 @@ describe('the engine’s calls', () => {
 				cancelled: 204,
 				signals: [true, false],
 				progress: null,
+			})
+		})
+
+		it('applies a batch the engine resends as it applied it once', async () => {
+			const sid = `engine-calls-spec-${crypto.randomUUID()}`
+			const key = `engine-calls-spec:${crypto.randomUUID()}`
+			const jwt = await tokenService.signAccess({ sub: 'u-resent', sid })
+			const recorded = pools()
+
+			const events = [
+				{ kind: 'session-revoked', sessionId: sid, revokedAt: Date.now() },
+				...['user', 'api-tokens-of-user', 'basic-auth-of-user', 'pairings-of-user'].map((kind) => ({
+					kind,
+					userId: 'u-resent',
+				})),
+				{ kind: 'api-token', hash: 'ab'.repeat(32) },
+				{ kind: 'recommendation-pool', userId: 'u-resent' },
+				{ kind: 'cached', key },
+			]
+
+			const answers = [
+				await invalidate({ events }, { recorded }),
+				await invalidate({ events }, { recorded }),
+			]
+
+			expect({
+				answers,
+				verified: await tokenService.verifyAccess(jwt),
+				forgotten: recorded.forgotten,
+			}).toEqual({
+				answers: [204, 204],
+				verified: null,
+				forgotten: ['recommendation:u-resent', 'recommendation:u-resent'],
 			})
 		})
 
