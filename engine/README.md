@@ -3,8 +3,9 @@
 The Rust front door for sousvide (experimental, see [PLAN.md](PLAN.md)). It is the only public
 listener: it terminates TLS, runs the Bun/Astro server (`bun src/start.ts`) as a supervised child on a
 loopback port, and forwards every request it doesn't answer itself to that child. Today it answers
-`/metrics`, `/healthz`, `/readyz` and the image routes ([below](#image-routes)) and forwards everything
-else.
+`/metrics`, `/healthz`, `/readyz`, the image routes ([below](#image-routes)) and the media routes, and
+forwards everything else. It also owns the SQLite database: it migrates it before Bun starts and
+closes it after Bun has exited ([below](#the-database-feature-migrations)).
 
 ```
 client ──HTTP(S)──▶ sousvide-engine :7676 ──HTTP/1.1──▶ bun src/start.ts 127.0.0.1:7677
@@ -66,20 +67,21 @@ warnings of their own (the child prints those): `SOUSVIDE_ACCESS`, `SOUSVIDE_ENA
 `SOUSVIDE_PROXY_DAILY_BYTES`, `SOUSVIDE_AUTH_SECRETS` (else the `auth-secret` file in
 `SOUSVIDE_DATA_DIR`), `SOUSVIDE_DATABASE_PATH` (relative to `SOUSVIDE_WEB_DIR`, as the child resolves it),
 and in bench mode (`SOUSVIDE_BENCH=1`) `SOUSVIDE_UPSTREAM_OVERRIDE`, whose invalid value stops the
-engine as it stops the app.
+engine as it stops the app. The database layer reads `SOUSVIDE_DATABASE_PATH`, `SOUSVIDE_MIGRATIONS_PATH`
+and `SOUSVIDE_DATA_DIR` the same way (relative paths against `SOUSVIDE_WEB_DIR`).
 
 ### The engine's own
 
-| Variable                            | Default                  | Meaning                                                                        |
-| ----------------------------------- | ------------------------ | ------------------------------------------------------------------------------ |
-| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports |
-| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                 |
-| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)            |
-| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off     |
-| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM             |
-| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child       |
-| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine               |
-| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`), or `none`    |
+| Variable                            | Default                  | Meaning                                                                                   |
+| ----------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------- |
+| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports            |
+| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                            |
+| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                       |
+| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                |
+| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                        |
+| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                  |
+| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                          |
+| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`), or `none` |
 
 ### What the child gets
 
@@ -198,9 +200,9 @@ client, don't follow redirects, have a 10-second deadline, reuse IPv4 connection
 go to `SOUSVIDE_UPSTREAM_OVERRIDE`.
 
 **SQLite.** Avatars, and the two session reads the access gate needs (a user's role, whether a
-session is revoked; cached for 2 seconds), come from `SOUSVIDE_DATABASE_PATH` through a small pool of
-read-only connections (`SQLITE_OPEN_READ_ONLY`, `query_only`, 5-second busy timeout) on the blocking
-pool. The engine never writes the database; WAL lets it read while Bun writes.
+session is revoked; cached for 2 seconds), come from the engine's shared database handle
+([below](#the-database-feature-migrations)): its read-only connections, on the blocking pool. WAL lets
+them read while Bun writes.
 
 ## The media routes (feature `proxy`)
 
@@ -239,9 +241,9 @@ minutes). `sousvide_proxy_bytes_total` and `sousvide_proxy_streams` are exported
 summed by the merged `/metrics`; the request series carry the same `route` labels as the app's
 (`/player/proxy/[...path]`, `/videoplayback`, `/player/[id]/airplay/[exp]/[sig]/[name]`).
 
-**Who the user is.** Identity is resolved with the M0.c resolver against a read-only SQLite
-connection pool on `SOUSVIDE_DATABASE_PATH` (WAL mode, so Bun's writes never wait on it), with
-lookups cached for 2 s; a cache miss runs on a blocking thread. A revoked session therefore stops
+**Who the user is.** Identity is resolved with the M0.c resolver against the shared database handle's
+read-only connections (WAL mode, so Bun's writes never wait on them), with lookups cached for 2 s; a
+cache miss runs on a blocking thread. Bumping an API token's `lastUsedAt` goes through its writer. A revoked session therefore stops
 working here up to 2 s after Bun revokes it. Signed `/videoplayback` and AirPlay URLs name their
 user themselves, so the engine doesn't resolve one for them, and Bun's side effects of a resolution
 (rotating cookies, deleting the legacy cookie, touching an API token's `lastUsedAt`) don't happen on
@@ -256,9 +258,69 @@ shows YouTube ignored a PO token, the engine posts the token to Bun's
 `sousvide_proxy_bytes_total` warnings at 80 % and 100 % of the budget are printed by whichever process
 counted the bytes.
 
+## The database (feature `migrations`)
+
+`src/db/` is the engine's one handle on the app's SQLite file (`SOUSVIDE_DATABASE_PATH`), shared by
+every feature: a single writer connection and a pool of read-only ones (four kept idle), every call
+on tokio's blocking pool. Its module documentation shows how to read, write and run a transaction.
+Connections get the PRAGMAs of `src/server/db/index.ts`: `busy_timeout` 5000 on all; `journal_mode =
+WAL`, `synchronous = NORMAL` and `foreign_keys = ON` on the writer; `query_only` on the readers. A
+connection that saw an error, or was left inside a transaction, is closed instead of going back to
+the pool.
+
+**Migrations.** With `migrations` (on by default) the engine applies `SOUSVIDE_MIGRATIONS_PATH`
+before it spawns Bun, and Bun's `db/index.ts` skips drizzle's `migrate()` (`engineOwns('migrations')`)
+but still opens the file with its PRAGMAs. The migrator reproduces drizzle-orm 1.0.0-rc.6's
+`bun-sqlite` migrator exactly, so a database migrated by either is up to date for the other and a
+partly migrated one continues with either:
+
+- the `<YYYYMMDDHHMMSS>_<name>/migration.sql` folders, in name order; a `meta/_journal.json` (the old
+  drizzle-kit layout) is refused with drizzle's message;
+- the file split on `--> statement-breakpoint`, each piece run as Bun runs it: its first statement
+  only (a piece with more is warned about, a piece with none fails, both as in Bun);
+- `__drizzle_migrations` created with drizzle's exact SQL, one row per migration: `hash` = SHA-256 of
+  the text, `created_at` = the folder's timestamp as `Date.UTC` milliseconds, `name` = the folder,
+  `applied_at` = `toISOString()`; a migration is applied when its name has a row;
+- everything pending in one transaction with foreign keys off, then `PRAGMA foreign_key_check` must
+  be empty, then foreign keys on.
+
+Differences, on purpose: the transaction is `BEGIN IMMEDIATE` (drizzle's is `BEGIN`) and reads the
+applied rows inside it; a `__drizzle_migrations` from before drizzle 1.0 (no `name` column) is
+refused, so start the app once with `SOUSVIDE_ENGINE_FEATURES` without `migrations` to let drizzle
+upgrade it. A failed migration stops the engine with exit 1 before Bun starts, as a failed
+`migrate()` stopped Bun:
+
+```
+[engine] cannot migrate the database /data/sousvide.db: migration 20261201000000_x: statement 2 failed: …
+```
+
+`tests/sqlite.rs` runs the app's own `db/index.ts` under Bun (`tests/fixtures/migrate-ts.ts`) and the
+engine's migrator on fresh and partly migrated databases, and compares `sqlite_master` (root pages
+and SQL text included) and `__drizzle_migrations` exactly. It skips with a message where `bun` or the
+app's `node_modules` are missing.
+
+**Two processes, one file.** Bun and the engine both keep connections open; WAL lets readers on
+either side run while either writes. Writes take SQLite's one write lock in turn, and both sides wait
+up to 5 s for it (`busy_timeout`). The engine's transactions are `BEGIN IMMEDIATE`: a deferred
+transaction that read before the other process committed fails at once with `SQLITE_BUSY` when it
+tries to write, and no timeout helps it (`tests/sqlite.rs` shows both). `tests/sqlite.rs` also has
+Bun and the engine writing one file at once, plain statements and transactions, without a lost row
+or a busy error.
+
+**Checkpoints and shutdown.** When the engine owns the database it closes it last: Bun drains, closes
+its connection without checkpointing (`[db] closing SQLite (the engine checkpoints the WAL)`) and
+exits; then the engine runs `PRAGMA wal_checkpoint(TRUNCATE)` and closes its connections, and the WAL
+file goes away with the last one. Without `migrations`, Bun migrates and checkpoints as before and the
+engine only closes its readers.
+
+**Metrics.** `sousvide_sqlite_bytes` and `sousvide_sqlite_wal_bytes` keep their names. When the
+engine owns the database it reports them (also while Bun is restarting) and Bun's collector stands
+down, so the merged `/metrics` has each sample once.
+
 ## Supervision and shutdown
 
-- **Start.** The engine binds its listeners, checks that the child's port is free (a child left behind
+- **Start.** With `migrations`, the engine first migrates the database (above). It then binds its
+  listeners, checks that the child's port is free (a child left behind
   by a killed engine would hold it with another secret), spawns the child in its own process group with
   stdout and stderr inherited (its logs pass through unchanged), and polls `/healthz` every 100 ms
   until the child answers at all.
@@ -278,8 +340,8 @@ counted the bytes.
   trip it, and the watchdog doesn't run while a child is still starting.
 - **SIGTERM or SIGINT.** The engine stops accepting, lets its open connections finish (at most 10 s,
   the child's own drain budget) while the child still serves them, then sends the child SIGTERM and
-  waits up to 15 s for its drain and database close before killing it. It exits 0 when the child
-  exited cleanly. A second signal cuts the engine's drain short; a third kills the child.
+  waits up to 15 s for its drain and database close before killing it. Once the child is gone it
+  checkpoints and closes the database when it owns it. It exits 0 when the child exited cleanly. A second signal cuts the engine's drain short; a third kills the child.
 - **Orphans.** The child runs in its own process group so a terminal's Ctrl-C reaches only the
   engine. If the engine is killed outright, `src/start.ts` notices it was orphaned and stops itself
   the usual way within a second.
@@ -296,13 +358,18 @@ app prints passes through unchanged, and the greps in `skills/sousvide-operate` 
 counts and latencies are in `/metrics`. A boot and a clean stop look like this:
 
 ```
+[engine] database is up to date (11 migrations)
 [engine] listening on http://0.0.0.0:7676 (web process on 127.0.0.1:7677)
 [engine] web process ready on 127.0.0.1:7677 after 812 ms
 [engine] SIGTERM received — draining requests, then stopping the web process
 [lifecycle] SIGTERM received — draining requests and stopping jobs
-[db] checkpointing WAL and closing SQLite
+[db] closing SQLite (the engine checkpoints the WAL)
 [engine] web process exited with code 0
+[engine] checkpointing WAL and closing SQLite
 ```
+
+A boot that applies migrations says `[engine] migrated the database: applied 2 (…), 9 already
+applied` instead of the first line.
 
 `grep '\[engine\]'` shows the front door's own story: restarts (`the web process exited with code
 …; restarting in … ms`), the watchdog (`liveness check 1/3 failed: …`, `the web process stopped
@@ -377,15 +444,17 @@ with exit 0; and a Bun process frozen with `kill -STOP` is killed and replaced b
 tini (PID 1) forwards `docker stop`'s SIGTERM to the engine, its only child, which:
 
 1. stops accepting and drains its open connections (at most 10 s) while Bun still serves them;
-2. sends Bun SIGTERM; Bun stops its jobs, drains its own requests (at most 10 s), checkpoints the
-   WAL and closes SQLite, and exits 0;
-3. exits 0 itself (1 if Bun didn't exit cleanly), and tini exits with that code.
+2. sends Bun SIGTERM; Bun stops its jobs, drains its own requests (at most 10 s), closes SQLite, and
+   exits 0;
+3. checkpoints the WAL and closes SQLite, last;
+4. exits 0 itself (1 if Bun didn't exit cleanly), and tini exits with that code.
 
 ```
 [engine] SIGTERM received — draining requests, then stopping the web process
 [lifecycle] SIGTERM received — draining requests and stopping jobs
-[db] checkpointing WAL and closing SQLite
+[db] closing SQLite (the engine checkpoints the WAL)
 [engine] web process exited with code 0
+[engine] checkpointing WAL and closing SQLite
 ```
 
 ## Known gaps
@@ -399,6 +468,14 @@ tini (PID 1) forwards `docker stop`'s SIGTERM to the engine, its only child, whi
   (`SQLITE_IOERR_VNODE` behind the engine).
 - Fixed in M1.c: the image was missing `src/server/upstream-override.ts` and didn't start.
 - Certificates are read once at boot, as before; renewing one needs a restart.
+- Most of Bun's `db.transaction(...)` calls are deferred (`BEGIN`). Once the engine writes the
+  database too (M2.b's jobs, M3's APIs), one that reads, then writes after an engine commit, fails with
+  `SQLITE_BUSY` instead of waiting. The ones that read before they write should pass
+  `{ behavior: 'immediate' }`, as the auth code already does. In M2.a the engine writes only
+  migrations (before Bun runs) and an API token's `lastUsedAt` (once an hour per token).
+- `sousvide-admin` (the app's CLI) runs drizzle's `migrate()` itself, as before: it doesn't know the
+  engine is running. On an up-to-date database that is a no-op; it only matters if it ran while the
+  engine was applying a new migration at boot.
 - Image transforms keep the first frame of an animated source and don't convert ICC profiles;
   YouTube thumbnails have neither.
 - A revoked session or a changed role reaches the image routes up to 2 seconds late (the session
