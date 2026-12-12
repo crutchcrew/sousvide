@@ -73,16 +73,16 @@ and `SOUSVIDE_DATA_DIR` the same way (relative paths against `SOUSVIDE_WEB_DIR`)
 
 ### The engine's own
 
-| Variable                            | Default                  | Meaning                                                                                                                                                                                            |
-| ----------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                                     |
-| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                                     |
-| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                                |
-| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                                         |
-| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                                 |
-| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                                           |
-| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                                   |
-| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`, `api:hidden`), or `none` |
+| Variable                            | Default                  | Meaning                                                                                                                                                                                                           |
+| ----------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                                                    |
+| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                                                    |
+| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                                               |
+| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                                                        |
+| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                                                |
+| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                                                          |
+| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                                                  |
+| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`, `api:hidden`, `api:library`), or `none` |
 
 ### What the child gets
 
@@ -442,9 +442,10 @@ behind its own `api:<area>` feature. Bun's route files stay as they are: Bun ans
 engine hands it, so turning an area off (`SOUSVIDE_ENGINE_FEATURES` without it) gives the route back
 to Bun at the next boot. The code is in `src/api/`; `src/api/mod.rs` documents the flow.
 
-| Feature      | Routes                                                                                                                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api:hidden` | `GET /api/hidden`, `PUT`/`DELETE /api/hidden/{videos,channels}/<id>`, `DELETE /api/hidden/videos`, `GET /api/feed/feedback`, `PUT`/`DELETE /api/feed/feedback/{videos,channels}/<id>` |
+| Feature       | Routes                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api:hidden`  | `GET /api/hidden`, `PUT`/`DELETE /api/hidden/{videos,channels}/<id>`, `DELETE /api/hidden/videos`, `GET /api/feed/feedback`, `PUT`/`DELETE /api/feed/feedback/{videos,channels}/<id>`                                                                                                                                                                                                          |
+| `api:library` | `GET`/`POST /api/playlists`, `GET`/`PATCH`/`DELETE /api/playlists/<id>`, `DELETE /api/playlists/<id>/videos`, `PUT`/`PATCH`/`DELETE /api/playlists/<id>/videos/<videoId>`, `PATCH /api/watch/<id>`. To Bun: a copy of a YouTube playlist (`POST` with `source`), a YouTube playlist (`GET` of an id that is no library playlist), and a write that fetches the video first (no row, or a stub) |
 
 ### A request
 

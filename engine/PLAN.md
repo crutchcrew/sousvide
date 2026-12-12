@@ -250,6 +250,39 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
 - **M3.b `api:library`:** native playlists, Watch later, Liked and History, and the viewer state
   (`PATCH /api/watch/<id>`). Moves the `progress` bucket's `BUN` spender (the watch `PATCH`) to
   `api:library`.
+  - **Result (2026-12-12):** `src/api/areas/library/` ports `GET`/`POST /api/playlists`,
+    `GET`/`PATCH`/`DELETE /api/playlists/<id>`, `DELETE /api/playlists/<id>/videos`,
+    `PUT`/`PATCH`/`DELETE /api/playlists/<id>/videos/<videoId>` and `PATCH /api/watch/<id>`. Rank
+    keys are a port of fractional-indexing, checked against keys the TS library makes
+    (`tests/fixtures/playlist-ranks.json`). To Bun (`Call::forward`): `POST` with a `source`, `GET` of
+    an id that is no library playlist, and a write that makes Bun fetch the video first (no row, or a
+    stub: `PUT`, and a watch patch with a rating, `played` or `watched`). The check runs before the
+    `progress` spend and again inside the write's `BEGIN IMMEDIATE` transaction. `progress`'s
+    spenders are now `api:library` and `api:invidious-auth` (still Bun's until M3.e); the History
+    writes spend it in the handler, and forward when Bun can't answer. A like change writes
+    `builtAt = 0` in the transaction and sends `recommendation-pool`. Preferences are read from
+    `users` per request.
+  - **Parity:** `bun bench/contract/run.ts --area library` (release engine): 363 requests per
+    profile (168–169×200, 23×201, 13×204, 63×400, 39–40×401, 27×403, 16×404, 4×409, 3×413, 3×429,
+    1×500 and 2×502 from Bun's YouTube branches), 0 mismatches in status, headers, body or any
+    table row (triggers included), in both profiles and three runs; Bun answered 14 (private) and
+    46 (public, the anonymous budget) of the engine stack's requests. With `api:hidden` too: 464
+    requests, 0 mismatches. POST's random ids are `volatile` (a foundation change to the harness).
+  - **Bench (`bench/results/m3b-engine.md`, 3 runs each, back to back, load 2.7):**
+    `library-read` (a 2,000-video playlist, page 1 and a cursor page, plus the list) p50 14.6 →
+    2.46 ms, p99 34.3 → 12.1 ms, 473 → 2462 req/s; `library-write` (`PUT`/`DELETE` Watch later)
+    p50 1.21 → 0.40 ms, p99 6.10 → 2.13 ms, 5034 → 17734 req/s; `library-progress` (the heartbeat
+    over 9,999 users) p50 1.24 → 0.82 ms, p99 4.48 → 2.35 ms, 5335 → 9659 req/s. Peak RSS −18 to
+    −28%. CPU per request +15% on the read and +33% on the heartbeat (its loopback limit spend).
+  - **e2e** behind the release engine: 36/36, no `SQLITE_` errors; the library and menus specs'
+    playlist writes go through the engine.
+  - **Deviations:** for a known video the engine writes without Bun's best-effort `getVideoInfo`
+    refresh (a no-op while the details are under six hours old; otherwise Bun would refresh the
+    metadata or mark the video unavailable first). The answer is the one Bun gives whenever YouTube
+    fails.
+  - **Open:** a forward after a prune race spends `progress` twice; once M3.e makes `progress` the
+    engine's, a request forwarded for a stub spends Bun's copy of the bucket; the README tables
+    re-pad when a row widens them, so parallel areas conflict on those lines.
 - **M3.c `api:subscriptions`:** subscriptions and the feed click. `PUT` starts Bun's channel refresh
   (`refreshChannelNow`, YouTube): add an event kind Bun acts on (`refresh-channel`).
 - **M3.d `api:account`:** account, password, preferences, avatar, API tokens, registration, refresh
