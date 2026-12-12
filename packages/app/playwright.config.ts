@@ -1,6 +1,6 @@
 import { argv, env, spawnSync } from 'bun'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test'
 
@@ -32,10 +32,30 @@ const nightly = argv.some(
 
 const baseURL = `http://127.0.0.1:${port}`
 
+/*
+ * E2E_ENGINE runs both servers behind sousvide-engine (engine/README.md): `1` for the debug build in
+ * engine/target, or the path of a binary. The engine listens on the test ports and runs Bun on the
+ * E2E_WEB_PORT and E2E_DOCS_WEB_PORT loopback ports.
+ */
+const engine =
+	env.E2E_ENGINE === undefined || env.E2E_ENGINE === ''
+		? undefined
+		: resolve(env.E2E_ENGINE === '1' ? '../../engine/target/debug/sousvide-engine' : env.E2E_ENGINE)
+
+/** The command that serves the app, after resetting its database. */
+function serverCommand(): string {
+	return `bun ./tests/e2e/setup/global-setup.ts && ${engine === undefined ? 'bun ./src/start.ts' : `'${engine}'`}`
+}
+
+/** The loopback port Bun gets behind the engine. */
+function engineEnv(webPort: string): Record<string, string> {
+	return engine === undefined ? {} : { SOUSVIDE_WEB_PORT: webPort }
+}
+
 env.E2E_DOCS_URL = `http://127.0.0.1:${docsPort}`
 
 const docsServer: WebServer = {
-	command: 'bun ./tests/e2e/setup/global-setup.ts && bun ./src/start.ts',
+	command: serverCommand(),
 	url: `${env.E2E_DOCS_URL}/signin`,
 	reuseExistingServer: false,
 	stdout: 'pipe',
@@ -49,6 +69,7 @@ const docsServer: WebServer = {
 		SOUSVIDE_ACCESS: 'private',
 		SOUSVIDE_REGISTRATION: 'closed',
 		SOUSVIDE_PUBLIC_DOCS: 'true',
+		...engineEnv(env.E2E_DOCS_WEB_PORT ?? '4411'),
 	},
 }
 
@@ -70,7 +91,7 @@ export default defineConfig({
 	webServer: [
 		{
 			// Playwright starts webServer before its globalSetup hook. Reset the DB here, before Bun opens it.
-			command: 'bun ./tests/e2e/setup/global-setup.ts && bun ./src/start.ts',
+			command: serverCommand(),
 			url: `${baseURL}/signin`,
 			reuseExistingServer: false,
 			stdout: 'pipe',
@@ -84,6 +105,7 @@ export default defineConfig({
 				SOUSVIDE_REGISTRATION: 'open',
 				// Registration is limited to three per address; a spec that needs one more sends its own address.
 				SOUSVIDE_TRUST_PROXY: '127.0.0.1',
+				...engineEnv(env.E2E_WEB_PORT ?? '4410'),
 			},
 		},
 		...(nightly ? [] : [docsServer]),
