@@ -237,8 +237,8 @@ strumienia progresywnego”.
   żądania dotyczącego tego filmu.
 - Żądanie wskazujące części nigdy nie wydaje biletu. `playback` wymaga w nagłówku wciąż ważnego
   biletu, w przeciwnym razie ma wartość null z `TICKET_REQUIRED`. `ticket` odnawia bilet z nagłówka
-  (o 15 minut za każdym razem, przez 6 godzin), w przeciwnym razie ma wartość null z
-  `TICKET_REQUIRED`.
+  na maksymalnie 15 minut, nawet jeśli bilet wygasł, dopóki od pierwszego wydania nie upłynęło
+  6 godzin. Jeśli odnowienie jest niemożliwe, `ticket` ma wartość null z `TICKET_REQUIRED`.
 - Żądanie, które prosi o `playback`, `ticket`, `segments` lub `counts`, zużywa jeden token limitu
   odtwarzacza (seria 20, potem 1 co 3 sekundy), niezależnie od tego, ile z nich wymienia i kto
   wywołuje. Po wyczerpaniu limitu te części mają wartość null z `RATE_LIMITED`, a odpowiedź zawiera

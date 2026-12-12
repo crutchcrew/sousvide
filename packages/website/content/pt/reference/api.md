@@ -235,8 +235,9 @@ progressivo".
   ticket, e `playback` junto. O ticket vai no header `x-sousvide-ticket` de toda requisição
   posterior para este vídeo.
 - Uma requisição que indica partes nunca emite um ticket. `playback` precisa do ticket ainda válido
-  no header; caso contrário, é null com `TICKET_REQUIRED`. `ticket` renova o que está no header (15
-  minutos por vez, por até 6 horas); caso contrário, é null com `TICKET_REQUIRED`.
+  no header; caso contrário, é null com `TICKET_REQUIRED`. `ticket` renova o ticket do header por
+  até 15 minutos, mesmo que já tenha expirado, até que se completem 6 horas desde a primeira emissão.
+  Se não for possível renovar, `ticket` é null com `TICKET_REQUIRED`.
 - Uma requisição que pede `playback`, `ticket`, `segments` ou `counts` consome um token do limite do
   player (um burst de 20, depois 1 a cada 3 segundos), não importa quantos deles ela indique nem quem
   chame. Com o limite esgotado, essas partes são null com `RATE_LIMITED` e a resposta traz

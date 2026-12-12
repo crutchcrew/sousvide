@@ -237,7 +237,8 @@ doit donc traiter un chargement qui échoue comme « cette vidéo n’a pas de 
   requête ultérieure pour cette vidéo.
 - Une requête qui nomme des parties n’émet jamais de ticket. `playback` exige dans l’en-tête le ticket
   encore valide, sinon il vaut null avec `TICKET_REQUIRED`. `ticket` renouvelle celui de l’en-tête
-  (15 minutes à la fois, pendant 6 heures), sinon il vaut null avec `TICKET_REQUIRED`.
+  pour 15 minutes au maximum, même s’il a expiré, jusqu’à 6 heures après sa première émission. Si le
+  renouvellement est impossible, `ticket` vaut null avec `TICKET_REQUIRED`.
 - Une requête qui demande `playback`, `ticket`, `segments` ou `counts` consomme un jeton de la limite du
   lecteur (une rafale de 20, puis 1 toutes les 3 secondes), quel que soit le nombre de ces parties
   qu’elle nomme et quel que soit l’appelant. Une fois la limite épuisée, ces parties valent null avec

@@ -139,14 +139,60 @@ describe('stream tickets', () => {
 			expect(tickets.verifyTicket(renewed, VIDEO, CLIENT)).toBe(true)
 		})
 
-		it('refuses an expired ticket, another video and another client', async () => {
+		it('refuses another video, another client and a missing ticket', async () => {
 			const tickets = await createTickets({ secrets: [SECRET] })
 			const ticket = tickets.signTicket(VIDEO, CLIENT)
 			expect(tickets.renewTicket(ticket, OTHER_VIDEO, CLIENT)).toBeNull()
 			expect(tickets.renewTicket(ticket, VIDEO, '198.51.100.1')).toBeNull()
 			expect(tickets.renewTicket(null, VIDEO, CLIENT)).toBeNull()
+		})
+
+		it('renews a ticket that expired while the page slept, keeping the issue time', async () => {
+			const tickets = await createTickets({ secrets: [SECRET] })
+			const ticket = tickets.signTicket(VIDEO, CLIENT)
+			vi.advanceTimersByTime(40 * 60_000)
+			expect(tickets.verifyTicket(ticket, VIDEO, CLIENT)).toBe(false)
+
+			const renewed = tickets.renewTicket(ticket, VIDEO, CLIENT)
+			const [iat, exp] = renewed?.split('.') ?? []
+			expect(iat).toBe(ticket.split('.')[0])
+			expect(Number(exp)).toBe(Math.floor(Date.now() / 1000) + TICKET_TTL_SECONDS)
+			expect(tickets.verifyTicket(renewed, VIDEO, CLIENT)).toBe(true)
+		})
+
+		it('still refuses an expired ticket for another video or client', async () => {
+			const tickets = await createTickets({ secrets: [SECRET] })
+			const ticket = tickets.signTicket(VIDEO, CLIENT)
 			vi.advanceTimersByTime(TICKET_TTL_SECONDS * 1000)
+			expect(tickets.renewTicket(ticket, OTHER_VIDEO, CLIENT)).toBeNull()
+			expect(tickets.renewTicket(ticket, VIDEO, '198.51.100.1')).toBeNull()
+		})
+
+		it('refuses renewal from 6 hours after the first issue, expired or not', async () => {
+			const tickets = await createTickets({ secrets: [SECRET] })
+			const ticket = tickets.signTicket(VIDEO, CLIENT)
+			vi.advanceTimersByTime((TICKET_MAX_LIFETIME_SECONDS - 1) * 1000)
+
+			const renewed = tickets.renewTicket(ticket, VIDEO, CLIENT)
+			expect(Number(renewed?.split('.')[1])).toBe(START / 1000 + TICKET_MAX_LIFETIME_SECONDS)
+			expect(tickets.verifyTicket(renewed, VIDEO, CLIENT)).toBe(true)
+
+			vi.advanceTimersByTime(1000)
 			expect(tickets.renewTicket(ticket, VIDEO, CLIENT)).toBeNull()
+			expect(tickets.renewTicket(renewed, VIDEO, CLIENT)).toBeNull()
+		})
+
+		it('renews an expired ticket signed with an older secret and re-signs it with the first', async () => {
+			const old = await createTickets({ secrets: [SECRET] })
+			const rotated = await createTickets({ secrets: [OTHER_SECRET, SECRET] })
+			const current = await createTickets({ secrets: [OTHER_SECRET] })
+			const ticket = old.signTicket(VIDEO, CLIENT)
+			vi.advanceTimersByTime(TICKET_TTL_SECONDS * 1000)
+
+			const renewed = rotated.renewTicket(ticket, VIDEO, CLIENT)
+			expect(current.verifyTicket(renewed, VIDEO, CLIENT)).toBe(true)
+			expect(old.verifyTicket(renewed, VIDEO, CLIENT)).toBe(false)
+			expect(current.renewTicket(ticket, VIDEO, CLIENT)).toBeNull()
 		})
 
 		it('stops chaining 6 hours after the first issue', async () => {
