@@ -7,6 +7,7 @@ import { invariant } from '@crutchcrew/invariant'
 
 import { config } from '../config'
 import { sqlite } from '../db'
+import { assertForeignKeys } from '../db/foreign-keys'
 
 // ---------------------------------------------------------------------------
 // Path helpers
@@ -180,8 +181,15 @@ async function discardAbandonedStaging(dir: string, now: number): Promise<void> 
 	await Promise.all(abandoned.map(async (name) => discardStaging(join(dir, name))))
 }
 
-/** Throws unless `PRAGMA integrity_check` on the database at `path` returns only "ok". */
-function verifyIntegrity(path: string): void {
+/**
+ * Throws unless the database at `path` passes `PRAGMA integrity_check` and the foreign key check
+ * startup runs, so a copy is kept only if the app would start on it.
+ *
+ * `VACUUM INTO` copies rows as they are, so a foreign key violation in the copy is one in the live
+ * database too. Every backup then fails until someone repairs the data, and the older copies stay
+ * as the last ones that restore.
+ */
+function verify(path: string): void {
 	const backup = new Database(path, { readonly: true })
 
 	try {
@@ -190,6 +198,11 @@ function verifyIntegrity(path: string): void {
 		if (rows.length !== 1 || rows[0].integrity_check !== 'ok') {
 			throw new Error(`[backup] integrity_check failed for ${path}: ${JSON.stringify(rows)}`)
 		}
+
+		assertForeignKeys(
+			backup,
+			`[backup] foreign_key_check failed for ${path}. The live database had these rows when copied; the app refuses to start on such a database, and backups will fail until they are repaired. Older backups are kept. First 10`,
+		)
 	} finally {
 		backup.close()
 	}
@@ -200,7 +213,7 @@ function verifyIntegrity(path: string): void {
  * 1. Creates `SOUSVIDE_BACKUP_DIR` if it doesn't exist, and deletes staging copies abandoned by
  *    earlier runs.
  * 2. Writes the copy to `sousvide-<timestamp>.db.partial` using `VACUUM INTO`.
- * 3. Opens the copy and runs `PRAGMA integrity_check`.
+ * 3. Opens the copy and runs `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.
  * 4. Renames it to `sousvide-<timestamp>.db`.
  * 5. Prunes old backups according to the 7-daily + 4-weekly retention policy.
  *
@@ -232,7 +245,7 @@ export async function runBackup(
 	try {
 		// VACUUM INTO creates a fresh, compacted copy of the DB at the staging path.
 		db.run(`VACUUM INTO '${stagingPath.replaceAll("'", "''")}'`)
-		verifyIntegrity(stagingPath)
+		verify(stagingPath)
 		await rename(stagingPath, destPath)
 	} catch (error) {
 		await discardStaging(stagingPath)
