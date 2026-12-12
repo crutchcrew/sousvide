@@ -298,6 +298,10 @@ const MEDIA_REQUEST_PATH = /^\/player\/(?:proxy\/videoplayback|[^/]+\/live)(?:\/
 /** The proxied live manifest. */
 const MANIFEST_REQUEST_PREFIX = '/player/proxy/api/manifest/'
 
+const requestUriData = v.tuple([v.string()])
+
+const httpStatusData = v.tuple([v.unknown(), v.number()])
+
 /**
  * The path of a request that failed for good (a bad status, no response, a timeout) after Shaka's
  * retries; null for any other error. Every network error carries the request URI as its first datum.
@@ -307,16 +311,14 @@ function failedRequestPath(error: shaka.util.Error): string | null {
 		return null
 	}
 
-	const data: unknown = error.data
+	const parsed = v.safeParse(requestUriData, error.data)
 
-	const uri: unknown = Array.isArray(data) ? data[0] : null
-
-	if (!v.is(v.string(), uri)) {
+	if (!parsed.success) {
 		return null
 	}
 
 	try {
-		return new URL(uri, location.origin).pathname
+		return new URL(parsed.output[0], location.origin).pathname
 	} catch {
 		return null
 	}
@@ -327,11 +329,9 @@ function httpStatus(error: shaka.util.Error): number | null {
 		return null
 	}
 
-	const data: unknown = error.data
+	const parsed = v.safeParse(httpStatusData, error.data)
 
-	const status: unknown = Array.isArray(data) ? data[1] : null
-
-	return v.is(v.number(), status) ? status : null
+	return parsed.success ? parsed.output[1] : null
 }
 
 function errorMessage(cause: unknown) {
@@ -2556,9 +2556,11 @@ export class Player {
 
 		if (renewed) {
 			this.#scheduleStreamingRetry(0)
-		} else {
+		} else if (this.#ticketLost) {
 			this.#setStatus('error')
 			this.#events.onError?.(SESSION_EXPIRED)
+		} else {
+			this.#scheduleStreamingRetry()
 		}
 	}
 

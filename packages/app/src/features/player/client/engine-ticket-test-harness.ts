@@ -232,6 +232,32 @@ export async function checkStaleRenewal(): Promise<void> {
 	expect(onError).not.toHaveBeenCalled()
 }
 
+export async function checkTransientRecovery(): Promise<void> {
+	const { answers, engine, fail, onError, requests, retry } = await ticketEngine()
+	answers.renew = () => new Response('', { status: 503 })
+	jumpPastExpiry()
+	fail()
+	await settleFetch()
+	expect(onError).not.toHaveBeenCalled()
+
+	answers.renew = () => watchResponse({ ticket: NEW_TICKET })
+	vi.advanceTimersByTime(2000)
+	await settleFetch()
+
+	expect(requests).toEqual([
+		{ url: RENEW, ticket: OLD_TICKET },
+		{ url: RENEW, ticket: OLD_TICKET },
+	])
+	expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: NEW_TICKET })
+	expect(retry.mock.calls).toEqual([[0]])
+	expect(onError).not.toHaveBeenCalled()
+
+	fail()
+	await settleFetch()
+	expect(requests).toHaveLength(2)
+	expect(onError.mock.calls).toEqual([['Playback failed (Shaka 1001)']])
+}
+
 export async function checkMintAfterDispose(): Promise<void> {
 	const { answers, engine, fail, onError, requests, retry, wake } = await ticketEngine()
 	const response = Promise.withResolvers<Response>()
