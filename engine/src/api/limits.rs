@@ -17,12 +17,17 @@
 //! asks Bun to spend it (`POST /api/engine/limits` on the loopback, with the per-boot secret), so
 //! the one bucket in Bun's memory counts every request whichever process answers it.
 //!
-//! - **No doubling, one bounded split.** A Bun-owned bucket lives only in Bun. An engine-owned
-//!   bucket is spent in the engine for every request the engine answers; the engine forwards a
-//!   request only before its limit is spent (identity Bun must settle, such as a refresh cookie
-//!   next to an expired access cookie), and Bun then spends its own copy of that bucket. That
-//!   happens once per access-token lifetime (ten minutes) per browser, so the extra budget is at
-//!   most one request per client per ten minutes.
+//! - **A forward the client chooses.** The engine hands some requests to Bun before the route's
+//!   limit, and the client decides which: the legacy `session` cookie, a refresh cookie next to a
+//!   missing or refused access cookie, Basic credentials (identity Bun must settle), and a path the
+//!   router doesn't match but Astro still routes (`%`-encoded, a trailing slash). Bun's route then
+//!   spends Bun's copy of the bucket. If the engine counted the same bucket on its own, a client
+//!   could spend its budget in the engine, then add `Cookie: session=x` and spend it again in Bun.
+//!   So a bucket whose routes can be reached that way must list [`BUN`]: one count, in Bun, for
+//!   requests either process answers. `refresh` is one (`POST /api/auth/refresh`).
+//! - **Engine-owned buckets** are for routes no request can reach unspent; such a bucket is spent
+//!   in the engine for every request the engine answers. A handler that hands a request to Bun
+//!   after spending asks [`crate::api::Call::owns_limit`] first, so the request is counted once.
 //! - **Bun-owned buckets cost a loopback round trip** (~0.1 ms) per limited request. When Bun can't
 //!   answer (restarting), the engine forwards the request to Bun instead, which then answers it
 //!   with its own route and bucket, or the front door's 503.
@@ -63,8 +68,9 @@ pub const SPENDERS: &[(&str, &[&str])] = &[
 	("search", &[BUN]),
 	("comments", &[BUN]),
 	("search-suggestions", &[BUN]),
-	// `POST /api/auth/refresh` only (the cookie refresh in Bun's middleware spends nothing)
-	("refresh", &["api:account"]),
+	// `POST /api/auth/refresh` only (the cookie refresh in Bun's middleware spends nothing). Bun's
+	// too: a client reaches Bun's route unspent with the legacy cookie or a `%`-encoded path
+	("refresh", &[BUN, "api:account"]),
 	// `POST /api/auth/register`; the sign-up form registers too
 	("register", &[BUN, "api:account"]),
 	// The invitation buckets of a registration (`ip:<ip>:invitation`, its /48 and the instance's
@@ -274,6 +280,17 @@ mod tests {
 		assert_eq!(Owners::new(&library).owner("progress"), Owner::Bun);
 		assert_eq!(owners.owner("search"), Owner::Bun);
 		assert_eq!(owners.owner("unlisted"), Owner::Bun);
+	}
+
+	#[test]
+	fn a_bucket_a_client_can_take_to_bun_unspent_is_bun_s() {
+		let every_area: Vec<String> = crate::api::areas::AREAS
+			.iter()
+			.map(|area| area.feature.to_owned())
+			.collect();
+
+		// `POST /api/auth/refresh` with `Cookie: session=x` is Bun's whatever the engine serves
+		assert_eq!(Owners::new(&every_area).owner("refresh"), Owner::Bun);
 	}
 
 	#[test]
