@@ -11,7 +11,9 @@
  * `volatile` values, the values a script captures per stack (`Step.capture`) and what its own
  * `normalise` rewrites; nothing else is.
  *
- * `bun bench/contract/run.ts [--area hidden] [--profile private|public] [--engine <binary>]`
+ * `bun bench/contract/run.ts [--area hidden] [--profile private|public] [--engine <binary>]
+ * [--without api:library]`: `--without` leaves a feature out of the engine stack, for an area run
+ * in a partial configuration (a limit bucket another area shares then stays Bun's).
  */
 import { env, file, sleep, write } from 'bun'
 import { join, resolve } from 'node:path'
@@ -40,6 +42,7 @@ const { values: options } = parseArgs({
 		area: { type: 'string', multiple: true },
 		profile: { type: 'string', multiple: true },
 		engine: { type: 'string', default: env.CONTRACT_ENGINE ?? ENGINE_BIN },
+		without: { type: 'string', multiple: true },
 	},
 })
 
@@ -203,7 +206,9 @@ async function main(): Promise<number> {
 	await checkPorts()
 
 	const scripts = loadScripts(options.area)
-	const features = await engineFeatures()
+	const without = new Set(options.without)
+	const allFeatures = await engineFeatures()
+	const features = allFeatures.filter((feature) => !without.has(feature))
 	const missing = scripts.filter((script) => !features.includes(script.area))
 
 	if (missing.length > 0) {
@@ -214,7 +219,9 @@ async function main(): Promise<number> {
 	const reports: ProfileReport[] = []
 
 	for (const profile of profiles) {
-		log(`[contract] ${profile}: ${scripts.map((script) => script.area).join(', ')}`)
+		log(
+			`[contract] ${profile}: ${scripts.map((script) => script.area).join(', ')}${without.size > 0 ? ` (without ${[...without].join(', ')})` : ''}`,
+		)
 		// oxlint-disable-next-line eslint/no-await-in-loop -- One profile at a time: the ports are shared
 		const entry = await runProfile({ profile, scripts, features, engine })
 
