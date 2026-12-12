@@ -38,8 +38,8 @@ export interface Step {
 	 * instance). `null` removes a default, e.g. `{ origin: null }` for a CSRF failure.
 	 */
 	headers?: Record<string, string | null>
-	/** A body sent as is. */
-	text?: string
+	/** A body sent as is: text (with `{{name}}` substituted) or bytes (an image upload). */
+	text?: string | Uint8Array
 	/** A body sent as JSON, with `Content-Type: application/json`. */
 	json?: Json
 	/** Sends the same request this many times (limit hits), comparing every answer. */
