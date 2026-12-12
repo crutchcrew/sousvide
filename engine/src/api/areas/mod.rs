@@ -3,6 +3,7 @@
 
 pub mod account;
 pub mod hidden;
+pub mod imports;
 pub mod library;
 pub mod subscriptions;
 
@@ -32,6 +33,10 @@ pub const AREAS: &[Area] = &[
 	Area {
 		feature: "api:account",
 		routes: |_| account::routes(),
+	},
+	Area {
+		feature: "api:imports",
+		routes: |_| imports::routes(),
 	},
 ];
 

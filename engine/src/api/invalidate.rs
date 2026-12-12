@@ -76,6 +76,21 @@ pub enum Invalidation {
 	/// One entry of the shared `cached()` store (`forgetCached(key)`), such as
 	/// `feed:live-count:<userId>`.
 	Cached { key: String },
+	/// The feed warm-up after an import the engine saved (`warmAfterImport`): YouTube work, so Bun
+	/// runs it and its progress stays Bun's (`import_warmups`, `warmingProgress`). A cancel Bun
+	/// holds from before `since` (when the import started, ms) is dropped first, as
+	/// `clearPendingCancel` drops it at the start of Bun's own import. Posted on its own by
+	/// `api:imports`: Bun answers 200 with the warm-up's NDJSON events, `ready` last.
+	WarmFeeds {
+		#[serde(rename = "userId")]
+		user_id: String,
+		since: i64,
+	},
+	/// `cancelWarming(userId)`: `DELETE /api/imports/status`.
+	CancelWarming {
+		#[serde(rename = "userId")]
+		user_id: String,
+	},
 }
 
 /// The body of `POST /api/engine/invalidate`.

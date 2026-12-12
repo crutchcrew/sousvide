@@ -73,16 +73,16 @@ and `SOUSVIDE_DATA_DIR` the same way (relative paths against `SOUSVIDE_WEB_DIR`)
 
 ### The engine's own
 
-| Variable                            | Default                  | Meaning                                                                                                                                                                                                                                               |
-| ----------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                                                                                        |
-| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                                                                                        |
-| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                                                                                   |
-| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                                                                                            |
-| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                                                                                    |
-| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                                                                                              |
-| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                                                                                      |
-| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`, `api:hidden`, `api:subscriptions`, `api:library`, `api:account`), or `none` |
+| Variable                            | Default                  | Meaning                                                                                                                                                                                                                                                              |
+| ----------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                                                                                                       |
+| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                                                                                                       |
+| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                                                                                                  |
+| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                                                                                                           |
+| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                                                                                                   |
+| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                                                                                                             |
+| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                                                                                                     |
+| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`, `api:hidden`, `api:subscriptions`, `api:library`, `api:account`, `api:imports`), or `none` |
 
 ### What the child gets
 
@@ -448,6 +448,7 @@ to Bun at the next boot. The code is in `src/api/`; `src/api/mod.rs` documents t
 | `api:subscriptions` | `GET /api/subscriptions`, `DELETE /api/subscriptions/<channelId>`, `POST /api/feed/click`; `PUT /api/subscriptions/<channelId>` is checked (CSRF, identity, the id) and handed to Bun, which needs YouTube for it                                                                                                                                                                              |
 | `api:library`       | `GET`/`POST /api/playlists`, `GET`/`PATCH`/`DELETE /api/playlists/<id>`, `DELETE /api/playlists/<id>/videos`, `PUT`/`PATCH`/`DELETE /api/playlists/<id>/videos/<videoId>`, `PATCH /api/watch/<id>`. To Bun: a copy of a YouTube playlist (`POST` with `source`), a YouTube playlist (`GET` of an id that is no library playlist), and a write that fetches the video first (no row, or a stub) |
 | `api:account`       | `GET`/`PATCH`/`DELETE /api/account`, `PUT /api/account/password`, `PATCH /api/account/preferences`, `GET`/`PUT`/`DELETE /api/account/avatar`, `GET /api/account/tokens`, `DELETE /api/account/tokens/<id>`, `POST /api/auth/register`, `POST /api/auth/refresh`, `GET`/`POST /api/auth/sessions`, `DELETE /api/auth/sessions/<id>`, `GET /api/instance`                                        |
+| `api:imports`       | `POST /api/imports/{subscriptions,playlists,history,file,takeout,auto}`, `POST /api/imports/preview`, `GET`/`DELETE /api/imports/status` (see `src/api/areas/imports/mod.rs`)                                                                                                                                                                                                                  |
 
 ### A request
 
@@ -533,6 +534,13 @@ case in `engine-calls.ts`.
 feed pools key themselves by the subscription list they read on every request (their signature), and
 the click's signals (`feed:skipped-channels:<userId>`, `feed:source-ctr:<userId>`) age out on their
 TTLs as after Bun's writes.
+
+Two kinds ask Bun to act rather than forget (`api:imports`): `warm-feeds` {userId, since} runs the
+feed warm-up after an import that saved subscriptions (it fetches from YouTube, so it stays in Bun),
+and `cancel-warming` {userId} stops it (`DELETE /api/imports/status`). Bun answers `warm-feeds`
+with the warm-up's NDJSON events instead of 204, which the engine relays to the client after the
+import's own `result` line (`Reply::stream`). `since` is when the engine's import started: a cancel
+Bun holds from before then is dropped, as `clearPendingCancel` does at the start of a Bun import.
 
 **The other direction.** The engine keeps no cache an API route reads: identity is read fresh (see
 above), and handlers read SQLite. The media and image routes keep their two-second identity cache

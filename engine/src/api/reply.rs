@@ -21,6 +21,8 @@ pub struct Reply {
 	pub invalidations: Vec<Invalidation>,
 	/// The request, for Bun to answer instead ([`crate::api::Call::forward`]).
 	pub(crate) forward: Option<http::Request<axum::body::Body>>,
+	/// A body sent as it is produced, in place of `body` ([`Reply::stream`]); never compressed.
+	pub(crate) stream: Option<axum::body::Body>,
 }
 
 impl Reply {
@@ -47,7 +49,22 @@ impl Reply {
 			body: Some(Bytes::from(body)),
 			invalidations: Vec::new(),
 			forward: None,
+			stream: None,
 		})
+	}
+
+	/// A response whose body is sent as `body` produces it (`new Response(readableStream)`), such
+	/// as newline-delimited JSON events. It is never compressed.
+	#[must_use]
+	pub fn stream(status: StatusCode, headers: HeaderMap, body: axum::body::Body) -> Self {
+		Self {
+			status,
+			headers,
+			body: None,
+			invalidations: Vec::new(),
+			forward: None,
+			stream: Some(body),
+		}
 	}
 
 	/// `noContent()`: 204 without a body.
@@ -59,6 +76,7 @@ impl Reply {
 			body: None,
 			invalidations: Vec::new(),
 			forward: None,
+			stream: None,
 		}
 	}
 
@@ -103,6 +121,7 @@ impl From<HttpError> for Reply {
 			body: Some(Bytes::from(error.body())),
 			invalidations: Vec::new(),
 			forward: None,
+			stream: None,
 		}
 	}
 }
