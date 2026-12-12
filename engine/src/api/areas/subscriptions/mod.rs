@@ -132,7 +132,13 @@ pub fn subscription_list(
 		.as_ref()
 		.ok_or_else(|| HttpError::internal("the root collation data is missing"))?;
 
-	subscriptions.sort_by(|a, b| collator.compare(&a.display_name, &b.display_name));
+	// A sort key compares bytewise as `compare` compares its string, so each name is collated once
+	// rather than in every comparison (~2 500 of them for 300 names). The sort is stable.
+	subscriptions.sort_by_cached_key(|subscription| {
+		let mut key = Vec::new();
+		let Ok(()) = collator.write_sort_key_to(&subscription.display_name, &mut key);
+		key
+	});
 
 	Ok(subscriptions)
 }
