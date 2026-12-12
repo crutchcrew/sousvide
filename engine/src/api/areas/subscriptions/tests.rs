@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use super::*;
 
 fn database() -> Connection {
@@ -58,6 +60,42 @@ fn lists_sort_like_bun_s_locale_compare() {
 		"_x 1 10 2 a A ä Ä b B e é o ö z Ω",
 		"{names:?}"
 	);
+}
+
+#[test]
+fn sort_keys_order_as_compare_does() {
+	let Some(collator) = COLLATOR.as_ref() else {
+		panic!("no collator");
+	};
+	let names = [
+		"b", "A", "a", "B", "é", "e", "E\u{301}", "ǅ", "Ǆ", "dž", "_x", "-x", " x", "x", "1", "10",
+		"2", "Ω", "ö", "o\u{308}", "ß", "ss", "SS", "日本", "😀", "", "\u{fffd}", "Straße",
+		"strasse",
+	];
+	let key = |name: &str| {
+		let mut key = Vec::new();
+		let Ok(()) = collator.write_sort_key_to(name, &mut key);
+		key
+	};
+
+	for a in names {
+		for b in names {
+			assert_eq!(key(a).cmp(&key(b)), collator.compare(a, b), "{a:?} {b:?}");
+		}
+	}
+
+	// Bun 1.3's `a.localeCompare(b)` for each pair
+	for (a, b, bun) in [
+		("\u{e9}", "e\u{301}", Ordering::Equal),
+		("\u{f6}", "o\u{308}", Ordering::Equal),
+		("ß", "ss", Ordering::Greater),
+		("ǅ", "Ǆ", Ordering::Less),
+		("", "\u{fffd}", Ordering::Less),
+		("x", " x", Ordering::Greater),
+		("-x", "_x", Ordering::Greater),
+	] {
+		assert_eq!(collator.compare(a, b), bun, "{a:?} {b:?}");
+	}
 }
 
 #[test]
