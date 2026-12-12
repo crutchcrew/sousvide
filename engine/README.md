@@ -701,9 +701,10 @@ the job, the gate and the warm-up hand-off). Every parser answers as Bun's does,
   schema untrusted) and refuses anything but real tables for the five it reads: a view, a virtual
   table or a generated column fails. SQLite stops after 5·10⁸ instructions (a 30 MB database of
   920,000 rows takes 7.3·10⁶) or once the import is cancelled; a value or row past 1 MiB, more
-  than 1,000,000 rows or 256 MiB of text over all the queries fail too. Each refusal is Bun's
-  error for a database it can't read (`Invalid or unsupported NewPipe database export`), and a WAL
-  database, which Bun's read-only open can't read, is refused alike.
+  than 1,000,000 rows or 256 MiB of text over all the queries fail too, and so do playlists that
+  come to more than 1,000,000 videos (rows sharing a `uid` each take all its streams). Each
+  refusal is Bun's error for a database it can't read (`Invalid or unsupported NewPipe database
+  export`), and a WAL database, which Bun's read-only open can't read, is refused alike.
 - **The Takeout CSVs keep only the cells a record is read for** (`csv.rs`). Bun builds every cell
   of every row before it checks the header's width (`features/import/server/csv.ts:12` and `:81`):
   5 MB of commas under a 3-column header took 134 MB. The engine fails a header past 64 columns as
