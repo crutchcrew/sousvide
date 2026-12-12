@@ -8,7 +8,7 @@ import { invariant } from '@crutchcrew/invariant'
  * both use this one check: a backup is only good if the app will start on it.
  */
 export function assertForeignKeys(sqlite: Database, context: string): void {
-	const violations = sqlite.query('PRAGMA foreign_key_check').all()
+	const violations = sqlite.query('SELECT * FROM pragma_foreign_key_check LIMIT 10').all()
 
-	invariant(violations.length === 0, () => `${context}: ${JSON.stringify(violations.slice(0, 10))}`)
+	invariant(violations.length === 0, () => `${context}: ${JSON.stringify(violations)}`)
 }
