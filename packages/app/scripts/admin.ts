@@ -6,9 +6,9 @@ import { invariant } from '@crutchcrew/invariant'
 import { eq } from 'drizzle-orm'
 
 import { config } from '#/server/config'
-import { db } from '#/server/db'
+import { engineSchemaProblem } from '#/server/db/migration-state'
 import { usersTable } from '#/server/db/schema/users'
-import { createInvite, InviteLimitError, InviteSecretsError } from '#/server/invites'
+import { engineOwns } from '#/server/engine'
 
 const USAGE = `Usage: bun run admin -- <command>
 
@@ -17,6 +17,35 @@ const USAGE = `Usage: bun run admin -- <command>
   promote <username>         make the user an admin
   reset-password <username>  set a random temporary password, sign the user out everywhere and
                              revoke their API tokens`
+
+function print(message: string): void {
+	invariant.log(message)
+}
+
+function fail(message: string): never {
+	invariant.error(message)
+	exit(1)
+}
+
+/*
+ * In the image the engine owns the database's migrations (`SOUSVIDE_ENGINE_OWNS`, which the
+ * `sousvide-admin` wrapper reads from `sousvide-engine --owned-features`): it migrates the file when
+ * the instance starts. This command runs beside it and must not migrate the live database itself, so
+ * it only checks that the schema is this version's and refuses otherwise. Without the engine, opening
+ * the database module migrates it, as it always did.
+ */
+if (engineOwns('migrations')) {
+	const problem = engineSchemaProblem(config.databasePath, config.migrationsPath)
+
+	if (problem !== null) {
+		fail(problem)
+	}
+}
+
+// Loaded after the check: opening the database module creates the file, and migrates it without the engine
+const { db } = await import('#/server/db')
+
+const { createInvite, InviteLimitError, InviteSecretsError } = await import('#/server/invites')
 
 function findUser(username: string | undefined) {
 	if (username === undefined || username === '') {
@@ -47,15 +76,6 @@ async function newInviteCode(): Promise<string> {
 
 		throw error
 	}
-}
-
-function print(message: string): void {
-	invariant.log(message)
-}
-
-function fail(message: string): never {
-	invariant.error(message)
-	exit(1)
 }
 
 const [command, argument = ''] = argv.slice(2)
