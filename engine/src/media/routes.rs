@@ -91,7 +91,7 @@ impl Shared {
 
 	/// `checkCsrf` for a request that isn't exempt: whether it passes. A failure is the app's to
 	/// answer, so the caller forwards it.
-	fn csrf_passes(&self, parts: &Parts, proto: &str) -> bool {
+	pub(super) fn csrf_passes(&self, parts: &Parts, proto: &str) -> bool {
 		if matches!(parts.method, Method::GET | Method::HEAD | Method::OPTIONS) {
 			return true;
 		}
@@ -115,7 +115,7 @@ impl Shared {
 
 	/// Who the request names, or `None` when Bun must decide (a refresh, Basic credentials, the
 	/// legacy cookie, or a database the engine can't read).
-	async fn identity(&self, keys: &Keys, parts: &Parts) -> Option<Option<String>> {
+	pub(super) async fn identity(&self, keys: &Keys, parts: &Parts) -> Option<Option<String>> {
 		if has_legacy_session_cookie(&parts.headers) {
 			return None;
 		}

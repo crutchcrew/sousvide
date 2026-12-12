@@ -21,6 +21,11 @@
 //!   failed one (audit 05): the runner counts the run as failed, which is what
 //!   `sousvide_job_failures_total` and `sousvide_job_consecutive_failures` (and the alert on them)
 //!   report. Never log-and-swallow an error inside a job.
+//!
+//! Then give it a feature: add `jobs:<name>` to `ENGINE_FEATURES` (`src/config.rs`) and an arm to
+//! [`job`] below. Bun's `registerJob` stands down for every job the engine owns
+//! (`engineOwns('jobs:<name>')`), and the bench trigger (`POST /api/bench/jobs/<name>`) dispatches
+//! by name through the [`Runner`], so neither needs more wiring.
 
 pub mod backup;
 pub mod db_maintenance;
@@ -28,8 +33,9 @@ mod runner;
 pub mod session_sweep;
 
 use std::fmt;
+use std::path::PathBuf;
 
-use crate::db::DbError;
+use crate::db::{Database, DbError};
 
 pub use self::runner::{
 	CounterTotal, DelayFuture, Job, JobFuture, JobStats, LEASE_NAME, LEASE_TTL, Lease, Runner,
@@ -127,5 +133,40 @@ impl From<DbError> for JobError {
 impl From<rusqlite::Error> for JobError {
 	fn from(error: rusqlite::Error) -> Self {
 		Self::Db(DbError::from(error))
+	}
+}
+
+/// What the jobs need from the engine, for [`job`].
+#[derive(Debug, Clone)]
+pub struct JobContext {
+	/// The engine's shared database handle.
+	pub db: Database,
+	/// `SOUSVIDE_BACKUP_DIR`, resolved as the app resolves it.
+	pub backup_dir: PathBuf,
+	/// The runner's shutdown signal.
+	pub stopping: Stopping,
+}
+
+/// The job behind feature `jobs:<name>`, or `None` for a name the engine doesn't run.
+#[must_use]
+pub fn job(name: &str, context: &JobContext) -> Option<Job> {
+	let db = context.db.clone();
+
+	match name {
+		db_maintenance::NAME => Some(db_maintenance::job(
+			db,
+			context.backup_dir.clone(),
+			context.stopping.clone(),
+		)),
+		// The shape of a plain `run(db, now_ms)` job; M2.c's daily jobs register the same way
+		session_sweep::NAME => Some(Job::new(
+			session_sweep::NAME,
+			session_sweep::INTERVAL,
+			move || {
+				let db = db.clone();
+				async move { session_sweep::run(&db, crate::unix_ms()).await }
+			},
+		)),
+		_ => None,
 	}
 }

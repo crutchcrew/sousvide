@@ -78,25 +78,25 @@ and signs in again every 8 minutes, before the 10-minute access token expires. T
 channels, 40 000 videos, 300 subscriptions and 100 history rows per user. Load is closed-loop: each
 connection sends its next request when its last one finishes.
 
-| case                       | what                                                                                                                                                                                          | connections |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------: |
-| `pages/home`               | `GET /`, server-rendered. The feed loads client-side, so this is the page shell.                                                                                                              |           1 |
-| `pages/watch`              | `GET /watch?v=perf0000000`. Offline, the video lookup fails and the page renders its unavailable fallback (as in `perf/`).                                                                    |           1 |
-| `pages/history`            | `GET /feed/history`                                                                                                                                                                           |           1 |
-| `pages/latest`             | `GET /feed/subscriptions?tab=latest`                                                                                                                                                          |           1 |
-| `api-json/playlists`       | `GET /api/playlists`                                                                                                                                                                          |           8 |
-| `api-json/history`         | `GET /api/playlists/HLperf000000000000`                                                                                                                                                       |           8 |
-| `api-json/subscriptions`   | `GET /api/subscriptions`                                                                                                                                                                      |           8 |
-| `api-json/auth-feed`       | `GET /api/v1/auth/feed` (Invidious API)                                                                                                                                                       |           8 |
-| `api-json/feed`            | `GET /api/feed`                                                                                                                                                                               |           8 |
-| `media/ceiling-8mib`       | The same 8 MiB ranges straight from the mock, no server: the client's and mock's ceiling.                                                                                                     |           8 |
-| `media/proxy-8mib`         | `GET /player/proxy/videoplayback`, 8 MiB `Range` requests over a 64 MiB stream, users 1–100.                                                                                                  |           8 |
-| `media/videoplayback-8mib` | Signed Invidious `GET /videoplayback`, same ranges, users 101–200.                                                                                                                            |           8 |
-| `media/proxy-ttfb`         | `GET /player/proxy/videoplayback`, 64 KiB ranges, users 201–500: per-request overhead and time to first byte.                                                                                 |           1 |
-| `images/vi`                | `GET /vi/<id>/<size>.jpg`, 32 videos × 4 sizes: a pass-through, no cache.                                                                                                                     |           8 |
-| `images/transform-cold`    | `GET /_image?href=…/maxresdefault.jpg&w=480&h=270&f=webp` with a new video id every request: fetch, sharp and a cache write.                                                                  |           4 |
-| `images/transform-warm`    | The same transform for 32 ids already in the disk cache.                                                                                                                                      |           8 |
-| `maintenance/history-page` | `GET /feed/history` while `cache-prune` (with 3 idle channels × 100 videos to prune, audit 22) and then `db-maintenance` (optimize, checkpoint, `VACUUM INTO` a backup, integrity check) run. |           2 |
+| case                       | what                                                                                                                                                                                                                                    | connections |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------: |
+| `pages/home`               | `GET /`, server-rendered. The feed loads client-side, so this is the page shell.                                                                                                                                                        |           1 |
+| `pages/watch`              | `GET /watch?v=perf0000000`. Offline, the video lookup fails and the page renders its unavailable fallback (as in `perf/`).                                                                                                              |           1 |
+| `pages/history`            | `GET /feed/history`                                                                                                                                                                                                                     |           1 |
+| `pages/latest`             | `GET /feed/subscriptions?tab=latest`                                                                                                                                                                                                    |           1 |
+| `api-json/playlists`       | `GET /api/playlists`                                                                                                                                                                                                                    |           8 |
+| `api-json/history`         | `GET /api/playlists/HLperf000000000000`                                                                                                                                                                                                 |           8 |
+| `api-json/subscriptions`   | `GET /api/subscriptions`                                                                                                                                                                                                                |           8 |
+| `api-json/auth-feed`       | `GET /api/v1/auth/feed` (Invidious API)                                                                                                                                                                                                 |           8 |
+| `api-json/feed`            | `GET /api/feed`                                                                                                                                                                                                                         |           8 |
+| `media/ceiling-8mib`       | The same 8 MiB ranges straight from the mock, no server: the client's and mock's ceiling.                                                                                                                                               |           8 |
+| `media/proxy-8mib`         | `GET /player/proxy/videoplayback`, 8 MiB `Range` requests over a 64 MiB stream, users 1–100.                                                                                                                                            |           8 |
+| `media/videoplayback-8mib` | Signed Invidious `GET /videoplayback`, same ranges, users 101–200.                                                                                                                                                                      |           8 |
+| `media/proxy-ttfb`         | `GET /player/proxy/videoplayback`, 64 KiB ranges, users 201–500: per-request overhead and time to first byte.                                                                                                                           |           1 |
+| `images/vi`                | `GET /vi/<id>/<size>.jpg`, 32 videos × 4 sizes: a pass-through, no cache.                                                                                                                                                               |           8 |
+| `images/transform-cold`    | `GET /_image?href=…/maxresdefault.jpg&w=480&h=270&f=webp` with a new video id every request: fetch, sharp and a cache write.                                                                                                            |           4 |
+| `images/transform-warm`    | The same transform for 32 ids already in the disk cache.                                                                                                                                                                                |           8 |
+| `maintenance/history-page` | `GET /feed/history` while `cache-prune` (with 3 idle channels × 100 videos to prune, audit 22) and then `db-maintenance` (optimize, checkpoint, a backup and its checks: `VACUUM INTO` in TS, the online backup API in the engine) run. |           2 |
 
 Media cases spread their load over 100 or 300 users, minted directly with the app's token service
 (`lib/mint.ts`), because the proxy allows each subject 6 concurrent streams and a 120-request burst.
@@ -168,7 +168,8 @@ yt3.googleusercontent.com=http://127.0.0.1:18150/ggpht,
 `SOUSVIDE_BENCH=1` also enables `POST /api/bench/jobs/<name>`: it runs the background job `<name>`
 now, off its schedule, and answers its stats as JSON once it finishes (404 for an unknown job, or
 when bench mode is off). Like every write, it needs a signed-in cookie and a same-origin `Origin`
-header. The engine must pass it through to the Bun process.
+header. Behind the engine, a job the engine runs itself (`jobs:<name>`, `engine/README.md`) is run
+and answered by the engine, with the same rules and JSON; every other job goes through to Bun.
 
 ## How the stack is started
 

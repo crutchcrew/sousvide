@@ -30,6 +30,15 @@ pub const CHILD_HANGS: &str = "sousvide_engine_child_hangs_total";
 /// reports them; Bun then leaves them unset, so the merged exposition has each sample once.
 pub const SQLITE_BYTES: &str = "sousvide_sqlite_bytes";
 pub const SQLITE_WAL_BYTES: &str = "sousvide_sqlite_wal_bytes";
+/// `runner.ts`'s job series, labelled `job`. Bun's registry has the jobs it still runs, the engine's
+/// the jobs it took over, so the merged exposition has each job once.
+pub const JOB_RUNS: &str = "sousvide_job_runs_total";
+pub const JOB_FAILURES: &str = "sousvide_job_failures_total";
+pub const JOB_CONSECUTIVE_FAILURES: &str = "sousvide_job_consecutive_failures";
+pub const JOB_LAST_DURATION: &str = "sousvide_job_last_duration_seconds";
+pub const JOB_RUNNING: &str = "sousvide_job_running";
+/// `prune-cache.ts`'s counter, for the engine's `cache-prune` job (reported through `JobReport`).
+pub const CACHE_PRUNED_ROWS: &str = "sousvide_cache_pruned_rows_total";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -94,6 +103,108 @@ impl Family {
 	}
 }
 
+/// Every family the engine exports: name, help, kind, histogram bounds.
+const FAMILIES: [(&str, &str, Kind, &[f64]); 18] = [
+	(
+		HTTP_REQUESTS,
+		"HTTP requests by route, method and status",
+		Kind::Counter,
+		&[],
+	),
+	(
+		HTTP_DURATION,
+		"HTTP response duration by route",
+		Kind::Histogram,
+		&DURATION_BUCKETS,
+	),
+	(
+		CHILD_RESTARTS,
+		"Times the engine restarted the Bun web process after it exited",
+		Kind::Counter,
+		&[],
+	),
+	(
+		CHILD_UP,
+		"Whether the Bun web process is accepting requests (1) or not (0)",
+		Kind::Gauge,
+		&[],
+	),
+	(
+		PROXY_ERRORS,
+		"Requests the engine answered itself because the web process could not (unavailable: starting or restarting; upstream: connection failed)",
+		Kind::Counter,
+		&[],
+	),
+	(
+		IN_FLIGHT,
+		"Requests the engine is serving now",
+		Kind::Gauge,
+		&[],
+	),
+	(
+		PROXY_BYTES,
+		"Proxy response bytes relayed to clients",
+		Kind::Counter,
+		&[],
+	),
+	(
+		PROXY_STREAMS,
+		"Concurrent videoplayback response streams",
+		Kind::Gauge,
+		&[],
+	),
+	(
+		LIVENESS_FAILURES,
+		"Liveness checks of the Bun web process that got no answer in time",
+		Kind::Counter,
+		&[],
+	),
+	(
+		CHILD_HANGS,
+		"Times the engine stopped the Bun web process because it stopped answering",
+		Kind::Counter,
+		&[],
+	),
+	(
+		SQLITE_BYTES,
+		"SQLite database file size in bytes",
+		Kind::Gauge,
+		&[],
+	),
+	(
+		SQLITE_WAL_BYTES,
+		"SQLite WAL file size in bytes",
+		Kind::Gauge,
+		&[],
+	),
+	(JOB_RUNS, "Job runs started", Kind::Counter, &[]),
+	(JOB_FAILURES, "Failed job runs", Kind::Counter, &[]),
+	(
+		JOB_CONSECUTIVE_FAILURES,
+		"Consecutive failed job runs",
+		Kind::Gauge,
+		&[],
+	),
+	(
+		JOB_LAST_DURATION,
+		"Duration of the last completed job run",
+		Kind::Gauge,
+		&[],
+	),
+	(
+		JOB_RUNNING,
+		"Whether a job is currently running",
+		Kind::Gauge,
+		&[],
+	),
+	(
+		CACHE_PRUNED_ROWS,
+		"Rows deleted by the cache pruning job, by table",
+		Kind::Counter,
+		&[],
+	),
+];
+
 /// The engine's registry. Its families are fixed at construction.
 #[derive(Debug)]
 pub struct Metrics {
@@ -109,89 +220,19 @@ impl Default for Metrics {
 impl Metrics {
 	#[must_use]
 	pub fn new() -> Self {
-		let family = |name, help, kind, bounds: &'static [f64]| Family {
-			name,
-			help,
-			kind,
-			bounds,
-			series: Vec::new(),
-		};
-
 		Self {
-			families: Mutex::new(vec![
-				family(
-					HTTP_REQUESTS,
-					"HTTP requests by route, method and status",
-					Kind::Counter,
-					&[],
-				),
-				family(
-					HTTP_DURATION,
-					"HTTP response duration by route",
-					Kind::Histogram,
-					&DURATION_BUCKETS,
-				),
-				family(
-					CHILD_RESTARTS,
-					"Times the engine restarted the Bun web process after it exited",
-					Kind::Counter,
-					&[],
-				),
-				family(
-					CHILD_UP,
-					"Whether the Bun web process is accepting requests (1) or not (0)",
-					Kind::Gauge,
-					&[],
-				),
-				family(
-					PROXY_ERRORS,
-					"Requests the engine answered itself because the web process could not (unavailable: starting or restarting; upstream: connection failed)",
-					Kind::Counter,
-					&[],
-				),
-				family(
-					IN_FLIGHT,
-					"Requests the engine is serving now",
-					Kind::Gauge,
-					&[],
-				),
-				family(
-					PROXY_BYTES,
-					"Proxy response bytes relayed to clients",
-					Kind::Counter,
-					&[],
-				),
-				family(
-					PROXY_STREAMS,
-					"Concurrent videoplayback response streams",
-					Kind::Gauge,
-					&[],
-				),
-				family(
-					LIVENESS_FAILURES,
-					"Liveness checks of the Bun web process that got no answer in time",
-					Kind::Counter,
-					&[],
-				),
-				family(
-					CHILD_HANGS,
-					"Times the engine stopped the Bun web process because it stopped answering",
-					Kind::Counter,
-					&[],
-				),
-				family(
-					SQLITE_BYTES,
-					"SQLite database file size in bytes",
-					Kind::Gauge,
-					&[],
-				),
-				family(
-					SQLITE_WAL_BYTES,
-					"SQLite WAL file size in bytes",
-					Kind::Gauge,
-					&[],
-				),
-			]),
+			families: Mutex::new(
+				FAMILIES
+					.iter()
+					.map(|&(name, help, kind, bounds)| Family {
+						name,
+						help,
+						kind,
+						bounds,
+						series: Vec::new(),
+					})
+					.collect(),
+			),
 		}
 	}
 
