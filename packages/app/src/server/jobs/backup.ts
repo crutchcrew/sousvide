@@ -201,7 +201,7 @@ function verify(path: string): void {
 
 		assertForeignKeys(
 			backup,
-			`[backup] foreign_key_check failed for ${path}. The live database has the same rows, so the app will refuse to restart and every backup will fail until they are repaired; older backups are kept. First 10`,
+			`[backup] foreign_key_check failed for ${path}. The live database had these rows when copied; the app refuses to start on such a database, and backups will fail until they are repaired. Older backups are kept. First 10`,
 		)
 	} finally {
 		backup.close()

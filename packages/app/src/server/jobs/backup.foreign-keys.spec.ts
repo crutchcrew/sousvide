@@ -29,7 +29,8 @@ describe('runBackup with foreign key violations', () => {
 
 	/**
 	 * A copy of the healthy source whose second user was deleted with foreign keys off, leaving
-	 * three playlists that point at nobody. The pages are sound, so only `foreign_key_check` sees it.
+	 * eleven playlists (rows 3 to 13) that point at nobody. The pages are sound, so only
+	 * `foreign_key_check` sees it.
 	 */
 	function orphanedSource(): string {
 		const path = copyOfHealthy()
@@ -38,7 +39,9 @@ describe('runBackup with foreign key violations', () => {
 		try {
 			orphaned.run('PRAGMA foreign_keys = OFF')
 			orphaned.run('INSERT INTO users (id) VALUES (2)')
-			orphaned.run('INSERT INTO playlists (user_id) VALUES (2), (2), (2)')
+			orphaned.run(
+				`INSERT INTO playlists (user_id) VALUES ${Array.from({ length: 11 }, () => '(2)').join(', ')}`,
+			)
 			orphaned.run('DELETE FROM users WHERE id = 2')
 		} finally {
 			orphaned.close()
@@ -96,15 +99,18 @@ describe('runBackup with foreign key violations', () => {
 		originals = await snapshot(dir)
 	})
 
-	it('rejects the copy, names the violations and leaves every existing backup alone', async () => {
+	it('rejects the copy, names the first 10 violations and leaves every existing backup alone', async () => {
 		const error = await failure(backUp(orphanedSource()))
 
+		const first10 = Array.from({ length: 10 }, (_, i) => ({
+			table: 'playlists',
+			rowid: i + 3,
+			parent: 'users',
+			fkid: 0,
+		}))
+
 		expect(String(error)).toContain('foreign_key_check failed')
-		expect(String(error)).toContain(
-			JSON.stringify(
-				[3, 4, 5].map((rowid) => ({ table: 'playlists', rowid, parent: 'users', fkid: 0 })),
-			),
-		)
+		expect(String(error)).toEndWith(`First 10: ${JSON.stringify(first10)}`)
 		expect(await snapshot(dir)).toEqual(originals)
 	})
 
