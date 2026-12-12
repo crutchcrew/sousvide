@@ -176,15 +176,13 @@ const FEED_CANDIDATE_LIMIT = 500
 
 /** The `videos.type` values eligible for the subscriptions page — derived from
  * `isSubscriptionsEligible` so the DB query and the in-memory predicate can't drift apart. */
-const SUBSCRIPTION_TYPES: VideoType[] = VIDEO_TYPES.filter((videoType) =>
+const SUBSCRIPTION_TYPES = VIDEO_TYPES.filter((videoType) =>
 	isSubscriptionsEligible({ type: videoType }),
 )
 
 /** The `videos.type` values eligible for the home feed and recommendation seeds — derived from
  * `isFeedEligible` so the DB query and the in-memory predicate can't drift apart. */
-const FEED_TYPES: VideoType[] = VIDEO_TYPES.filter((videoType) =>
-	isFeedEligible({ type: videoType }),
-)
+const FEED_TYPES = VIDEO_TYPES.filter((videoType) => isFeedEligible({ type: videoType }))
 
 /*
  * `sourceCtr` and `skippedChannels` are ranking signals over 30 days of impressions, so a 10 minute
@@ -256,7 +254,7 @@ export async function fetchFeedFull(
 		subscriptionPools.set(key, candidates)
 	}
 
-	let scored: Candidate[] = candidates.videos.map((video) => ({
+	let scored = candidates.videos.map<Candidate>((video) => ({
 		video,
 		score: relativeScore(video, candidates.medians.get(video.channel.id ?? '') ?? 1),
 	}))

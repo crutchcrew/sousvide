@@ -1,6 +1,6 @@
 // oxlint-disable eslint/max-lines
 
-import { Innertube, type Helpers } from 'youtubei.js'
+import { Innertube, YTNodes, type Helpers } from 'youtubei.js'
 
 import { captureResponse } from './canary-response'
 import type { VideoType } from './db/schema/youtube'
@@ -482,23 +482,8 @@ export function parseLockup(
 	}
 
 	// Inspect thumbnail overlay badges for LIVE style and duration text.
-	interface BadgeEntry {
-		text: string
-		badge_style: string
-	}
-
-	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access
-	const overlayBadges: BadgeEntry[] = (lockup.content_image?.overlays ?? []).flatMap(
-		// oxlint-disable-next-line typescript/no-explicit-any
-		(overlay: any): BadgeEntry[] =>
-			// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/no-unsafe-return
-			(overlay?.badges ?? []).map((badge: any) => ({
-				// oxlint-disable-next-line typescript/no-unsafe-member-access
-				text: String(badge?.text ?? ''),
-				// oxlint-disable-next-line typescript/no-unsafe-member-access
-				badge_style: String(badge?.badge_style ?? ''),
-			})),
-	)
+	// oxlint-disable-next-line typescript/no-unsafe-argument, typescript/no-unsafe-member-access
+	const overlayBadges = thumbnailBadges(lockup.content_image)
 
 	const liveBadge = overlayBadges.find(
 		(b) => b.badge_style === 'THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE',
@@ -514,10 +499,9 @@ export function parseLockup(
 	const viewsText = parts.find((t) => /views?$/i.test(t) || /^[\d.,]+\s*[KMB]?$/i.test(t))
 
 	// `membersOnly`: a BadgeView in a metadata row with style BADGE_MEMBERS_ONLY.
-	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access
-	const membersOnly: boolean = (lockup.metadata?.metadata?.metadata_rows ?? []).some(
-		// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/no-unsafe-return
-		(row: any) => (row?.badges ?? []).some((badge: any) => badge?.style === 'BADGE_MEMBERS_ONLY'),
+	// oxlint-disable-next-line typescript/no-unsafe-argument
+	const membersOnly = metadataRows(lockup).some((row) =>
+		row.badges.some((badge) => badge.style === 'BADGE_MEMBERS_ONLY'),
 	)
 
 	const base = {
@@ -583,20 +567,29 @@ interface LockupMeta {
 	avatarUrl: string | null
 }
 
+/** The badges over a lockup's thumbnail, such as LIVE or its duration. */
+function thumbnailBadges(image: YTNodes.LockupView['content_image']): YTNodes.ThumbnailBadgeView[] {
+	if (!(image instanceof YTNodes.ThumbnailView)) {
+		return []
+	}
+
+	return image.overlays.flatMap((overlay) => ('badges' in overlay ? overlay.badges : []))
+}
+
+/** The rows of text under a lockup's title. */
+function metadataRows(
+	lockup: Pick<YTNodes.LockupView, 'metadata'>,
+): YTNodes.ContentMetadataView['metadata_rows'] {
+	return lockup.metadata?.metadata?.metadata_rows ?? []
+}
+
 /**
  * Extracts the metadata rows, flat parts list, and channel identity fields
  * from a LockupView node (used by parseLockup for both VIDEO and STATION).
  */
-function extractLockupMeta(lockup: {
-	metadata?: {
-		metadata?: { metadata_rows?: unknown[] }
-		image?: unknown
-	}
-}): LockupMeta {
-	// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, anti-slop/require-safety-comment-for-type-assertion
-	const rows: string[][] = ((lockup.metadata?.metadata?.metadata_rows ?? []) as any[]).map(
-		// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/no-unsafe-return
-		(row: any) => (row?.metadata_parts ?? []).map((part: any) => String(part?.text?.text ?? '')),
+function extractLockupMeta(lockup: Pick<YTNodes.LockupView, 'metadata'>): LockupMeta {
+	const rows = metadataRows(lockup).map((row) =>
+		(row.metadata_parts ?? []).map((part) => part.text?.text ?? ''),
 	)
 
 	const parts = rows.flat()

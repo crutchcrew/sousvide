@@ -10,7 +10,6 @@ import type {
 	ManifestParserClass,
 	NetworkRequest,
 	PlayerInterface,
-	SegmentReference,
 	Shaka,
 	Stream,
 } from './lib/shaka-api.ts'
@@ -117,11 +116,7 @@ const HLS = dataUri(
 async function segments(stream: Stream): Promise<[number, number, string][]> {
 	await stream.createSegmentIndex()
 
-	return Array.from(stream.segmentIndex, (ref: SegmentReference): [number, number, string] => [
-		ref.startTime,
-		ref.endTime,
-		ref.getUris()[0],
-	])
+	return Array.from(stream.segmentIndex, (ref) => [ref.startTime, ref.endTime, ref.getUris()[0]])
 }
 
 interface ManifestSource {

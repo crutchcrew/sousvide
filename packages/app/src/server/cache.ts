@@ -236,7 +236,7 @@ export async function mapLimit<T, R>(
 	limit: number,
 	fn: (item: T) => Promise<R>,
 ): Promise<R[]> {
-	const results: (R | undefined)[] = Array.from({ length: items.length })
+	const results = Array.from<R | undefined>({ length: items.length })
 	let next = 0
 
 	async function worker() {
