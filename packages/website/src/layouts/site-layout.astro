@@ -1,8 +1,11 @@
 ---
+import { env } from 'bun'
+
 import { LANGUAGE_TAGS, LOCALE_NAMES, LOCALES, OG_LOCALES, t, type Locale } from '#/i18n/index'
 import { siteUrl } from '#/site'
 
 import '../main.css'
+import { beaconAttributes } from '../lib/analytics'
 import { switchLocalePath } from '../lib/locale-paths'
 import appearanceInit from '../scripts/appearance-init.ts?raw'
 import SiteFooter from './site-footer.astro'
@@ -65,6 +68,9 @@ const switcherLinks = LOCALES.map((target) => {
 const defaultLink = languageLinks.find((link) => link.locale === 'en')
 
 const socialPreview = `${siteUrl}/social-preview.png`
+
+// Only the public website uses this layout; instance docs use the shared components instead.
+const beacon = beaconAttributes(env.SOUSVIDE_WEBSITE_CF_BEACON_TOKEN)
 ---
 
 <html lang={LANGUAGE_TAGS[locale]}>
@@ -120,5 +126,6 @@ const socialPreview = `${siteUrl}/social-preview.png`
 		</SiteHeader>
 		<slot />
 		<SiteFooter locale={locale} wideLayout={current === 'docs'} />
+		{beacon && <script is:inline {...beacon}></script>}
 	</body>
 </html>

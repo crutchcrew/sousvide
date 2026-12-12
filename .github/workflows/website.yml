@@ -65,6 +65,7 @@ jobs:
       - name: Build
         env:
           SOUSVIDE_VERSION: ${{ steps.tag.outputs.version }}
+          SOUSVIDE_WEBSITE_CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
         run: bun run vp run @sousvide/website#build
 
       - name: Upload the site
