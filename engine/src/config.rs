@@ -235,7 +235,7 @@ struct Fields {
 /// Validates and derives the configuration, warning on stderr where `config.ts` would warn.
 /// Every feature the engine can take over from the Bun app, in `engine/PLAN.md`'s names. A milestone
 /// that moves a feature appends its name here; `SOUSVIDE_ENGINE_FEATURES` picks a subset.
-pub const ENGINE_FEATURES: &[&str] = &[];
+pub const ENGINE_FEATURES: &[&str] = &["images"];
 
 /// `SOUSVIDE_ENGINE_FEATURES`: unset means every feature in [`ENGINE_FEATURES`], `none` means none,
 /// otherwise a comma list of known names (for A/B benchmarks and as an escape hatch).

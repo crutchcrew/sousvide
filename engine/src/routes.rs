@@ -7,16 +7,18 @@ use std::time::{Duration, Instant};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::routing::get;
+use axum::routing::{any, get};
 use bytes::Bytes;
 use http::header::{self, HeaderMap, HeaderName, HeaderValue};
 use http::{Response, StatusCode};
 use tokio::sync::watch;
 
+use sousvide_engine::images::{Handled, ImageRequest, ImageService};
+
 use crate::config::Config;
-use crate::forwarding::{constant_time_eq, is_loopback_peer};
+use crate::forwarding::{client_ip, constant_time_eq, is_loopback_peer};
 use crate::metrics::{CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, Metrics, merge};
-use crate::proxy::{Upstream, secure, strip_hop_by_hop, unavailable_response};
+use crate::proxy::{Upstream, forwarded_for, secure, strip_hop_by_hop, unavailable_response};
 use crate::supervisor::ChildStatus;
 
 const CHILD_DEADLINE: Duration = Duration::from_secs(5);
@@ -34,6 +36,8 @@ pub struct App {
 	pub version: String,
 	/// `https` when the engine terminates TLS.
 	pub proto: &'static str,
+	/// The image routes, when the engine serves the `images` feature.
+	pub images: Option<Arc<ImageService>>,
 }
 
 impl App {
@@ -43,12 +47,24 @@ impl App {
 }
 
 pub fn router(app: Arc<App>) -> Router {
-	Router::new()
+	let mut router = Router::new()
 		.route("/metrics", get(metrics).fallback(proxy))
 		.route("/healthz", get(healthz).fallback(proxy))
-		.route("/readyz", get(readyz).fallback(proxy))
-		.fallback(proxy)
-		.with_state(app)
+		.route("/readyz", get(readyz).fallback(proxy));
+
+	if app.images.is_some() {
+		for path in [
+			"/_image",
+			"/vi/{*rest}",
+			"/ggpht/{*rest}",
+			"/img/{*rest}",
+			"/avatars/{*rest}",
+		] {
+			router = router.route(path, any(images));
+		}
+	}
+
+	router.fallback(proxy).with_state(app)
 }
 
 fn peer(request: &Request) -> String {
@@ -73,6 +89,36 @@ async fn proxy(State(app): State<Arc<App>>, request: Request) -> Response<Body> 
 			&app.metrics,
 		)
 		.await
+}
+
+/// The image routes (`images` feature): answered by the engine, or forwarded when Bun must answer.
+async fn images(State(app): State<Arc<App>>, request: Request) -> Response<Body> {
+	let Some(images) = app.images.clone() else {
+		return proxy(State(app), request).await;
+	};
+
+	let started = Instant::now();
+	let peer = peer(&request);
+	let forwarded = forwarded_for(request.headers());
+	let client = client_ip(&peer, forwarded.as_deref(), &app.config.trust_proxy).to_owned();
+	let (parts, body) = request.into_parts();
+
+	let handled = images
+		.handle(ImageRequest {
+			method: &parts.method,
+			uri: &parts.uri,
+			headers: &parts.headers,
+			client_ip: &client,
+		})
+		.await;
+
+	match handled {
+		Handled::Respond { response, route } => {
+			record(&app, route, parts.method.as_str(), started, &response);
+			response
+		}
+		Handled::Forward => proxy(State(app), Request::from_parts(parts, body)).await,
+	}
 }
 
 fn bearer_matches(token: Option<&str>, headers: &HeaderMap) -> bool {
