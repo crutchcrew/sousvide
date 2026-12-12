@@ -98,12 +98,16 @@ The engine passes its environment on, with these changes:
   `engineOwns()` in `packages/app/src/server/engine.ts` reads it.
 - `SOUSVIDE_ENGINE_TLS=on` when the engine terminates TLS, so `config.https` stays true: cookies keep
   `Secure` and the `__Host-` prefix, and the CSP keeps `upgrade-insecure-requests`.
+- `SOUSVIDE_ENGINE_SOCKET`, when the engine serves an API area: the Unix socket (in a fresh 0700
+  directory under the temp directory, removed on exit) where the child answers the engine's limit
+  spends ("Rate limits" below). A value in the engine's own environment is replaced.
 
 ## Trust model
 
 - **One proxy hop, authenticated.** The child listens on loopback only. Every request the engine
   forwards carries `X-Sousvide-Engine: <secret>`; the engine replaces whatever a client sent under that
-  name, and under `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Sousvide-Probe`.
+  name, and under `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Sousvide-Probe` and
+  `X-Sousvide-Spent`.
 - **The client address** is derived once, by the engine, with the rules of `clientIp` in
   `src/server/limits.ts`: the socket peer, or, when the peer is in `SOUSVIDE_TRUST_PROXY`, the nearest
   untrusted `X-Forwarded-For` hop read from the right. The engine forwards only that address.
@@ -499,10 +503,16 @@ which reaches YouTube, and by two library routes). Two copies of a bucket would 
 
 - a bucket whose spenders are all areas the engine serves is **the engine's**: counted in the
   engine's own limiter (the port of `createRateLimiter`), and Bun never sees a request that spends it;
-- every other bucket is **Bun's**: the engine asks Bun to spend it, `POST /api/engine/limits` on the
-  loopback (`{"checks":[[key, limit, group], …]}` → `{"retryAfter": n | null}`), so the one bucket in
-  Bun's memory counts both processes. When Bun can't answer, the engine forwards the request to Bun,
-  which answers it with its own route.
+- every other bucket is **Bun's**: the engine asks Bun to spend it, so the one bucket in Bun's memory
+  counts both processes. The ask is one line on Bun's limits socket (`SOUSVIDE_ENGINE_SOCKET`,
+  `src/api/bun_socket.rs` and `packages/app/src/server/engine-socket.ts`): the secret opens a
+  connection, then `{"checks":[[key, limit, group], …]}` → `ok`, the `Retry-After` seconds, or `bad`.
+  `start.ts` serves it before Astro loads, so neither the `node:http` adapter nor the middleware runs
+  for a spend, and the engine keeps idle connections and runs the exchange on the request's own task.
+  Both module copies of `limits.ts` (the source the socket loads, Astro's bundle) take the one limiter
+  from `globalThis`. Without the socket, the same body goes to `POST /api/engine/limits` (→
+  `{"retryAfter": n | null}`). When Bun can't answer, the engine forwards the request to Bun, which
+  answers it with its own route.
 
 A client can choose to reach Bun's route before the engine spends anything: the legacy `session`
 cookie, a refresh cookie without a valid access cookie and Basic credentials make the engine forward
@@ -510,9 +520,18 @@ at the identity step, and a `%`-encoded path or a trailing slash isn't matched b
 but is still routed by Astro. Bun then spends its copy of the bucket. A bucket whose routes a client
 can reach that way must list `BUN`, or the client gets its budget twice (spend it in the engine,
 then add `Cookie: session=x`): `refresh` and `progress` are Bun's for that reason, which leaves no
-engine-owned bucket today. A handler that hands a request to Bun leaves the limit to Bun's route, so
-the request is counted once. Owners change only at boot, and both processes' buckets reset on a
+engine-owned bucket today. Owners change only at boot, and both processes' buckets reset on a
 restart, as before.
+
+**A request spent here, then handed to Bun, counts once.** A History write spends `progress` before
+it looks at the video, as Bun's route spends it before its fetch, and a stub or an unknown video then
+goes to Bun (as does a write whose row the prune job removed in between). `Call::forward` names the
+keys spent for the request (route limit and handler spends alike) in a request extension, which the
+proxy sends as `X-Sousvide-Spent: <key>,…` (each key percent-encoded). Bun reads it only next to the
+secret (`engine.spentKeys`), and the middleware serves the request with those keys counted
+(`countedOnce` in `limits.ts`): `rateLimit` skips each once. The front door drops a client's copy.
+`bench/contract`'s History bursts alternate engine-answered and forwarded writes; without the skip
+they run out at the 41st request instead of the 61st.
 
 ### Bun's caches
 
@@ -622,8 +641,8 @@ every branch). What it shares with Bun:
   queue is per process, as Bun's is, so with both answering password routes the peak is twice one
   process's (2 × 2 × 64 MiB by default). An unknown user is checked against a dummy hash, so it
   costs the same as a wrong password. Another hash format (bcrypt) goes to Bun.
-- **Limits.** `refresh`, `register`, `invitation` and the sign-in buckets are Bun's, spent over
-  `POST /api/engine/limits` (`refresh` because a client can take `POST /api/auth/refresh` to Bun's
+- **Limits.** `refresh`, `register`, `invitation` and the sign-in buckets are Bun's, spent on Bun's
+  limits socket (`refresh` because a client can take `POST /api/auth/refresh` to Bun's
   route unspent, with the legacy cookie or a `%`-encoded path). The sign-in backoff (per username and
   address, `server/signin-backoff.ts`) stays in Bun's memory too: after checking a password the
   engine reports `POST /api/engine/signin-attempt` (`{"username", "ip", "outcome": "ok" | "failed" |
@@ -670,9 +689,10 @@ commands under them are `api:library`'s and `api:subscriptions`'s, as Bun's rout
   throw, so it is the 500 `Internal server error` here too.
 - **Credentials.** An API token by `Authorization: Bearer` or the `SID` cookie, or the session
   cookie, all read fresh from SQLite. Basic credentials go to Bun (its password check and cache).
-- **Limits.** `POST history/<id>` spends `progress` (Bun's bucket, on the loopback) after the scope
-  check, as the TS route does. A watch Bun takes (a stub or an unknown video) is handed over before
-  anything is spent, so Bun's route spends it once. `api:library`'s History writes do the same.
+- **Limits.** `POST history/<id>` spends `progress` (Bun's bucket, on its limits socket) after the
+  scope check and before anything else, as the TS route does, while it reads the History head and
+  the video row. A watch Bun takes (a stub or an unknown video) is handed over after the spend with
+  `X-Sousvide-Spent`, so Bun's route counts it once. `api:library`'s History writes do the same.
 - **Caches.** A write to Liked's videos writes `builtAt = 0` in its transaction and sends
   `recommendation-pool`, as `likedPlaylistChanged` does; nothing else these routes write is cached.
 - **To Bun:** subscribing (`subscribeToChannel` asks YouTube for the channel; the engine answers the
@@ -788,7 +808,8 @@ to cut it (`bench/results/m1c-*.md`, run on ports 18500+ with `BENCH_PORT_BASE=1
   buffers on the engine's end (macOS defaults to 8 KiB for local sockets). Against a plain Bun echo
   server the socket wins by ~25 µs for 200-byte bodies and loses for 20 KB pages unless the client
   raises its socket buffers. It would also have needed an override of the socket's `remoteAddress`,
-  which the adapter reads for `Astro.clientAddress`. The hop stays on TCP.
+  which the adapter reads for `Astro.clientAddress`. The hop stays on TCP. (M4.b's limits socket is
+  another matter: `Bun.listen` with a line per spend, no `node:http` and no page bodies.)
 - **Less work per forwarded request: not kept.** Keeping the in-flight gauge in an atomic (instead of
   two trips through the registry's lock per request) and building the child's URI from parts
   (instead of formatting and parsing it) left p50 unchanged in an A/B against the M0 engine and CPU

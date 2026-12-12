@@ -15,6 +15,13 @@ const ENGINE_HEADER = 'x-sousvide-engine'
 
 const PROBE_HEADER = 'x-sousvide-probe'
 
+/**
+ * The limit keys the engine spent in this process for a request before it handed the request over
+ * (`engine/src/api/limits.rs`), each `encodeURIComponent`-encoded, comma-separated. The engine drops
+ * any copy a client sends.
+ */
+const SPENT_HEADER = 'x-sousvide-spent'
+
 /** How far this server trusts what a request says about where it came from. */
 export interface EngineTrust {
 	/** Whether this server runs behind the engine. */
@@ -34,6 +41,19 @@ export interface EngineTrust {
 	forwardedProtocol: (request: Request) => 'http:' | 'https:' | null
 	/** The engine's own health probes, which the request metrics leave out (the engine counts them). */
 	isEngineProbe: (request: Request) => boolean
+	/**
+	 * The limit keys the engine already spent here for this request (`X-Sousvide-Spent`), for a
+	 * request it forwarded after spending; `null` for any other request.
+	 */
+	spentKeys: (request: Request) => Set<string> | null
+}
+
+function decodeKey(key: string): string | null {
+	try {
+		return decodeURIComponent(key)
+	} catch {
+		return null
+	}
 }
 
 /** The trust rules for an engine with `secret`, or for no engine when it is absent. */
@@ -62,6 +82,17 @@ export function engineTrust(secret?: string): EngineTrust {
 			return proto === 'http' ? 'http:' : null
 		},
 		isEngineProbe: (request) => request.headers.has(PROBE_HEADER) && fromEngine(request),
+		spentKeys(request) {
+			const spent = request.headers.get(SPENT_HEADER)
+
+			if (spent === null || spent === '' || !fromEngine(request)) {
+				return null
+			}
+
+			const keys = spent.split(',').map((key) => decodeKey(key))
+
+			return new Set(keys.filter((key) => key !== null))
+		},
 	}
 }
 

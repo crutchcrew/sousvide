@@ -35,6 +35,7 @@ use sousvide_engine::images::{ImageService, ImageSettings};
 use sousvide_engine::jobs::{JobContext, Lease, Runner, STOP_WAIT};
 
 use crate::config::{Config, WebCommand, invalid_message};
+use sousvide_engine::api::bun_socket::SocketDir;
 use sousvide_engine::api::{Api, DeliveryObserver};
 use sousvide_engine::auth::session_store::SqliteSessionStore;
 use sousvide_engine::media::config::MediaConfig;
@@ -401,6 +402,18 @@ async fn run(config: Config) -> ExitCode {
 		.features
 		.iter()
 		.any(|feature| feature.starts_with("api:"));
+	// Bun's limits socket (`api::bun_socket`), held until the engine exits; without it the API spends
+	// Bun's limits over HTTP
+	let socket_dir = if serves_api {
+		SocketDir::create(&std::env::temp_dir())
+			.inspect_err(|error| {
+				eprintln!("[engine] no limits socket, limits go over HTTP: {error}");
+			})
+			.ok()
+	} else {
+		None
+	};
+	let socket = socket_dir.as_ref().map(SocketDir::socket);
 	let (media, api) = if serves(&config, "proxy") || serves_api {
 		let https = tls.is_some()
 			|| config
@@ -410,6 +423,7 @@ async fn run(config: Config) -> ExitCode {
 		let child = ChildLink {
 			port: config.web_port,
 			secret: secret.clone(),
+			socket: socket.clone(),
 		};
 		let built = MediaConfig::from_env(|name| std::env::var(name).ok(), &dir, https).and_then(
 			|media_config| {
@@ -457,15 +471,24 @@ async fn run(config: Config) -> ExitCode {
 		(None, None)
 	};
 
+	let mut child_env = child_environment(
+		std::env::vars(),
+		config.web_port,
+		&secret,
+		tls.is_some(),
+		&config.features,
+	);
+
+	if let Some(socket) = &socket {
+		child_env.insert(
+			"SOUSVIDE_ENGINE_SOCKET".to_owned(),
+			socket.display().to_string(),
+		);
+	}
+
 	let supervisor = Supervisor {
 		command: config.web_command.clone(),
-		env: child_environment(
-			std::env::vars(),
-			config.web_port,
-			&secret,
-			tls.is_some(),
-			&config.features,
-		),
+		env: child_env,
 		dir: dir.clone(),
 		upstream: upstream.clone(),
 		liveness: config.liveness,

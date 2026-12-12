@@ -23,6 +23,7 @@ import './bootstrap'
 import './jobs'
 import './server/jobs'
 import { beginRequest, endRequest, isDraining } from './server/lifecycle'
+import { countedOnce } from './server/limits'
 import { counter, histogram } from './server/metrics'
 import { applyNoStore } from './server/route-options'
 
@@ -289,7 +290,7 @@ async function serve(context: APIContext, next: MiddlewareNext): Promise<Respons
 	beginRequest()
 
 	try {
-		return await handle(context, next)
+		return await countedOnce(context.request, async () => handle(context, next))
 	} finally {
 		// Streamed bodies can outlive next(); counting until the response is returned is enough to
 		// let page renders and API calls finish.

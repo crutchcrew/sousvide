@@ -145,16 +145,24 @@ export const history: Step[] = [
 	}),
 	/*
 	 * The `progress` bucket: a burst of 60, then one a second. The admin's is untouched until here.
-	 * Stubs, which Bun answers: each spends one token wherever the bucket lives, so a run
-	 * `--without api:library` (Bun's bucket) would refuse from the 31st if one were spent twice.
+	 * Every other watch is of a stub, which the engine spends, then hands to Bun (it fetches the
+	 * video): each spends one token, so the burst would run out at the 41st if Bun's route spent the
+	 * forwarded ones again.
 	 */
-	{
-		name: 'iv: watch stubs until limited',
-		method: 'POST',
-		path: `/api/v1/auth/history/${STUB_VIDEO}`,
-		as: 'admin',
-		repeat: 62,
-	},
+	...Array.from({ length: 31 }, (_, index): Step[] => [
+		{
+			name: `iv: watch, burst ${index + 1}`,
+			method: 'POST',
+			path: `/api/v1/auth/history/${seeded(366)}`,
+			as: 'admin',
+		},
+		{
+			name: `iv: watch a stub, burst ${index + 1}`,
+			method: 'POST',
+			path: `/api/v1/auth/history/${STUB_VIDEO}`,
+			as: 'admin',
+		},
+	]).flat(),
 	{
 		name: 'iv: watch, limited',
 		method: 'POST',

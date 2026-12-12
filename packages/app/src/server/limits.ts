@@ -1,6 +1,7 @@
 // oxlint-disable eslint/max-lines
 
 import { file } from 'bun'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { BlockList, isIP } from 'node:net'
 
 import { invariant } from '@crutchcrew/invariant'
@@ -134,15 +135,54 @@ export function createRateLimiter(
 	}
 }
 
-const limiter = createRateLimiter()
+/*
+ * One limiter per process. Behind the engine, `start.ts` answers the engine's limit spends on a socket
+ * of its own (`engine-socket.ts`) with this module's source, while Astro's bundle holds a copy of it:
+ * both take the limiter from here, so they count the same buckets.
+ */
+declare global {
+	var sousvideRateLimiter: RateLimiter | undefined
+}
+
+globalThis.sousvideRateLimiter ??= createRateLimiter()
+
+const limiter = globalThis.sousvideRateLimiter
+
+/**
+ * The keys the engine spent for the request being served, before it handed the request to this
+ * process (`engine.spentKeys`): each is skipped once, so the request counts once.
+ */
+const spentByEngine = new AsyncLocalStorage<Set<string>>()
+
+/** Runs `serve` with `keys` counted already (the request's `X-Sousvide-Spent`). */
+export function withEngineSpends<T>(keys: Set<string>, serve: () => T): T {
+	return spentByEngine.run(keys, serve)
+}
+
+/**
+ * Serves `request`. When the engine forwarded it after spending its limit here, those keys count
+ * already, so its route doesn't spend them again (`engine.spentKeys`).
+ */
+export function countedOnce<T>(request: Request, serve: () => T): T {
+	const spent = engine.spentKeys(request)
+
+	return spent === null ? serve() : withEngineSpends(spent, serve)
+}
 
 /** How many buckets the process-wide limiter holds. */
 export function rateLimiterSize(): number {
 	return limiter.size
 }
 
-/** Takes a token from the process-wide limiter. Keys look like `ip:…`, `user:…`, `user:…:route`. */
+/**
+ * Takes a token from the process-wide limiter. Keys look like `ip:…`, `user:…`, `user:…:route`. A
+ * key the engine already spent for this request goes ahead without a second token.
+ */
 export function rateLimit(key: string, rule: Rule, group: string): RateResult {
+	if (spentByEngine.getStore()?.delete(key) === true) {
+		return { allowed: true }
+	}
+
 	return limiter.take(key, rule, group)
 }
 

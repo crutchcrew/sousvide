@@ -92,6 +92,8 @@ pub fn child_environment(
 		"SERVER_KEY_PATH",
 		"SOUSVIDE_WEB_COMMAND",
 		"SOUSVIDE_ENGINE_TLS",
+		// The engine names its own limits socket, if any
+		"SOUSVIDE_ENGINE_SOCKET",
 	] {
 		env.remove(name);
 	}

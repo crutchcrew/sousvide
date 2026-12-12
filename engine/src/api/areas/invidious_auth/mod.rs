@@ -33,13 +33,10 @@
 //!
 //! # Limits and caches
 //!
-//! `POST history/<id>` spends `progress` (the user's bucket) after the scope check and before
-//! anything else, as `invidiousAuthRoute`'s `limit` does, with upstream's 429. When the engine owns
-//! the bucket (`api:library` is on too), a request then handed to Bun is spent here, before the
-//! video is looked at, and again by Bun's own copy of the bucket, which can only refuse, never add
-//! budget (see `api:library`'s docs). When Bun owns it, a request Bun will take (a stub or an
-//! unknown video) goes to Bun before anything is spent, and Bun's route spends it once. No other
-//! route spends a limit.
+//! `POST history/<id>` spends `progress` (the user's bucket, Bun's) after the scope check and before
+//! anything else, as `invidiousAuthRoute`'s `limit` does, with upstream's 429. A request then
+//! handed to Bun (a stub or an unknown video, which Bun fetches) names the key it spent
+//! (`limits::SPENT_HEADER`), so Bun's route counts it once. No other route spends a limit.
 //!
 //! A write to `LL`'s videos (`POST playlists/LL…/videos`, `DELETE playlists/LL…/videos/<indexId>`)
 //! resets the recommendation pool in its transaction and sends `recommendation-pool`, as
@@ -430,40 +427,42 @@ enum Added<T> {
 	Gone,
 }
 
-/// `POST /api/v1/auth/history/<id>`: a watch (`addVideo` to `HL`), one `progress` token.
+/// `POST /api/v1/auth/history/<id>`: a watch (`addVideo` to `HL`), one `progress` token, spent
+/// first as the route's declared limit is. A watch Bun fetches the video for (no row, or a stub)
+/// goes to Bun after the spend, naming the key it spent, which Bun's route doesn't spend again.
 async fn watch(call: Call) -> Result<Reply, HttpError> {
-	// Bun's route spends `progress` (Bun's bucket): a request it takes isn't spent here first
-	if bun_fetches(&call).await? {
-		return Ok(call.forward());
-	}
+	// The read only looks, so it runs while Bun spends; the limit's answer comes first
+	let read = history_video_id(&call)
+		.and_then(|video_id| Ok((video_id, user_id(&call)?)))
+		.map(|(video_id, user_id)| {
+			call.read(move |connection| {
+				let viewer = library_store::viewer(connection, &user_id)?;
+				let head = library::resolve(connection, &user_id, "HL", true)?;
+				library::assert_writable(&head, &viewer)?;
 
-	match call.spend(library::PROGRESS).await {
+				library_store::video_row(connection, &video_id)
+			})
+		});
+	let (spent, row) = tokio::join!(call.spend(library::PROGRESS), async move {
+		match read {
+			Ok(read) => read.await,
+			Err(error) => Err(error),
+		}
+	});
+
+	match spent {
 		Ok(None) => {}
 		Ok(Some(retry_after)) => return Ok(too_many_requests(retry_after)),
 		// Bun owns the bucket and didn't answer: nothing was spent, so Bun takes the request
 		Err(_) => return Ok(call.forward()),
 	}
 
-	let video_id = history_video_id(&call)?;
-	let user_id = user_id(&call)?;
-
-	let row = {
-		let video_id = video_id.clone();
-		call.read(move |connection| {
-			let viewer = library_store::viewer(connection, &user_id)?;
-			let head = library::resolve(connection, &user_id, "HL", true)?;
-			library::assert_writable(&head, &viewer)?;
-
-			library_store::video_row(connection, &video_id)
-		})
-		.await?
-	};
-
 	// Bun fetches the video before it writes: a video without a row, or a stub, is its to add
-	if row != Some(false) {
+	if row? != Some(false) {
 		return Ok(call.forward());
 	}
 
+	let video_id = history_video_id(&call)?;
 	let user_id = self::user_id(&call)?;
 	let now = now_ms(&call);
 	let outcome = call
@@ -485,21 +484,6 @@ async fn watch(call: Call) -> Result<Reply, HttpError> {
 	match outcome {
 		Added::Done(()) => Ok(Reply::no_content()),
 		Added::Gone => Ok(call.forward()),
-	}
-}
-
-/// Whether a watch is one Bun fetches the video for (a valid id with no row, or a stub), which
-/// `watch` hands to Bun. An invalid id is the engine's 400, after the limit, as in Bun.
-fn bun_fetches(call: &Call) -> impl Future<Output = Result<bool, HttpError>> + Send + 'static {
-	let row = history_video_id(call).ok().map(|video_id| {
-		call.read(move |connection| library_store::video_row(connection, &video_id))
-	});
-
-	async move {
-		match row {
-			Some(row) => Ok(row.await? != Some(false)),
-			None => Ok(false),
-		}
 	}
 }
 

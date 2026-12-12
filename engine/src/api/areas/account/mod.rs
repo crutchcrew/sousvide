@@ -248,6 +248,7 @@ pub(crate) fn signed_in_user(
 pub(crate) struct Ctx {
 	shared: std::sync::Arc<crate::api::Shared>,
 	client_ip: String,
+	spent: crate::api::call::SpentKeys,
 }
 
 impl Ctx {
@@ -255,6 +256,7 @@ impl Ctx {
 		Self {
 			shared: std::sync::Arc::clone(&call.shared),
 			client_ip: call.client_ip().to_owned(),
+			spent: call.spent.clone(),
 		}
 	}
 
@@ -270,7 +272,10 @@ impl Ctx {
 		checks: Vec<crate::api::limits::KeyedCheck>,
 	) -> Result<Option<u64>, HttpError> {
 		match self.shared.spend_keyed(owner, &checks).await {
-			crate::api::Spent::Allowed => Ok(None),
+			crate::api::Spent::Allowed(keys) => {
+				self.spent.record(keys);
+				Ok(None)
+			}
 			crate::api::Spent::Limited(retry_after) => Ok(Some(retry_after)),
 			crate::api::Spent::Unavailable => Err(HttpError::internal(format!(
 				"cannot spend the {owner} limit"

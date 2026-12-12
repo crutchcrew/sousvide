@@ -1,7 +1,8 @@
 //! The API pipeline (`sousvide_engine::api`) in process, against a fake Bun on the loopback: the
 //! limit call for a Bun-owned bucket, the invalidation post, a handler that hands the request to
 //! Bun, and what happens when Bun can't be reached. The `api:hidden` routes themselves are checked
-//! against Bun by `bench/contract`. Each test uses its own ports in 18980–18989.
+//! against Bun by `bench/contract`. Each test uses its own ports in 18980–18989 and 19490–19499,
+//! and Bun's limits socket (`api::bun_socket`) is a fake too.
 
 use std::convert::Infallible;
 use std::path::Path;
@@ -13,7 +14,8 @@ use http::{Method, Request, Response, StatusCode};
 use http_body_util::BodyExt as _;
 use hyper::body::Incoming;
 use hyper_util::rt::TokioIo;
-use sousvide_engine::api::limits::{RouteLimit, Subject};
+use sousvide_engine::api::bun_socket::SocketDir;
+use sousvide_engine::api::limits::{RouteLimit, SpentInBun, Subject};
 use sousvide_engine::api::{Api, Call, HttpError, Invalidation, Outcome, Reply, Route, Setup};
 use sousvide_engine::auth::session_store::SqliteSessionStore;
 use sousvide_engine::db::Database;
@@ -117,6 +119,15 @@ async fn forward_after_reading(mut call: Call) -> Result<Reply, HttpError> {
 	Ok(Reply::no_content())
 }
 
+/// Spends `progress`, then hands the request to Bun, as a History write of a stub does (and as it
+/// does when Bun can't spend).
+async fn spend_then_forward(call: Call) -> Result<Reply, HttpError> {
+	match call.spend(RouteLimit::new("progress", Subject::User)).await {
+		Ok(Some(retry_after)) => Err(HttpError::rate_limited(retry_after)),
+		Ok(None) | Err(_) => Ok(call.forward()),
+	}
+}
+
 fn routes() -> Vec<Route> {
 	vec![
 		Route::new(
@@ -149,6 +160,19 @@ fn routes() -> Vec<Route> {
 			"/api/test/forward",
 			forward_after_reading,
 		),
+		Route::new(
+			Method::POST,
+			"/api/test/spend-then-forward",
+			"/api/test/spend-then-forward",
+			spend_then_forward,
+		),
+		Route::new(
+			Method::POST,
+			"/api/test/limited-then-forward",
+			"/api/test/limited-then-forward",
+			|call: Call| async move { Ok(call.forward()) },
+		)
+		.limit(RouteLimit::new("progress", Subject::User)),
 	]
 }
 
@@ -158,6 +182,11 @@ fn api(port: u16) -> Api {
 
 /// The test routes, with limit owners as for an engine serving `features`.
 fn api_serving(port: u16, features: &[String]) -> Api {
+	api_with_socket(port, features, None)
+}
+
+/// [`api_serving`], with Bun's limits socket at `socket`.
+fn api_with_socket(port: u16, features: &[String], socket: Option<&Path>) -> Api {
 	let dir = std::env::temp_dir().join(format!("sousvide-api-test-{port}"));
 	let config = config(&dir);
 	let database = Database::new(config.database_path.clone());
@@ -170,6 +199,7 @@ fn api_serving(port: u16, features: &[String]) -> Api {
 			child: ChildLink {
 				port,
 				secret: SECRET.to_owned(),
+				socket: socket.map(Path::to_path_buf),
 			},
 			features,
 			observer: None,
@@ -370,4 +400,193 @@ async fn csrf_and_unknown_routes_are_settled_before_any_handler() {
 	}
 
 	assert_eq!(seen_lines(&seen), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_forward_after_a_spend_in_bun_names_the_keys_it_spent() {
+	let _seen = fake_bun(19490, r#"{"retryAfter":null}"#).await;
+	let api = api(19490);
+
+	// Spent by the handler, then handed over: Bun's route must not spend the key again
+	let outcome = api
+		.handle(
+			request(Method::POST, "/api/test/spend-then-forward", ""),
+			"203.0.113.5",
+			"http",
+		)
+		.await;
+	let Outcome::Forward(forwarded) = outcome else {
+		panic!("expected a forward");
+	};
+	assert_eq!(
+		forwarded.extensions().get::<SpentInBun>(),
+		Some(&SpentInBun(vec!["ip:203.0.113.5:progress".to_owned()]))
+	);
+
+	// A route's declared limit counts as spent too
+	let outcome = api
+		.handle(
+			request(Method::POST, "/api/test/limited-then-forward", ""),
+			"203.0.113.5",
+			"http",
+		)
+		.await;
+	let Outcome::Forward(forwarded) = outcome else {
+		panic!("expected a forward");
+	};
+	assert_eq!(
+		forwarded.extensions().get::<SpentInBun>(),
+		Some(&SpentInBun(vec!["ip:203.0.113.5:progress".to_owned()]))
+	);
+
+	// A forward that spent nothing names nothing
+	let outcome = api
+		.handle(
+			request(Method::POST, "/api/test/forward", "bun please"),
+			"203.0.113.5",
+			"http",
+		)
+		.await;
+	let Outcome::Forward(forwarded) = outcome else {
+		panic!("expected a forward");
+	};
+	assert_eq!(forwarded.extensions().get::<SpentInBun>(), None);
+}
+
+#[tokio::test]
+async fn without_bun_s_answer_a_forward_names_no_keys() {
+	// Nothing listens on 19499: nothing was spent, so Bun's route spends
+	let api = api(19499);
+	let outcome = api
+		.handle(
+			request(Method::POST, "/api/test/spend-then-forward", ""),
+			"203.0.113.5",
+			"http",
+		)
+		.await;
+
+	let Outcome::Forward(forwarded) = outcome else {
+		panic!("expected a forward");
+	};
+	assert_eq!(forwarded.extensions().get::<SpentInBun>(), None);
+}
+
+/// A Bun limits socket at `path` answering every line with `answer`, recording the lines it read
+/// after the secret.
+fn fake_socket(path: &Path, answer: &'static str) -> Seen {
+	use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
+
+	let listener = tokio::net::UnixListener::bind(path).unwrap_or_else(|e| panic!("{e}"));
+	let seen: Seen = Arc::default();
+	let record = Arc::clone(&seen);
+
+	tokio::spawn(async move {
+		loop {
+			let Ok((stream, _)) = listener.accept().await else {
+				return;
+			};
+			let record = Arc::clone(&record);
+			tokio::spawn(async move {
+				let mut lines = tokio::io::BufReader::new(stream).lines();
+
+				if lines.next_line().await.ok().flatten().as_deref() != Some(SECRET) {
+					return;
+				}
+
+				while let Ok(Some(line)) = lines.next_line().await {
+					record
+						.lock()
+						.unwrap_or_else(PoisonError::into_inner)
+						.push(line);
+					let reply = format!("{answer}\n");
+					if lines
+						.get_mut()
+						.get_mut()
+						.write_all(reply.as_bytes())
+						.await
+						.is_err()
+					{
+						return;
+					}
+				}
+			});
+		}
+	});
+
+	seen
+}
+
+#[tokio::test]
+async fn a_bun_owned_limit_is_spent_on_bun_s_socket_when_there_is_one() {
+	let http = fake_bun(19491, r#"{"retryAfter":null}"#).await;
+	let dir = SocketDir::create(&std::env::temp_dir()).unwrap_or_else(|e| panic!("{e}"));
+	let socket = fake_socket(&dir.socket(), "7");
+	let api = api_with_socket(19491, &[], Some(&dir.socket()));
+
+	for _ in 0..2 {
+		let (status, headers, _) = answer(
+			api.handle(
+				request(Method::GET, "/api/test/limited", ""),
+				"203.0.113.5",
+				"http",
+			)
+			.await,
+		)
+		.await;
+
+		assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+		assert_eq!(
+			headers.get("retry-after").map(http::HeaderValue::as_bytes),
+			Some(&b"7"[..])
+		);
+	}
+
+	assert_eq!(
+		seen_lines(&socket),
+		[r#"{"checks":[["ip:203.0.113.5:progress","progress","ip:203.0.113.5"]]}"#; 2]
+	);
+	assert_eq!(seen_lines(&http), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn without_bun_s_socket_a_limit_is_spent_over_http() {
+	let http = fake_bun(19492, r#"{"retryAfter":3}"#).await;
+	let dir = SocketDir::create(&std::env::temp_dir()).unwrap_or_else(|e| panic!("{e}"));
+	// Nobody listens on the socket
+	let api = api_with_socket(19492, &[], Some(&dir.socket()));
+
+	let (status, headers, _) = answer(
+		api.handle(
+			request(Method::GET, "/api/test/limited", ""),
+			"203.0.113.5",
+			"http",
+		)
+		.await,
+	)
+	.await;
+
+	assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+	assert_eq!(
+		headers.get("retry-after").map(http::HeaderValue::as_bytes),
+		Some(&b"3"[..])
+	);
+	assert_eq!(seen_lines(&http).len(), 1);
+}
+
+#[tokio::test]
+async fn a_socket_answer_that_is_no_answer_hands_the_request_to_bun() {
+	let _http = fake_bun(19493, r#"{"retryAfter":null}"#).await;
+	let dir = SocketDir::create(&std::env::temp_dir()).unwrap_or_else(|e| panic!("{e}"));
+	let _socket = fake_socket(&dir.socket(), "bad");
+	let api = api_with_socket(19493, &[], Some(&dir.socket()));
+
+	let outcome = api
+		.handle(
+			request(Method::GET, "/api/test/limited", ""),
+			"203.0.113.5",
+			"http",
+		)
+		.await;
+
+	assert!(matches!(outcome, Outcome::Forward(_)));
 }

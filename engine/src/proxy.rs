@@ -18,6 +18,7 @@ use hyper_util::client::legacy::Client;
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::{TokioExecutor, TokioTimer};
 
+use sousvide_engine::api::limits::{SPENT_HEADER, SpentInBun};
 use sousvide_engine::net::client_addr::TrustedProxies;
 
 use crate::metrics::{Metrics, PROXY_ERRORS};
@@ -91,7 +92,8 @@ pub struct Forwarding<'a> {
 }
 
 /// Rewrites a client's request headers for the child: hop-by-hop headers out, the forwarding headers
-/// and the secret in. Keeps `Host`, adding it from the target when an HTTP/2 client sent only
+/// and the secret in, and the engine's own markers (the probe, the limit keys it spent) out, as
+/// only the engine may set them. Keeps `Host`, adding it from the target when an HTTP/2 client sent only
 /// `:authority`.
 pub fn forward_headers(
 	headers: &mut HeaderMap,
@@ -100,6 +102,7 @@ pub fn forward_headers(
 ) -> Result<(), http::Error> {
 	strip_hop_by_hop(headers);
 	headers.remove(PROBE_HEADER);
+	headers.remove(SPENT_HEADER);
 	join_cookies(headers)?;
 
 	if !headers.contains_key(header::HOST)
@@ -264,6 +267,7 @@ impl Upstream {
 				proto,
 			},
 		)
+		.and_then(|()| spent_header(&mut parts))
 		.and_then(|()| self.uri(&path));
 
 		let uri = match prepared {
@@ -290,6 +294,18 @@ impl Upstream {
 			}
 		}
 	}
+}
+
+/// The limit keys an API route spent in the child for this request before handing it over
+/// ([`SpentInBun`]), as [`SPENT_HEADER`].
+fn spent_header(parts: &mut http::request::Parts) -> Result<(), http::Error> {
+	if let Some(spent) = parts.extensions.remove::<SpentInBun>() {
+		parts
+			.headers
+			.insert(SPENT_HEADER, HeaderValue::from_str(&spent.header_value())?);
+	}
+
+	Ok(())
 }
 
 /// The child's response as the engine sends it on: same status and headers minus hop-by-hop ones,
@@ -383,6 +399,7 @@ mod tests {
 			("x-forwarded-host", "evil.example"),
 			("x-sousvide-engine", "guess"),
 			("x-sousvide-probe", "1"),
+			("x-sousvide-spent", "user:u1:progress"),
 			("cookie", "at=1"),
 		]);
 		let uri: Uri = "/watch?v=1".parse().unwrap_or_else(|e| panic!("{e}"));
@@ -405,6 +422,7 @@ mod tests {
 		assert_eq!(value(&map, "host"), Some("svid.example.com"));
 		assert_eq!(value(&map, "cookie"), Some("at=1"));
 		assert!(!map.contains_key("x-sousvide-probe"));
+		assert!(!map.contains_key("x-sousvide-spent"));
 	}
 
 	#[test]

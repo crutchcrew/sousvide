@@ -637,3 +637,32 @@ public-facing and cheap to read exactly.
 
 The YouTube layer (youtubei.js, googlevideo, PO tokens) stays in Bun throughout. See section 5 of
 the research.
+
+### M4: open items and main's changes (tag `v0.1.2-rust.4`)
+
+- **M4.b limits and the loopback (2026-12-12, `ak/m4-limits`).**
+  - **Counted once.** A request the engine spends in Bun, then hands to Bun, names the keys it
+    spent: `Call::forward` puts them in a request extension and the proxy sends
+    `X-Sousvide-Spent` (a client's copy is dropped at the front door). Bun reads it only with the
+    secret and serves the request with those keys counted (`countedOnce`, `rateLimit` skips each
+    once). The History writes now spend `progress` first, as Bun does before its fetch, and forward
+    stubs and unknown videos after it, so the invidious watch's extra read went. Contract: the
+    `progress` bursts of `library` and `invidious-auth` alternate engine-answered and forwarded
+    writes; with Bun's skip disabled they fail from the 41st request (121 mismatches), and pass with
+    it.
+  - **The loopback spend.** Profiled first: `POST /api/engine/limits` through the `node:http`
+    adapter and Astro's middleware topped out at ~11k req/s on Bun's one thread (p50 0.14 ms on one
+    connection), the cap on `account-refresh`; the engine's own refresh work is ~0.06 ms. Now
+    `start.ts` answers spends on a Unix socket (`SOUSVIDE_ENGINE_SOCKET`, a 0700 directory of the
+    engine's; `Bun.listen`, one line per spend), and the engine keeps pooled connections and runs
+    each exchange on the request's task, falling back to HTTP without a socket. The History writes
+    spend while they read the row.
+  - **Result** (`bench/results/m4b-engine.md` against `m3-ts.json`; load 3.6 at the start, 12 at the
+    end): `account-refresh` 12771 → 28909 req/s, p50 0.53 → 0.24 ms, p99 1.77 → 0.76 ms (M3's
+    engine: 10232 req/s, 0.64 ms); `library-progress` 9932 → 14541 req/s and `invidious-write`
+    8380 → 8780 against M3's engine. The run's other cases are slower than M3's engine run, at
+    twice the load; an A/B against the M3 binary at the same load (`account-write`, `hidden-write`)
+    is even. Contract, every area: 1079 requests per profile, 0 mismatches; e2e 36/36.
+  - **Open:** a pooled socket connection that fails mid-exchange is retried once on a new one, so a
+    spend Bun took but couldn't answer would count twice (only when Bun drops a live connection);
+    the invalidation and sign-in report calls still go over HTTP (not per request).

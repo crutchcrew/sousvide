@@ -16,8 +16,10 @@
 //! 4. The anonymous gate ([`gate::anonymous_gate`]): the private instance's 401/403, answered here;
 //!    an anonymous request that would spend the pages' anonymous budget: Bun.
 //! 5. The route's access ([`router::Access`]): 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`.
-//! 6. The route's limit ([`limits`]): spent here for an engine-owned bucket, in Bun (one loopback
-//!    call) for a Bun-owned one; 429 `RATE_LIMITED` with `Retry-After`. Bun unreachable: Bun.
+//! 6. The route's limit ([`limits`]): spent here for an engine-owned bucket, in Bun (one line on its
+//!    limits socket, [`bun_socket`]) for a Bun-owned one; 429 `RATE_LIMITED` with `Retry-After`. Bun
+//!    unreachable: Bun. A request handed to Bun after that names the keys spent for it
+//!    ([`limits::SPENT_HEADER`]), so Bun's route doesn't spend them again.
 //! 7. The handler, with a [`Call`]. Its `Err(HttpError)` is the JSON error; a database error is the
 //!    500 `INTERNAL_ERROR`.
 //! 8. The [`Invalidation`]s the reply carries are posted to Bun ([`invalidate`]), in chunks under
@@ -39,6 +41,7 @@
 //! differential script in `bench/contract/scripts/` and a bench case.
 
 pub mod areas;
+pub mod bun_socket;
 pub mod call;
 pub mod delivery;
 pub mod error;
@@ -72,6 +75,7 @@ pub use self::invalidate::Invalidation;
 pub use self::reply::Reply;
 pub use self::router::{Access, Route};
 
+use self::bun_socket::{LimitSocket, SocketError};
 use self::delivery::{Deliveries, Failure};
 use self::gate::{Gate, Instance};
 use self::limits::{KeyedCheck, Owner, Owners, RouteLimit};
@@ -359,14 +363,16 @@ impl Shared {
 			_ => None,
 		};
 
-		let early = match (early, &route.limit) {
-			(Some(error), _) => Some(error),
-			(None, Some(limit)) => match self.spend(limit, user_id.as_deref(), &client_ip).await {
-				Spent::Allowed => None,
-				Spent::Limited(retry_after) => Some(HttpError::rate_limited(retry_after)),
-				Spent::Unavailable => return forward(parts, body),
+		let limit = route.limit.as_ref();
+		let (early, spent) = match early {
+			Some(error) => (Some(error), Vec::new()),
+			None => match self
+				.route_limit(limit, user_id.as_deref(), &client_ip)
+				.await
+			{
+				Some(step) => step,
+				None => return forward(parts, body),
 			},
-			(None, None) => None,
 		};
 
 		let signed_in = identity.is_some();
@@ -382,6 +388,7 @@ impl Shared {
 				parts,
 				body,
 				read_body: None,
+				spent: call::SpentKeys::new(spent),
 				params,
 				identity,
 				origin: origin.unwrap_or_default(),
@@ -417,6 +424,27 @@ impl Shared {
 		))
 	}
 
+	/// The route's limit (step 6): its 429 or none, and the keys spent in Bun; `None` when Bun owns
+	/// the bucket and can't answer, so Bun takes the request.
+	async fn route_limit(
+		&self,
+		limit: Option<&RouteLimit>,
+		user_id: Option<&str>,
+		client_ip: &str,
+	) -> Option<(Option<HttpError>, Vec<String>)> {
+		let Some(limit) = limit else {
+			return Some((None, Vec::new()));
+		};
+
+		match self.spend(limit, user_id, client_ip).await {
+			Spent::Allowed(keys) => Some((None, keys)),
+			Spent::Limited(retry_after) => {
+				Some((Some(HttpError::rate_limited(retry_after)), Vec::new()))
+			}
+			Spent::Unavailable => None,
+		}
+	}
+
 	/// Spends `limit` for the request, in whichever process owns its bucket.
 	pub(crate) async fn spend(
 		&self,
@@ -439,12 +467,12 @@ impl Shared {
 					.collect();
 
 				match self.limiter.check(&borrowed, crate::unix_ms()) {
-					None => Spent::Allowed,
+					None => Spent::Allowed(Vec::new()),
 					Some(retry_after) => Spent::Limited(retry_after),
 				}
 			}
 			Owner::Bun => match self.bun.spend(limit, &checks).await {
-				Some(None) => Spent::Allowed,
+				Some(None) => Spent::Allowed(checks.into_iter().map(|(key, _)| key).collect()),
 				Some(Some(retry_after)) => Spent::Limited(retry_after),
 				None => Spent::Unavailable,
 			},
@@ -469,11 +497,13 @@ impl Shared {
 
 		match self.owners.owner(owner) {
 			Owner::Engine => match self.limiter.check(&rules, crate::unix_ms()) {
-				None => Spent::Allowed,
+				None => Spent::Allowed(Vec::new()),
 				Some(retry_after) => Spent::Limited(retry_after),
 			},
 			Owner::Bun => match self.bun.spend_body(limits::bun_request_keyed(checks)).await {
-				Some(None) => Spent::Allowed,
+				Some(None) => {
+					Spent::Allowed(checks.iter().map(|check| check.key.clone()).collect())
+				}
 				Some(Some(retry_after)) => Spent::Limited(retry_after),
 				None => Spent::Unavailable,
 			},
@@ -491,7 +521,9 @@ impl Shared {
 }
 
 pub(crate) enum Spent {
-	Allowed,
+	/// Go ahead; the keys spent in Bun, which a forward of this request names
+	/// ([`limits::SpentInBun`]).
+	Allowed(Vec<String>),
 	Limited(u64),
 	/// Bun owns the bucket and can't answer: Bun answers the request itself.
 	Unavailable,
@@ -501,6 +533,8 @@ pub(crate) enum Spent {
 /// carrying the per-boot secret.
 struct BunLink {
 	client: UpstreamClient,
+	/// Bun's limits socket, when the engine made one for it.
+	socket: Option<LimitSocket>,
 	child: ChildLink,
 }
 
@@ -508,6 +542,10 @@ impl BunLink {
 	fn new(child: ChildLink) -> Result<Self, String> {
 		Ok(Self {
 			client: UpstreamClient::new(None)?,
+			socket: child
+				.socket
+				.clone()
+				.map(|path| LimitSocket::new(path, child.secret.clone())),
 			child,
 		})
 	}
@@ -556,8 +594,32 @@ impl BunLink {
 		self.spend_body(limits::bun_request(limit, checks)).await
 	}
 
-	/// Spends the checks `body` names (`{"checks":[…]}`) in Bun.
+	/// Spends the checks `body` names (`{"checks":[…]}`) in Bun: on its limits socket, or over HTTP
+	/// when there is none.
 	async fn spend_body(&self, body: String) -> Option<Option<u64>> {
+		if let Some(socket) = &self.socket {
+			let failure = match tokio::time::timeout(BUN_DEADLINE, socket.ask(&body)).await {
+				Ok(Ok(answer)) => {
+					let answer = limits::socket_answer(&answer);
+
+					if answer.is_none() {
+						eprintln!("[engine] the web process refused a limit check");
+					}
+
+					return answer;
+				}
+				// Not listening (starting, or no socket at all): HTTP decides
+				Ok(Err(SocketError::Unreachable(_))) => None,
+				Ok(Err(SocketError::Failed(error))) => Some(error),
+				Err(_) => Some(String::from("timed out")),
+			};
+
+			if let Some(error) = failure {
+				eprintln!("[engine] cannot check a limit with the web process: {error}");
+				return None;
+			}
+		}
+
 		match self.post("/api/engine/limits", body).await {
 			Ok((StatusCode::OK, body)) => limits::bun_answer(&body),
 			Ok((status, _)) => {

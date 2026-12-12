@@ -1,7 +1,7 @@
 //! [`Call`]: what a handler gets, the engine's form of the TS route's context (`request`, `params`,
 //! `locals.user`, `clientAddress`), plus the database.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::body::Body;
 use bytes::Bytes;
@@ -11,13 +11,37 @@ use http_body_util::{BodyExt as _, Limited};
 use rusqlite::{Connection, Transaction};
 
 use super::error::HttpError;
-use super::limits::{KeyedCheck, RouteLimit};
+use super::limits::{KeyedCheck, RouteLimit, SpentInBun};
 use super::reply::Reply;
 use super::{Keys, Shared};
 use crate::auth::identity::Identity;
 use crate::auth::media_url::MediaUrls;
 use crate::auth::store::UserRecord;
 use crate::db::Database;
+
+/// The Bun-owned limit keys spent for one request so far, which a [`Call::forward`] names to Bun.
+/// Shared, so a spend running as a future of its own (or in a [`super::areas`] helper) records too.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SpentKeys(Arc<Mutex<Vec<String>>>);
+
+impl SpentKeys {
+	pub(crate) fn new(keys: Vec<String>) -> Self {
+		Self(Arc::new(Mutex::new(keys)))
+	}
+
+	pub(crate) fn record(&self, keys: Vec<String>) {
+		if !keys.is_empty() {
+			self.0
+				.lock()
+				.unwrap_or_else(PoisonError::into_inner)
+				.extend(keys);
+		}
+	}
+
+	fn take(&self) -> Vec<String> {
+		std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
+	}
+}
 
 /// One request to an engine route, after the middleware's checks passed.
 pub struct Call {
@@ -29,6 +53,8 @@ pub struct Call {
 	/// The body once [`body_bytes`](Self::body_bytes) read it, so [`forward`](Self::forward) can
 	/// still hand it on.
 	pub(crate) read_body: Option<Bytes>,
+	/// What the route's limit and the handler spent in Bun so far.
+	pub(crate) spent: SpentKeys,
 	pub(crate) params: Vec<(&'static str, String)>,
 	pub(crate) identity: Option<Identity>,
 	pub(crate) origin: String,
@@ -172,16 +198,22 @@ impl Call {
 
 	/// Hands the request to Bun after all, body included (read or not): for a route whose input
 	/// decides that it needs YouTube (`POST /api/playlists` with a `source`, adding a video that
-	/// isn't cached). Bun runs its middleware again, so a limit the engine spent for this route is
-	/// spent a second time: such a route should spend its limit only once it knows it answers.
+	/// isn't cached). Bun runs its middleware and route again; the Bun-owned keys this request
+	/// spent already go with it ([`SpentInBun`]), and Bun's route doesn't spend them a second time.
 	#[must_use]
 	pub fn forward(self) -> Reply {
 		let body = match self.read_body {
 			Some(bytes) => Body::from(bytes),
 			None => self.body,
 		};
+		let spent = self.spent.take();
+		let mut request = http::Request::from_parts(self.parts, body);
 
-		Reply::forwarded(http::Request::from_parts(self.parts, body))
+		if !spent.is_empty() {
+			request.extensions_mut().insert(SpentInBun(spent));
+		}
+
+		Reply::forwarded(request)
 	}
 
 	/// `checkLimits` inside a handler (the TS calls it itself rather than declaring the limit):
@@ -198,10 +230,14 @@ impl Call {
 			.as_ref()
 			.map(|identity| identity.user.id.clone());
 		let client_ip = self.client_ip.clone();
+		let spent = self.spent.clone();
 
 		async move {
 			match shared.spend(&limit, user_id.as_deref(), &client_ip).await {
-				super::Spent::Allowed => Ok(None),
+				super::Spent::Allowed(keys) => {
+					spent.record(keys);
+					Ok(None)
+				}
 				super::Spent::Limited(retry_after) => Ok(Some(retry_after)),
 				super::Spent::Unavailable => Err(HttpError::internal(format!(
 					"cannot spend the {} limit",
@@ -222,10 +258,14 @@ impl Call {
 		checks: Vec<KeyedCheck>,
 	) -> impl Future<Output = Result<Option<u64>, HttpError>> + Send + 'static {
 		let shared = Arc::clone(&self.shared);
+		let spent = self.spent.clone();
 
 		async move {
 			match shared.spend_keyed(owner, &checks).await {
-				super::Spent::Allowed => Ok(None),
+				super::Spent::Allowed(keys) => {
+					spent.record(keys);
+					Ok(None)
+				}
 				super::Spent::Limited(retry_after) => Ok(Some(retry_after)),
 				super::Spent::Unavailable => Err(HttpError::internal(format!(
 					"cannot spend the {owner} limit"

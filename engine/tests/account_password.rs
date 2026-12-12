@@ -169,6 +169,7 @@ fn api(dir: &Path, database: &Path, port: u16) -> Api {
 			child: ChildLink {
 				port,
 				secret: ENGINE_SECRET.to_owned(),
+				socket: None,
 			},
 			features: &["api:account".to_owned()],
 			observer: None,

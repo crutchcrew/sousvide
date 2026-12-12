@@ -96,6 +96,28 @@ if (env.SOUSVIDE_ENGINE_SECRET !== undefined && env.SOUSVIDE_ENGINE_SECRET !== '
 	watchdog.unref()
 }
 
+/*
+ * The engine's limit spends, on the socket it named (`server/engine-socket.ts`), served from here so
+ * neither the adapter nor Astro's middleware runs for them. Without it the engine spends over HTTP.
+ */
+if (
+	env.SOUSVIDE_ENGINE_SECRET !== undefined &&
+	env.SOUSVIDE_ENGINE_SECRET !== '' &&
+	env.SOUSVIDE_ENGINE_SOCKET !== undefined &&
+	env.SOUSVIDE_ENGINE_SOCKET !== ''
+) {
+	const { serveEngineSocket } = await import('./server/engine-socket')
+
+	try {
+		serveEngineSocket(env.SOUSVIDE_ENGINE_SOCKET, env.SOUSVIDE_ENGINE_SECRET)
+	} catch (error) {
+		invariant.warn(
+			`[engine] cannot listen on ${env.SOUSVIDE_ENGINE_SOCKET}, the engine spends limits over HTTP:`,
+			error,
+		)
+	}
+}
+
 // The Node adapter reads HOST and PORT itself when its entry is evaluated
 if (config.host !== undefined) {
 	env.HOST = config.host

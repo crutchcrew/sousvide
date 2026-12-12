@@ -28,9 +28,15 @@
 //!   identity forward comes first), so today every row lists [`BUN`].
 //! - **Engine-owned buckets** are for routes no request can reach unspent; such a bucket is spent
 //!   in the engine for every request the engine answers. None is, today.
-//! - **Bun-owned buckets cost a loopback round trip** (~0.1 ms) per limited request. When Bun can't
-//!   answer (restarting), the engine forwards the request to Bun instead, which then answers it
-//!   with its own route and bucket, or the front door's 503.
+//! - **Bun-owned buckets cost a round trip to Bun** per limited request: one line on Bun's limits
+//!   socket ([`super::bun_socket`], `packages/app/src/server/engine-socket.ts`), which runs
+//!   `checkLimits` without HTTP or Astro in front, or `POST /api/engine/limits` when the socket
+//!   isn't there. When Bun can't answer (restarting), the engine forwards the request to Bun
+//!   instead, which then answers it with its own route and bucket, or the front door's 503.
+//! - **A request spent here, then handed to Bun** (a History write of a stub, which Bun fetches;
+//!   a row pruned between the check and the write) carries the keys the engine spent in
+//!   [`SPENT_HEADER`]. Bun trusts it only next to the per-boot secret (the front door drops a
+//!   client's copy) and skips each key once in its `rateLimit`, so the request counts once.
 //! - **A bucket changes owner only at boot**, when `SOUSVIDE_ENGINE_FEATURES` changes. Buckets
 //!   live in memory in both processes, so a restart resets them either way.
 //! - **Caps.** `MAX_BUCKETS` and the per-group cap apply per process, as they did per process
@@ -47,6 +53,7 @@
 //! [`BUN`] wherever a page or a Bun route spends it too.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 use crate::limits::rate::{Rule, rules};
 use crate::net::client_addr::{subject_group, subject_key};
@@ -250,6 +257,51 @@ pub fn bun_request(limit: &RouteLimit, checks: &[(String, String)]) -> String {
 	serde_json::json!({ "checks": checks }).to_string()
 }
 
+/// The header on a request the engine forwards after spending Bun-owned buckets for it: the keys,
+/// each percent-encoded as `encodeURIComponent` reads it, comma-separated.
+pub const SPENT_HEADER: &str = "x-sousvide-spent";
+
+/// The Bun-owned keys the engine spent for a request it hands to Bun, as a request extension (a
+/// client can't set one) that the proxy turns into [`SPENT_HEADER`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SpentInBun(pub Vec<String>);
+
+impl SpentInBun {
+	/// [`SPENT_HEADER`]'s value. Every byte but `A–Z a–z 0–9 - _ . : / @` is `%XX`, so a key with a
+	/// comma or any non-ASCII stays one item.
+	#[must_use]
+	pub fn header_value(&self) -> String {
+		let mut value = String::new();
+
+		for (index, key) in self.0.iter().enumerate() {
+			if index > 0 {
+				value.push(',');
+			}
+
+			for byte in key.bytes() {
+				if byte.is_ascii_alphanumeric() || b"-_.:/@".contains(&byte) {
+					value.push(char::from(byte));
+				} else {
+					let _ = write!(value, "%{byte:02X}");
+				}
+			}
+		}
+
+		value
+	}
+}
+
+/// Bun's answer on its limits socket: `ok`, the `Retry-After` seconds, or `None` for anything else
+/// (`bad`).
+#[must_use]
+pub fn socket_answer(line: &str) -> Option<Option<u64>> {
+	if line == "ok" {
+		return Some(None);
+	}
+
+	line.parse().ok().map(Some)
+}
+
 /// Bun's answer: `{"retryAfter": <seconds> | null}`.
 #[must_use]
 pub fn bun_answer(body: &[u8]) -> Option<Option<u64>> {
@@ -349,6 +401,28 @@ mod tests {
 			r#"{"checks":[["ip:1.2.3.4:signin","signInIp","ip:1.2.3.4"],["ip:1.2.3.4:signin:alice","signInAccount","ip:1.2.3.4"]]}"#
 		);
 		assert_eq!(rule_named("nope"), None);
+	}
+
+	#[test]
+	fn spent_keys_stay_one_item_each() {
+		let spent = SpentInBun(vec![
+			"user:u1:progress".to_owned(),
+			"ip:2001:db8:1:2::/64:signin:a,b é".to_owned(),
+		]);
+
+		assert_eq!(
+			spent.header_value(),
+			"user:u1:progress,ip:2001:db8:1:2::/64:signin:a%2Cb%20%C3%A9"
+		);
+		assert_eq!(SpentInBun::default().header_value(), "");
+	}
+
+	#[test]
+	fn reads_bun_s_socket_answer() {
+		assert_eq!(socket_answer("ok"), Some(None));
+		assert_eq!(socket_answer("5"), Some(Some(5)));
+		assert_eq!(socket_answer("bad"), None);
+		assert_eq!(socket_answer(""), None);
 	}
 
 	#[test]
