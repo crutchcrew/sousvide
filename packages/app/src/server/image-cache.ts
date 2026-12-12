@@ -20,6 +20,16 @@ interface Entry {
 
 const TEMPORARY_SUFFIX = '.tmp'
 
+/*
+ * The directory may be shared with other files (it defaults to a folder under the data directory), so
+ * the cache only reads, cleans up and evicts the names it writes itself: a SHA-256 hex digest and the
+ * image format, plus the temporary suffix while a write is in flight. The format is usually webp, but
+ * the image service passes an image it cannot decode through in its source format.
+ */
+const FORMAT = /^[a-z0-9]{1,10}$/u
+
+const OWNED = /^(?<name>[0-9a-f]{64})\.(?<format>[a-z0-9]{1,10})(?<temporary>\.tmp)?$/u
+
 function hashKey(key: string): string {
 	return new CryptoHasher('sha256').update(key).digest('hex')
 }
@@ -43,19 +53,26 @@ export function createImageCache({ dir, maxBytes }: { dir: string; maxBytes: num
 
 		const found: { name: string; entry: Entry; modified: number }[] = []
 
-		for await (const path of new Glob('*.*').scan({ cwd: dir, absolute: false })) {
-			if (path.endsWith(TEMPORARY_SUFFIX)) {
+		for await (const path of new Glob('*').scan({ cwd: dir, absolute: false })) {
+			const owned = OWNED.exec(path)?.groups
+
+			if (owned === undefined) {
+				continue
+			}
+
+			// Read from the match, not the name: a finished entry may itself have the format `tmp`.
+			if (owned.temporary === TEMPORARY_SUFFIX) {
 				// A write that never finished; its content can't be trusted.
 				await file(join(dir, path)).delete()
 				continue
 			}
 
-			const dot = path.lastIndexOf('.')
+			const { name, format } = owned
 			const { size, mtimeMs } = await file(join(dir, path)).stat()
 
 			found.push({
-				name: path.slice(0, dot),
-				entry: { format: path.slice(dot + 1), size },
+				name,
+				entry: { format, size },
 				modified: mtimeMs,
 			})
 		}
@@ -130,6 +147,11 @@ export function createImageCache({ dir, maxBytes }: { dir: string; maxBytes: num
 		},
 
 		async put(key, bytes, format) {
+			// Any other format would be written under a name the next start doesn't recognise as its own.
+			if (!FORMAT.test(format)) {
+				throw new Error(`Unsupported image cache format: ${format}`)
+			}
+
 			await initialize()
 
 			const name = hashKey(key)
