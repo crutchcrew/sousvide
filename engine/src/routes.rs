@@ -14,6 +14,7 @@ use http::header::{self, HeaderMap, HeaderName, HeaderValue};
 use http::{Response, StatusCode};
 use tokio::sync::watch;
 
+use sousvide_engine::api::{Api, Outcome as ApiOutcome};
 use sousvide_engine::db::Database;
 use sousvide_engine::images::{Handled, ImageRequest, ImageService};
 use sousvide_engine::jobs::Runner;
@@ -48,6 +49,8 @@ pub struct App {
 	pub images: Option<Arc<ImageService>>,
 	/// The media routes, with the `proxy` feature.
 	pub media: Option<Media>,
+	/// The API routes of the `api:<area>` features.
+	pub api: Option<Api>,
 	/// The database, when the engine owns it (the `migrations` feature): `/metrics` reports its size.
 	pub owned_database: Option<Database>,
 	/// The job runner, when the engine runs any job (`jobs:<name>` features).
@@ -164,6 +167,15 @@ async fn proxy(State(app): State<Arc<App>>, request: Request) -> Response<Body> 
 		Some(media) => match media.handle(request, &peer, app.proto).await {
 			Outcome::Response(response) => return response,
 			Outcome::Forward(request) => request,
+		},
+		None => request,
+	};
+
+	// The API routes of the enabled areas, likewise
+	let request = match &app.api {
+		Some(api) => match api.handle(request, &peer, app.proto).await {
+			ApiOutcome::Response(response) => return response,
+			ApiOutcome::Forward(request) => request,
 		},
 		None => request,
 	};

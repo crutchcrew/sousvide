@@ -48,6 +48,8 @@ const OPEN_PATHS = new Set([
 	'/api/instance',
 	// The engine's reports (`pages/api/engine/`), which answer 404 to anything but the engine itself.
 	'/api/engine/po-token-ignored',
+	'/api/engine/invalidate',
+	'/api/engine/limits',
 	// The not-found page is what a rewrite renders for an address nobody serves; it holds nothing private.
 	'/404',
 	'/healthz',

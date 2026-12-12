@@ -172,6 +172,21 @@ export function primeCached<T>(key: string, ttlMs: number, value: T): T {
 	return value
 }
 
+/**
+ * Drops the entry for `key`, settled or loading, so the next `cached` call loads it afresh. For
+ * writes made in another process (the engine) that make an entry wrong.
+ */
+export function forgetCached(key: string): void {
+	const existing = store.get(key)
+
+	if (existing) {
+		remove(existing)
+		store.delete(key)
+	}
+
+	pending.delete(key)
+}
+
 function loadEntry<T>(key: string, ttlFor: (value: T) => number, fn: () => Promise<T>): Entry<T> {
 	const entry: Entry<T> = {
 		value: Promise.resolve().then(fn),
