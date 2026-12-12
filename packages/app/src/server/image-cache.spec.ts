@@ -1,10 +1,45 @@
-import { $, file, Glob, sleep, write } from 'bun'
+import { $, CryptoHasher, file, Glob, sleep, write } from 'bun'
+import { Database } from 'bun:sqlite'
 import { afterEach, describe, expect, it } from 'bun:test'
 
 import { createImageCache } from './image-cache'
 
 function bytesOf(length: number, fill = 1) {
 	return new Uint8Array(length).fill(fill)
+}
+
+/** The name the cache stores a key under, without its format. */
+function nameOf(key: string) {
+	return new CryptoHasher('sha256').update(key).digest('hex')
+}
+
+/* The error a call rejects with; Bun types the `rejects` matcher as void, which lint won't await. */
+async function failure(call: Promise<unknown>): Promise<Error | null> {
+	try {
+		await call
+
+		return null
+	} catch (error) {
+		return error instanceof Error ? error : new Error(String(error))
+	}
+}
+
+/** A small SQLite database, standing in for one an operator keeps next to the cache. */
+function createDatabase(path: string) {
+	const database = new Database(path)
+
+	database.run('CREATE TABLE note (body TEXT)')
+	database.run("INSERT INTO note VALUES ('keep me')")
+	database.close()
+}
+
+function readDatabase(path: string) {
+	const database = new Database(path, { readonly: true })
+	const rows = database.query('SELECT body FROM note').all()
+
+	database.close()
+
+	return rows
 }
 
 describe('createImageCache', () => {
@@ -101,13 +136,83 @@ describe('createImageCache', () => {
 		})
 
 		it('discards a write that never finished', async () => {
+			const temporary = `${dir}/${nameOf('a')}.webp.tmp`
+
 			await $`mkdir -p ${dir}`
-			await write(`${dir}/abc.webp.tmp`, bytesOf(5))
+			await write(temporary, bytesOf(5))
 
 			const cache = createImageCache({ dir, maxBytes: 1000 })
 
 			expect(await cache.size()).toBe(0)
-			expect(await file(`${dir}/abc.webp.tmp`).exists()).toBe(false)
+			expect(await file(temporary).exists()).toBe(false)
+		})
+	})
+
+	describe('a directory shared with other files', () => {
+		it('leaves files it did not write alone while it cleans up and evicts its own', async () => {
+			await $`mkdir -p ${dir}`
+
+			createDatabase(`${dir}/library.db`)
+
+			// Files an operator left next to the cache, some shaped like its own; each outweighs the limit.
+			const unrelated = {
+				'upload.tmp': bytesOf(40, 5),
+				'notes.txt': bytesOf(40, 6),
+				'poster.webp': bytesOf(40, 7),
+				'poster.webp.tmp': bytesOf(40, 8),
+				[`${nameOf('a').toUpperCase()}.webp`]: bytesOf(40, 9),
+				[`${nameOf('a')}.webp.bak`]: bytesOf(40, 10),
+			}
+
+			for (const [name, bytes] of Object.entries(unrelated)) {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- Fixtures are written once, in order.
+				await write(`${dir}/${name}`, bytes)
+			}
+
+			const databaseBytes = await file(`${dir}/library.db`).bytes()
+
+			// An entry a previous run stored, and a write it never finished.
+			await write(`${dir}/${nameOf('kept')}.webp`, bytesOf(10, 1))
+			await write(`${dir}/${nameOf('abandoned')}.avif.tmp`, bytesOf(10, 2))
+
+			const cache = createImageCache({ dir, maxBytes: 25 })
+
+			expect(await cache.size()).toBe(10)
+			expect(await cache.get('kept')).toEqual({ bytes: bytesOf(10, 1), format: 'webp' })
+			expect(await file(`${dir}/${nameOf('abandoned')}.avif.tmp`).exists()).toBe(false)
+
+			await cache.put('b', bytesOf(10, 3), 'webp')
+			// Over the limit: the least recently used of the cache's own entries goes, nothing else.
+			await cache.put('c', bytesOf(10, 4), 'png')
+
+			expect(await cache.get('kept')).toBeNull()
+			expect(await file(`${dir}/${nameOf('kept')}.webp`).exists()).toBe(false)
+			expect(await cache.get('b')).toEqual({ bytes: bytesOf(10, 3), format: 'webp' })
+			expect(await cache.get('c')).toEqual({ bytes: bytesOf(10, 4), format: 'png' })
+			expect(await cache.size()).toBe(20)
+
+			// A restart keeps the cache's entries and still leaves the rest alone.
+			const restarted = createImageCache({ dir, maxBytes: 25 })
+
+			expect(await restarted.size()).toBe(20)
+			expect(await restarted.get('c')).toEqual({ bytes: bytesOf(10, 4), format: 'png' })
+
+			for (const [name, bytes] of Object.entries(unrelated)) {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- Each check names the file that failed.
+				expect(await file(`${dir}/${name}`).bytes()).toEqual(bytes)
+			}
+
+			expect(await file(`${dir}/library.db`).bytes()).toEqual(databaseBytes)
+			expect(readDatabase(`${dir}/library.db`)).toEqual([{ body: 'keep me' }])
+		})
+
+		it('refuses a format it would not recognise as its own after a restart', async () => {
+			const cache = createImageCache({ dir, maxBytes: 1000 })
+
+			const error = await failure(cache.put('a', bytesOf(10), '../escape'))
+
+			expect(error?.message).toBe('Unsupported image cache format: ../escape')
+			expect(await cache.size()).toBe(0)
 		})
 	})
 })
