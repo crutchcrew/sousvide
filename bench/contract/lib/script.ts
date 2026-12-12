@@ -3,8 +3,14 @@ import type { Contract } from './contract'
 import type { Answer } from './requests'
 import type { Credentials } from './users'
 
-/** The instance's access mode, `SOUSVIDE_ACCESS`. A run boots both stacks once per profile. */
-export type Profile = 'private' | 'public'
+/**
+ * How the stacks are configured; a run boots both stacks once per profile. `private` and `public`
+ * are the access modes (`SOUSVIDE_ACCESS`) with open registration; `invite` is a private instance
+ * with invite-only registration (`SOUSVIDE_REGISTRATION=invite`) that trusts the loopback as a proxy
+ * (`SOUSVIDE_TRUST_PROXY`), so a step picks its client address with `X-Forwarded-For` and spends
+ * that address's buckets. Only the scripts that list `invite` in their `profiles` run in it.
+ */
+export type Profile = 'private' | 'public' | 'invite'
 
 /**
  * Who a step is. A user credential goes in the access cookie (`at=`) unless `bearer` is set;
@@ -16,10 +22,13 @@ export type As = keyof Credentials | 'anonymous' | 'garbage'
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
 /** The profiles, in the order a run takes them. */
-export const PROFILES: readonly Profile[] = ['private', 'public']
+export const PROFILES: readonly Profile[] = ['private', 'public', 'invite']
+
+/** The profiles a script runs in unless it says otherwise. */
+export const DEFAULT_PROFILES: readonly Profile[] = ['private', 'public']
 
 export function isProfile(value: string): value is Profile {
-	return value === 'private' || value === 'public'
+	return PROFILES.some((profile) => profile === value)
 }
 
 export interface Step {
@@ -46,7 +55,7 @@ export interface Step {
 	json?: Json
 	/** Sends the same request this many times (limit hits), comparing every answer. */
 	repeat?: number
-	/** The profiles the step runs in; all of them by default. */
+	/** The profiles the step runs in; its script's by default. */
 	profiles?: Profile[]
 	/**
 	 * The response's contract (`contract(schema)` with an Invidious schema from
@@ -65,6 +74,8 @@ export interface Step {
 export interface Script {
 	/** The `api:<area>` feature the script covers; the engine stack serves it, the TS stack doesn't. */
 	area: string
+	/** The profiles the script runs in (its setup, steps and `normalise`); `DEFAULT_PROFILES` by default. */
+	profiles?: Profile[]
 	/** SQL run on the seeded database before the stacks start, for rows the steps need. */
 	setup?: string[]
 	/**
