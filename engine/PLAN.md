@@ -252,6 +252,43 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
   `api:library`.
 - **M3.c `api:subscriptions`:** subscriptions and the feed click. `PUT` starts Bun's channel refresh
   (`refreshChannelNow`, YouTube): add an event kind Bun acts on (`refresh-channel`).
+  - **Result (2026-12-12):** `src/api/areas/subscriptions/` answers `GET /api/subscriptions`,
+    `DELETE /api/subscriptions/<channelId>` and `POST /api/feed/click`. **`PUT` stays Bun's**, and
+    footnote 4 understates why: before it writes anything, `subscribeToChannel` asks
+    `getChannelInfo` for the channel's name, handle and avatar (a YouTube fetch, or Bun's in-memory
+    `channel:info:<id>` entry, which the engine can't see) and answers with them, for a known channel
+    too. So the engine settles CSRF, identity and the id (400 `INVALID_CHANNEL_ID`) and forwards
+    every valid `PUT`; Bun's route starts `refreshChannelNow` itself, so no `refresh-channel` kind
+    was added (nothing would send it; `POST /api/v1/auth/subscriptions/<ucid>` has the same
+    `getChannelInfo` call). No invalidation: Bun's handlers drop nothing after these writes, and its
+    feed pools key themselves by the subscription list they read per request. No limit bucket. The
+    list sorts as Bun's `localeCompare` (ICU, `en-US` whatever `LANG` says, which collates as the
+    root locale) with `icu_collator` sort keys; the click body is read by a `JSON.parse`-exact
+    reader (`serde_json` refuses infinities, lone surrogates and 128-deep nesting that fit in the
+    256-byte cap) with arktype's messages, including `received Infinity`.
+  - **Parity:** `bun bench/contract/run.ts --area subscriptions` (release engine) sends 110 requests
+    per profile: 19×200, 28×204, 25×400, 18×401, 9×403, 3×404, 2×413, 6×500 (the valid `PUT`s: Bun
+    can't reach YouTube in the harness). 0 mismatches in status, headers, body or any table row, in
+    both profiles; Bun answered 110 `/api` requests in the TS stack and 20 in the engine stack (the
+    `PUT`s, the Bun-served `GET /api/feed/subscriptions` reads after each engine write, and the
+    shapes the engine forwards by design). With `api:hidden` in the same run: 211 per profile, 0
+    mismatches. `areas/subscriptions/tests.rs` covers the SQL, the collation against Bun's answers,
+    and the body reader.
+  - **Bench (`bench/results/m3c-engine.md`, 3 runs each, back to back, 8 connections; load 4.3–5.0
+    for TS, 2.9–4.2 for the engine):** `subscriptions-read` (300 channels, signed avatars) p50 39.7
+    → 3.90 ms, p99 89.8 → 8.56 ms, 171 → 1838 req/s, CPU 5.92 → 3.51 ms/req;
+    `subscriptions-write` (`DELETE` across 500 users × 300 rows, re-subscribed in SQL between runs)
+    p50 0.81 → 0.44 ms, p99 21.7 → 18.4 ms, 5341 → 8976 req/s, CPU 0.17 → 0.19 ms/req (+12%, as
+    `hidden-write`); `feed-click` (16 384 shown videos) p50 1.05 → 0.53 ms, p99 14.0 → 12.0 ms,
+    4710 → 8701 req/s, CPU 0.19 → 0.18 ms/req. Peak RSS −28%. Both write p99s are SQLite's WAL
+    checkpoints inside the run, in either process.
+  - **e2e** behind the release engine (`E2E_ENGINE`): 36/36, no `SQLITE_` errors. The suite seeds
+    subscriptions in SQL and reads pages; it calls none of these routes, so the contract script is
+    their coverage.
+  - **Open:** half of `subscriptions-read`'s CPU is signing 300 avatars (1.7 ms in
+    `MediaUrls::aux_url`, which parses the origin and rebuilds the query per URL); Bun answers a
+    `PUT` with 500 `INTERNAL_ERROR` when YouTube is down (kept); `bench/lib/load.ts` gained a request
+    `body`.
 - **M3.d `api:account`:** account, password, preferences, avatar, API tokens, registration, refresh
   and sessions, `/api/instance`. Its handlers call `checkLimits` themselves (`register`,
   `invitation`, `refresh`, sign-in): add those buckets to `SPENDERS`, with `BUN` where the pages

@@ -442,9 +442,10 @@ behind its own `api:<area>` feature. Bun's route files stay as they are: Bun ans
 engine hands it, so turning an area off (`SOUSVIDE_ENGINE_FEATURES` without it) gives the route back
 to Bun at the next boot. The code is in `src/api/`; `src/api/mod.rs` documents the flow.
 
-| Feature      | Routes                                                                                                                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api:hidden` | `GET /api/hidden`, `PUT`/`DELETE /api/hidden/{videos,channels}/<id>`, `DELETE /api/hidden/videos`, `GET /api/feed/feedback`, `PUT`/`DELETE /api/feed/feedback/{videos,channels}/<id>` |
+| Feature             | Routes                                                                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api:hidden`        | `GET /api/hidden`, `PUT`/`DELETE /api/hidden/{videos,channels}/<id>`, `DELETE /api/hidden/videos`, `GET /api/feed/feedback`, `PUT`/`DELETE /api/feed/feedback/{videos,channels}/<id>`                             |
+| `api:subscriptions` | `GET /api/subscriptions`, `DELETE /api/subscriptions/<channelId>`, `POST /api/feed/click`; `PUT /api/subscriptions/<channelId>` is checked (CSRF, identity, the id) and handed to Bun, which needs YouTube for it |
 
 ### A request
 
@@ -525,6 +526,11 @@ own TTLs (10 min, 60 s) even after Bun's own writes; the AiSList set, `video:inf
 popular come from YouTube, not from user writes. The hidden ids and feed feedback are read per
 request, so `api:hidden` sends no event. A new kind is one variant in `src/api/invalidate.rs` and one
 case in `engine-calls.ts`.
+
+`api:subscriptions` sends no event either: Bun's own unsubscribe and click handlers drop nothing, the
+feed pools key themselves by the subscription list they read on every request (their signature), and
+the click's signals (`feed:skipped-channels:<userId>`, `feed:source-ctr:<userId>`) age out on their
+TTLs as after Bun's writes.
 
 **The other direction.** The engine keeps no cache an API route reads: identity is read fresh (see
 above), and handlers read SQLite. The media and image routes keep their two-second identity cache
