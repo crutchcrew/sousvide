@@ -143,7 +143,9 @@ const media: Case[] = [
 		warmupMs: 2000,
 		durationMs: 5000,
 		setup: async (ctx) => {
-			const minted = await ctx.mint(201, 300)
+			// Each user's `proxy` bucket holds 120 requests and refills 4/s, and the stack keeps it across
+			// runs: 300 users capped a server faster than ~3000 req/s with 429s. The seed has users 0–999.
+			const minted = await ctx.mint(201, 799)
 
 			return { stream: true, requests: mediaRequests(minted, () => proxyPath, 64 * 1024) }
 		},
