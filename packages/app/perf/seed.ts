@@ -36,6 +36,8 @@ if (import.meta.main) {
 	// oxlint-disable-next-line eslint/func-style, unicorn/consistent-function-scoping
 	const userId = (n: number) => `perf${String(n).padStart(12, '0')}`
 	const passwordHash = await password.hash('perf-password-123')
+	// Onboarded: sign-in would otherwise send every seeded user to /welcome (audit 24).
+	const preferences = JSON.stringify({ ...DEFAULT_PREFERENCES, onboarded: true })
 
 	try {
 		const user = sqlite.prepare(
@@ -87,7 +89,7 @@ if (import.meta.main) {
 
 			for (let u = 0; u < 1000; u += 1) {
 				const id = userId(u)
-				user.run(id, `perf_user_${u}`, passwordHash, JSON.stringify(DEFAULT_PREFERENCES), now, now)
+				user.run(id, `perf_user_${u}`, passwordHash, preferences, now, now)
 
 				for (const row of systemPlaylists(id)) {
 					playlist.run(row.id, id, row.kind, row.title, now, now)
