@@ -54,12 +54,19 @@ impl Js {
 	}
 }
 
+/// How deep the parser builds values. A container nested deeper is checked with [`Parser::skip`],
+/// which keeps no stack frames, and stands as an empty one of its kind: no schema here looks more
+/// than two levels in, so what the routes answer is the same, and a body of nested brackets (a
+/// 16 KiB `PATCH` holds 8,000) can't overflow the stack building or dropping it.
+const MAX_DEPTH: usize = 32;
+
 /// `JSON.parse(text)`; `None` where it throws.
 #[must_use]
 pub fn parse(text: &str) -> Option<Js> {
 	let mut parser = Parser {
 		bytes: text.as_bytes(),
 		at: 0,
+		depth: 0,
 	};
 	let value = parser.value()?;
 	parser.skip_space();
@@ -70,6 +77,8 @@ pub fn parse(text: &str) -> Option<Js> {
 struct Parser<'a> {
 	bytes: &'a [u8],
 	at: usize,
+	/// Containers open around the value being read.
+	depth: usize,
 }
 
 impl Parser<'_> {
@@ -98,8 +107,9 @@ impl Parser<'_> {
 			b't' => self.literal(b"true", Js::Bool(true)),
 			b'f' => self.literal(b"false", Js::Bool(false)),
 			b'"' => self.string().map(Js::String),
-			b'[' => self.array(),
-			b'{' => self.object(),
+			b'[' | b'{' if self.depth >= MAX_DEPTH => self.skip(),
+			b'[' => self.nested(Self::array),
+			b'{' => self.nested(Self::object),
 			b'-' | b'0'..=b'9' => self.number(),
 			_ => None,
 		}
@@ -235,6 +245,125 @@ impl Parser<'_> {
 		}
 
 		char::from_u32(unit).unwrap_or('\u{FFFD}')
+	}
+
+	fn nested(&mut self, read: fn(&mut Self) -> Option<Js>) -> Option<Js> {
+		self.depth += 1;
+		let value = read(self);
+		self.depth -= 1;
+
+		value
+	}
+
+	/// A whole container checked as `JSON.parse` would, without recursion; `None` where it throws.
+	/// It stands as an empty container of its kind ([`MAX_DEPTH`]).
+	fn skip(&mut self) -> Option<Js> {
+		let outer = self.peek()?;
+		// The closers of the containers open, innermost last
+		let mut open: Vec<u8> = Vec::new();
+		// Whether the next token is a value (else a `,` or a closer)
+		let mut want_value = true;
+
+		loop {
+			self.skip_space();
+
+			if want_value {
+				match self.peek()? {
+					b'[' => {
+						self.at += 1;
+						open.push(b']');
+						self.skip_space();
+
+						if self.peek() == Some(b']') {
+							self.at += 1;
+							open.pop();
+							want_value = false;
+						}
+					}
+					b'{' => {
+						self.at += 1;
+						open.push(b'}');
+						self.skip_space();
+
+						if self.peek() == Some(b'}') {
+							self.at += 1;
+							open.pop();
+							want_value = false;
+						} else {
+							self.key()?;
+						}
+					}
+					b'"' => {
+						self.string()?;
+						want_value = false;
+					}
+					b'n' => {
+						self.literal(b"null", Js::Null)?;
+						want_value = false;
+					}
+					b't' => {
+						self.literal(b"true", Js::Null)?;
+						want_value = false;
+					}
+					b'f' => {
+						self.literal(b"false", Js::Null)?;
+						want_value = false;
+					}
+					b'-' | b'0'..=b'9' => {
+						self.number()?;
+						want_value = false;
+					}
+					_ => return None,
+				}
+			} else {
+				let closer = *open.last()?;
+
+				match self.peek()? {
+					b',' => {
+						self.at += 1;
+
+						if closer == b'}' {
+							self.skip_space();
+							self.key()?;
+						}
+
+						want_value = true;
+					}
+					byte if byte == closer => {
+						self.at += 1;
+						open.pop();
+					}
+					_ => return None,
+				}
+			}
+
+			if open.is_empty() && !want_value {
+				break;
+			}
+		}
+
+		Some(if outer == b'[' {
+			Js::Array(Vec::new())
+		} else {
+			Js::Object(Vec::new())
+		})
+	}
+
+	/// An object key and its `:`, for [`skip`](Self::skip).
+	fn key(&mut self) -> Option<()> {
+		if self.peek() != Some(b'"') {
+			return None;
+		}
+
+		self.string()?;
+		self.skip_space();
+
+		if self.peek() != Some(b':') {
+			return None;
+		}
+
+		self.at += 1;
+		Some(())
 	}
 
 	fn array(&mut self) -> Option<Js> {
@@ -495,6 +624,76 @@ mod tests {
 
 	fn js(text: &str) -> Js {
 		parse(text).unwrap_or_else(|| panic!("{text}"))
+	}
+
+	/// `depth` arrays around `inner`.
+	fn nest(depth: usize, inner: &str) -> String {
+		format!("{}{inner}{}", "[".repeat(depth), "]".repeat(depth))
+	}
+
+	#[test]
+	fn deep_nesting_neither_overflows_nor_changes_the_answer() {
+		// 8,000 levels fit the Invidious PATCH's 16 KiB; built recursively they overflowed the stack
+		let deep = format!(
+			r#"{{"title":{}}}"#,
+			nest(8000, r#"{"a":[1,"x",null,true,false,-2.5e3,{}]}"#)
+		);
+		let body = js(&deep);
+		assert_eq!(body.get("title").map(Js::received), Some("object"));
+		assert!(parse(&nest(8000, "")).is_some());
+
+		// Syntax past the depth is still JSON.parse's
+		for bad in [
+			"[1,]",
+			"[,1]",
+			r#"{"a"}"#,
+			r#"{"a":1,}"#,
+			"[1 2]",
+			r"{1:2}",
+			"[tru]",
+			"[\"x]",
+			"[01]",
+			"[}",
+			"{]",
+			"[[]",
+		] {
+			assert_eq!(parse(&nest(40, bad)), None, "{bad}");
+		}
+
+		// Past the depth a container stands as an empty one of its kind
+		assert_eq!(js(&nest(40, "1")), js(&nest(MAX_DEPTH + 1, "")));
+	}
+
+	#[test]
+	fn the_skipped_part_accepts_what_serde_json_accepts() {
+		// serde_json stops at 128 levels; between 33 and 100 both read the same grammar
+		let inners = [
+			"1",
+			"[]",
+			"{}",
+			r#"{"a":[1,{"b":null}],"c":"d"}"#,
+			r#"[1,"\u00e9",{"k":[true,false]}]"#,
+			"[1,]",
+			r#"{"a":1,}"#,
+			"[1 2]",
+			r#"{"a" 1}"#,
+			"[-]",
+			"[1.]",
+			"[1e]",
+			r#"["\x"]"#,
+			"[nul]",
+		];
+
+		for depth in [33, 50, 99] {
+			for inner in inners {
+				let text = nest(depth, inner);
+				assert_eq!(
+					parse(&text).is_some(),
+					serde_json::from_str::<serde_json::Value>(&text).is_ok(),
+					"{text}"
+				);
+			}
+		}
 	}
 
 	#[test]
