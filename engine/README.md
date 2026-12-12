@@ -76,7 +76,7 @@ engine as it stops the app.
 | `SOUSVIDE_WEB_DIR`         | found as described above | Directory the child runs in (`/app/packages/app` in the image)                 |
 | `SOUSVIDE_WEB_COMMAND`     | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)            |
 | `SOUSVIDE_ENGINE`          | on                       | Image only: `off` runs `bun run src/start.ts` without the engine               |
-| `SOUSVIDE_ENGINE_FEATURES` | every feature            | Comma list of the features the engine serves (`proxy`, `images`), or `none` |
+| `SOUSVIDE_ENGINE_FEATURES` | every feature            | Comma list of the features the engine serves (`proxy`, `images`), or `none`    |
 
 ### What the child gets
 
