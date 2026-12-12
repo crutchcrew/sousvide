@@ -5,6 +5,10 @@
 //! The child's stdout and stderr are the engine's own (inherited), so its log lines pass through
 //! unchanged. It runs in its own process group, so a terminal's Ctrl-C reaches only the engine, which
 //! then stops the child after draining its own requests.
+//!
+//! Once the child has answered, a watchdog checks `/healthz` on a connection of its own every
+//! [`Liveness::interval`]. A child that misses [`Liveness::failures`] checks in a row (its event loop
+//! is stuck, say) is stopped like a child that exited, and restarted with the same backoff.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -17,8 +21,10 @@ use nix::unistd::Pid;
 use tokio::process::{Child, Command};
 use tokio::sync::watch;
 
-use crate::config::WebCommand;
-use crate::metrics::{CHILD_RESTARTS, CHILD_UP, Metrics};
+use crate::child_link::probe;
+use crate::config::{Liveness, WebCommand};
+use crate::log;
+use crate::metrics::{CHILD_HANGS, CHILD_RESTARTS, CHILD_UP, LIVENESS_FAILURES, Metrics};
 use crate::proxy::Upstream;
 
 /// The child's address as the engine reaches it. The child trusts it as its proxy.
@@ -118,8 +124,8 @@ pub struct Supervisor {
 	pub command: WebCommand,
 	pub dir: PathBuf,
 	pub env: BTreeMap<String, String>,
-	pub port: u16,
 	pub upstream: Upstream,
+	pub liveness: Liveness,
 	pub metrics: Arc<Metrics>,
 	pub status: watch::Sender<ChildStatus>,
 }
@@ -167,7 +173,7 @@ impl Supervisor {
 	/// Whether something already listens on the child's port: a child left behind by an engine that
 	/// was killed would answer probes with another secret.
 	fn port_taken(&self) -> bool {
-		std::net::TcpListener::bind((LOOPBACK, self.port)).is_err()
+		std::net::TcpListener::bind((LOOPBACK, self.upstream.port())).is_err()
 	}
 
 	/// Runs until `stop` leaves [`Stop::Running`], or until the first child fails before it answered.
@@ -181,10 +187,10 @@ impl Supervisor {
 			}
 
 			if self.port_taken() {
-				eprintln!(
-					"[engine] port {LOOPBACK}:{} for the web process is in use (SOUSVIDE_WEB_PORT)",
-					self.port
-				);
+				log::error(format_args!(
+					"port {LOOPBACK}:{} for the web process is in use (SOUSVIDE_WEB_PORT)",
+					self.upstream.port()
+				));
 
 				if !ever_ready {
 					return Outcome::FailedAtBoot(1);
@@ -203,10 +209,10 @@ impl Supervisor {
 			let mut child = match self.spawn() {
 				Ok(child) => child,
 				Err(error) => {
-					eprintln!(
-						"[engine] cannot start the web process in {}: {error}",
+					log::error(format_args!(
+						"cannot start the web process in {}: {error}",
 						self.dir.display()
-					);
+					));
 					return Outcome::FailedAtBoot(1);
 				}
 			};
@@ -224,15 +230,16 @@ impl Supervisor {
 			let event = if matches!(event, Event::Ready) {
 				ever_ready = true;
 				self.set_status(ChildStatus::Ready);
-				eprintln!(
-					"[engine] web process ready on {LOOPBACK}:{} after {} ms",
-					self.port,
+				log::info(format_args!(
+					"web process ready on {LOOPBACK}:{} after {} ms",
+					self.upstream.port(),
 					started.elapsed().as_millis()
-				);
+				));
 
 				tokio::select! {
 					status = child.wait() => Event::Exited(status),
 					() = stopped(&mut stop) => Event::Stop,
+					() = self.watch_liveness() => Event::Hung,
 				}
 			} else {
 				event
@@ -240,6 +247,7 @@ impl Supervisor {
 
 			let exit = match event {
 				Event::Exited(status) => status,
+				Event::Hung => self.stop_hung(&mut child).await,
 				Event::Ready | Event::Stop => return self.terminate(child, &mut stop).await,
 			};
 
@@ -247,7 +255,9 @@ impl Supervisor {
 			let code = exit_code(exit.as_ref().ok());
 
 			if !ever_ready {
-				eprintln!("[engine] the web process exited with code {code} before it answered");
+				log::error(format_args!(
+					"the web process exited with code {code} before it answered"
+				));
 				return Outcome::FailedAtBoot(code);
 			}
 
@@ -256,10 +266,10 @@ impl Supervisor {
 			}
 
 			self.metrics.inc(CHILD_RESTARTS, &[], 1.0);
-			eprintln!(
-				"[engine] the web process exited with code {code}; restarting in {} ms",
+			log::error(format_args!(
+				"the web process exited with code {code}; restarting in {} ms",
 				backoff.as_millis()
-			);
+			));
 
 			if wait_or_stop(&mut stop, backoff).await {
 				return Outcome::Stopped { clean: true };
@@ -287,10 +297,10 @@ impl Supervisor {
 
 			if !announced && started.elapsed() > Duration::from_secs(30) {
 				announced = true;
-				eprintln!(
-					"[engine] still waiting for the web process to answer on {LOOPBACK}:{}",
-					self.port
-				);
+				log::warn(format_args!(
+					"still waiting for the web process to answer on {LOOPBACK}:{}",
+					self.upstream.port()
+				));
 			}
 
 			tokio::select! {
@@ -298,6 +308,76 @@ impl Supervisor {
 				() = tokio::time::sleep(PROBE_INTERVAL) => {}
 			}
 		}
+	}
+
+	/// Resolves once the child has missed [`Liveness::failures`] checks in a row; never when the
+	/// watchdog is off. A check is a `GET /healthz` on a new connection, so it doesn't queue behind
+	/// proxied requests, and any answer counts: a slow page or a burst of requests delays the answer
+	/// by milliseconds, while a stuck event loop never answers.
+	async fn watch_liveness(&self) {
+		let Some(interval) = self.liveness.interval else {
+			return std::future::pending().await;
+		};
+		let mut missed = 0_u32;
+
+		loop {
+			tokio::time::sleep(interval).await;
+
+			match probe(
+				self.upstream.port(),
+				self.upstream.secret(),
+				self.liveness.timeout,
+			)
+			.await
+			{
+				Ok(_) => {
+					if missed > 0 {
+						log::info(format_args!(
+							"web process answering again after {missed} missed liveness checks"
+						));
+					}
+					missed = 0;
+				}
+				Err(error) => {
+					missed += 1;
+					self.metrics.inc(LIVENESS_FAILURES, &[], 1.0);
+					log::warn(format_args!(
+						"liveness check {missed}/{} failed: {error}",
+						self.liveness.failures
+					));
+
+					if missed >= self.liveness.failures {
+						return;
+					}
+				}
+			}
+		}
+	}
+
+	/// Stops a child that stopped answering: SIGTERM, which a stuck event loop may never handle, then
+	/// SIGKILL after the check timeout. Returns how it exited, for the restart path.
+	async fn stop_hung(&self, child: &mut Child) -> std::io::Result<ExitStatus> {
+		self.set_status(ChildStatus::Down);
+		self.metrics.inc(CHILD_HANGS, &[], 1.0);
+		log::error(format_args!(
+			"the web process stopped answering ({} liveness checks in a row); stopping it",
+			self.liveness.failures
+		));
+
+		if let Some(pid) = child.id().and_then(|pid| i32::try_from(pid).ok()) {
+			let _ = kill(Pid::from_raw(pid), Signal::SIGTERM);
+		}
+
+		if let Ok(status) = tokio::time::timeout(self.liveness.timeout, child.wait()).await {
+			return status;
+		}
+
+		log::error(format_args!(
+			"the web process ignored SIGTERM for {} ms; killing it",
+			self.liveness.timeout.as_millis()
+		));
+		let _ = child.start_kill();
+		child.wait().await
 	}
 
 	/// SIGTERM, then a bounded wait for the child's own drain; SIGKILL after that or on [`Stop::Now`].
@@ -325,15 +405,19 @@ impl Supervisor {
 		let clean = tokio::select! {
 			status = child.wait() => {
 				let code = exit_code(status.as_ref().ok());
-				eprintln!("[engine] web process exited with code {code}");
+				if code == 0 {
+					log::info(format_args!("web process exited with code {code}"));
+				} else {
+					log::error(format_args!("web process exited with code {code}"));
+				}
 				code == 0
 			}
 			() = tokio::time::sleep(STOP_TIMEOUT) => {
-				eprintln!("[engine] web process still running after {} s; killing it", STOP_TIMEOUT.as_secs());
+				log::error(format_args!("web process still running after {} s; killing it", STOP_TIMEOUT.as_secs()));
 				false
 			}
 			() = hurry => {
-				eprintln!("[engine] second signal: killing the web process");
+				log::warn(format_args!("second signal: killing the web process"));
 				false
 			}
 		};
@@ -352,6 +436,8 @@ impl Supervisor {
 enum Event {
 	Ready,
 	Exited(std::io::Result<ExitStatus>),
+	/// Missed too many liveness checks in a row.
+	Hung,
 	Stop,
 }
 

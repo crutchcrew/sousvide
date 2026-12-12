@@ -8,6 +8,7 @@
 
 use std::fmt::Write as _;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 /// The default histogram buckets of `metrics.ts`.
 pub const DURATION_BUCKETS: [f64; 11] = [
@@ -20,6 +21,8 @@ pub const CHILD_RESTARTS: &str = "sousvide_engine_child_restarts_total";
 pub const CHILD_UP: &str = "sousvide_engine_child_up";
 pub const PROXY_ERRORS: &str = "sousvide_engine_proxy_errors_total";
 pub const IN_FLIGHT: &str = "sousvide_engine_in_flight_requests";
+pub const LIVENESS_FAILURES: &str = "sousvide_engine_child_liveness_failures_total";
+pub const CHILD_HANGS: &str = "sousvide_engine_child_hangs_total";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -88,6 +91,8 @@ impl Family {
 #[derive(Debug)]
 pub struct Metrics {
 	families: Mutex<Vec<Family>>,
+	/// [`IN_FLIGHT`], counted on every request without the lock and copied into the gauge on render.
+	in_flight: AtomicI64,
 }
 
 impl Default for Metrics {
@@ -145,7 +150,20 @@ impl Metrics {
 					Kind::Gauge,
 					&[],
 				),
+				family(
+					LIVENESS_FAILURES,
+					"Liveness checks of the Bun web process that got no answer in time",
+					Kind::Counter,
+					&[],
+				),
+				family(
+					CHILD_HANGS,
+					"Times the engine stopped the Bun web process because it stopped answering",
+					Kind::Counter,
+					&[],
+				),
 			]),
+			in_flight: AtomicI64::new(0),
 		}
 	}
 
@@ -205,9 +223,21 @@ impl Metrics {
 		});
 	}
 
+	/// Counts a request starting (`1`) or finishing (`-1`) for [`IN_FLIGHT`].
+	pub fn track_in_flight(&self, delta: i64) {
+		self.in_flight.fetch_add(delta, Ordering::Relaxed);
+	}
+
 	/// Prometheus text exposition format 0.0.4, line for line as `render()` in `metrics.ts` writes it.
 	#[must_use]
 	pub fn render(&self) -> String {
+		#[expect(
+			clippy::cast_precision_loss,
+			reason = "a request count stays far below 2^52"
+		)]
+		let in_flight = self.in_flight.load(Ordering::Relaxed) as f64;
+		self.set(IN_FLIGHT, &[], in_flight);
+
 		let families = self
 			.families
 			.lock()
