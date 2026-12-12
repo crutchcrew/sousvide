@@ -82,20 +82,23 @@ export async function importSubscriptions(
 	let added = 0
 
 	for (const txChunk of chunks(subscriptions, CHUNK_TX)) {
-		added += db.transaction(() => {
-			let txAdded = 0
+		added += db.transaction(
+			() => {
+				let txAdded = 0
 
-			for (const chunk of chunks(txChunk)) {
-				insertChannels(chunk.map(({ channelId, title }) => ({ id: channelId, title })))
-				txAdded += db
-					.insert(subscriptionsTable)
-					.values(chunk.map(({ channelId }) => ({ userId, channelId })))
-					.onConflictDoNothing()
-					.run().changes
-			}
+				for (const chunk of chunks(txChunk)) {
+					insertChannels(chunk.map(({ channelId, title }) => ({ id: channelId, title })))
+					txAdded += db
+						.insert(subscriptionsTable)
+						.values(chunk.map(({ channelId }) => ({ userId, channelId })))
+						.onConflictDoNothing()
+						.run().changes
+				}
 
-			return txAdded
-		})
+				return txAdded
+			},
+			{ behavior: 'immediate' },
+		)
 		// oxlint-disable-next-line eslint/no-await-in-loop
 		await yieldToEventLoop()
 	}
@@ -143,42 +146,45 @@ export async function importHistory(
 	try {
 		for (const txChunk of chunks(pending, CHUNK_TX)) {
 			const before = videoCount(playlistId)
-			db.transaction(() => {
-				for (const chunk of chunks(txChunk)) {
-					insertChannels(
-						chunk.flatMap(({ channelId, channelTitle }) =>
-							// oxlint-disable-next-line typescript/strict-boolean-expressions
-							channelId ? [{ id: channelId, title: channelTitle ?? channelId }] : [],
-						),
-					)
-					insertVideos(
-						chunk.map(({ videoId, channelId, title }) => ({ id: videoId, channelId, title })),
-					)
+			db.transaction(
+				() => {
+					for (const chunk of chunks(txChunk)) {
+						insertChannels(
+							chunk.flatMap(({ channelId, channelTitle }) =>
+								// oxlint-disable-next-line typescript/strict-boolean-expressions
+								channelId ? [{ id: channelId, title: channelTitle ?? channelId }] : [],
+							),
+						)
+						insertVideos(
+							chunk.map(({ videoId, channelId, title }) => ({ id: videoId, channelId, title })),
+						)
 
-					const ranks = ranksAtTop(playlistId, chunk.length, db)
+						const ranks = ranksAtTop(playlistId, chunk.length, db)
 
-					const insert = db.insert(playlistVideosTable).values(
-						chunk.map(({ videoId, watchedAt }, index) => ({
-							playlistId,
-							videoId,
-							rank: ranks[index],
-							addedAt: new Date(watchedAt),
-						})),
-					)
+						const insert = db.insert(playlistVideosTable).values(
+							chunk.map(({ videoId, watchedAt }, index) => ({
+								playlistId,
+								videoId,
+								rank: ranks[index],
+								addedAt: new Date(watchedAt),
+							})),
+						)
 
-					if (mergeMode === 'insert-only') {
-						insert.onConflictDoNothing().run()
-					} else {
-						// A known video keeps its key here; the re-rank below places it by its latest watch.
-						insert
-							.onConflictDoUpdate({
-								target: [playlistVideosTable.playlistId, playlistVideosTable.videoId],
-								set: { addedAt: sql`max(${playlistVideosTable.addedAt}, excluded.addedAt)` },
-							})
-							.run()
+						if (mergeMode === 'insert-only') {
+							insert.onConflictDoNothing().run()
+						} else {
+							// A known video keeps its key here; the re-rank below places it by its latest watch.
+							insert
+								.onConflictDoUpdate({
+									target: [playlistVideosTable.playlistId, playlistVideosTable.videoId],
+									set: { addedAt: sql`max(${playlistVideosTable.addedAt}, excluded.addedAt)` },
+								})
+								.run()
+						}
 					}
-				}
-			})
+				},
+				{ behavior: 'immediate' },
+			)
 			added += videoCount(playlistId) - before
 			// oxlint-disable-next-line eslint/no-await-in-loop
 			await yieldToEventLoop()
@@ -219,26 +225,29 @@ export async function importPlaylists(
 
 		for (const txChunk of chunks(oldestFirst, CHUNK_TX)) {
 			const before = videoCount(playlistId)
-			db.transaction(() => {
-				for (const chunk of chunks(txChunk)) {
-					insertVideos(chunk.map(({ videoId }) => ({ id: videoId })))
+			db.transaction(
+				() => {
+					for (const chunk of chunks(txChunk)) {
+						insertVideos(chunk.map(({ videoId }) => ({ id: videoId })))
 
-					// The keys ascend from the new top, so the newest video of the chunk takes the first.
-					const ranks = ranksAtTop(playlistId, chunk.length, db).toReversed()
+						// The keys ascend from the new top, so the newest video of the chunk takes the first.
+						const ranks = ranksAtTop(playlistId, chunk.length, db).toReversed()
 
-					db.insert(playlistVideosTable)
-						.values(
-							chunk.map(({ videoId, addedAt }, index) => ({
-								playlistId,
-								videoId,
-								rank: ranks[index],
-								addedAt: new Date(addedAt),
-							})),
-						)
-						.onConflictDoNothing()
-						.run()
-				}
-			})
+						db.insert(playlistVideosTable)
+							.values(
+								chunk.map(({ videoId, addedAt }, index) => ({
+									playlistId,
+									videoId,
+									rank: ranks[index],
+									addedAt: new Date(addedAt),
+								})),
+							)
+							.onConflictDoNothing()
+							.run()
+					}
+				},
+				{ behavior: 'immediate' },
+			)
 			added += videoCount(playlistId) - before
 			// oxlint-disable-next-line eslint/no-await-in-loop
 			await yieldToEventLoop()

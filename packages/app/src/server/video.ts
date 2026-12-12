@@ -309,21 +309,24 @@ async function fetchVideoInfoFromYoutube(videoId: string): Promise<VideoInfo> {
 /** Persists a fresh fetch: upserts `videos` and `video_details` in a single transaction. */
 function persistVideoInfo(info: VideoInfo, database: Db): void {
 	const extraInfo = { genre: info.genre, license: info.license, familySafe: info.familySafe }
-	database.transaction((tx) => {
-		upsertVideoInTx(videoInfoToLibraryVideoInfo(info), tx)
-		tx.insert(videoDetailsTable)
-			.values({
-				videoId: info.id,
-				description: info.description,
-				info: extraInfo,
-				fetchedAt: new Date(),
-			})
-			.onConflictDoUpdate({
-				target: videoDetailsTable.videoId,
-				set: { description: info.description, info: extraInfo, fetchedAt: new Date() },
-			})
-			.run()
-	})
+	database.transaction(
+		(tx) => {
+			upsertVideoInTx(videoInfoToLibraryVideoInfo(info), tx)
+			tx.insert(videoDetailsTable)
+				.values({
+					videoId: info.id,
+					description: info.description,
+					info: extraInfo,
+					fetchedAt: new Date(),
+				})
+				.onConflictDoUpdate({
+					target: videoDetailsTable.videoId,
+					set: { description: info.description, info: extraInfo, fetchedAt: new Date() },
+				})
+				.run()
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /**

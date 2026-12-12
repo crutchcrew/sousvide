@@ -485,33 +485,36 @@ export function publishRecommendationPool(
 	const database = db as typeof defaultDb
 	const builtAt = new Date()
 	recommendationPools.set(userId, { signature, videos, expiresAt: builtAt.getTime() + 60 * 60_000 })
-	database.transaction((tx) => {
-		upsertVideos(
-			videos.map(({ video }) => recommendationVideoInfo(video)),
-			tx,
-		)
-		persistRecommendationChannels(videos, tx)
-		tx.insert(feedRecommendationPoolsTable)
-			.values({ userId, signature, builtAt })
-			.onConflictDoUpdate({
-				target: feedRecommendationPoolsTable.userId,
-				set: { signature, builtAt },
-			})
-			.run()
-		tx.delete(feedRecommendationsTable).where(eq(feedRecommendationsTable.userId, userId)).run()
-
-		if (videos.length > 0) {
-			tx.insert(feedRecommendationsTable)
-				.values(
-					videos.map((candidate) => ({
-						userId,
-						videoId: candidate.video.id,
-						score: candidate.score,
-					})),
-				)
+	database.transaction(
+		(tx) => {
+			upsertVideos(
+				videos.map(({ video }) => recommendationVideoInfo(video)),
+				tx,
+			)
+			persistRecommendationChannels(videos, tx)
+			tx.insert(feedRecommendationPoolsTable)
+				.values({ userId, signature, builtAt })
+				.onConflictDoUpdate({
+					target: feedRecommendationPoolsTable.userId,
+					set: { signature, builtAt },
+				})
 				.run()
-		}
-	})
+			tx.delete(feedRecommendationsTable).where(eq(feedRecommendationsTable.userId, userId)).run()
+
+			if (videos.length > 0) {
+				tx.insert(feedRecommendationsTable)
+					.values(
+						videos.map((candidate) => ({
+							userId,
+							videoId: candidate.video.id,
+							score: candidate.score,
+						})),
+					)
+					.run()
+			}
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 function recommendationVideoInfo(video: VideoCardData): VideoInfo {

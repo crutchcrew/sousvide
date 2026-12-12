@@ -196,21 +196,24 @@ export async function setAvatar(
 	const avatarUrl = avatarPath(userId, etag)
 	const image = { source, etag, large, small, updatedAt: new Date() }
 
-	const stored = db.transaction((tx) => {
-		const insert = tx.insert(userAvatarsTable).values({ userId, ...image })
+	const stored = db.transaction(
+		(tx) => {
+			const insert = tx.insert(userAvatarsTable).values({ userId, ...image })
 
-		const result = overwrite
-			? insert.onConflictDoUpdate({ target: userAvatarsTable.userId, set: image }).run()
-			: insert.onConflictDoNothing({ target: userAvatarsTable.userId }).run()
+			const result = overwrite
+				? insert.onConflictDoUpdate({ target: userAvatarsTable.userId, set: image }).run()
+				: insert.onConflictDoNothing({ target: userAvatarsTable.userId }).run()
 
-		if (result.changes === 0) {
-			return false
-		}
+			if (result.changes === 0) {
+				return false
+			}
 
-		tx.update(usersTable).set({ avatarUrl }).where(eq(usersTable.id, userId)).run()
+			tx.update(usersTable).set({ avatarUrl }).where(eq(usersTable.id, userId)).run()
 
-		return true
-	})
+			return true
+		},
+		{ behavior: 'immediate' },
+	)
 
 	if (stored) {
 		userCache.delete(userId)
@@ -221,10 +224,13 @@ export async function setAvatar(
 
 /** Deletes the avatar; the UI falls back to initials. */
 export function removeAvatar(userId: string): void {
-	db.transaction((tx) => {
-		tx.delete(userAvatarsTable).where(eq(userAvatarsTable.userId, userId)).run()
-		tx.update(usersTable).set({ avatarUrl: null }).where(eq(usersTable.id, userId)).run()
-	})
+	db.transaction(
+		(tx) => {
+			tx.delete(userAvatarsTable).where(eq(userAvatarsTable.userId, userId)).run()
+			tx.update(usersTable).set({ avatarUrl: null }).where(eq(usersTable.id, userId)).run()
+		},
+		{ behavior: 'immediate' },
+	)
 	userCache.delete(userId)
 }
 

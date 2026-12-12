@@ -33,23 +33,26 @@ export function rateVideo(
 	value: Rating,
 	db: Db = defaultDb,
 ): void {
-	db.transaction((tx) => {
-		const ratedAt = new Date()
+	db.transaction(
+		(tx) => {
+			const ratedAt = new Date()
 
-		tx.insert(videoRatingsTable)
-			.values({ userId, videoId, value, ratedAt })
-			.onConflictDoUpdate({
-				target: [videoRatingsTable.userId, videoRatingsTable.videoId],
-				set: { value, ratedAt },
-			})
-			.run()
+			tx.insert(videoRatingsTable)
+				.values({ userId, videoId, value, ratedAt })
+				.onConflictDoUpdate({
+					target: [videoRatingsTable.userId, videoRatingsTable.videoId],
+					set: { value, ratedAt },
+				})
+				.run()
 
-		const likedId = systemPlaylistId(userId, 'liked')
+			const likedId = systemPlaylistId(userId, 'liked')
 
-		if (value === 1) {
-			addToPlaylist(likedId, videoId, tx)
-		} else {
-			removeFromPlaylist(likedId, videoId, tx)
-		}
-	})
+			if (value === 1) {
+				addToPlaylist(likedId, videoId, tx)
+			} else {
+				removeFromPlaylist(likedId, videoId, tx)
+			}
+		},
+		{ behavior: 'immediate' },
+	)
 }

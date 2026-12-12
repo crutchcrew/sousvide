@@ -140,22 +140,25 @@ function upsertList(
  * is swapped for the page's, and the list's continuation, size and age are reset. One transaction.
  */
 export function replaceList(key: ListKey, page: ListPage, database: Db = defaultDb): void {
-	database.transaction((tx) => {
-		ensureVideo(tx, key.videoId)
-		upsertComments(tx, key.videoId, page)
-		tx.delete(commentListItemsTable).where(listCondition(key)).run()
+	database.transaction(
+		(tx) => {
+			ensureVideo(tx, key.videoId)
+			upsertComments(tx, key.videoId, page)
+			tx.delete(commentListItemsTable).where(listCondition(key)).run()
 
-		const ids = uniqueComments(page.comments).map((comment) => comment.commentId)
+			const ids = uniqueComments(page.comments).map((comment) => comment.commentId)
 
-		upsertList(tx, key, {
-			commentCount: page.commentCount,
-			disabled: false,
-			continuation: page.continuation,
-			size: ids.length,
-			fetchedAt: page.now,
-		})
-		insertItems(tx, key, { from: 0, ids })
-	})
+			upsertList(tx, key, {
+				commentCount: page.commentCount,
+				disabled: false,
+				continuation: page.continuation,
+				size: ids.length,
+				fetchedAt: page.now,
+			})
+			insertItems(tx, key, { from: 0, ids })
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /** Which of `ids` the list already holds: a lookup of just those, not a load of the whole list. */
@@ -183,47 +186,57 @@ export function appendToList(
 	page: ListPage & { after: string },
 	database: Db = defaultDb,
 ): boolean {
-	return database.transaction((tx) => {
-		const stored = tx
-			.select({ continuation: commentListsTable.continuation, size: commentListsTable.size })
-			.from(commentListsTable)
-			.where(and(eq(commentListsTable.videoId, key.videoId), eq(commentListsTable.list, key.list)))
-			.get()
+	return database.transaction(
+		(tx) => {
+			const stored = tx
+				.select({ continuation: commentListsTable.continuation, size: commentListsTable.size })
+				.from(commentListsTable)
+				.where(
+					and(eq(commentListsTable.videoId, key.videoId), eq(commentListsTable.list, key.list)),
+				)
+				.get()
 
-		if (stored?.continuation !== page.after) {
-			return false
-		}
+			if (stored?.continuation !== page.after) {
+				return false
+			}
 
-		upsertComments(tx, key.videoId, page)
+			upsertComments(tx, key.videoId, page)
 
-		/* A page can repeat what is stored (a refresh shifted the list): keep one position each. */
-		const incoming = uniqueComments(page.comments).map((comment) => comment.commentId)
+			/* A page can repeat what is stored (a refresh shifted the list): keep one position each. */
+			const incoming = uniqueComments(page.comments).map((comment) => comment.commentId)
 
-		const known = storedIds(tx, key, incoming)
+			const known = storedIds(tx, key, incoming)
 
-		const ids = incoming.filter((id) => !known.has(id))
+			const ids = incoming.filter((id) => !known.has(id))
 
-		insertItems(tx, key, { from: stored.size, ids })
-		tx.update(commentListsTable)
-			.set({ continuation: page.continuation, size: stored.size + ids.length })
-			.where(and(eq(commentListsTable.videoId, key.videoId), eq(commentListsTable.list, key.list)))
-			.run()
+			insertItems(tx, key, { from: stored.size, ids })
+			tx.update(commentListsTable)
+				.set({ continuation: page.continuation, size: stored.size + ids.length })
+				.where(
+					and(eq(commentListsTable.videoId, key.videoId), eq(commentListsTable.list, key.list)),
+				)
+				.run()
 
-		return true
-	})
+			return true
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /** Stores that YouTube turned comments off, so repeat requests don't ask it again. */
 export function storeDisabled(key: ListKey, now: Date, database: Db = defaultDb): void {
-	database.transaction((tx) => {
-		ensureVideo(tx, key.videoId)
-		tx.delete(commentListItemsTable).where(listCondition(key)).run()
-		upsertList(tx, key, {
-			commentCount: null,
-			disabled: true,
-			continuation: null,
-			size: 0,
-			fetchedAt: now,
-		})
-	})
+	database.transaction(
+		(tx) => {
+			ensureVideo(tx, key.videoId)
+			tx.delete(commentListItemsTable).where(listCondition(key)).run()
+			upsertList(tx, key, {
+				commentCount: null,
+				disabled: true,
+				continuation: null,
+				size: 0,
+				fetchedAt: now,
+			})
+		},
+		{ behavior: 'immediate' },
+	)
 }
