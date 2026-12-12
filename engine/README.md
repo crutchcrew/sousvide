@@ -300,6 +300,18 @@ engine's migrator on fresh and partly migrated databases, and compares `sqlite_m
 and SQL text included) and `__drizzle_migrations` exactly. It skips with a message where `bun` or the
 app's `node_modules` are missing.
 
+**`sousvide-admin`.** The app's CLI runs beside the engine (`podman exec … sousvide-admin`), not
+under it, so it doesn't get the child's `SOUSVIDE_ENGINE_OWNS`. The image's wrapper asks the engine:
+unless `SOUSVIDE_ENGINE=off`, it sets `SOUSVIDE_ENGINE_OWNS` from `sousvide-engine
+--owned-features`, which prints the features this environment gives the engine (comma-separated, as
+the child gets them) and exits; an environment the engine refuses stops the CLI with the same
+message. When the engine owns `migrations`, the CLI never runs drizzle's migrator: it opens the file
+read-only first (`src/server/db/migration-state.ts`) and goes on only when it exists and has every
+migration of this version; otherwise it exits 1 and says to start the instance on this version first,
+without creating or changing the file. That covers a CLI of a newer image run against a database a
+running older instance still uses. Without the engine (`SOUSVIDE_ENGINE=off`, or `bun run admin`
+in development) it migrates as before. `migration-state.spec.ts` runs the CLI each way.
+
 **Two processes, one file.** Bun and the engine both keep connections open; WAL lets readers on
 either side run while either writes. Writes take SQLite's one write lock in turn, and both sides wait
 up to 5 s for it (`busy_timeout`). The engine's transactions are `BEGIN IMMEDIATE`: a deferred
@@ -348,16 +360,17 @@ holds the write lock against Bun while a reader is on the WAL), then the backup.
 next; the run fails if any failed. The backup (`src/jobs/backup.rs`) fixes what the audit found in
 `backup.ts`:
 
-| What                   | `backup.ts`                                              | The engine                                                                                                   |
-| ---------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| The copy               | `VACUUM INTO` on Bun's only thread: requests wait for it | The online backup API on a blocking thread, one read transaction (WAL: Bun reads and writes meanwhile)       |
-| A new backup directory | the umask's mode                                         | `0700`, with missing parents; an existing one keeps its mode (audit 27)                                      |
-| The file               | the umask's mode, final name from the start              | created `0600` as `.sousvide-<time>.db.partial`, renamed once verified (audit 27, 02)                        |
-| Verification           | `integrity_check` on a read-only handle                  | `integrity_check` read-write (audit 21), `foreign_key_check` empty (audit 04), migrations present (audit 03) |
-| A copy that fails      | kept under its final name, retention still runs          | deleted, nothing published or pruned, the run fails (audits 02, 05)                                          |
-| Retention              | any name ending in `sousvide-<time>.db`                  | 7 newest + 4 newest Sundays among names that are exactly `sousvide-YYYY-MM-DDTHH-MM-SS.db` (audit 06)        |
-| Leftovers of a crash   | —                                                        | stale `.partial` staging files removed at the next run                                                       |
-| Shutdown mid-copy      | —                                                        | the copy stops between 4 MiB steps and its staging file is removed                                           |
+| What                   | `backup.ts`                                                               | The engine                                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The copy               | `VACUUM INTO` on Bun's only thread: requests wait for it                  | The online backup API on a blocking thread, one read transaction (WAL: Bun reads and writes meanwhile), into a private file                                                             |
+| Compaction             | `VACUUM INTO` drops free pages                                            | The private copy is `VACUUM INTO` the staging file on the same thread, then deleted: as compact as Bun's, and the live database isn't read or locked meanwhile (M4.a)                   |
+| A new backup directory | the umask's mode                                                          | `0700`, with missing parents; an existing one keeps its mode (audit 27)                                                                                                                 |
+| The file               | staged as `sousvide-<time>.db.partial` (main's 3675fa4), the umask's mode | created `0600` as `.sousvide-<time>.db.partial` (the copy before compaction `….db.copy.partial`), renamed once verified (audit 27, 02)                                                  |
+| Verification           | `integrity_check` on a read-only handle                                   | `integrity_check` read-write (audit 21), `foreign_key_check` empty (audit 04), migrations present (audit 03)                                                                            |
+| A copy that fails      | deleted, nothing published or pruned, the run fails (3675fa4)             | the same, and the run's failure reaches the runner (audits 02, 05)                                                                                                                      |
+| Retention              | any name ending in `sousvide-<time>.db`                                   | 7 newest + 4 newest Sundays among names that are exactly `sousvide-YYYY-MM-DDTHH-MM-SS.db` (audit 06)                                                                                   |
+| Leftovers of a crash   | its own staging copies more than 6 hours old (by the name's time)         | its own staging files at once, and Bun's `sousvide-<time>.db.partial` more than 6 hours old, so moving the job from Bun to the engine leaves nothing behind; other names are left alone |
+| Shutdown mid-copy      | —                                                                         | the copy stops between 4 MiB steps, compaction at its next progress check, and the staging files are removed                                                                            |
 
 The backup is a single file in `journal_mode = DELETE`; restore it by copying it over the database
 while the instance is stopped. `tests/jobs.rs` opens a published backup with the app's own
@@ -406,13 +419,26 @@ channel takes, and holds the write lock while it rechecks each video. On the ben
 query on the blocking pool, and:
 
 - It decides which videos may go on a reader, without the lock. It then rechecks each batch under
-  the lock with one set-based query (`PRUNABLE_VIDEOS`: one scan of each referencing table per batch).
-  The app's form skip-scans `playlist_videos` and `feed_events` once per video, because neither has
-  an index starting with `videoId`. A reference added between the two checks still keeps its video.
-- Writes are `BEGIN IMMEDIATE` transactions sized to hold the lock for about 20 ms. Deleting a video
-  costs a full scan of `playlist_videos`, `video_ratings` and `feed_recommendations` for its foreign
-  keys, so the batch size adapts to what the last batch cost. A reader reads those tables before the
-  first batch, so cold pages aren't read from disk under the lock.
+  the lock with one query (`PRUNABLE_VIDEOS`): an index probe per video for `playlist_videos` and
+  `video_ratings`, and one scan per batch of the tables with no index starting with the video id
+  (`feed_feedback`, `hidden_videos`, `feed_events`), where the app's form skip-scans `feed_events`
+  once per video. A reference added between the two checks still keeps its video.
+- Writes are `BEGIN IMMEDIATE` transactions sized to hold the lock for about 20 ms; the batch size
+  adapts to what the last batch cost per video.
+- **The `videoId` indexes (M4.a).** Deleting a video makes SQLite check or cascade to every table
+  whose foreign key points at `videos`. `playlist_videos`, `video_ratings` and
+  `feed_recommendations` had no index starting with `videoId` (their keys start with the playlist
+  or the user), so each deleted video cost a full scan of all three: 25–28 ms a video on the
+  benchmark database with 200 recommendations per user added, 12.6–13.7 s for a batch of 497. The
+  `video_id_indexes` migration adds `playlist_videos_video_id`, `video_ratings_video_id` and
+  `feed_recommendations_video_id`: the same batch takes 1.9–2.4 ms, and the lookups by video
+  (`PRUNABLE_VIDEOS`, the app's `videoPrunable` and its "on any playlist" check) become index
+  searches. Writes pay one more index entry a row: adding 100 videos to a playlist 0.26 → 0.41–0.44
+  ms, replacing a user's 200-row recommendation pool 0.61–0.68 → 1.14–1.39 ms; updates that keep the
+  video (the history heartbeat, a move) don't touch the new indexes. In the maintenance bench
+  (`bench/results/m4a-*.md`, back to back) `cache-prune` takes 1335–2472 → 94–129 ms in the engine
+  and 736–1032 → 17–74 ms in the app, where the request overlapping it waited 728–747 ms and now
+  16–56 ms.
 - Between two transactions the job leaves the lock free for as long as the last one held it, and at
   least 10 ms. Short transactions alone aren't enough: a writer that finds the lock taken polls with
   growing sleeps (SQLite's busy handler: 1, 2, 5 … 100 ms). A job that takes the lock again right
@@ -893,9 +919,9 @@ tini (PID 1) forwards `docker stop`'s SIGTERM to the engine, its only child, whi
   with the app's own job: during the `await` for YouTube, the video is deleted and the request answers 404. Moving the check into the write's transaction would close both.
 - With `jobs:*` on (the default), nothing runs `cache-prune` or `feed-events-prune` until M2.b's
   runner schedules them (`src/jobs/mod.rs` is a placeholder).
-- `sousvide-admin` (the app's CLI) runs drizzle's `migrate()` itself, as before: it doesn't know the
-  engine is running. On an up-to-date database that is a no-op; it only matters if it ran while the
-  engine was applying a new migration at boot.
+- Fixed in M4.a: `sousvide-admin` (the app's CLI) ran drizzle's `migrate()` itself. Behind the
+  engine it now checks the schema read-only and refuses a database that isn't this version's (see
+  "The database").
 - Image transforms keep the first frame of an animated source and don't convert ICC profiles;
   YouTube thumbnails have neither.
 - A revoked session or a changed role reaches the image routes up to 2 seconds late (the session
