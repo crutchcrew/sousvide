@@ -674,12 +674,12 @@ describe('feed', () => {
 				db,
 			)
 
-			const [row] = await db
+			const row = db
 				.select({ publishedAt: videosTable.publishedAt })
 				.from(videosTable)
 				.where(eq(videosTable.id, datedVideo.id))
+				.get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.publishedAt?.getTime()).toBe(exactDate.getTime())
 		})
 	})

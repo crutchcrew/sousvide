@@ -239,8 +239,9 @@ export function parseViewCount(text: string | undefined): number {
 		return 0
 	}
 
-	// oxlint-disable-next-line typescript/no-unnecessary-condition
-	return Math.round(Number(match[1]) * (MULTIPLIERS.get(match[2]?.toUpperCase() ?? '') ?? 1))
+	const [, amount, unit = ''] = match
+
+	return Math.round(Number(amount) * (MULTIPLIERS.get(unit.toUpperCase()) ?? 1))
 }
 
 const UNITS_MS = new Map([

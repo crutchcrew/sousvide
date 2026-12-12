@@ -14,21 +14,17 @@ try {
 		invariant.log('Canary skipped: YouTube is degraded.')
 	}
 
-	// oxlint-disable-next-line eslint/no-console -- invariant has no table()
-	console.table(
-		Object.entries(report.checks).map(([check, state]) => {
-			if (state.status === 'shape') {
-				failed = true
-			}
-
-			return Object.assign(state, { check })
-		}),
+	const rows = Object.entries(report.checks).map(([check, state]) =>
+		Object.assign(state, { check }),
 	)
+
+	// oxlint-disable-next-line eslint/no-console -- invariant has no table()
+	console.table(rows)
+	failed = rows.some((row) => row.status === 'shape')
 } finally {
 	shutdownMinter()
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-condition
 if (failed) {
 	// oxlint-disable-next-line eslint/no-undef
 	process.exit(1)

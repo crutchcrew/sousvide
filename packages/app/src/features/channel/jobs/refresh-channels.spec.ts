@@ -218,13 +218,8 @@ describe('refresh-channels', () => {
 			// false-deletion bug). Streak reaches 2 → channel marked deleted.
 			await refreshChannels({ db, now: () => start + HOUR + 3 * MINUTE, refresh })
 
-			const [row] = db
-				.select()
-				.from(channelsTable)
-				.where(eq(channelsTable.id, testChannel.id))
-				.all()
+			const row = db.select().from(channelsTable).where(eq(channelsTable.id, testChannel.id)).get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.deleted).toBe(true)
 		})
 
@@ -251,13 +246,8 @@ describe('refresh-channels', () => {
 			await refreshChannels({ db, now: () => start, refresh })
 			await refreshChannels({ db, now: () => start + 3 * MINUTE, refresh })
 
-			const [row] = db
-				.select()
-				.from(channelsTable)
-				.where(eq(channelsTable.id, testChannel.id))
-				.all()
+			const row = db.select().from(channelsTable).where(eq(channelsTable.id, testChannel.id)).get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.deleted).toBe(false)
 		})
 
@@ -280,13 +270,8 @@ describe('refresh-channels', () => {
 			await refreshChannels({ db, now: () => start, refresh })
 			await refreshChannels({ db, now: () => start + 3 * MINUTE, refresh })
 
-			const [row] = db
-				.select()
-				.from(channelsTable)
-				.where(eq(channelsTable.id, testChannel.id))
-				.all()
+			const row = db.select().from(channelsTable).where(eq(channelsTable.id, testChannel.id)).get()
 
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
 			expect(row?.deleted).toBe(false)
 		})
 	})

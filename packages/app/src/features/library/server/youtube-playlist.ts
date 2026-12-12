@@ -1,4 +1,4 @@
-import { Utils, YTNodes, type YT } from 'youtubei.js'
+import { Misc, Utils, YTNodes, type YT } from 'youtubei.js'
 
 import type { VideoCardData } from '#/lib/video-card'
 import { recordYoutubeRequest } from '#/server/cache'
@@ -30,6 +30,11 @@ export class PlaylistNotFoundError extends Error {
 }
 
 export type FetchPlaylist = (id: string) => Promise<InstanceType<typeof YT.Playlist>>
+
+/** The playlist's owner; null when the page has neither a sidebar nor a header to name one. */
+export function playlistAuthor(playlist: InstanceType<typeof YT.Playlist>): Misc.Author | null {
+	return playlist.info.author instanceof Misc.Author ? playlist.info.author : null
+}
 
 export type FetchNext = (
 	playlist: InstanceType<typeof YT.Playlist>,
@@ -119,9 +124,7 @@ export async function getYoutubePlaylist(
 	const playlist = await loadYoutubePlaylist(id, opts?.fetchPlaylist)
 	const title = playlist.info.title ?? ''
 
-	// `author` can be undefined when neither secondary_info nor header is present
-	// oxlint-disable-next-line typescript/no-unnecessary-condition
-	const author = playlist.info.author?.name ?? ''
+	const author = playlistAuthor(playlist)?.name ?? ''
 	// oxlint-disable-next-line unicorn/prefer-number-coercion
 	const videoCount = Number.parseInt(playlist.info.total_items, 10) || 0
 
@@ -207,26 +210,24 @@ export function playlistItemCard(
 		}
 
 		const isLive = pv.is_live
+		// SAFETY: widens youtubei.js's type; the byline can carry no channel id.
+		const channelId = pv.author.id as string | undefined
 		const isUpcoming = pv.is_upcoming
 
 		return {
 			id: pv.id,
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
-			title: pv.title?.toString() ?? '',
+			title: pv.title.toString(),
 			type: isLive ? 'livestream' : 'video',
-			// oxlint-disable-next-line typescript/no-unnecessary-condition
-			duration: isLive || isUpcoming ? null : (pv.duration?.seconds ?? null),
+			duration: isLive || isUpcoming ? null : pv.duration.seconds,
 			views: 0,
 			publishedAt: null,
 			scheduledAt: isUpcoming && pv.upcoming ? pv.upcoming.getTime() : null,
 			startedAt: null,
 			membersOnly: false,
 			channel: {
-				// oxlint-disable-next-line typescript/no-unnecessary-condition
-				id: pv.author?.id ?? null,
+				id: channelId ?? null,
 				handle: null,
-				// oxlint-disable-next-line typescript/no-unnecessary-condition
-				displayName: pv.author?.name ?? '',
+				displayName: pv.author.name,
 				avatarUrl: null,
 			},
 		}

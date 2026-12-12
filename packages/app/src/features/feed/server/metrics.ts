@@ -86,7 +86,7 @@ export async function recordClick(
 	db: Db = defaultDb,
 ): Promise<boolean> {
 	// Find the latest unclicked impression for this user+video.
-	const rows = await db
+	const row = db
 		.select({
 			id: feedEventsTable.id,
 			source: feedEventsTable.source,
@@ -102,13 +102,9 @@ export async function recordClick(
 			),
 		)
 		.orderBy(desc(feedEventsTable.shownAt))
-		.limit(1)
+		.get()
 
-	// oxlint-disable-next-line eslint/prefer-destructuring
-	const row = rows[0]
-
-	// oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/strict-boolean-expressions
-	if (!row) {
+	if (row === undefined) {
 		return false
 	}
 

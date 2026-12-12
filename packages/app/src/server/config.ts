@@ -26,12 +26,11 @@ const ipv4 = type('string.ip.v4')
 const ipv6 = type('string.ip.v6').narrow((value) => !value.includes('%'))
 
 const cidrv4 = type('string').narrow((value) => {
-	const [address, prefix, ...extra] = value.split('/')
+	const parts = value.split('/')
+	const [address, prefix] = parts
 
 	return (
-		extra.length === 0 &&
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		prefix !== undefined &&
+		parts.length === 2 &&
 		ipv4.allows(address) &&
 		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
 		/^(0|[1-9][0-9]*)$/.test(prefix) &&
@@ -40,12 +39,11 @@ const cidrv4 = type('string').narrow((value) => {
 })
 
 const cidrv6 = type('string').narrow((value) => {
-	const [address, prefix, ...extra] = value.split('/')
+	const parts = value.split('/')
+	const [address, prefix] = parts
 
 	return (
-		extra.length === 0 &&
-		// oxlint-disable-next-line typescript/no-unnecessary-condition
-		prefix !== undefined &&
+		parts.length === 2 &&
 		ipv6.allows(address) &&
 		// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
 		/^(0|[1-9][0-9]*)$/.test(prefix) &&

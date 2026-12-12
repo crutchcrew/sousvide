@@ -172,11 +172,11 @@ export async function getSubscriptionList(
 
 /** Whether the user is subscribed to the channel. Stored locally, never sent to YouTube. */
 export async function isSubscribed(user: User, channelId: string): Promise<boolean> {
-	const [row] = await db
+	const row = db
 		.select({ channelId: subscriptionsTable.channelId })
 		.from(subscriptionsTable)
 		.where(and(eq(subscriptionsTable.userId, user.id), eq(subscriptionsTable.channelId, channelId)))
+		.get()
 
-	// oxlint-disable-next-line typescript/no-unnecessary-condition
 	return row !== undefined
 }

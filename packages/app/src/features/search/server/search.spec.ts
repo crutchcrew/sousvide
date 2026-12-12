@@ -67,10 +67,10 @@ describe('search server', () => {
 		it('extracts channel id and handle', async () => {
 			const node = await loadVideoRenderer()
 			const result = parseVideoRenderer(node, { now: NOW })
-			// oxlint-disable-next-line typescript/no-non-null-assertion, typescript/no-unnecessary-condition
-			expect(result!.channel?.id).toBe('UCBur6ZOAqhjRs9PadDArozQ')
-			// oxlint-disable-next-line typescript/no-non-null-assertion, typescript/no-unnecessary-condition
-			expect(result!.channel?.handle).toBe('BocaBola_')
+			// oxlint-disable-next-line typescript/no-non-null-assertion
+			expect(result!.channel.id).toBe('UCBur6ZOAqhjRs9PadDArozQ')
+			// oxlint-disable-next-line typescript/no-non-null-assertion
+			expect(result!.channel.handle).toBe('BocaBola_')
 		})
 
 		it('returns null for a non-Video node type', () => {
