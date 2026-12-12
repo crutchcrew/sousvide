@@ -597,16 +597,17 @@ above), and handlers read SQLite. The media and image routes keep their two-seco
    errors, auth and CSRF failures, limit hits (`repeat`), a Bun-served read of what the engine wrote,
    and `contract(schema)` on Invidious routes. Run `bun bench/contract/run.ts --area <area>` until it
    reports 0 mismatches in both profiles.
-6. **Bench:** a read and a write case in `bench/lib/api-areas.ts` (the `api-areas` scenario).
+6. **Bench:** a read and a write case in `bench/lib/areas/<area>.ts`, listed in `bench/lib/api-areas.ts`
+   (the `api-areas` scenario).
 7. **Unit tests** for the SQL against an in-memory schema, as `areas/hidden.rs` does. The pipeline
    itself (limits in Bun, invalidation, forwarding, CSRF) is covered by `tests/api.rs`, which mounts
    test routes with `Api::with_routes` against a fake Bun.
 
 Shared files an area appends to and otherwise leaves alone: `src/config.rs` (`ENGINE_FEATURES`),
 `src/api/areas/mod.rs` (`AREAS`), `src/api/limits.rs` (`SPENDERS` rows), `src/api/invalidate.rs` and
-`packages/app/src/server/engine-calls.ts` (a new kind), `bench/lib/api-areas.ts`,
-`bench/contract/scripts/index.ts` and this section's feature table. The rest of `src/api/` and `bench/contract/` is the foundation: change it
-in its own commit, with every area's script rerun.
+`packages/app/src/server/engine-calls.ts` (a new kind), `bench/lib/api-areas.ts` (its cases),
+`bench/contract/scripts/index.ts` and this section's feature table. The rest of `src/api/` and
+`bench/contract/` is the foundation: change it in its own commit, with every area's script rerun.
 
 ### `api:account`
 

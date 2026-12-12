@@ -393,8 +393,10 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
     `getVideoInfo` refresh; a watch handed to Bun has spent the engine's `progress` and spends
     Bun's copy too (which never refuses earlier, as it only sees those); a stored scope without `:`
     is the same 500 but logs `[invidious] a token scope without a path` instead of Bun's stack.
-  - **Open:** `bench/lib/api-areas.ts` was already over oxlint's 300-line `max-lines` (a warning
-    that makes `bun run check` exit 1 at the base too), and the two new cases make it longer.
+  - **Resolved at the merge:** `bench/lib/api-areas.ts` was over oxlint's 300-line `max-lines` (a
+    warning that made `bun run check` exit 1); each area's cases now live in
+    `bench/lib/areas/<area>.ts`, and Bun's limit routes moved from `engine-calls.ts` to
+    `engine-limits.ts`.
 - **M3.f `api:imports`:** the import uploads, preview and status. Parsing Takeout zips, CSV, OPML,
   FreeTube, Invidious and NewPipe exports; the post-import feed warm-up reaches YouTube, so it needs
   a Bun event kind (`warm-feeds`). Gate: import throughput.
@@ -482,7 +484,8 @@ M3.b and M3.c merge.
 - `engine/src/api/limits.rs` (`SPENDERS` rows; M3.b also edits the `progress` row);
 - `engine/src/api/invalidate.rs` and `packages/app/src/server/engine-calls.ts` (a new event kind,
   with its Bun side and a spec case);
-- `bench/lib/api-areas.ts` (cases), `bench/contract/scripts/index.ts` (`SCRIPTS`);
+- `bench/lib/api-areas.ts` (cases; since the M3 merge each area's go in `bench/lib/areas/<area>.ts`),
+  `bench/contract/scripts/index.ts` (`SCRIPTS`);
 - README's feature table and the "API routes" tables, and this section (its own result).
 
 It must not edit the rest of `engine/src/api/` (`mod`, `call`, `reply`, `error`, `json`, `gate`,
