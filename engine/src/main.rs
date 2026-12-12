@@ -215,7 +215,13 @@ async fn run(config: Config) -> ExitCode {
 
 	let supervisor = Supervisor {
 		command: config.web_command.clone(),
-		env: child_environment(std::env::vars(), config.web_port, &secret, tls.is_some()),
+		env: child_environment(
+			std::env::vars(),
+			config.web_port,
+			&secret,
+			tls.is_some(),
+			&config.features,
+		),
 		dir: dir.clone(),
 		port: config.web_port,
 		upstream: upstream.clone(),

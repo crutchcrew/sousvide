@@ -134,6 +134,9 @@ pub enum WebCommand {
 #[derive(Debug, Clone)]
 pub struct Config {
 	pub production: bool,
+	/// The features the engine serves itself (`SOUSVIDE_ENGINE_FEATURES`); the child gets them as
+	/// `SOUSVIDE_ENGINE_OWNS` and stands down for each.
+	pub features: Vec<String>,
 	/// The address the public listener binds: `SOUSVIDE_HOST`, else `HOST`, else `localhost`.
 	pub host: String,
 	/// The public port: `SOUSVIDE_PORT`, else `PORT`, else 7676 (`adapterPort`).
@@ -230,6 +233,49 @@ struct Fields {
 }
 
 /// Validates and derives the configuration, warning on stderr where `config.ts` would warn.
+/// Every feature the engine can take over from the Bun app, in `engine/PLAN.md`'s names. A milestone
+/// that moves a feature appends its name here; `SOUSVIDE_ENGINE_FEATURES` picks a subset.
+pub const ENGINE_FEATURES: &[&str] = &[];
+
+/// `SOUSVIDE_ENGINE_FEATURES`: unset means every feature in [`ENGINE_FEATURES`], `none` means none,
+/// otherwise a comma list of known names (for A/B benchmarks and as an escape hatch).
+pub fn parse_features(value: Option<&str>) -> Result<Vec<String>, Issue> {
+	let Some(value) = value.map(str::trim) else {
+		return Ok(ENGINE_FEATURES
+			.iter()
+			.map(|&name| name.to_owned())
+			.collect());
+	};
+
+	if value == "none" {
+		return Ok(Vec::new());
+	}
+
+	let mut features = Vec::new();
+
+	for name in value
+		.split(',')
+		.map(str::trim)
+		.filter(|name| !name.is_empty())
+	{
+		if !ENGINE_FEATURES.contains(&name) {
+			return Err(Issue::new(
+				"SOUSVIDE_ENGINE_FEATURES",
+				format!(
+					"unknown feature \"{name}\"; known: {}",
+					ENGINE_FEATURES.join(", ")
+				),
+			));
+		}
+
+		if !features.iter().any(|known: &String| known == name) {
+			features.push(name.to_owned());
+		}
+	}
+
+	Ok(features)
+}
+
 pub fn parse(env: &Env) -> Result<Config, ConfigError> {
 	let (config, warnings) = parse_with_warnings(env)?;
 
@@ -317,10 +363,13 @@ pub fn parse_with_warnings(env: &Env) -> Result<(Config, Vec<String>), ConfigErr
 	});
 
 	let adapter_host = fields.host.clone().or_else(|| env.get("HOST").cloned());
+	let features = parse_features(env.get("SOUSVIDE_ENGINE_FEATURES").map(String::as_str))
+		.map_err(|issue| ConfigError::Invalid(vec![issue]))?;
 
 	Ok((
 		Config {
 			production,
+			features,
 			host: adapter_host
 				.clone()
 				.unwrap_or_else(|| "localhost".to_owned()),
@@ -893,5 +942,25 @@ mod tests {
 		);
 		let config = production(&[("SOUSVIDE_WEB_PORT", "9001")]).unwrap_or_else(|e| panic!("{e}"));
 		assert_eq!(config.web_port, 9001);
+	}
+}
+
+#[cfg(test)]
+mod feature_tests {
+	use super::{ENGINE_FEATURES, parse_features};
+
+	#[test]
+	fn unset_means_every_feature_and_none_means_none() {
+		assert_eq!(
+			parse_features(None).ok().map(|f| f.len()),
+			Some(ENGINE_FEATURES.len())
+		);
+		assert_eq!(parse_features(Some("none")).ok(), Some(Vec::new()));
+		assert_eq!(parse_features(Some(" , ")).ok(), Some(Vec::new()));
+	}
+
+	#[test]
+	fn unknown_features_are_rejected() {
+		assert!(parse_features(Some("teleport")).is_err());
 	}
 }

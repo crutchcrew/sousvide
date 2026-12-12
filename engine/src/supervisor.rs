@@ -73,6 +73,7 @@ pub fn child_environment(
 	web_port: u16,
 	secret: &str,
 	engine_tls: bool,
+	features: &[String],
 ) -> BTreeMap<String, String> {
 	let mut env: BTreeMap<String, String> = parent.into_iter().collect();
 
@@ -90,6 +91,7 @@ pub fn child_environment(
 	}
 
 	let port = web_port.to_string();
+	let owns = features.join(",");
 
 	// Both spellings, equal, so the renamed-settings check has nothing to report
 	for (name, value) in [
@@ -98,7 +100,7 @@ pub fn child_environment(
 		("PORT", port.as_str()),
 		("SOUSVIDE_PORT", port.as_str()),
 		("SOUSVIDE_ENGINE_SECRET", secret),
-		("SOUSVIDE_ENGINE_OWNS", ""),
+		("SOUSVIDE_ENGINE_OWNS", owns.as_str()),
 		// Only the engine connects; it has already resolved the client with the real trust list
 		("SOUSVIDE_TRUST_PROXY", "127.0.0.1,::1"),
 	] {
@@ -410,6 +412,7 @@ mod tests {
 			7677,
 			"secret",
 			false,
+			&["proxy".to_owned(), "images".to_owned()],
 		);
 
 		assert_eq!(env.get("HOST").map(String::as_str), Some("127.0.0.1"));
@@ -425,7 +428,7 @@ mod tests {
 		);
 		assert_eq!(
 			env.get("SOUSVIDE_ENGINE_OWNS").map(String::as_str),
-			Some("")
+			Some("proxy,images")
 		);
 		assert_eq!(
 			env.get("SOUSVIDE_TRUST_PROXY").map(String::as_str),
@@ -448,7 +451,7 @@ mod tests {
 
 	#[test]
 	fn child_environment_says_when_the_engine_terminates_tls() {
-		let env = child_environment(Vec::new(), 7677, "s", true);
+		let env = child_environment(Vec::new(), 7677, "s", true, &[]);
 
 		assert_eq!(
 			env.get("SOUSVIDE_ENGINE_TLS").map(String::as_str),
