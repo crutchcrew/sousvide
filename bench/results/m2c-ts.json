@@ -1,0 +1,210 @@
+{
+	"schema": 1,
+	"label": "m2c-ts",
+	"stack": "ts",
+	"createdAt": "2026-12-12T04:43:21.661Z",
+	"quick": false,
+	"runs": 1,
+	"git": {
+		"sha": "0bbdfcbd8b72c55b7347a3526591e10b2ae2e8c0",
+		"branch": "ak/port-prune-jobs-rust",
+		"dirty": false
+	},
+	"machine": {
+		"platform": "darwin",
+		"arch": "arm64",
+		"cpu": "Apple M1",
+		"cores": 8,
+		"memoryGiB": 16,
+		"bun": "1.4.5",
+		"loadAverage": [1.43, 2.02, 2.11]
+	},
+	"cases": {
+		"maintenance/history-page": {
+			"description": "GET /feed/history, 2 connections, while cache-prune (3 idle channels × 100 videos, audit 22) and then db-maintenance (optimize, checkpoint, VACUUM INTO backup, integrity check) run",
+			"connections": 2,
+			"warmupMs": 2000,
+			"durationMs": 12000,
+			"runs": [
+				{
+					"requests": 1571,
+					"rps": 130.8,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 1571
+					},
+					"latencyP50": 12.18,
+					"latencyP90": 20.29,
+					"latencyP99": 28.17,
+					"latencyMax": 720.76,
+					"latencyMean": 15.28,
+					"ttfbP50": 10.83,
+					"ttfbP99": 27.41,
+					"mibPerSec": 39.1,
+					"serverRssPeakMiB": 433.3,
+					"serverCpuSec": 13.09,
+					"serverCpuPct": 109,
+					"serverCpuMsPerRequest": 8.332,
+					"mockCpuPct": 0.2,
+					"clientCpuPct": 7,
+					"extra": {
+						"cachePruneMs": 706.46,
+						"dbMaintenanceMs": 672.36,
+						"jobsFailed": 0,
+						"duringRequests": 7,
+						"duringP50": 685.68,
+						"duringP99": 720.76,
+						"duringMax": 720.76,
+						"outsideP50": 12.17,
+						"outsideP99": 27.55,
+						"outsideMax": 70.79
+					}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 1571,
+					"min": 1571,
+					"max": 1571
+				},
+				"rps": {
+					"median": 130.8,
+					"min": 130.8,
+					"max": 130.8
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 12.18,
+					"min": 12.18,
+					"max": 12.18
+				},
+				"latencyP90": {
+					"median": 20.29,
+					"min": 20.29,
+					"max": 20.29
+				},
+				"latencyP99": {
+					"median": 28.17,
+					"min": 28.17,
+					"max": 28.17
+				},
+				"latencyMax": {
+					"median": 720.76,
+					"min": 720.76,
+					"max": 720.76
+				},
+				"latencyMean": {
+					"median": 15.28,
+					"min": 15.28,
+					"max": 15.28
+				},
+				"ttfbP50": {
+					"median": 10.83,
+					"min": 10.83,
+					"max": 10.83
+				},
+				"ttfbP99": {
+					"median": 27.41,
+					"min": 27.41,
+					"max": 27.41
+				},
+				"mibPerSec": {
+					"median": 39.1,
+					"min": 39.1,
+					"max": 39.1
+				},
+				"serverRssPeakMiB": {
+					"median": 433.3,
+					"min": 433.3,
+					"max": 433.3
+				},
+				"serverCpuSec": {
+					"median": 13.09,
+					"min": 13.09,
+					"max": 13.09
+				},
+				"serverCpuPct": {
+					"median": 109,
+					"min": 109,
+					"max": 109
+				},
+				"serverCpuMsPerRequest": {
+					"median": 8.33,
+					"min": 8.33,
+					"max": 8.33
+				},
+				"mockCpuPct": {
+					"median": 0.2,
+					"min": 0.2,
+					"max": 0.2
+				},
+				"clientCpuPct": {
+					"median": 7,
+					"min": 7,
+					"max": 7
+				},
+				"extra.cachePruneMs": {
+					"median": 706.46,
+					"min": 706.46,
+					"max": 706.46
+				},
+				"extra.dbMaintenanceMs": {
+					"median": 672.36,
+					"min": 672.36,
+					"max": 672.36
+				},
+				"extra.jobsFailed": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"extra.duringRequests": {
+					"median": 7,
+					"min": 7,
+					"max": 7
+				},
+				"extra.duringP50": {
+					"median": 685.68,
+					"min": 685.68,
+					"max": 685.68
+				},
+				"extra.duringP99": {
+					"median": 720.76,
+					"min": 720.76,
+					"max": 720.76
+				},
+				"extra.duringMax": {
+					"median": 720.76,
+					"min": 720.76,
+					"max": 720.76
+				},
+				"extra.outsideP50": {
+					"median": 12.17,
+					"min": 12.17,
+					"max": 12.17
+				},
+				"extra.outsideP99": {
+					"median": 27.55,
+					"min": 27.55,
+					"max": 27.55
+				},
+				"extra.outsideMax": {
+					"median": 70.79,
+					"min": 70.79,
+					"max": 70.79
+				}
+			}
+		}
+	},
+	"mockOther": {}
+}

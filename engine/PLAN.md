@@ -157,6 +157,17 @@ against the engine stack, on the same machine, back to back), a local image buil
 - **M2.b Jobs.** Port to Rust: `db-maintenance` (optimize, checkpoint, backup via the online backup
   API, verification and rotation), `session-sweep`, `cache-prune` and `feed-events-prune`, with the
   same metrics.
+- **M2.c Prune jobs (split from M2.b).** `cache-prune` and `feed-events-prune` in `src/jobs/`, and
+  Bun's transactions made `BEGIN IMMEDIATE`.
+  - **Result (2026-12-12):** both jobs delete what the app's delete: `tests/jobs.rs` compares every
+    table after the app's jobs and the engine's run on copies of one seeded database. On the
+    benchmark database the engine's `cache-prune` holds the write lock for at most ~21 ms at a time,
+    and leaves it free between transactions. A Bun-like writer waits at most 27 ms while it runs,
+    against 795–806 ms behind the app's job, and readers are unaffected
+    (`bench/results/m2c-prune-latency.md`). The app's job still stalls requests on Bun's event loop
+    for 700–737 ms (`m2c-ts-immediate.json`). All 35 of Bun's transactions start `IMMEDIATE`
+    (`transactions.spec.ts`). The jobs run on the engine once M2.b's runner schedules them; until
+    then `src/jobs/mod.rs` holds placeholder `JobReport`/`JobError` types.
 - **Gate:** no p99 page-latency spike while `cache-prune` and backup run (the TS baseline shows one,
   audit 22); backups restore.
 
