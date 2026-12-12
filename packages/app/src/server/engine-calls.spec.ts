@@ -236,10 +236,11 @@ describe('the engine’s calls', () => {
 
 			const events = [
 				{ kind: 'session-revoked', sessionId: sid, revokedAt: Date.now() },
-				...['user', 'api-tokens-of-user', 'basic-auth-of-user', 'pairings-of-user'].map((kind) => ({
+				...['user', 'api-tokens-of-user', 'basic-auth-of-user'].map((kind) => ({
 					kind,
 					userId: 'u-resent',
 				})),
+				{ kind: 'pairings-of-user', userId: 'u-resent', revokedAt: Date.now() },
 				{ kind: 'api-token', hash: 'ab'.repeat(32) },
 				{ kind: 'recommendation-pool', userId: 'u-resent' },
 				{ kind: 'cached', key },

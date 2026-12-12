@@ -2,8 +2,9 @@ import { type } from 'arktype'
 import type { APIRoute } from 'astro'
 
 import { noStore } from '../../../../server/auth/app-session-response'
+import { cleanDeviceName } from '../../../../server/auth/device-name'
 import { verificationUrls } from '../../../../server/auth/pairing-access'
-import { cleanDeviceName, PAIRING_TTL_MS, pairings } from '../../../../server/auth/pairings'
+import { PAIRING_TTL_MS, pairings } from '../../../../server/auth/pairings'
 import { HttpError, parseJson, route } from '../../../../server/http'
 import {
 	checkLimits,

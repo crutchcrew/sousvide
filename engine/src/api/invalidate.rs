@@ -59,10 +59,15 @@ pub enum Invalidation {
 		#[serde(rename = "userId")]
 		user_id: String,
 	},
-	/// `pairings.dropApprovedBy(userId)`: TV pairings the user approved (password change, deletion).
+	/// `pairings.dropApprovedBy(userId, revokedAt)`: TV pairings the user approved by the revocation
+	/// (password change, deletion). The cutoff keeps a late or repeated delivery from dropping an
+	/// approval made after it.
 	PairingsOfUser {
 		#[serde(rename = "userId")]
 		user_id: String,
+		/// Milliseconds since the epoch, the revocation's `revokedAt`.
+		#[serde(rename = "revokedAt")]
+		revoked_at: i64,
 	},
 	/// The memory part of `invalidateRecommendationPool(userId)`; the engine writes `builtAt = 0`.
 	RecommendationPool {
@@ -137,11 +142,15 @@ mod tests {
 				Invalidation::ApiToken {
 					hash: "ab".to_owned()
 				},
+				Invalidation::PairingsOfUser {
+					user_id: "u1".to_owned(),
+					revoked_at: 7
+				},
 				Invalidation::Cached {
 					key: "feed:live-count:u1".to_owned()
 				},
 			]),
-			r#"{"events":[{"kind":"user","userId":"u1"},{"kind":"session-revoked","sessionId":"s1","revokedAt":5},{"kind":"api-token","hash":"ab"},{"kind":"cached","key":"feed:live-count:u1"}]}"#
+			r#"{"events":[{"kind":"user","userId":"u1"},{"kind":"session-revoked","sessionId":"s1","revokedAt":5},{"kind":"api-token","hash":"ab"},{"kind":"pairings-of-user","userId":"u1","revokedAt":7},{"kind":"cached","key":"feed:live-count:u1"}]}"#
 		);
 	}
 }
