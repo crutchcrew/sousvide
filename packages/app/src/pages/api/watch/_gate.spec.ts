@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:te
 
 import * as resolve from '#/features/player/server/resolve'
 import { spyOnWatchLookups } from '#/features/player/server/watch-document-test-harness'
-import { TICKET_TTL_SECONDS } from '#/server/auth/tickets'
+import { TICKET_MAX_LIFETIME_SECONDS, TICKET_TTL_SECONDS } from '#/server/auth/tickets'
 import { tickets } from '#/server/auth/token-service'
 import { LIMITS } from '#/server/limits'
 import { userFactory } from '#tests/factories/user'
@@ -60,19 +60,25 @@ describe('GET /api/watch/:id gate', () => {
 			})
 		})
 
-		it('refuses an expired ticket, for playback and for renewal', async () => {
+		it('renews an expired ticket but serves no playback with it', async () => {
 			const ticket = tickets.signTicket(call.videoId, call.address)
-			const later = Date.now() + (TICKET_TTL_SECONDS + 1) * 1000
-			const clock = spyOn(Date, 'now').mockReturnValue(later)
+			spyOn(Date, 'now').mockReturnValue(Date.now() + (TICKET_TTL_SECONDS + 60) * 1000)
 			const { body } = await get({ query: '?parts=playback,ticket', ticket })
 
-			clock.mockRestore()
-
+			expect(tickets.verifyTicket(String(body.ticket), call.videoId, call.address)).toBe(true)
 			expect(body).toMatchObject({
 				playback: null,
-				ticket: null,
-				errors: { playback: { code: 'TICKET_REQUIRED' }, ticket: { code: 'TICKET_REQUIRED' } },
+				errors: { playback: { code: 'TICKET_REQUIRED' } },
 			})
+			expect(body.errors).not.toHaveProperty('ticket')
+		})
+
+		it('refuses renewal 6 hours after the first issue', async () => {
+			const ticket = tickets.signTicket(call.videoId, call.address)
+			spyOn(Date, 'now').mockReturnValue(Date.now() + TICKET_MAX_LIFETIME_SECONDS * 1000)
+			const { body } = await get({ query: '?parts=ticket', ticket })
+
+			expect(body).toMatchObject({ ticket: null, errors: { ticket: { code: 'TICKET_REQUIRED' } } })
 		})
 
 		it('serves playback alone with the ticket of this video and network', async () => {

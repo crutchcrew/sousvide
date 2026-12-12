@@ -113,7 +113,8 @@ const TICKET_REQUIRED: WatchPartError = {
  * - An anonymous caller on a public instance who asks for the whole document gets a new ticket,
  *   and playback with it: that is the app's and the watch page's first load.
  * - Asking for parts mints nothing, or a script could farm tickets one cheap request at a time:
- *   `playback` needs the still-valid ticket in the header, and `ticket` renews that one.
+ *   `playback` needs the still-valid ticket in the header, and `ticket` renews that one, even
+ *   expired, until 6 hours after it was first issued.
  */
 export function watchGate(
 	caller: Caller,

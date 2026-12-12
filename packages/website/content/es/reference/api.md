@@ -235,8 +235,9 @@ cliente debe interpretar una carga fallida como "este vídeo no tiene stream pro
   recibe un ticket, y `playback` con él. El ticket va en la cabecera `x-sousvide-ticket` de todas
   las peticiones posteriores para este vídeo.
 - Una petición que nombra partes nunca emite ticket. `playback` necesita en la cabecera el ticket
-  todavía válido; si no, es null con `TICKET_REQUIRED`. `ticket` renueva el de la cabecera (15
-  minutos cada vez, durante 6 horas); si no, es null con `TICKET_REQUIRED`.
+  todavía válido; si no, es null con `TICKET_REQUIRED`. `ticket` renueva el de la cabecera por hasta
+  15 minutos, incluso si ya ha caducado, hasta que se cumplan 6 horas desde su primera emisión. Si no
+  se puede renovar, `ticket` es null con `TICKET_REQUIRED`.
 - Una petición que pide `playback`, `ticket`, `segments` o `counts` consume un token del límite del
   reproductor (una ráfaga de 20, luego 1 cada 3 segundos), las nombre todas o no y llame quien llame.
   Con el límite agotado, esas partes son null con `RATE_LIMITED` y la respuesta lleva `Retry-After`;

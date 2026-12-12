@@ -223,9 +223,10 @@ failed load as "this video has no progressive stream".
 - An anonymous caller on a public instance who asks for the whole document (no `parts`) gets a
   ticket, and `playback` with it. The ticket goes in the `x-sousvide-ticket` header of every later
   request for this video.
-- A request that names parts never mints. `playback` needs the still-valid ticket in the header,
-  else it is null with `TICKET_REQUIRED`. `ticket` renews the one in the header (15 minutes at a
-  time, for 6 hours), else it is null with `TICKET_REQUIRED`.
+- A request that names parts never mints. `playback` needs an unexpired ticket in the header,
+  else it is null with `TICKET_REQUIRED`. `ticket` renews the one in the header for up to 15 minutes,
+  even if it has expired, until 6 hours after it was first issued. If it cannot be renewed, `ticket`
+  is null with `TICKET_REQUIRED`.
 - A request that asks for `playback`, `ticket`, `segments` or `counts` takes one token of the player
   limit (a burst of 20, then 1 every 3 seconds), however many of them it names and whoever calls.
   With the limit spent, those parts are null with `RATE_LIMITED` and the response carries

@@ -239,8 +239,9 @@ Video hat keinen progressiven Stream“ werten.
   bekommt ein Ticket und damit `playback`. Das Ticket gehört in den Header `x-sousvide-ticket` jeder
   späteren Anfrage für dieses Video.
 - Eine Anfrage, die Teile benennt, stellt nie ein Ticket aus. `playback` braucht das noch gültige Ticket
-  im Header, sonst ist es null mit `TICKET_REQUIRED`. `ticket` verlängert das im Header (jeweils um
-  15 Minuten, bis zu 6 Stunden), sonst ist es null mit `TICKET_REQUIRED`.
+  im Header, sonst ist es null mit `TICKET_REQUIRED`. `ticket` erneuert das Ticket im Header für bis
+  zu 15 Minuten, auch wenn es schon abgelaufen ist, bis 6 Stunden nach der Erstausstellung. Ist keine
+  Erneuerung möglich, ist `ticket` null mit `TICKET_REQUIRED`.
 - Eine Anfrage, die nach `playback`, `ticket`, `segments` oder `counts` fragt, verbraucht ein Token des
   Player-Limits (ein Burst von 20, dann 1 alle 3 Sekunden), egal wie viele davon sie benennt und wer
   aufruft. Ist das Limit aufgebraucht, sind diese Teile null mit `RATE_LIMITED`, und die Antwort trägt
