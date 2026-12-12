@@ -46,6 +46,8 @@ const OPEN_PATHS = new Set([
 	// The apps sign in, register, refresh, pair a TV and read the instance settings before they hold a token.
 	...TOKEN_FREE_PATHS,
 	'/api/instance',
+	// The engine's reports (`pages/api/engine/`), which answer 404 to anything but the engine itself.
+	'/api/engine/po-token-ignored',
 	// The not-found page is what a rewrite renders for an address nobody serves; it holds nothing private.
 	'/404',
 	'/healthz',
