@@ -65,7 +65,7 @@ describe('GET /api/watch/:id gate', () => {
 			spyOn(Date, 'now').mockReturnValue(Date.now() + (TICKET_TTL_SECONDS + 60) * 1000)
 			const { body } = await get({ query: '?parts=playback,ticket', ticket })
 
-			expect(tickets.verifyTicket(String(body.ticket), call.videoId, call.address)).toBe(true)
+			expect(tickets.verifyTicket(`${body.ticket}`, call.videoId, call.address)).toBe(true)
 			expect(body).toMatchObject({
 				playback: null,
 				errors: { playback: { code: 'TICKET_REQUIRED' } },
