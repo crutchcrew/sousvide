@@ -1,4 +1,4 @@
-import { $, file, Glob } from 'bun'
+import { $, CryptoHasher, file, Glob } from 'bun'
 import { type Changes, Database, type SQLQueryBindings } from 'bun:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { readFileSync, truncateSync, writeFileSync } from 'node:fs'
@@ -97,14 +97,7 @@ async function failure(promise: Promise<unknown>): Promise<Error | null> {
 	}
 }
 
-/** Every entry in `dir`, hidden files included, sorted. */
-async function listDir(dir: string): Promise<string[]> {
-	const names = await Array.fromAsync(new Glob('*').scan({ cwd: dir, dot: true }))
-
-	return names.toSorted()
-}
-
-// Monday 2026-01-05 to Sunday 2026-01-11: seven daily backups, so one more makes the Monday go.
+// Seven daily backups, Monday to Sunday, so one more makes the Monday the first to go.
 const DAYS = [
 	'2026-01-05',
 	'2026-01-06',
@@ -117,39 +110,28 @@ const DAYS = [
 
 const OLDEST = 'sousvide-2026-01-05T02-00-00.db'
 
-/** Writes seven real backup databases from `source` and returns each one's bytes by filename. */
-async function seedBackups(
-	source: Database,
-	dir: string,
-): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
-	await $`mkdir -p ${dir}`
-	const originals = new Map<string, Uint8Array<ArrayBuffer>>()
-
-	for (const day of DAYS) {
-		const name = `sousvide-${day}T02-00-00.db`
-		source.run(`VACUUM INTO '${join(dir, name)}'`)
-		// oxlint-disable-next-line eslint/no-await-in-loop -- seeding runs one file at a time
-		originals.set(name, await file(join(dir, name)).bytes())
-	}
-
-	return originals
+/** The SHA-256 of the file at `path`, as hex. */
+async function digest(path: string): Promise<string> {
+	return new CryptoHasher('sha256').update(await file(path).bytes()).digest('hex')
 }
 
-/** Asserts `dir` holds exactly `expected`, and every original in it is byte-for-byte unchanged. */
-async function expectBackups(
-	dir: string,
-	originals: Map<string, Uint8Array<ArrayBuffer>>,
-	expected: string[],
-): Promise<void> {
-	expect(await listDir(dir)).toEqual(expected.toSorted())
+/** Every file in `dir`, hidden ones included, mapped to its digest. */
+async function snapshot(dir: string): Promise<Record<string, string>> {
+	const names = await Array.fromAsync(new Glob('*').scan({ cwd: dir, dot: true }))
 
-	for (const name of expected) {
-		const bytes = originals.get(name)
+	const entries = await Promise.all(
+		names.map(async (name) => [name, await digest(join(dir, name))] as const),
+	)
 
-		if (bytes) {
-			// oxlint-disable-next-line eslint/no-await-in-loop -- comparing one file at a time
-			expect(await file(join(dir, name)).bytes()).toEqual(bytes)
-		}
+	return Object.fromEntries(entries)
+}
+
+/** Writes seven real backup databases from `source`, Monday 2026-01-05 to Sunday 2026-01-11. */
+async function seedBackups(source: Database, dir: string): Promise<void> {
+	await $`mkdir -p ${dir}`
+
+	for (const day of DAYS) {
+		source.run(`VACUUM INTO '${join(dir, `sousvide-${day}T02-00-00.db`)}'`)
 	}
 }
 
@@ -157,7 +139,7 @@ describe('runBackup when the new copy cannot be verified', () => {
 	let tmpDir: string
 	let srcPath: string
 	let dir: string
-	let originals: Map<string, Uint8Array<ArrayBuffer>>
+	let originals: Record<string, string>
 
 	beforeEach(async () => {
 		tmpDir = `/tmp/backup-verify-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -171,10 +153,12 @@ describe('runBackup when the new copy cannot be verified', () => {
 			src.run('PRAGMA journal_mode = WAL')
 			src.run('CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)')
 			src.run("INSERT INTO notes (body) VALUES ('kept')")
-			originals = await seedBackups(src, dir)
+			await seedBackups(src, dir)
 		} finally {
 			src.close()
 		}
+
+		originals = await snapshot(dir)
 	})
 
 	afterEach(async () => {
@@ -196,21 +180,21 @@ describe('runBackup when the new copy cannot be verified', () => {
 		const error = await failure(backUp(corruptIndex))
 
 		expect(String(error)).toContain('integrity_check failed')
-		await expectBackups(dir, originals, [...originals.keys()])
+		expect(await snapshot(dir)).toEqual(originals)
 	})
 
 	it('leaves every existing backup alone when integrity_check throws', async () => {
 		const error = await failure(backUp(garble))
 
 		expect(String(error)).toContain('not a database')
-		await expectBackups(dir, originals, [...originals.keys()])
+		expect(await snapshot(dir)).toEqual(originals)
 	})
 
 	it('leaves every existing backup alone when the copy fails partway', async () => {
 		const error = await failure(backUp(interrupt))
 
 		expect(String(error)).toBe('Error: disk I/O error')
-		await expectBackups(dir, originals, [...originals.keys()])
+		expect(await snapshot(dir)).toEqual(originals)
 	})
 
 	it('rotates normally on the next good run', async () => {
@@ -220,10 +204,12 @@ describe('runBackup when the new copy cannot be verified', () => {
 			// A good copy: nothing to damage.
 		})
 
+		const kept = Object.entries(originals).filter(([name]) => name !== OLDEST)
+
 		expect(result.pruned).toBe(1)
-		await expectBackups(dir, originals, [
-			...[...originals.keys()].filter((name) => name !== OLDEST),
-			basename(result.path),
-		])
+		expect(await snapshot(dir)).toEqual({
+			...Object.fromEntries(kept),
+			[basename(result.path)]: await digest(result.path),
+		})
 	})
 })
