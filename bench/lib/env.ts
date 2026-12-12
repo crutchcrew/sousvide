@@ -42,7 +42,8 @@ export const PORTS = {
 	public: PORT_BASE,
 	/** The Bun child behind the engine (SOUSVIDE_WEB_PORT). */
 	web: PORT_BASE + 1,
-	mock: PORT_BASE + 50,
+	/** `BENCH_MOCK_PORT` keeps it inside a narrower range than the 51 ports the default spans. */
+	mock: env.BENCH_MOCK_PORT === undefined ? PORT_BASE + 50 : Number(env.BENCH_MOCK_PORT),
 } as const
 
 export const BASE_URL = `http://127.0.0.1:${PORTS.public}`
