@@ -77,7 +77,11 @@ export interface Exchange {
 	normalise: (text: string) => string
 }
 
-function requestBody(step: Step, captured: Captured): string | undefined {
+function requestBody(step: Step, captured: Captured): string | Uint8Array | undefined {
+	if (step.text instanceof Uint8Array) {
+		return step.text
+	}
+
 	const body = step.json === undefined ? step.text : JSON.stringify(step.json)
 
 	return body === undefined ? undefined : substitute(body, captured)
