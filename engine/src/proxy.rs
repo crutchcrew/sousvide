@@ -18,8 +18,8 @@ use hyper_util::client::legacy::Client;
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::{TokioExecutor, TokioTimer};
 
+use crate::forwarding::{TrustList, client_ip};
 use crate::metrics::{Metrics, PROXY_ERRORS};
-use crate::net::{TrustList, client_ip};
 
 /// The header that proves a request came from this engine.
 pub const ENGINE_HEADER: &str = "x-sousvide-engine";

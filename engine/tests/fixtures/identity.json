@@ -1,0 +1,552 @@
+{
+	"generatedBy": "engine/tests/fixtures/generate.ts (run it to regenerate; never edit by hand)",
+	"paths": [
+		{
+			"path": "/",
+			"isBearerPath": false,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/watch",
+			"isBearerPath": false,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/player/proxy/videoplayback",
+			"isBearerPath": true,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/player/DLOQOUWmRpI/airplay/1/x/seg.ts",
+			"isBearerPath": true,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/img/x.jpg",
+			"isBearerPath": true,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/avatars/u.webp",
+			"isBearerPath": true,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/api/library",
+			"isBearerPath": true,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/api/v1",
+			"isBearerPath": false,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/api/v1/",
+			"isBearerPath": false,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/api/v1/videos/x",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/api/manifest/dash/id/x",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/api/auth/refresh",
+			"isBearerPath": true,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/videoplayback",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/videoplayback/",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/vi/x/hqdefault.jpg",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/ggpht/x",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/sb/i/x/M0.jpg",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/companion/x",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/login",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/login/",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/authorize_token",
+			"isBearerPath": false,
+			"isCompatPath": true,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/_image",
+			"isBearerPath": false,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/playerx",
+			"isBearerPath": false,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		},
+		{
+			"path": "/api",
+			"isBearerPath": false,
+			"isCompatPath": false,
+			"isCompatPathDisabled": false
+		}
+	],
+	"authorizations": [
+		{
+			"authorization": null,
+			"bearerToken": null,
+			"compatBearer": false,
+			"compatToken": "",
+			"basic": null
+		},
+		{
+			"authorization": "",
+			"bearerToken": null,
+			"compatBearer": false,
+			"compatToken": "",
+			"basic": null
+		},
+		{
+			"authorization": "Bearer",
+			"bearerToken": "",
+			"compatBearer": true,
+			"compatToken": "",
+			"basic": null
+		},
+		{
+			"authorization": "Bearer ",
+			"bearerToken": "",
+			"compatBearer": true,
+			"compatToken": "",
+			"basic": null
+		},
+		{
+			"authorization": "Bearer abc",
+			"bearerToken": "abc",
+			"compatBearer": true,
+			"compatToken": "abc",
+			"basic": null
+		},
+		{
+			"authorization": "bearer abc",
+			"bearerToken": "abc",
+			"compatBearer": true,
+			"compatToken": "abc",
+			"basic": null
+		},
+		{
+			"authorization": "BEARER abc",
+			"bearerToken": "abc",
+			"compatBearer": true,
+			"compatToken": "abc",
+			"basic": null
+		},
+		{
+			"authorization": "Bearer  abc  ",
+			"bearerToken": "abc",
+			"compatBearer": true,
+			"compatToken": "abc",
+			"basic": null
+		},
+		{
+			"authorization": "Bearer\tabc",
+			"bearerToken": "abc",
+			"compatBearer": true,
+			"compatToken": "abc",
+			"basic": null
+		},
+		{
+			"authorization": "Bearer abc def",
+			"bearerToken": null,
+			"compatBearer": true,
+			"compatToken": "abc def",
+			"basic": null
+		},
+		{
+			"authorization": "Bearerabc",
+			"bearerToken": null,
+			"compatBearer": false,
+			"compatToken": "abc",
+			"basic": null
+		},
+		{
+			"authorization": "Bearer  abc",
+			"bearerToken": "abc",
+			"compatBearer": true,
+			"compatToken": "abc",
+			"basic": null
+		},
+		{
+			"authorization": "Bearer abc ",
+			"bearerToken": "abc",
+			"compatBearer": true,
+			"compatToken": "abc",
+			"basic": null
+		},
+		{
+			"authorization": "Basic YWxpY2U6c2VjcmV0",
+			"bearerToken": null,
+			"compatBearer": false,
+			"compatToken": "YWxpY2U6c2VjcmV0",
+			"basic": {
+				"username": "alice",
+				"password": "secret"
+			}
+		},
+		{
+			"authorization": "Basic YWxpY2U6c2VjcmV0=",
+			"bearerToken": null,
+			"compatBearer": false,
+			"compatToken": "YWxpY2U6c2VjcmV0=",
+			"basic": null
+		},
+		{
+			"authorization": "basic   YWxpY2U6c2VjcmV0",
+			"bearerToken": null,
+			"compatBearer": false,
+			"compatToken": "YWxpY2U6c2VjcmV0",
+			"basic": {
+				"username": "alice",
+				"password": "secret"
+			}
+		},
+		{
+			"authorization": "Basic YWxpY2Vfbm9jb2xvbg==",
+			"bearerToken": null,
+			"compatBearer": false,
+			"compatToken": "YWxpY2Vfbm9jb2xvbg==",
+			"basic": null
+		},
+		{
+			"authorization": "Basic !!!",
+			"bearerToken": null,
+			"compatBearer": false,
+			"compatToken": "!!!",
+			"basic": null
+		},
+		{
+			"authorization": "Bearer svt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			"bearerToken": "svt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			"compatBearer": true,
+			"compatToken": "svt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			"basic": null
+		},
+		{
+			"authorization": " Bearer abc",
+			"bearerToken": "abc",
+			"compatBearer": false,
+			"compatToken": "r abc",
+			"basic": null
+		},
+		{
+			"authorization": "Token abc",
+			"bearerToken": null,
+			"compatBearer": false,
+			"compatToken": "abc",
+			"basic": null
+		}
+	],
+	"cookies": [
+		{
+			"cookie": null,
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=abc",
+			"at": "abc",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=abc; rt=def",
+			"at": "abc",
+			"rt": "def",
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": " at = abc ; rt=def",
+			"at": "abc",
+			"rt": "def",
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=first; at=second",
+			"at": "first",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=\"quoted\"",
+			"at": "\"quoted\"",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=a%20b",
+			"at": "a b",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=a%2",
+			"at": "a%2",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=%E2%9C%93",
+			"at": "✓",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=%FF",
+			"at": "%FF",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "foo; at=abc",
+			"at": "abc",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "foo;at=abc",
+			"at": "abc",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "=x; at=abc",
+			"at": "abc",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=",
+			"at": "",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "at=; at=late",
+			"at": "",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "__Host-at=secure; at=plain",
+			"at": "plain",
+			"rt": null,
+			"hostAt": "secure",
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "AT=upper",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "session=legacy",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": true,
+			"sid": null
+		},
+		{
+			"cookie": "session=",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": true,
+			"sid": null
+		},
+		{
+			"cookie": "x=1;;at=abc",
+			"at": "abc",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "a=b=c; at=d=e",
+			"at": "d=e",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "SID=sid-value",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": "sid-value"
+		},
+		{
+			"cookie": "foo=1; SID=a; SID=b",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": "a"
+		},
+		{
+			"cookie": "sid=lower",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "xSID=no",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		},
+		{
+			"cookie": "a=1;  SID=spaced",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": "spaced"
+		},
+		{
+			"cookie": "SID=",
+			"at": null,
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": ""
+		},
+		{
+			"cookie": "at=\ttabbed\t",
+			"at": "tabbed",
+			"rt": null,
+			"hostAt": null,
+			"hasSession": false,
+			"sid": null
+		}
+	],
+	"apiTokens": [
+		{
+			"token": "svt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			"hash": "ed7f341615e5828d1ec66d9072c481214c37dce98a8dda9b9699ee1afcfb1960"
+		},
+		{
+			"token": "svt_x",
+			"hash": "70af80fbea31098ef697c9872afc653e666659f811230e5b35ecb3efaacde21a"
+		},
+		{
+			"token": "abc",
+			"hash": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+		}
+	]
+}

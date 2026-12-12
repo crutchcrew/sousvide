@@ -1,0 +1,4738 @@
+{
+	"generatedBy": "engine/tests/fixtures/generate.ts (run it to regenerate; never edit by hand)",
+	"signers": [
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": [
+				"v1",
+				"DLOQOUWmRpI",
+				1780272060,
+				"master.m3u8",
+				"https://manifest.googlevideo.com/x?a=1&b=2"
+			],
+			"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWTA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "U_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "U_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": ["v1", "quote \" backslash \\ slash / tab \t newline \n nul \u0000 del "],
+			"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": ["v1", "é😀  <>&'"],
+			"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": ["v1", -5, 0, 9007199254740991],
+			"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "K8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "K8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": [],
+			"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjMA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": [
+				"v1",
+				"DLOQOUWmRpI",
+				1780272060,
+				"master.m3u8",
+				"https://manifest.googlevideo.com/x?a=1&b=2"
+			],
+			"signature": "wu2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "wu2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "wu2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "wu2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "wu2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "wu2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "wu2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1B",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "u2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "u2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "wu2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "wu2mor022kzhG4mytYD9H52dx3QSPdbJbaePhwDRQ1A",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": ["v1", "quote \" backslash \\ slash / tab \t newline \n nul \u0000 del "],
+			"signature": "oE3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "oE3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "oE3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "oE3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "oE3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "oE3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "oE3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "E3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "E3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "oE3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "oE3LJ4yAyJrZbk9Hokeml9Mx99-qbylhZplOG3lTjZ8",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": ["v1", "é😀  <>&'"],
+			"signature": "1h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "1h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "1h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "1h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "1h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "1h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "1h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44YbfA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "1h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "1h3FffwYIMWaPZoaOAa92r8ZSRGfzsszoSTLA44Ybfw",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": ["v1", -5, 0, 9007199254740991],
+			"signature": "cKftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "cKftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "cKftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "cKftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "cKftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "cKftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "cKftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "KftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "KftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "cKftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "cKftaTG9fiF5n4SV2I_SXzVXAtRZ0aSLytTYvM1IdoY",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": [],
+			"signature": "9E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "9E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "9E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "9E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "9E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "9E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "9E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ4A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "9E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "9E3vJ7e2iWReSwjv1ECSitZ3B2EbJaDlVk1hCQHBZ44",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": [
+				"v1",
+				"DLOQOUWmRpI",
+				1780272060,
+				"master.m3u8",
+				"https://manifest.googlevideo.com/x?a=1&b=2"
+			],
+			"signature": "LMIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "LMIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "WU_iEmAtkRt6W1t5yx_t8HZaMACONz_b1xe9VxaQWT8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "LMIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "LMIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "LMIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "LMIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "LMIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI3A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "MIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "MIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "LMIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "LMIVMW8OWuLitIjGe2AyYEDkRo3CbBpd7S5ZgFKKI30",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": ["v1", "quote \" backslash \\ slash / tab \t newline \n nul \u0000 del "],
+			"signature": "wPaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "wPaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "m5znm8OAQXqQbhiSNEuMBvI52SSwup5iN9qHVQVIGXE",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "wPaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "wPaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "wPaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "wPaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "wPaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "PaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "PaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "wPaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "wPaJCMTUTeKT7RCGtPMyTIDmCetDzr-hC72QDp_QKZc",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": ["v1", "é😀  <>&'"],
+			"signature": "Ew_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "Ew_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "7A_byGLcM9xt7W5jgIWIyiF3250PgZbR4SSQKPMM84k",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "Ew_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "Ew_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "Ew_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "Ew_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "Ew_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "w_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "w_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "Ew_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "Ew_oz05iKJaJ-_mkdSHsedhVxs8GG_bNwBuBJE5WkIk",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": ["v1", -5, 0, 9007199254740991],
+			"signature": "N2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "N2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "DK8rl9SEgt23KGhulQ3NtJqwPiRQ66r-gH-obstzP7w",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "N2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "N2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "N2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "N2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "N2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "N2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "N2hSC0ii8gRmhPwSW7D5rv96Q1hB7mK8Xnfvw2luW5Q",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide invidious media v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": [],
+			"signature": "1Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "1Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "1mixCJF0WPoGDS0Vp3UdUli_lCj-INNV9MWer0SzjM0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "1Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "1Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "1Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "1Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "1Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "1Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "1Ip2F8h96bGyeiE0eostIBMXajVW-v0W33WeyTebDxc",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": [
+				"v1",
+				"DLOQOUWmRpI",
+				1780272060,
+				"master.m3u8",
+				"https://manifest.googlevideo.com/x?a=1&b=2"
+			],
+			"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v0A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "oVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "oVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": ["v1", "quote \" backslash \\ slash / tab \t newline \n nul \u0000 del "],
+			"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6iA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "Z-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "Z-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": ["v1", "é😀  <>&'"],
+			"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qFA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "0mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "0mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": ["v1", -5, 0, 9007199254740991],
+			"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "WdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "WdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": [],
+			"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "aMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "aMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": [
+				"v1",
+				"DLOQOUWmRpI",
+				1780272060,
+				"master.m3u8",
+				"https://manifest.googlevideo.com/x?a=1&b=2"
+			],
+			"signature": "r-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "r-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "r-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "r-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "r-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "r-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "r-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "r-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "r-fGxHOxcGYmrxOWs3CP4K7K7YsvP4sf33jMQifrHSY",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": ["v1", "quote \" backslash \\ slash / tab \t newline \n nul \u0000 del "],
+			"signature": "7OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "7OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "7OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "7OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "7OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "7OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "7OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedDA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "7OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "7OE-vdJ3DK5pFXKp1gqdeSf-JpG-zsx1gVI3gkQedD8",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": ["v1", "é😀  <>&'"],
+			"signature": "Fw__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "Fw__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "Fw__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "Fw__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "Fw__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "Fw__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "Fw__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "w__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "w__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "Fw__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "Fw__xe3YxqMAYOzXMhVHW-V7CBoQpcWC913TvgzjXfE",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": ["v1", -5, 0, 9007199254740991],
+			"signature": "CMqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "CMqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "CMqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "CMqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "CMqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "CMqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "CMqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "MqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "MqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "CMqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "CMqfJ6ka3SOzV-fm59xu1f-hnuyHdq-fwEFge2jf8lE",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": [],
+			"signature": "fAOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "fAOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "fAOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "fAOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "fAOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "fAOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "fAOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8B",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "AOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "AOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "fAOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "fAOoeBbHwYUDY3yLuwASzdNYkrGXOzVJyQ1G-fjGy8A",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": [
+				"v1",
+				"DLOQOUWmRpI",
+				1780272060,
+				"master.m3u8",
+				"https://manifest.googlevideo.com/x?a=1&b=2"
+			],
+			"signature": "Nxt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "Nxt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "RoVw0Kxu5uzdGe7bG5-a9u01Fpaxt34gA873LIV-v00",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "Nxt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "Nxt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "Nxt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "Nxt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "Nxt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4YA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "xt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "xt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "Nxt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "Nxt1WsxkpcK59_NfCGugBmhGwvVPLhuM3yRWHubJ4Yg",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": ["v1", "quote \" backslash \\ slash / tab \t newline \n nul \u0000 del "],
+			"signature": "AIpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "AIpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "aZ-JNe56mXUufsocYeOGc7IGBpqeTVTetJ9RQwZb6i0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "AIpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "AIpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "AIpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "AIpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "AIpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "IpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "IpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "AIpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "AIpE1BdMgEWnUVqGABZ88mFCaZFMyd1jYAVhCBDxi_w",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": ["v1", "é😀  <>&'"],
+			"signature": "lfpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "lfpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "50mzNuk3gYCZak1iCwm2Ne3npgL9UvtQ267RjB__qF0",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "lfpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "lfpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "lfpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "lfpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "lfpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "fpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "fpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "lfpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "lfpYML2L-XMqcAY5ennUDwWKCpenxzfn13HOIUU5B2I",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": ["v1", -5, 0, 9007199254740991],
+			"signature": "H0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "H0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "XWdJQMjsZP3pYgicFTgOg1OhVDReDNxES973u_EmhUk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "H0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "H0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "H0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "H0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "H0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l8A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "H0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "H0rWierrqznwjIGppg16xIxHX5U15npHCteUK562l80",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "sousvide airplay v1",
+			"maxTtlSeconds": 21600,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": [],
+			"signature": "7T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "7T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "BaMx8A8Q4L93PdQZq8sI2k6tobrOtcdzo3iyEnZ8arQ",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "7T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "7T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "7T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA",
+					"now": 1780250460,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "7T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA",
+					"now": 1780250459,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "7T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXB",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "7T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "7T-TfwgmxgVReagXqKZyklxFaPNTjeuXzxDPWSn9JXA",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": [
+				"v1",
+				"DLOQOUWmRpI",
+				1780272060,
+				"master.m3u8",
+				"https://manifest.googlevideo.com/x?a=1&b=2"
+			],
+			"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "lP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "lP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": ["v1", "quote \" backslash \\ slash / tab \t newline \n nul \u0000 del "],
+			"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "q0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "q0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": ["v1", "é😀  <>&'"],
+			"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnwA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "MTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "MTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": ["v1", -5, 0, 9007199254740991],
+			"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "primary",
+			"exp": 1780272060,
+			"values": [],
+			"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "YEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "YEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": [
+				"v1",
+				"DLOQOUWmRpI",
+				1780272060,
+				"master.m3u8",
+				"https://manifest.googlevideo.com/x?a=1&b=2"
+			],
+			"signature": "EKTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "EKTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "EKTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "EKTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "EKTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "EKTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "EKTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wB",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "KTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "KTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "EKTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "EKTxwy6FRgoBn2Siu4KeyDs4Zm_FNnGkwvNLGRUq3wA",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": ["v1", "quote \" backslash \\ slash / tab \t newline \n nul \u0000 del "],
+			"signature": "-IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "-IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "-IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "-IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "-IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "-IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "-IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "-IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "-IZMymrE41eIiXPvk922qGRVCMIS6ty0EwXCnYx7u8c",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": ["v1", "é😀  <>&'"],
+			"signature": "RvGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "RvGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "RvGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "RvGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "RvGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "RvGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "RvGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "vGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "vGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "RvGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "RvGAt8sS5KQBtrmiYipt0hz4ceKOwuYctGmYb9BwTHM",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": ["v1", -5, 0, 9007199254740991],
+			"signature": "k-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "k-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "k-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "k-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "k-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "k-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "k-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "k-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "k-mFkOt2EMsCoqw_t9vQU1Pfx9T34sDcV56bPpDwhCQ",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "rotated",
+			"exp": 1780272060,
+			"values": [],
+			"signature": "Mc9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "Mc9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "Mc9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "Mc9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "Mc9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "Mc9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "Mc9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "c9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "c9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "Mc9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "Mc9OCr6pZYUVQ-CA4EJoYyOm1RlKsY675rE0alwC5NI",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": [
+				"v1",
+				"DLOQOUWmRpI",
+				1780272060,
+				"master.m3u8",
+				"https://manifest.googlevideo.com/x?a=1&b=2"
+			],
+			"signature": "nqTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "nqTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "llP9BoZItsd1O0DuL5vDKtuDPejrwoYZDdXoyqExZzk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "nqTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "nqTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "nqTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "nqTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "nqTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "qTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "qTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "nqTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "nqTEKjcpp_Tu6R3XkUhY0oWgS8JzIzqpXhFEwk-SGAc",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": ["v1", "quote \" backslash \\ slash / tab \t newline \n nul \u0000 del "],
+			"signature": "B7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "B7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "xq0fmjahvzXqj_wL27_9fLYFi-_60zFUU2SjP4d5JYw",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "B7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "B7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "B7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "B7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "B7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99A",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "B7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "B7HzSKZewuSbc3JkSMNVxdLntf-SgKxwCHKN0Laz99c",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": ["v1", "é😀  <>&'"],
+			"signature": "NiW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "NiW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "ZMTae4re0j_faEctmGY6KMVqpohxzxSfmLHSFRBsnw8",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "NiW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "NiW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "NiW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "NiW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "NiW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7HtA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "iW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "iW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "NiW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "NiW4xQRLJwJoPC3ea4vq_oZ-nh5EGuKA_uocYHt7Htg",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": ["v1", -5, 0, 9007199254740991],
+			"signature": "hYzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "hYzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "_ylD_Mdh0-8MslkZ5ObSuXQXAD3CsRt5vWTBtDliYwk",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "hYzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "hYzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "hYzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "hYzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "hYzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_PA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "YzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "YzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "hYzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "hYzoH1yVH0Ex4F-JNKdBeJ5ul3oCnKscef7MCEnU_Po",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		{
+			"info": "some other context",
+			"maxTtlSeconds": 60,
+			"keyset": "unicode",
+			"exp": 1780272060,
+			"values": [],
+			"signature": "f0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs",
+			"verify": [
+				{
+					"name": "own signature",
+					"exp": 1780272060,
+					"signature": "f0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "old secret",
+					"exp": 1780272060,
+					"signature": "zYEYlI97zm2_eARsEmwieUxL6RFl8HT5vQYiLU17A8c",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "expired",
+					"exp": 1780272060,
+					"signature": "f0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs",
+					"now": 1780272060,
+					"valid": false
+				},
+				{
+					"name": "just before expiry",
+					"exp": 1780272060,
+					"signature": "f0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs",
+					"now": 1780272059,
+					"valid": true
+				},
+				{
+					"name": "ttl at the cap",
+					"exp": 1780272060,
+					"signature": "f0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"name": "ttl past the cap",
+					"exp": 1780272060,
+					"signature": "f0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs",
+					"now": 1780271999,
+					"valid": false
+				},
+				{
+					"name": "tampered",
+					"exp": 1780272060,
+					"signature": "f0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWA",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "short",
+					"exp": 1780272060,
+					"signature": "0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "non-alphabet",
+					"exp": 1780272060,
+					"signature": "0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs+",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "fractional exp",
+					"exp": 1780272060.5,
+					"signature": "f0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"name": "unsafe exp",
+					"exp": 9007199254740992,
+					"signature": "f0Tr8B0aAgE0LsPyLEDT8HGnthyNIqr966mw7bcdgWs",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		}
+	],
+	"airplay": [
+		{
+			"keyset": "primary",
+			"claims": {
+				"videoId": "DLOQOUWmRpI",
+				"exp": 1780275600,
+				"name": "master.m3u8",
+				"upstream": "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1780293600/"
+			},
+			"signature": "tQ0X4KmyIM9lQdbZzJtkciOkGJifxY80TaxLqM-siDs",
+			"valid": true,
+			"validForOtherName": false,
+			"validForOtherUpstream": false
+		},
+		{
+			"keyset": "primary",
+			"claims": {
+				"videoId": "DLOQOUWmRpI",
+				"exp": 1780275600,
+				"name": "seg.ts",
+				"upstream": "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1780293600/"
+			},
+			"signature": "6WO8AJReG_MW-_fFI3qoaUp6WaYukxrp0SrC9oP_9JE",
+			"valid": true,
+			"validForOtherName": false,
+			"validForOtherUpstream": false
+		},
+		{
+			"keyset": "primary",
+			"claims": {
+				"videoId": "DLOQOUWmRpI",
+				"exp": 1780275600,
+				"name": "media.m3u8",
+				"upstream": "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1780293600/"
+			},
+			"signature": "wqOW1aSzmcLzTL9SqMzx_yr_fCdpH_Z6b-Q7_3xi4SA",
+			"valid": true,
+			"validForOtherName": false,
+			"validForOtherUpstream": false
+		},
+		{
+			"keyset": "rotated",
+			"claims": {
+				"videoId": "DLOQOUWmRpI",
+				"exp": 1780275600,
+				"name": "master.m3u8",
+				"upstream": "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1780293600/"
+			},
+			"signature": "nz73PzjQ3BALi_EYZcobizJkpMOG4A_cAUoKGrIHI1k",
+			"valid": true,
+			"validForOtherName": false,
+			"validForOtherUpstream": false
+		},
+		{
+			"keyset": "rotated",
+			"claims": {
+				"videoId": "DLOQOUWmRpI",
+				"exp": 1780275600,
+				"name": "seg.ts",
+				"upstream": "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1780293600/"
+			},
+			"signature": "m1gNoRnojSg94DPzWoR9j5p72034-inFWhK6Pzzumjc",
+			"valid": true,
+			"validForOtherName": false,
+			"validForOtherUpstream": false
+		},
+		{
+			"keyset": "rotated",
+			"claims": {
+				"videoId": "DLOQOUWmRpI",
+				"exp": 1780275600,
+				"name": "media.m3u8",
+				"upstream": "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1780293600/"
+			},
+			"signature": "mfSckQbdzQtYVTlkn9pmAPrRGxngoRd0175t61CF3Ug",
+			"valid": true,
+			"validForOtherName": false,
+			"validForOtherUpstream": false
+		}
+	],
+	"media": {
+		"origin": "https://tube.example",
+		"now": 1780272000,
+		"playback": [
+			{
+				"upstreamUrl": "https://rr1---sn-abc.googlevideo.com/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=evil",
+				"userId": null,
+				"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+				"verify": [
+					{
+						"name": "as signed",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": {
+							"upstream": "https://rr1---sn-abc.googlevideo.com/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ",
+							"videoId": "DLOQOUWmRpI",
+							"userId": null
+						}
+					},
+					{
+						"name": "tampered itag",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=22&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": null
+					},
+					{
+						"name": "duplicated param",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s&itag=18",
+						"result": null
+					},
+					{
+						"name": "other user",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s&svu=user-2",
+						"result": null
+					},
+					{
+						"name": "hex sve",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=0x6a1d1fe0&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": {
+							"upstream": "https://rr1---sn-abc.googlevideo.com/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ",
+							"videoId": "DLOQOUWmRpI",
+							"userId": null
+						}
+					},
+					{
+						"name": "sve with spaces",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=+1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": {
+							"upstream": "https://rr1---sn-abc.googlevideo.com/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ",
+							"videoId": "DLOQOUWmRpI",
+							"userId": null
+						}
+					},
+					{
+						"name": "re-encoded param",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=you%74ube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": {
+							"upstream": "https://rr1---sn-abc.googlevideo.com/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ",
+							"videoId": "DLOQOUWmRpI",
+							"userId": null
+						}
+					},
+					{
+						"name": "as signed",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": null
+					},
+					{
+						"name": "tampered itag",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=22&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": null
+					},
+					{
+						"name": "duplicated param",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s&itag=18",
+						"result": null
+					},
+					{
+						"name": "other user",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s&svu=user-2",
+						"result": null
+					},
+					{
+						"name": "hex sve",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=0x6a1d1fe0&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": null
+					},
+					{
+						"name": "sve with spaces",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=youtube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=+1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": null
+					},
+					{
+						"name": "re-encoded param",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780300000&ei=x&ip=1.2.3.4&id=o-ABC&itag=18&source=you%74ube&sparams=expire%2Cei%2Cip%2Cid%2Citag&sig=AOq0Q&lsig=XYZ&host=rr1---sn-abc.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=vDwbDJVktMgkMONtRy4Gb9q7jzMVJa7ps8gDay2xG0s",
+						"result": null
+					}
+				]
+			},
+			{
+				"upstreamUrl": "https://rr5---sn-q4fl6n6s.googlevideo.com/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&title=a+b%20c&mime=audio%2Fwebm",
+				"userId": "user-1",
+				"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+				"verify": [
+					{
+						"name": "as signed",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": {
+							"upstream": "https://rr5---sn-q4fl6n6s.googlevideo.com/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm",
+							"videoId": "DLOQOUWmRpI",
+							"userId": "user-1"
+						}
+					},
+					{
+						"name": "tampered itag",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=22&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": null
+					},
+					{
+						"name": "duplicated param",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A&itag=18",
+						"result": null
+					},
+					{
+						"name": "other user",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-2&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": null
+					},
+					{
+						"name": "hex sve",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=0x6a1ceac0&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": {
+							"upstream": "https://rr5---sn-q4fl6n6s.googlevideo.com/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm",
+							"videoId": "DLOQOUWmRpI",
+							"userId": "user-1"
+						}
+					},
+					{
+						"name": "sve with spaces",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=+1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": {
+							"upstream": "https://rr5---sn-q4fl6n6s.googlevideo.com/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm",
+							"videoId": "DLOQOUWmRpI",
+							"userId": "user-1"
+						}
+					},
+					{
+						"name": "re-encoded param",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": {
+							"upstream": "https://rr5---sn-q4fl6n6s.googlevideo.com/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm",
+							"videoId": "DLOQOUWmRpI",
+							"userId": "user-1"
+						}
+					},
+					{
+						"name": "as signed",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": null
+					},
+					{
+						"name": "tampered itag",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=22&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": null
+					},
+					{
+						"name": "duplicated param",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A&itag=18",
+						"result": null
+					},
+					{
+						"name": "other user",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-2&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": null
+					},
+					{
+						"name": "hex sve",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=0x6a1ceac0&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": null
+					},
+					{
+						"name": "sve with spaces",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=+1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": null
+					},
+					{
+						"name": "re-encoded param",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780280000&id=o-DEF&itag=251&signature=ABC%3D%3D&mime=audio%2Fwebm&host=rr5---sn-q4fl6n6s.googlevideo.com&svv=DLOQOUWmRpI&sve=1780280000&svu=user-1&svs=x5K3UrPzvuahcU46mkD87V61eGLAy_5ICi9ouq2769A",
+						"result": null
+					}
+				]
+			},
+			{
+				"upstreamUrl": "https://rr2---sn-x.googlevideo.com/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&local=1&region=US",
+				"userId": null,
+				"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+				"verify": [
+					{
+						"name": "as signed",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": {
+							"upstream": "https://rr2---sn-x.googlevideo.com/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig",
+							"videoId": "DLOQOUWmRpI",
+							"userId": null
+						}
+					},
+					{
+						"name": "tampered itag",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=22&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": null
+					},
+					{
+						"name": "duplicated param",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg&itag=18",
+						"result": null
+					},
+					{
+						"name": "other user",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg&svu=user-2",
+						"result": null
+					},
+					{
+						"name": "hex sve",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=0x6a1d1fe0&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": {
+							"upstream": "https://rr2---sn-x.googlevideo.com/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig",
+							"videoId": "DLOQOUWmRpI",
+							"userId": null
+						}
+					},
+					{
+						"name": "sve with spaces",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=+1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": {
+							"upstream": "https://rr2---sn-x.googlevideo.com/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig",
+							"videoId": "DLOQOUWmRpI",
+							"userId": null
+						}
+					},
+					{
+						"name": "re-encoded param",
+						"now": 1780272000,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": {
+							"upstream": "https://rr2---sn-x.googlevideo.com/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig",
+							"videoId": "DLOQOUWmRpI",
+							"userId": null
+						}
+					},
+					{
+						"name": "as signed",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": null
+					},
+					{
+						"name": "tampered itag",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=22&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": null
+					},
+					{
+						"name": "duplicated param",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg&itag=18",
+						"result": null
+					},
+					{
+						"name": "other user",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg&svu=user-2",
+						"result": null
+					},
+					{
+						"name": "hex sve",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=0x6a1d1fe0&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": null
+					},
+					{
+						"name": "sve with spaces",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=+1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": null
+					},
+					{
+						"name": "re-encoded param",
+						"now": 1780297200,
+						"url": "https://tube.example/videoplayback?expire=1780400000&id=o-X&itag=137&n=a%2Fb&weird=%E2%9C%93&sp=sig&host=rr2---sn-x.googlevideo.com&svv=DLOQOUWmRpI&sve=1780293600&svs=ZC3w6UQwL4vd-ard8h8089eKTPKjwOgTnfjrJdQa6Rg",
+						"result": null
+					}
+				]
+			}
+		],
+		"dash": {
+			"url": "https://tube.example/api/manifest/dash/id/DLOQOUWmRpI/1780275600/gTVHSE1GHGH4WBmLUGB32DjyTBe4arDJGe3BS-nAnoI",
+			"verify": [
+				{
+					"videoId": "DLOQOUWmRpI",
+					"exp": 1780275600,
+					"sig": "gTVHSE1GHGH4WBmLUGB32DjyTBe4arDJGe3BS-nAnoI",
+					"now": 1780272000,
+					"valid": true
+				},
+				{
+					"videoId": "DLOQOUWmRpI",
+					"exp": 1780275600,
+					"sig": "gTVHSE1GHGH4WBmLUGB32DjyTBe4arDJGe3BS-nAnoI",
+					"now": 1780275600,
+					"valid": false
+				},
+				{
+					"videoId": "DLOQOUWmRpX",
+					"exp": 1780275600,
+					"sig": "gTVHSE1GHGH4WBmLUGB32DjyTBe4arDJGe3BS-nAnoI",
+					"now": 1780272000,
+					"valid": false
+				},
+				{
+					"videoId": "short",
+					"exp": 1780275600,
+					"sig": "gTVHSE1GHGH4WBmLUGB32DjyTBe4arDJGe3BS-nAnoI",
+					"now": 1780272000,
+					"valid": false
+				}
+			]
+		},
+		"aux": [
+			{
+				"path": "/vi/DLOQOUWmRpI/hqdefault.jpg",
+				"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE",
+				"verify": [
+					{
+						"name": "as signed",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE",
+						"valid": true
+					},
+					{
+						"name": "other sheet",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE",
+						"valid": true
+					},
+					{
+						"name": "dollar sheet",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE",
+						"valid": true
+					},
+					{
+						"name": "duplicated sve",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE&sve=1",
+						"valid": false
+					},
+					{
+						"name": "extra param",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE&x=1",
+						"valid": false
+					},
+					{
+						"name": "reordered",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE&sve=1780293600",
+						"valid": true
+					},
+					{
+						"name": "as signed",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE",
+						"valid": false
+					},
+					{
+						"name": "other sheet",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE",
+						"valid": false
+					},
+					{
+						"name": "dollar sheet",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE",
+						"valid": false
+					},
+					{
+						"name": "duplicated sve",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE&sve=1",
+						"valid": false
+					},
+					{
+						"name": "extra param",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sve=1780293600&sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE&x=1",
+						"valid": false
+					},
+					{
+						"name": "reordered",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hqdefault.jpg?sigh=He5d6M-UpSS82ZUCtcScbcGQ822_xsde2gaJVNOJItE&sve=1780293600",
+						"valid": false
+					}
+				]
+			},
+			{
+				"path": "/ggpht/abc=s88-c-k",
+				"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA",
+				"verify": [
+					{
+						"name": "as signed",
+						"now": 1780272000,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA",
+						"valid": true
+					},
+					{
+						"name": "other sheet",
+						"now": 1780272000,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA",
+						"valid": true
+					},
+					{
+						"name": "dollar sheet",
+						"now": 1780272000,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA",
+						"valid": true
+					},
+					{
+						"name": "duplicated sve",
+						"now": 1780272000,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA&sve=1",
+						"valid": false
+					},
+					{
+						"name": "extra param",
+						"now": 1780272000,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA&x=1",
+						"valid": false
+					},
+					{
+						"name": "reordered",
+						"now": 1780272000,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA&sve=1780293600",
+						"valid": true
+					},
+					{
+						"name": "as signed",
+						"now": 1780297200,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA",
+						"valid": false
+					},
+					{
+						"name": "other sheet",
+						"now": 1780297200,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA",
+						"valid": false
+					},
+					{
+						"name": "dollar sheet",
+						"now": 1780297200,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA",
+						"valid": false
+					},
+					{
+						"name": "duplicated sve",
+						"now": 1780297200,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA&sve=1",
+						"valid": false
+					},
+					{
+						"name": "extra param",
+						"now": 1780297200,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sve=1780293600&sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA&x=1",
+						"valid": false
+					},
+					{
+						"name": "reordered",
+						"now": 1780297200,
+						"url": "https://tube.example/ggpht/abc=s88-c-k?sigh=JEcyPHsxB8HtIDn5ODe5jP4baC-DtrT5zrW6UqPbQYA&sve=1780293600",
+						"valid": false
+					}
+				]
+			},
+			{
+				"path": "/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4",
+				"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o",
+				"verify": [
+					{
+						"name": "as signed",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o",
+						"valid": true
+					},
+					{
+						"name": "other sheet",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o",
+						"valid": true
+					},
+					{
+						"name": "dollar sheet",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o",
+						"valid": true
+					},
+					{
+						"name": "duplicated sve",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o&sve=1",
+						"valid": false
+					},
+					{
+						"name": "extra param",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o&x=1",
+						"valid": false
+					},
+					{
+						"name": "reordered",
+						"now": 1780272000,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?rs=AOn4&sqp=-oaymwE&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o",
+						"valid": false
+					},
+					{
+						"name": "as signed",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o",
+						"valid": false
+					},
+					{
+						"name": "other sheet",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o",
+						"valid": false
+					},
+					{
+						"name": "dollar sheet",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o",
+						"valid": false
+					},
+					{
+						"name": "duplicated sve",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o&sve=1",
+						"valid": false
+					},
+					{
+						"name": "extra param",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?sqp=-oaymwE&rs=AOn4&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o&x=1",
+						"valid": false
+					},
+					{
+						"name": "reordered",
+						"now": 1780297200,
+						"url": "https://tube.example/vi/DLOQOUWmRpI/hq720.jpg?rs=AOn4&sqp=-oaymwE&sve=1780293600&sigh=fqGxSIVAJzsLzJVOcbWphxL6QKpLJVSyLHWg-iNrV6o",
+						"valid": false
+					}
+				]
+			},
+			{
+				"path": "/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?sigh=rs%24AOn&x=a b",
+				"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600",
+				"verify": [
+					{
+						"name": "as signed",
+						"now": 1780272000,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600",
+						"valid": true
+					},
+					{
+						"name": "other sheet",
+						"now": 1780272000,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M7.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600",
+						"valid": true
+					},
+					{
+						"name": "dollar sheet",
+						"now": 1780272000,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M$M.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600",
+						"valid": true
+					},
+					{
+						"name": "duplicated sve",
+						"now": 1780272000,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600&sve=1",
+						"valid": false
+					},
+					{
+						"name": "extra param",
+						"now": 1780272000,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600&x=1",
+						"valid": false
+					},
+					{
+						"name": "reordered",
+						"now": 1780272000,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?x=a+b&sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&sve=1780293600",
+						"valid": true
+					},
+					{
+						"name": "as signed",
+						"now": 1780297200,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600",
+						"valid": false
+					},
+					{
+						"name": "other sheet",
+						"now": 1780297200,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M7.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600",
+						"valid": false
+					},
+					{
+						"name": "dollar sheet",
+						"now": 1780297200,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M$M.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600",
+						"valid": false
+					},
+					{
+						"name": "duplicated sve",
+						"now": 1780297200,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600&sve=1",
+						"valid": false
+					},
+					{
+						"name": "extra param",
+						"now": 1780297200,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&x=a+b&sve=1780293600&x=1",
+						"valid": false
+					},
+					{
+						"name": "reordered",
+						"now": 1780297200,
+						"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M0.jpg?x=a+b&sigh=yntaoAtpzUZ8SMgbFMMHkvLw2BEsn1L_GZUhV1o8Gys&sve=1780293600",
+						"valid": false
+					}
+				]
+			}
+		],
+		"storyboards": [
+			{
+				"source": "https://i.ytimg.com/sb/DLOQOUWmRpI/storyboard3_L2/M$M.jpg?sqp=-oay&sigh=rs$AOn4",
+				"url": "https://tube.example/sb/i/DLOQOUWmRpI/storyboard3_L2/M$M.jpg?sqp=-oay&sbsigh=rs%24AOn4&sve=1780293600&sigh=E_EhgfssmEaCE5Dq8noGCCiL9bvw45FVRhv1kHoPg2g"
+			},
+			{
+				"source": "https://i9.ytimg.com/sb/DLOQOUWmRpI/storyboard3_L1/M$M.jpg?sqp=x",
+				"url": "https://tube.example/sb/i9/DLOQOUWmRpI/storyboard3_L1/M$M.jpg?sqp=x&sve=1780293600&sigh=Ycd98U6xyFbVWXJw7gg3b95tpMEnXx55mPJgquTsrf8"
+			}
+		]
+	}
+}

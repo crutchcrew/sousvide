@@ -20,8 +20,8 @@ use tokio::sync::watch;
 use tokio_rustls::TlsAcceptor;
 use tower::ServiceExt as _;
 
+use crate::forwarding::peer_text;
 use crate::metrics::{IN_FLIGHT, Metrics};
-use crate::net::peer_text;
 use crate::routes::Peer;
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);

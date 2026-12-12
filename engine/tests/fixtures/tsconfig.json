@@ -1,0 +1,13 @@
+{
+	"extends": "../../../packages/app/tsconfig.json",
+	"include": ["**/*.ts"],
+	"compilerOptions": {
+		"paths": {
+			"#/*": ["../../../packages/app/src/*"],
+			"#tests/*": ["../../../packages/app/tests/*"],
+			"arktype": ["../../../packages/app/node_modules/arktype"],
+			"astro/*": ["../../../packages/app/node_modules/astro/*"],
+			"jose": ["../../../packages/app/node_modules/jose"]
+		}
+	}
+}
