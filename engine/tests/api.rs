@@ -1,0 +1,367 @@
+//! The API pipeline (`sousvide_engine::api`) in process, against a fake Bun on the loopback: the
+//! limit call for a Bun-owned bucket, the invalidation post, a handler that hands the request to
+//! Bun, and what happens when Bun can't be reached. The `api:hidden` routes themselves are checked
+//! against Bun by `bench/contract`. Each test uses its own ports in 18980–18989.
+
+use std::convert::Infallible;
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use axum::body::Body;
+use bytes::Bytes;
+use http::{Method, Request, Response, StatusCode};
+use http_body_util::BodyExt as _;
+use hyper::body::Incoming;
+use hyper_util::rt::TokioIo;
+use sousvide_engine::api::limits::{RouteLimit, Subject};
+use sousvide_engine::api::{Api, Call, HttpError, Invalidation, Outcome, Reply, Route, Setup};
+use sousvide_engine::auth::session_store::SqliteSessionStore;
+use sousvide_engine::db::Database;
+use sousvide_engine::media::ChildLink;
+use sousvide_engine::media::config::MediaConfig;
+
+const SECRET: &str = "api-test-engine-secret";
+
+/// What the fake Bun received: `path engine-header-ok body`, in order.
+type Seen = Arc<Mutex<Vec<String>>>;
+
+fn seen_lines(seen: &Seen) -> Vec<String> {
+	seen.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+async fn fake_bun(port: u16, retry_after: &'static str) -> Seen {
+	let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+		.await
+		.unwrap_or_else(|e| panic!("{e}"));
+	let seen: Seen = Arc::default();
+	let record = Arc::clone(&seen);
+
+	tokio::spawn(async move {
+		loop {
+			let Ok((stream, _)) = listener.accept().await else {
+				continue;
+			};
+			let record = Arc::clone(&record);
+			let service = hyper::service::service_fn(move |request: Request<Incoming>| {
+				let record = Arc::clone(&record);
+				async move {
+					let path = request.uri().path().to_owned();
+					let trusted = request
+						.headers()
+						.get("x-sousvide-engine")
+						.is_some_and(|value| value == SECRET)
+						&& request.headers().contains_key("x-sousvide-probe");
+					let body = request
+						.into_body()
+						.collect()
+						.await
+						.map_or_else(|_| Bytes::new(), http_body_util::Collected::to_bytes);
+					record
+						.lock()
+						.unwrap_or_else(PoisonError::into_inner)
+						.push(format!(
+							"{path} {trusted} {}",
+							String::from_utf8_lossy(&body)
+						));
+
+					let response = match path.as_str() {
+						"/api/engine/limits" => Response::new(Body::from(retry_after)),
+						"/api/engine/invalidate" => {
+							let mut response = Response::new(Body::empty());
+							*response.status_mut() = StatusCode::NO_CONTENT;
+							response
+						}
+						_ => Response::new(Body::from("bun")),
+					};
+
+					Ok::<_, Infallible>(response)
+				}
+			});
+			tokio::spawn(async move {
+				let _ = hyper::server::conn::http1::Builder::new()
+					.serve_connection(TokioIo::new(stream), service)
+					.await;
+			});
+		}
+	});
+
+	seen
+}
+
+fn config(dir: &Path) -> MediaConfig {
+	let env = |name: &str| match name {
+		"SOUSVIDE_ACCESS" => Some("public".to_owned()),
+		"SOUSVIDE_AUTH_SECRETS" => Some("api-test-auth-secret-0123456789abcdef".to_owned()),
+		"SOUSVIDE_DATABASE_PATH" => Some(dir.join("none.db").display().to_string()),
+		_ => None,
+	};
+
+	MediaConfig::from_env(env, dir, false).unwrap_or_else(|e| panic!("{e}"))
+}
+
+async fn spend_progress(call: Call) -> Result<Reply, HttpError> {
+	let retry = call
+		.spend(RouteLimit::new("progress", Subject::User))
+		.await?;
+
+	Reply::json(&retry)
+}
+
+async fn forward_after_reading(mut call: Call) -> Result<Reply, HttpError> {
+	let body = call.body_bytes(1024).await?;
+
+	if body.as_ref() == b"bun please" {
+		return Ok(call.forward());
+	}
+
+	Ok(Reply::no_content())
+}
+
+fn routes() -> Vec<Route> {
+	vec![
+		Route::new(
+			Method::GET,
+			"/api/test/limited",
+			"/api/test/limited",
+			|_call| async { Ok(Reply::no_content()) },
+		)
+		.limit(RouteLimit::new("progress", Subject::User))
+		.no_store(),
+		Route::new(
+			Method::GET,
+			"/api/test/spend",
+			"/api/test/spend",
+			spend_progress,
+		),
+		Route::new(
+			Method::POST,
+			"/api/test/write",
+			"/api/test/write",
+			|_call| async {
+				Ok(Reply::no_content().invalidate(Invalidation::Cached {
+					key: "feed:live-count:u1".to_owned(),
+				}))
+			},
+		),
+		Route::new(
+			Method::POST,
+			"/api/test/forward",
+			"/api/test/forward",
+			forward_after_reading,
+		),
+	]
+}
+
+fn api(port: u16) -> Api {
+	let dir = std::env::temp_dir().join(format!("sousvide-api-test-{port}"));
+	let config = config(&dir);
+	let database = Database::new(config.database_path.clone());
+
+	Api::with_routes(
+		Setup {
+			config,
+			store: Arc::new(SqliteSessionStore::new(database.clone())),
+			database,
+			child: ChildLink {
+				port,
+				secret: SECRET.to_owned(),
+			},
+			features: &[],
+			observer: None,
+		},
+		routes(),
+	)
+	.unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn request(method: Method, path: &str, body: &'static str) -> Request<Body> {
+	Request::builder()
+		.method(method)
+		.uri(path)
+		.header("host", "api.test")
+		.header("origin", "http://api.test")
+		.body(Body::from(body))
+		.unwrap_or_else(|e| panic!("{e}"))
+}
+
+async fn answer(outcome: Outcome) -> (StatusCode, http::HeaderMap, Bytes) {
+	let Outcome::Response(response) = outcome else {
+		panic!("expected an answer, got a forward");
+	};
+	let (parts, body) = response.into_parts();
+	let bytes = body
+		.collect()
+		.await
+		.map_or_else(|_| Bytes::new(), http_body_util::Collected::to_bytes);
+
+	(parts.status, parts.headers, bytes)
+}
+
+#[tokio::test]
+async fn a_bun_owned_limit_is_spent_in_bun_and_its_refusal_is_the_route_s_429() {
+	let seen = fake_bun(18980, r#"{"retryAfter":7}"#).await;
+	let api = api(18980);
+
+	let (status, headers, body) = answer(
+		api.handle(
+			request(Method::GET, "/api/test/limited", ""),
+			"203.0.113.5",
+			"http",
+		)
+		.await,
+	)
+	.await;
+
+	assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+	assert_eq!(
+		headers.get("retry-after").map(http::HeaderValue::as_bytes),
+		Some(&b"7"[..])
+	);
+	assert_eq!(
+		headers
+			.get("cache-control")
+			.map(http::HeaderValue::as_bytes),
+		Some(&b"no-store"[..])
+	);
+	assert_eq!(
+		body,
+		r#"{"error":{"code":"RATE_LIMITED","message":"Too many requests. Try again later"}}"#
+	);
+	assert_eq!(
+		seen_lines(&seen),
+		[
+			r#"/api/engine/limits true {"checks":[["ip:203.0.113.5:progress","progress","ip:203.0.113.5"]]}"#
+		]
+	);
+
+	// `Call::spend`, the in-handler form, asks the same way
+	let (_, _, body) = answer(
+		api.handle(
+			request(Method::GET, "/api/test/spend", ""),
+			"203.0.113.5",
+			"http",
+		)
+		.await,
+	)
+	.await;
+	assert_eq!(body, "7");
+}
+
+#[tokio::test]
+async fn a_write_tells_bun_what_to_drop_before_it_answers() {
+	let seen = fake_bun(18981, r#"{"retryAfter":null}"#).await;
+	let api = api(18981);
+
+	let (status, _, _) = answer(
+		api.handle(
+			request(Method::POST, "/api/test/write", ""),
+			"127.0.0.1",
+			"http",
+		)
+		.await,
+	)
+	.await;
+
+	assert_eq!(status, StatusCode::NO_CONTENT);
+	assert_eq!(
+		seen_lines(&seen),
+		[
+			r#"/api/engine/invalidate true {"events":[{"kind":"cached","key":"feed:live-count:u1"}]}"#
+		]
+	);
+}
+
+#[tokio::test]
+async fn a_handler_can_hand_the_request_to_bun_with_the_body_it_read() {
+	let _seen = fake_bun(18982, r#"{"retryAfter":null}"#).await;
+	let api = api(18982);
+
+	let outcome = api
+		.handle(
+			request(Method::POST, "/api/test/forward", "bun please"),
+			"127.0.0.1",
+			"http",
+		)
+		.await;
+	let Outcome::Forward(forwarded) = outcome else {
+		panic!("expected a forward");
+	};
+	let body = forwarded
+		.into_body()
+		.collect()
+		.await
+		.map_or_else(|_| Bytes::new(), http_body_util::Collected::to_bytes);
+
+	assert_eq!(body, "bun please");
+
+	let (status, _, _) = answer(
+		api.handle(
+			request(Method::POST, "/api/test/forward", "engine"),
+			"127.0.0.1",
+			"http",
+		)
+		.await,
+	)
+	.await;
+	assert_eq!(status, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn without_bun_a_bun_owned_limit_hands_the_request_over() {
+	// Nothing listens on 18989
+	let api = api(18989);
+	let outcome = api
+		.handle(
+			request(Method::GET, "/api/test/limited", ""),
+			"127.0.0.1",
+			"http",
+		)
+		.await;
+
+	assert!(matches!(outcome, Outcome::Forward(_)));
+
+	// A write still answers; the failed invalidation is only logged
+	let (status, _, _) = answer(
+		api.handle(
+			request(Method::POST, "/api/test/write", ""),
+			"127.0.0.1",
+			"http",
+		)
+		.await,
+	)
+	.await;
+	assert_eq!(status, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn csrf_and_unknown_routes_are_settled_before_any_handler() {
+	let seen = fake_bun(18983, r#"{"retryAfter":null}"#).await;
+	let api = api(18983);
+	let mut cross_site = request(Method::POST, "/api/test/write", "");
+	cross_site.headers_mut().insert(
+		"origin",
+		http::HeaderValue::from_static("https://evil.example"),
+	);
+
+	let (status, _, body) = answer(api.handle(cross_site, "127.0.0.1", "http").await).await;
+
+	assert_eq!(status, StatusCode::FORBIDDEN);
+	assert_eq!(
+		body,
+		r#"{"error":{"code":"CSRF","message":"Cross-origin request rejected"}}"#
+	);
+
+	for (method, path) in [
+		(Method::GET, "/api/test/write"),
+		(Method::POST, "/api/test/write/"),
+		(Method::POST, "/api/test/wr%69te"),
+		(Method::GET, "/api/other"),
+	] {
+		let outcome = api
+			.handle(request(method, path, ""), "127.0.0.1", "http")
+			.await;
+		assert!(matches!(outcome, Outcome::Forward(_)), "{path}");
+	}
+
+	assert_eq!(seen_lines(&seen), Vec::<String>::new());
+}

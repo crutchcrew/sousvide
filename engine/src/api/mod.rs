@@ -109,6 +109,17 @@ pub(crate) struct Shared {
 	observer: Option<RequestObserver>,
 }
 
+/// What [`Api::with_routes`] needs besides the routes.
+pub struct Setup<'a> {
+	pub config: MediaConfig,
+	pub database: Database,
+	pub store: Arc<SqliteSessionStore>,
+	pub child: ChildLink,
+	/// The engine's features (`SOUSVIDE_ENGINE_FEATURES`), for the limits' owners.
+	pub features: &'a [String],
+	pub observer: Option<RequestObserver>,
+}
+
 /// The API routes of the enabled areas.
 pub struct Api {
 	shared: Arc<Shared>,
@@ -125,8 +136,8 @@ impl std::fmt::Debug for Api {
 impl Api {
 	/// The routes of the areas among `features` (`api:<area>`), or `None` when none is enabled.
 	/// `config` is read like the media routes read it (`SOUSVIDE_ACCESS`, the Invidious API switch,
-	/// the auth secrets, the trusted proxies, the public origin); `store` is the identity cache the
-	/// media routes share, so both see the same two-second view.
+	/// the auth secrets, the trusted proxies, the public origin); `store` is the session store the
+	/// media routes share.
 	pub fn new(
 		config: MediaConfig,
 		database: Database,
@@ -141,19 +152,36 @@ impl Api {
 			return Ok(None);
 		}
 
-		Ok(Some(Self {
+		Self::with_routes(
+			Setup {
+				config,
+				database,
+				store,
+				child,
+				features,
+				observer,
+			},
+			routes,
+		)
+		.map(Some)
+	}
+
+	/// The API with exactly `routes`, whatever the features (tests, and areas under construction).
+	/// `setup.features` still decides who owns each limit bucket.
+	pub fn with_routes(setup: Setup<'_>, routes: Vec<Route>) -> Result<Self, String> {
+		Ok(Self {
 			shared: Arc::new(Shared {
-				owners: Owners::new(features),
+				owners: Owners::new(setup.features),
 				limiter: RateLimiter::new(crate::unix_ms()),
-				bun: BunLink::new(child)?,
+				bun: BunLink::new(setup.child)?,
 				router: Router::new(routes),
 				keys: OnceLock::new(),
-				store,
-				database,
-				config,
-				observer,
+				store: setup.store,
+				database: setup.database,
+				config: setup.config,
+				observer: setup.observer,
 			}),
-		}))
+		})
 	}
 
 	/// The routes the engine answers.
@@ -315,6 +343,7 @@ impl Shared {
 				keys,
 				parts,
 				body,
+				read_body: None,
 				params,
 				identity,
 				origin: origin.unwrap_or_default(),
@@ -324,6 +353,10 @@ impl Shared {
 
 			(route.handler)(call).await.unwrap_or_else(Reply::from)
 		};
+
+		if let Some(request) = reply.forward.take() {
+			return Outcome::Forward(request);
+		}
 
 		if !reply.invalidations.is_empty() {
 			self.bun.invalidate(&reply.invalidations).await;
@@ -348,7 +381,12 @@ impl Shared {
 	}
 
 	/// Spends `limit` for the request, in whichever process owns its bucket.
-	async fn spend(&self, limit: &RouteLimit, user_id: Option<&str>, client_ip: &str) -> Spent {
+	pub(crate) async fn spend(
+		&self,
+		limit: &RouteLimit,
+		user_id: Option<&str>,
+		client_ip: &str,
+	) -> Spent {
 		let Some(rule) = limit.rule() else {
 			eprintln!("[engine] no limit rule named {}", limit.bucket);
 			return Spent::Unavailable;
@@ -377,7 +415,7 @@ impl Shared {
 	}
 }
 
-enum Spent {
+pub(crate) enum Spent {
 	Allowed,
 	Limited(u64),
 	/// Bun owns the bucket and can't answer: Bun answers the request itself.
