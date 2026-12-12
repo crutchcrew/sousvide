@@ -170,10 +170,7 @@ const ACCESS_RECOVERY_INTERVAL_MS = 60_000
 
 const SESSION_EXPIRED = 'Your viewing session expired. Reload the page to keep watching.'
 
-interface TicketRefresh {
-	ticket: string | null
-	retry: boolean
-}
+type TicketRefresh = { ticket: string | null } | { retry: boolean }
 
 const PLAYBACK_POSITION_KEY = 'youtube_playback_positions'
 
@@ -1409,14 +1406,18 @@ export class Player {
 			return null
 		}
 
-		if (this.#ticket !== null) {
-			await this.#ensureTicket()
+		const ticket = this.#ticket
+
+		if (ticket !== null) {
+			const ticketReady = await this.#ensureTicket()
 
 			if (isStale()) {
 				return null
 			}
 
 			playerInvariant(!this.#ticketLost, SESSION_EXPIRED)
+			// Sending an expired ticket after a transient failure would mask it as a refusal.
+			playerInvariant(ticketReady || ticketExpiry(ticket) * 1000 > Date.now(), LOAD_FAILED)
 		}
 
 		const withSegments = first && this.#events.onSegments !== undefined
@@ -3351,28 +3352,30 @@ export class Player {
 			const failure = document.errors.ticket
 
 			if (failure?.code !== 'TICKET_REQUIRED' || isStale()) {
-				return { ticket: document.ticket ?? null, retry: failure !== undefined }
+				// A viewer who signed in since the page loaded can now play without a ticket.
+				return document.ticket !== undefined && failure === undefined
+					? { ticket: document.ticket }
+					: { retry: true }
 			}
 
 			const result = await fetchWatchTicket(videoId, this.#listeners.signal)
 
-			return 'ticket' in result
-				? { ticket: result.ticket, retry: false }
-				: { ticket: null, retry: result.limited }
+			return 'ticket' in result ? result : { retry: result.limited }
 		} catch (error) {
-			const retry =
-				error instanceof WatchPartsError
-					? error.status === 429 || error.status >= 500
-					: !(error instanceof SyntaxError)
+			const refused =
+				error instanceof WatchPartsError &&
+				error.status >= 400 &&
+				error.status < 500 &&
+				error.status !== 429
 
-			return { ticket: null, retry }
+			return { retry: !refused }
 		}
 	}
 
 	async #refreshTicket(ticket: string, loadId: number): Promise<boolean> {
 		const isStale = () => !this.#isCurrentLoad(loadId) || this.#ticket !== ticket
 
-		const { ticket: renewed, retry } = await this.#requestTicket(ticket, isStale)
+		const result = await this.#requestTicket(ticket, isStale)
 
 		if (isStale()) {
 			return false
@@ -3380,12 +3383,12 @@ export class Player {
 
 		clearTimeout(this.#ticketTimer)
 
-		if (renewed !== null) {
-			this.#ticket = renewed
+		if ('ticket' in result) {
+			this.#ticket = result.ticket
 
 			// The page may already hold a ticket from a replacement player.
 			if (ticketHeaders()[TICKET_HEADER] === ticket) {
-				holdTicket(renewed)
+				holdTicket(result.ticket)
 			}
 
 			this.#scheduleTicketRenewal(true)
@@ -3393,7 +3396,7 @@ export class Player {
 			return true
 		}
 
-		if (!retry) {
+		if (!result.retry) {
 			this.#ticketLost = true
 		} else if (ticketExpiry(ticket) * 1000 > Date.now()) {
 			this.#scheduleTicketCheck(TICKET_RETRY_MS, true)

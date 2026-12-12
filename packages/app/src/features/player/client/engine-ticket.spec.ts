@@ -4,10 +4,12 @@ import { ticketHeaders } from '#/lib/playback-ticket'
 import { TICKET_HEADER } from '#/lib/ticket'
 
 import { PlaybackDiagnostics } from './diagnostics'
-import { pending, setupEngineTests, ticketFor } from './engine-test-harness'
+import { pending, setupEngineTests } from './engine-test-harness'
 import {
 	checkBackgroundPolling,
+	checkMintAfterDispose,
 	checkRateLimitedMint,
+	checkStaleRenewal,
 	jumpPastExpiry,
 	NEW_TICKET,
 	OLD_TICKET,
@@ -20,8 +22,6 @@ import {
 	setVisibility,
 	START,
 	ticketEngine,
-	VIDEO_ID,
-	WAKE,
 	WATCH,
 	watchResponse,
 } from './engine-ticket-test-harness'
@@ -186,9 +186,12 @@ describe('player engine playback ticket', () => {
 		])
 	})
 
-	it('keeps a transient failure retryable', async () => {
+	it.each([
+		['HTTP 503', () => new Response('', { status: 503 })],
+		['a non-JSON HTTP 200', () => new Response('<html>Sign in to this network</html>')],
+	] as const)('can renew on play after %s', async (_response, answer) => {
 		const { answers, engine, onError, requests, wake } = await ticketEngine()
-		answers.renew = () => new Response('', { status: 503 })
+		answers.renew = answer
 		jumpPastExpiry()
 		wake('pageshow')
 		await settleFetch()
@@ -203,6 +206,24 @@ describe('player engine playback ticket', () => {
 		expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: NEW_TICKET })
 	})
 
+	it('reloads without a ticket after the viewer signs in', async () => {
+		const { answers, engine, onError, onStatus, requests, wake } = await ticketEngine()
+		answers.renew = () => watchResponse({ ticket: null, errors: {} })
+		jumpPastExpiry()
+		wake('pageshow')
+		await settleFetch()
+
+		await engine.switchProtocol('dash')
+
+		expect(requests).toEqual([
+			{ url: RENEW, ticket: OLD_TICKET },
+			{ url: PLAYBACK, ticket: null },
+		])
+		expect(ticketHeaders()).toEqual({})
+		expect(onError).not.toHaveBeenCalled()
+		expect(onStatus).toHaveBeenLastCalledWith('ready')
+	})
+
 	it('renews before a reload', async () => {
 		const { engine, requests } = await ticketEngine()
 		jumpPastExpiry()
@@ -214,6 +235,24 @@ describe('player engine playback ticket', () => {
 			{ url: PLAYBACK, ticket: NEW_TICKET },
 		])
 	})
+
+	it.each([
+		[503, 'Could not load the video. Try again.'],
+		[403, SESSION_EXPIRED],
+	] as const)(
+		'reports a renewal HTTP %i before reloading with an expired ticket',
+		async (status, message) => {
+			const { answers, engine, onError, onStatus, requests } = await ticketEngine()
+			answers.renew = () => new Response('', { status })
+			jumpPastExpiry()
+
+			await engine.switchProtocol('dash')
+
+			expect(requests).toEqual([{ url: RENEW, ticket: OLD_TICKET }])
+			expect(onError.mock.calls).toEqual([[message]])
+			expect(onStatus).toHaveBeenLastCalledWith('error')
+		},
+	)
 
 	it('shows the session expired error for a load refused with TICKET_REQUIRED', async () => {
 		const { answers, engine, onError, onStatus, requests } = await ticketEngine()
@@ -239,53 +278,9 @@ describe('player engine playback ticket', () => {
 		expect(onError.mock.calls).toEqual([['Playback failed (Shaka 1001)']])
 	})
 
-	it('ignores a renewal response from before a newer load', async () => {
-		const { answers, engine, fail, onError, requests, retry } = await ticketEngine()
-		const previous = Promise.withResolvers<Response>()
-		const current = Promise.withResolvers<Response>()
-		answers.renew = async () => previous.promise
-		jumpPastExpiry()
-		fail()
-		const loading = engine.switchProtocol('dash')
-		answers.renew = async () => current.promise
-		await settleFetch()
-		expect(requests).toEqual([{ url: RENEW, ticket: OLD_TICKET }])
-		previous.resolve(watchResponse({ ticket: ticketFor(VIDEO_ID, WAKE + 800) }))
-		await settleFetch()
-		expect(requests).toEqual([
-			{ url: RENEW, ticket: OLD_TICKET },
-			{ url: RENEW, ticket: OLD_TICKET },
-		])
-		expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
-		current.resolve(watchResponse({ ticket: NEW_TICKET }))
-		await loading
-		vi.advanceTimersByTime(0)
+	it('ignores a renewal response from before a newer load', checkStaleRenewal)
 
-		expect(requests.at(-1)).toEqual({ url: PLAYBACK, ticket: NEW_TICKET })
-		expect(retry).not.toHaveBeenCalled()
-		expect(onError).not.toHaveBeenCalled()
-	})
-
-	it('does not keep a ticket minted after dispose', async () => {
-		const { answers, engine, fail, onError, requests, retry, wake } = await ticketEngine()
-		const response = Promise.withResolvers<Response>()
-		answers.renew = () => watchResponse({ ticket: null, errors: { ticket: REFUSED } })
-		answers.mint = async () => response.promise
-		fail()
-		await settleFetch()
-		expect(requests).toHaveLength(2)
-		await engine.dispose()
-		response.resolve(watchResponse({ ticket: NEW_TICKET }))
-		await settleFetch()
-		wake('pageshow')
-		vi.advanceTimersByTime(60_000)
-
-		expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
-		expect(ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
-		expect(requests).toHaveLength(2)
-		expect(retry).not.toHaveBeenCalled()
-		expect(onError).not.toHaveBeenCalled()
-	})
+	it('does not keep a ticket minted after dispose', checkMintAfterDispose)
 
 	it.each(['hidden', 'offline'] as const)(
 		'does not poll on a transient failure while %s',
