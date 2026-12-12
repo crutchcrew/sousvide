@@ -59,6 +59,18 @@ export function clearPendingCancel(userId: string): void {
 	pendingCancels.delete(userId)
 }
 
+/**
+ * Forgets a cancel held since before `since` (ms): the engine's import that started then, whose
+ * warm-up starts now, is not what it was meant for (`clearPendingCancel`, said after the save).
+ */
+export function clearPendingCancelBefore(userId: string, since: number): void {
+	const expiry = pendingCancels.get(userId)
+
+	if (expiry !== undefined && expiry - PENDING_CANCEL_MS < since) {
+		pendingCancels.delete(userId)
+	}
+}
+
 /** Progress of the user's import warm-up, or null when none is running. */
 export function warmingProgress(userId: string): ImportProgress | null {
 	return ownerStartedAt(userId) === undefined ? null : (progressByUser.get(userId) ?? STARTING)

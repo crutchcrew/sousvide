@@ -24,12 +24,20 @@ fast_image_resize = { version = "6", features = ["rayon"] }
 # The API routes' gzip, as the middleware's `compressResponse` (M3)
 flate2 = "1"
 form_urlencoded = "1"
+# The imports' NDJSON stream of the feed warm-up (M3.f)
+futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
 hkdf = "0.12"
 hmac = "0.12"
 http = "1"
 http-body = "1"
 http-body-util = "0.1"
+# `Date.parse` of strings without an offset reads them in the local zone, as JavaScript does (M3.f)
+jiff = { version = "0.2", default-features = false, features = [
+	"std",
+	"tz-system",
+	"tzdb-zoneinfo",
+] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 hyper = { version = "1", features = ["http1", "http2", "server", "client"] }
 hyper-rustls = { version = "0.27", default-features = false, features = [

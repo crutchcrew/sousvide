@@ -275,6 +275,7 @@ pub const ENGINE_FEATURES: &[&str] = &[
 	"api:subscriptions",
 	"api:library",
 	"api:account",
+	"api:imports",
 ];
 
 /// `SOUSVIDE_ENGINE_FEATURES`: unset means every feature in [`ENGINE_FEATURES`], `none` means none,

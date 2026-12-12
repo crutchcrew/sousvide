@@ -360,6 +360,40 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
 - **M3.f `api:imports`:** the import uploads, preview and status. Parsing Takeout zips, CSV, OPML,
   FreeTube, Invidious and NewPipe exports; the post-import feed warm-up reaches YouTube, so it needs
   a Bun event kind (`warm-feeds`). Gate: import throughput.
+  - **Result (2026-12-12):** `src/api/areas/imports/` serves every import route: the six kinds,
+    the preview and the status (`POST /api/imports/status`, which Bun has no handler for, is
+    forwarded). Every parser is ported (Takeout ZIP, its CSVs and streamed watch history,
+    Invidious, NewPipe JSON and database ZIP, FreeTube, OPML), with `Date.parse` (V8's parser, as
+    Bun runs it, plus the local zone), `JSON.parse`, the XML validator/parser, `formData()` and
+    the ZIP reader behaving as the JS ones do, guards included. The job is the engine's: the gate
+    (one upload per user, 409; two at once, 503 with `Retry-After: 30`), the preview's "a newer
+    file replaces this one", 200-row `BEGIN IMMEDIATE` transactions. `DELETE /api/imports/status`
+    stops a running save between two transactions (Bun's only stopped the warm-up) and sends
+    `cancel-warming`. The warm-up stays in Bun: the engine posts `warm-feeds`, Bun answers with
+    the warm-up's NDJSON, and the engine relays it after its `result` line (`Reply::stream`, a
+    foundation commit) and mirrors the progress for `GET /api/imports/status`.
+  - **Parity:** `bench/imports/differential.ts` runs Bun's parsers and the engine's on 679 inputs
+    (the TS specs' shapes, broken and odd inputs, 600 seeded mutations, a 20,000-watch Takeout,
+    bombs and caps) in 3 time zones, plus 1,850 playlist-rank cases: 0 mismatches. `bun
+    bench/contract/run.ts` (hidden + imports, release engine): 191 requests per profile, 0
+    mismatches in status, headers, bodies (the NDJSON warm-up included) or any table row; the
+    imports script is 90 of them (28×200, 2×204, 33×400, 8×401, 5×403, 7×404, 3×413, 3×422,
+    1×500). Found on the way: Bun's `maxNestedTags` (100) in fast-xml-parser, now ported.
+  - **Bench (`bench/results/m3f-engine.md`, 3 runs each, back to back, load 4–5.3):**
+    `imports-status` p50 0.62 → 0.24 ms, p99 2.27 → 0.83 ms, 9887 → 30867 req/s. The Takeout
+    import (21,600 history and playlist rows) 2211 → 839 ms (9.8k → 25.7k rows/s), its preview
+    258 → 63 ms; reads p99 during the import 92.7 → 30.0 ms. OPML 67.5 → 39.8 ms. The 300-channel
+    CSV is even (54.9 → 58.4 ms, ranges overlap): one loopback round trip to start Bun's warm-up
+    before the `result` line. Longest write-lock hold in the Takeout import: 13–31.5 ms over 104
+    transactions.
+  - **e2e** behind the release engine: 36/36 (the four `import.spec.ts` cases through the engine),
+    no `SQLITE_` errors.
+  - **Deviations:** the cancel stops the save, not only the warm-up; a warm-up Bun resumed after a
+    restart shows `STARTING` progress through the engine (it isn't relayed); a lone surrogate in a
+    title is U+FFFD from the start (Bun's SQLite write makes it the same); zlib checks a stored
+    block's length complement, fflate doesn't (a damaged stored entry fails a step earlier).
+  - **Open:** the warm-up hand-off costs a loopback round trip; the gates and the preview
+    supersede are per engine process, as Bun's were per process.
 
 **Parallel split.** Wave 1 runs four agents at once: M3.b, M3.c, M3.d and M3.f. They share no
 route, no SQL module and no bucket row except `progress` (M3.b only). Wave 2 is M3.e, alone, after

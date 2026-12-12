@@ -111,7 +111,7 @@ export async function send({
 	const response = await fetch(`${stack.url}${substitute(step.path, captured)}`, {
 		method: step.method ?? 'GET',
 		headers: requestHeaders(step, credentials, captured),
-		body: requestBody(step, captured),
+		body: step.bytes ?? requestBody(step, captured),
 		redirect: 'manual',
 		// Bun extension: the bytes as sent, so the encoding is compared too
 		decompress: false,
