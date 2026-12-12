@@ -538,6 +538,17 @@ mod tests {
 	}
 
 	#[test]
+	fn invite_codes_hash_as_bun_hashes_them() {
+		// `hashCode(await deriveKey(secret, 'sousvide invite code v1'), 'KMPRTW')` in `server/invites.ts`
+		let key = derive_key("sousvide-test-secret-0123456789abcdef", INVITE_KEY_INFO);
+
+		assert_eq!(
+			hmac_hex(&key, "KMPRTW"),
+			"12e4b8e37f221d30a199ba0a994ead1f2cc44be3498511eed93514073db8b49f"
+		);
+	}
+
+	#[test]
 	fn successors_match_bun_s_digest() {
 		// `new Bun.CryptoHasher('sha256', new Uint8Array(32).fill(7)).update('sid\0parent').digest('base64url')`
 		assert_eq!(
