@@ -9,7 +9,7 @@ else.
 ```
 client ──HTTP(S)──▶ sousvide-engine :7676 ──HTTP/1.1──▶ bun src/start.ts 127.0.0.1:7677
                     (TLS, redirect, HSTS,                (unchanged app: pages, API,
-                     metrics, health)                     media, jobs, database)
+                     metrics, health, watchdog)           media, jobs, database)
 ```
 
 ## Running it in development
@@ -70,13 +70,16 @@ engine as it stops the app.
 
 ### The engine's own
 
-| Variable                   | Default                  | Meaning                                                                        |
-| -------------------------- | ------------------------ | ------------------------------------------------------------------------------ |
-| `SOUSVIDE_WEB_PORT`        | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports |
-| `SOUSVIDE_WEB_DIR`         | found as described above | Directory the child runs in (`/app/packages/app` in the image)                 |
-| `SOUSVIDE_WEB_COMMAND`     | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)            |
-| `SOUSVIDE_ENGINE`          | on                       | Image only: `off` runs `bun run src/start.ts` without the engine               |
-| `SOUSVIDE_ENGINE_FEATURES` | every feature            | Comma list of the features the engine serves (`proxy`, `images`), or `none`    |
+| Variable                            | Default                  | Meaning                                                                        |
+| ----------------------------------- | ------------------------ | ------------------------------------------------------------------------------ |
+| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports |
+| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                 |
+| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)            |
+| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off     |
+| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM             |
+| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child       |
+| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine               |
+| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`), or `none`    |
 
 ### What the child gets
 
@@ -114,7 +117,14 @@ The engine passes its environment on, with these changes:
 - **HSTS is the engine's.** It sends `Strict-Transport-Security` on every response of the public
   listener when the site is HTTPS (TLS here or an `https:` public origin) and `SOUSVIDE_HSTS` is on,
   replacing any the child sent. Behind the engine the child's `config.hsts` is off, so the header is
-  never sent twice. Unlike the app alone, static assets and `/metrics` get it too.
+  never sent twice.
+  - For pages and the API this is exactly what users had: the app's middleware sends the same value
+    under the same condition (`config.https && SOUSVIDE_HSTS=on`) on every response it handles.
+  - The engine also sends it where the middleware never ran: static assets the adapter serves
+    (`/_astro/*`, `/favicon.ico`), `/metrics`, `/healthz`, `/readyz` and its own 502/503 answers.
+    That is harmless and arguably better: browsers apply HSTS host-wide from any HTTPS response, and
+    ignore it on plain HTTP (RFC 6797 §8.1), so it can't pin a site that isn't HTTPS.
+  - The plain-HTTP redirect listener never sends it, as before.
 - **Security headers** (`Referrer-Policy`, `Permissions-Policy`, `X-Content-Type-Options`,
   `Cross-Origin-Opener-Policy`) still come from the child's middleware on forwarded responses; the
   engine adds the same set to the responses it makes itself (health routes, 502 and 503).
@@ -136,6 +146,9 @@ The engine passes its environment on, with these changes:
   - `sousvide_engine_child_restarts_total`, `sousvide_engine_child_up`,
     `sousvide_engine_proxy_errors_total{reason="unavailable"|"upstream"}`,
     `sousvide_engine_in_flight_requests`.
+  - `sousvide_engine_child_liveness_failures_total` (watchdog checks that got no answer in time) and
+    `sousvide_engine_child_hangs_total` (children the watchdog stopped). Alert on any increase of the
+    second; the first alone is a child that was briefly stuck and recovered.
 - **`/healthz`** is the child's answer (`ok v…`, or `error v…` with 503 when its database is down), or
   `error v<app version>` with 503 when the child isn't answering.
 - **`/readyz`** is the child's answer, details included for a token holder, or `degraded` with 503
@@ -253,6 +266,16 @@ counted the bytes.
   stops the engine with the child's exit code, as `bun src/start.ts` alone would have exited.
 - **Restart.** A child that exits later is restarted after 0.5 s, doubling to 30 s; the backoff starts
   over after a child that stayed up a minute.
+- **Hung child.** Once the child has answered, a watchdog sends `GET /healthz` (as an engine probe,
+  left out of the child's request metrics) every `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` on a new
+  connection of its own, so the check never waits for a pooled connection behind proxied requests. Any
+  answer within `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS` counts, a 503 for a database that is down included:
+  the child is responsive, and the health routes report the rest. After
+  `SOUSVIDE_WEB_LIVENESS_FAILURES` misses in a row the engine marks the child down (requests get 503),
+  sends it SIGTERM, which a stuck event loop never handles, then SIGKILL after the timeout again, and
+  goes through the restart and backoff above. With the defaults that takes 30–45 s without a single
+  answer: Bun answers the probe between other requests, so a slow page or a burst of traffic doesn't
+  trip it, and the watchdog doesn't run while a child is still starting.
 - **SIGTERM or SIGINT.** The engine stops accepting, lets its open connections finish (at most 10 s,
   the child's own drain budget) while the child still serves them, then sends the child SIGTERM and
   waits up to 15 s for its drain and database close before killing it. It exits 0 when the child
@@ -261,21 +284,120 @@ counted the bytes.
   engine. If the engine is killed outright, `src/start.ts` notices it was orphaned and stops itself
   the usual way within a second.
 
+## Logs
+
+The engine's lines follow the app's format: one line per event, a `[tag]` and a message (`[engine]`
+here, as the app has `[lifecycle]`, `[db]`, `[proxy]`, `[auth]` and so on), no timestamp of its own
+(Docker and journald add one). As `invariant.log` and `invariant.warn`/`.error` do in the app,
+information (listening, ready, stopped) goes to stdout and problems (restarts, failed checks, a child
+that did not answer) to stderr. The child's stdout and stderr are the engine's own, so every line the
+app prints passes through unchanged, and the greps in `skills/sousvide-operate` (`[auth]`, `[proxy]`,
+`[limit]`, …) find what they found before. Neither the app nor the engine writes an access log; request
+counts and latencies are in `/metrics`. A boot and a clean stop look like this:
+
+```
+[engine] listening on http://0.0.0.0:7676 (web process on 127.0.0.1:7677)
+[engine] web process ready on 127.0.0.1:7677 after 812 ms
+[engine] SIGTERM received — draining requests, then stopping the web process
+[lifecycle] SIGTERM received — draining requests and stopping jobs
+[db] checkpointing WAL and closing SQLite
+[engine] web process exited with code 0
+```
+
+`grep '\[engine\]'` shows the front door's own story: restarts (`the web process exited with code
+…; restarting in … ms`), the watchdog (`liveness check 1/3 failed: …`, `the web process stopped
+answering …; stopping it`) and requests the child dropped (`the web process did not answer …`).
+
+## Pass-through cost
+
+M0 measured +0.09–0.16 ms p50 per page behind the engine (`bench/results/m0-engine.md`). M1.c tried
+to cut it (`bench/results/m1c-*.md`, run on ports 18500+ with `BENCH_PORT_BASE=18500`):
+
+- **A Unix socket to the child: rejected.** `src/start.ts` served the adapter's handler on a socket
+  in a private 0700 directory, with the peer reported as loopback. Behind Bun's `node:http` it made
+  pages 2–3× slower than loopback TCP (`pages/watch` p50 2.17 → 5.78 ms, CPU per request 2.4 →
+  6.7 ms, `bench/results/m1c-engine-unix.md` against `m1c-engine-tcp.md`), even with 256 KiB socket
+  buffers on the engine's end (macOS defaults to 8 KiB for local sockets). Against a plain Bun echo
+  server the socket wins by ~25 µs for 200-byte bodies and loses for 20 KB pages unless the client
+  raises its socket buffers. It would also have needed an override of the socket's `remoteAddress`,
+  which the adapter reads for `Astro.clientAddress`. The hop stays on TCP.
+- **Less work per forwarded request: not kept.** Keeping the in-flight gauge in an atomic (instead of
+  two trips through the registry's lock per request) and building the child's URI from parts
+  (instead of formatting and parsing it) left p50 unchanged in an A/B against the M0 engine and CPU
+  per request 0–4% lower, inside run-to-run noise (`bench/results/m1c-ab-new-b.md`).
+- **Where the time goes.** The engine still adds +0.13–0.18 ms p50 per page against `m0-ts.json`
+  (+9% at load 3). That is the hop itself: hyper's pooled client hands each request to a connection
+  task and back, and Bun parses a second HTTP/1.1 request. The way to win it back is for the engine
+  to answer routes itself (M1.a and M1.b), not to shave the hop.
+
 ## Docker
 
 The image builds the engine in a `rust:1.100.1-alpine` stage (a static musl binary, built natively
-for each platform of a multi-arch build), installs `tini`, and runs `tini -- sousvide-start`, a
-wrapper that runs `sousvide-engine`, or `bun run src/start.ts` when `SOUSVIDE_ENGINE=off`. The
-`HEALTHCHECK` is unchanged: it reaches the engine on the public port.
+for each platform of a multi-arch build; `build-base`, `cmake` and `perl` are there for aws-lc-sys),
+installs `tini`, and runs `tini -- sousvide-start`, a wrapper that runs `sousvide-engine`, or
+`bun run src/start.ts` when `SOUSVIDE_ENGINE=off`. The engine's dependencies build in a layer of
+their own, tini comes first and the engine binary last, so a source change rebuilds only its layer.
+The `HEALTHCHECK` is unchanged: it reaches the engine on the public port.
+
+Size: the arm64 image is 499 MB against 494 MB for the same Dockerfile at `origin/main` (`f5cc552`);
+the difference is the engine (4.9 MB, static) and tini (68 KB).
+
+### Building and checking it locally
+
+Docker or Podman. With Podman on macOS, give the machine room first (the Rust release build with
+LTO wants a few GB), and build in Docker format, or Podman drops the `HEALTHCHECK`:
+
+```sh
+podman machine stop && podman machine set --cpus 4 --memory 6144 && podman machine start
+podman build --format docker \
+  --build-arg BUN_VERSION=$(jq -r '.packageManager|sub("^bun@";"")' package.json) \
+  -t sousvide:rust-dev .
+
+podman volume create sousvide-data
+podman run -d --name sousvide -p 7676:7676 -v sousvide-data:/data sousvide:rust-dev
+podman healthcheck run sousvide && podman inspect --format '{{.State.Health.Status}}' sousvide
+podman exec sousvide ps -o pid,ppid,args   # tini (1) → sousvide-engine → bun src/start.ts
+podman exec sousvide sousvide-admin promote <username>
+podman stop -t 30 sousvide && podman inspect --format '{{.State.ExitCode}}' sousvide   # 0
+podman logs sousvide                       # [engine] … SIGTERM received, [lifecycle], [db], exited 0
+
+podman run -d --name sousvide-plain -p 7676:7676 -v sousvide-data:/data -e SOUSVIDE_ENGINE=off \
+  sousvide:rust-dev                          # tini (1) → bun run src/start.ts, no engine
+```
+
+What M1.c checked this way (2026-12-11, arm64): the health check reports healthy; a sign-up
+through the engine answers 303 to `/welcome` with the `at` and `rt` cookies; `sousvide-admin`
+works; `llms.txt` links follow the client's `Host`; `podman stop` takes under a second, exits 0, and
+the log shows the order below; `SOUSVIDE_ENGINE=off` runs Bun alone on the same volume and stops
+with exit 0; and a Bun process frozen with `kill -STOP` is killed and replaced by the watchdog
+(interval and timeout 1 s, 2 failures) within 6 s.
+
+### Shutdown under tini
+
+tini (PID 1) forwards `docker stop`'s SIGTERM to the engine, its only child, which:
+
+1. stops accepting and drains its open connections (at most 10 s) while Bun still serves them;
+2. sends Bun SIGTERM; Bun stops its jobs, drains its own requests (at most 10 s), checkpoints the
+   WAL and closes SQLite, and exits 0;
+3. exits 0 itself (1 if Bun didn't exit cleanly), and tini exits with that code.
+
+```
+[engine] SIGTERM received — draining requests, then stopping the web process
+[lifecycle] SIGTERM received — draining requests and stopping jobs
+[db] checkpointing WAL and closing SQLite
+[engine] web process exited with code 0
+```
 
 ## Known gaps
 
-- Absolute URLs that the app builds from the request URL rather than `SOUSVIDE_PUBLIC_ORIGIN`
-  (share metadata, `llms.txt`) name the child's internal `localhost:7677` behind the engine, where
-  they named `localhost:7676` before; both are wrong for a public instance, which should set
-  `SOUSVIDE_PUBLIC_ORIGIN`.
-- The child's liveness is watched through its process, not its HTTP answers: a child that hangs
-  without exiting isn't restarted.
+- Fixed in M1.c: share metadata and `llms.txt` named the child's internal `localhost:7677` without
+  `SOUSVIDE_PUBLIC_ORIGIN`; they now use the host and scheme the engine forwards (`clientUrl` in
+  `src/server/public-url.ts`). A public instance should still set `SOUSVIDE_PUBLIC_ORIGIN`: without
+  it the links follow whatever `Host` the client sent, as the CSRF origin already does.
+- Fixed in M1.c: a child that hangs without exiting is restarted by the watchdog.
+- Fixed in M1.c: the e2e teardown deleted the test databases before the servers stopped
+  (`SQLITE_IOERR_VNODE` behind the engine).
+- Fixed in M1.c: the image was missing `src/server/upstream-override.ts` and didn't start.
 - Certificates are read once at boot, as before; renewing one needs a restart.
 - Image transforms keep the first frame of an animated source and don't convert ICC profiles;
   YouTube thumbnails have neither.
@@ -283,3 +405,9 @@ wrapper that runs `sousvide-engine`, or `bun run src/start.ts` when `SOUSVIDE_EN
   cache), where the app sees it on the next request.
 - Image fetches use a private HTTP client (`src/images/fetch.rs`, `reqwest`) until the shared upstream
   client lands; swapping it is one `ImageUpstream` implementation.
+- Docker's default stop timeout is 10 s. The engine drains its own requests for up to 10 s and the
+  child its own for up to 10 s more, so a stop during long requests can end in SIGKILL (exit 137),
+  as it could for the app alone. Give the container `stop_grace_period: 30s` (Compose) or
+  `--stop-timeout 30` if that matters; an idle instance stops in about a second.
+- The musl binary uses musl's allocator, which is slower than glibc's under many threads. It
+  doesn't show at M0/M1.c's load, but media throughput in M1.a may want mimalloc on musl.

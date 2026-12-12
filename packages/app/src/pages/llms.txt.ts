@@ -4,6 +4,7 @@ import type { APIContext } from 'astro'
 import { docPages, llmsOptions, toLlmsPage } from '#/features/docs/server'
 import { docsDenial } from '#/server/docs-access'
 import { route } from '#/server/http'
+import { clientUrl } from '#/server/public-url'
 
 export const GET = route.public(async ({ request, url, locals }: APIContext) => {
 	const denial = docsDenial({ request, url, user: locals.user })
@@ -13,11 +14,12 @@ export const GET = route.public(async ({ request, url, locals }: APIContext) => 
 	}
 
 	const pages = await docPages()
+	const options = llmsOptions(clientUrl(request))
 
 	return new Response(
 		buildLlmsTxt(
 			pages.map((page) => toLlmsPage(page)),
-			llmsOptions(url),
+			options,
 		),
 		{ headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
 	)

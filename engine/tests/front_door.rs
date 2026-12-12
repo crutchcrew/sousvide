@@ -1,5 +1,6 @@
 //! The engine in front of a fake web process: the test binary itself, re-run as the child through
-//! `SOUSVIDE_WEB_COMMAND` (see `fake_child`). Each test uses its own ports in 18010–18099.
+//! `SOUSVIDE_WEB_COMMAND` (see `fake_child`). Each test uses its own ports in 18010–18099 and
+//! 18550–18599.
 
 use std::convert::Infallible;
 use std::fmt::Write as _;
@@ -17,6 +18,10 @@ use hyper_util::rt::{TokioExecutor, TokioIo};
 
 const FAKE_CHILD: &str = "SOUSVIDE_FAKE_CHILD";
 
+/// Set by `/freeze`: from then on the fake child accepts connections but never answers, and ignores
+/// SIGTERM, as a Bun process whose event loop is stuck would.
+static FROZEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 // ---------- the fake child ----------
 
 async fn child_routes(
@@ -27,7 +32,20 @@ async fn child_routes(
 	let path = request.uri().path().to_owned();
 	let mut response = Response::new(Body::empty());
 
+	if FROZEN.load(std::sync::atomic::Ordering::SeqCst) {
+		std::future::pending::<()>().await;
+	}
+
 	match path.as_str() {
+		"/freeze" => {
+			FROZEN.store(true, std::sync::atomic::Ordering::SeqCst);
+			*response.body_mut() = Body::from("frozen");
+		}
+		"/busy" => {
+			// A slow request that keeps its connection while the child still answers others
+			tokio::time::sleep(Duration::from_millis(1500)).await;
+			*response.body_mut() = Body::from("done");
+		}
 		"/healthz" => *response.body_mut() = Body::from("ok v0.0.0-fake\n"),
 		"/metrics" => {
 			*response.body_mut() = Body::from(
@@ -186,6 +204,11 @@ fn fake_child() {
 					});
 				}
 				_ = term.recv() => {
+					if FROZEN.load(std::sync::atomic::Ordering::SeqCst) {
+						eprintln!("fake-child: SIGTERM, ignored while frozen");
+						continue;
+					}
+
 					eprintln!("fake-child: SIGTERM");
 					std::process::exit(0);
 				}
@@ -915,4 +938,167 @@ async fn terminates_tls_sends_hsts_and_redirects_plain_http() {
 	assert!(body.contains("cookie: at=1; rt=2\n"), "{body}");
 
 	let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The fake child's own command line, as `Engine::start` builds it.
+fn fake_child_command() -> String {
+	let exe = std::env::current_exe().unwrap_or_else(|e| panic!("{e}"));
+	format!(
+		"'{}' fake_child --exact --ignored --nocapture --test-threads=1",
+		exe.display()
+	)
+}
+
+/// Polls `/metrics` until `line` is in it.
+async fn until_metric(client: &Client, engine: &Engine, line: &str, within: Duration) -> String {
+	let started = Instant::now();
+
+	loop {
+		let (_, _, metrics) = get(client, &engine.url("/metrics")).await;
+
+		if metrics.contains(line) {
+			return metrics;
+		}
+
+		assert!(started.elapsed() < within, "no {line:?} in:\n{metrics}");
+		tokio::time::sleep(Duration::from_millis(50)).await;
+	}
+}
+
+#[tokio::test]
+async fn restarts_a_child_that_stops_answering() {
+	let engine = Engine::start(
+		18550,
+		18551,
+		&[
+			("SOUSVIDE_WEB_LIVENESS_INTERVAL_MS", "200"),
+			("SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS", "300"),
+			("SOUSVIDE_WEB_LIVENESS_FAILURES", "2"),
+		],
+		None,
+	);
+	let client = client();
+	until_ready(&client, &engine).await;
+
+	// The child keeps running but stops answering, and ignores SIGTERM
+	let (status, _, body) = get(&client, &engine.url("/freeze")).await;
+	assert_eq!((status, body.as_str()), (StatusCode::OK, "frozen"));
+
+	let metrics = until_metric(
+		&client,
+		&engine,
+		"sousvide_engine_child_hangs_total 1\n",
+		Duration::from_secs(10),
+	)
+	.await;
+	assert!(
+		metrics.contains("sousvide_engine_child_liveness_failures_total 2\n"),
+		"{metrics}"
+	);
+
+	// A new child takes over
+	until_ready(&client, &engine).await;
+	let (status, _, _) = get(&client, &engine.url("/echo")).await;
+	assert_eq!(status, StatusCode::OK);
+	until_metric(
+		&client,
+		&engine,
+		"sousvide_engine_child_restarts_total 1\n",
+		Duration::from_secs(5),
+	)
+	.await;
+
+	engine.signal("TERM");
+	let (code, output) = engine.wait(Duration::from_secs(20));
+	assert_eq!(code, Some(0), "{output}");
+
+	let order = [
+		"[engine] liveness check 1/2 failed",
+		"[engine] liveness check 2/2 failed",
+		"[engine] the web process stopped answering (2 liveness checks in a row); stopping it",
+		"fake-child: SIGTERM, ignored while frozen",
+		"[engine] the web process ignored SIGTERM for 300 ms; killing it",
+		"[engine] the web process exited with code 137; restarting in 500 ms",
+	];
+	let mut from = 0;
+
+	for line in order {
+		let at = output[from..]
+			.find(line)
+			.unwrap_or_else(|| panic!("no {line:?} after byte {from} in:\n{output}"));
+		from += at + line.len();
+	}
+}
+
+#[tokio::test]
+async fn keeps_a_child_that_is_busy_but_answering() {
+	let engine = Engine::start(
+		18552,
+		18553,
+		&[
+			("SOUSVIDE_WEB_LIVENESS_INTERVAL_MS", "100"),
+			("SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS", "500"),
+			("SOUSVIDE_WEB_LIVENESS_FAILURES", "2"),
+		],
+		None,
+	);
+	let client = client();
+	until_ready(&client, &engine).await;
+
+	// Slow requests hold their connections for 1.5 s, many times the check interval
+	let requests: Vec<_> = (0..48)
+		.map(|_| {
+			let client = client.clone();
+			let url = engine.url("/busy");
+			tokio::spawn(async move { get(&client, &url).await })
+		})
+		.collect();
+
+	for request in requests {
+		let (status, _, body) = request.await.unwrap_or_else(|e| panic!("{e}"));
+		assert_eq!((status, body.as_str()), (StatusCode::OK, "done"));
+	}
+
+	let (_, _, metrics) = get(&client, &engine.url("/metrics")).await;
+	assert!(
+		!metrics.contains("\nsousvide_engine_child_liveness_failures_total "),
+		"{metrics}"
+	);
+	assert!(
+		!metrics.contains("\nsousvide_engine_child_restarts_total "),
+		"{metrics}"
+	);
+}
+
+#[tokio::test]
+async fn leaves_a_slow_starting_child_alone() {
+	// The child takes 1.5 s to listen; the checks would fail at once if they ran before it answered
+	let engine = Engine::start(
+		18554,
+		18555,
+		&[
+			("SOUSVIDE_WEB_LIVENESS_INTERVAL_MS", "100"),
+			("SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS", "100"),
+			("SOUSVIDE_WEB_LIVENESS_FAILURES", "1"),
+		],
+		Some(format!(
+			"/bin/sh -c \"sleep 1.5; exec {}\"",
+			fake_child_command()
+		)),
+	);
+	let client = client();
+	until_ready(&client, &engine).await;
+	tokio::time::sleep(Duration::from_millis(500)).await;
+
+	let (status, _, _) = get(&client, &engine.url("/echo")).await;
+	assert_eq!(status, StatusCode::OK);
+	let (_, _, metrics) = get(&client, &engine.url("/metrics")).await;
+	assert!(
+		!metrics.contains("\nsousvide_engine_child_restarts_total "),
+		"{metrics}"
+	);
+	assert!(
+		!metrics.contains("\nsousvide_engine_child_hangs_total "),
+		"{metrics}"
+	);
 }

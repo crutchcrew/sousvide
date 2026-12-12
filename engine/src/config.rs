@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use url::Url;
 
@@ -153,6 +154,31 @@ pub struct Config {
 	pub web_port: u16,
 	pub web_dir: Option<PathBuf>,
 	pub web_command: WebCommand,
+	/// The hung-child watchdog (`SOUSVIDE_WEB_LIVENESS_*`).
+	pub liveness: Liveness,
+}
+
+/// The hung-child watchdog: once the child has answered, the engine checks `/healthz` every `interval`
+/// on a connection of its own; `failures` checks in a row without an answer within `timeout` stop the
+/// child (SIGTERM, then SIGKILL after `timeout` again) and restart it with the usual backoff.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Liveness {
+	/// `None` turns the watchdog off (`SOUSVIDE_WEB_LIVENESS_INTERVAL_MS=0`).
+	pub interval: Option<Duration>,
+	pub timeout: Duration,
+	pub failures: u32,
+}
+
+impl Default for Liveness {
+	/// Every 10 s, 5 s to answer, 3 misses: a child is restarted after 30–45 s without answers, far
+	/// beyond a slow page or a burst of requests, which Bun interleaves with the probe.
+	fn default() -> Self {
+		Self {
+			interval: Some(Duration::from_secs(10)),
+			timeout: Duration::from_secs(5),
+			failures: 3,
+		}
+	}
 }
 
 /// The environment `config.ts` validates: empty values count as unset (except the `SponsorBlock` URL,
@@ -230,6 +256,7 @@ struct Fields {
 	tls_cert_path: Option<String>,
 	tls_key_path: Option<String>,
 	web_port: Option<u16>,
+	liveness: Liveness,
 }
 
 /// Validates and derives the configuration, warning on stderr where `config.ts` would warn.
@@ -389,6 +416,7 @@ pub fn parse_with_warnings(env: &Env) -> Result<(Config, Vec<String>), ConfigErr
 				.map_or(WebCommand::Bun, |command| {
 					WebCommand::Shell(command.clone())
 				}),
+			liveness: fields.liveness,
 		},
 		warnings,
 	))
@@ -498,6 +526,7 @@ fn validate(env: &Env) -> Result<Fields, Vec<Issue>> {
 	);
 	// The engine's own setting, after the schema's
 	fields.web_port = port_field(&mut issues, "SOUSVIDE_WEB_PORT", get("SOUSVIDE_WEB_PORT"));
+	web_fields(&mut issues, env, &mut fields);
 
 	if !issues.is_empty() {
 		return Err(issues);
@@ -508,6 +537,38 @@ fn validate(env: &Env) -> Result<Fields, Vec<Issue>> {
 	}
 
 	Ok(fields)
+}
+
+/// The engine's own settings for the hung-child watchdog.
+fn web_fields(issues: &mut Vec<Issue>, env: &Env, fields: &mut Fields) {
+	let get = |key: &str| env.get(key).map(String::as_str);
+
+	let liveness = Liveness::default();
+	let interval = millis_field(
+		issues,
+		"SOUSVIDE_WEB_LIVENESS_INTERVAL_MS",
+		get("SOUSVIDE_WEB_LIVENESS_INTERVAL_MS"),
+		0,
+	);
+	let timeout = millis_field(
+		issues,
+		"SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS",
+		get("SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS"),
+		1,
+	);
+	let failures = millis_field(
+		issues,
+		"SOUSVIDE_WEB_LIVENESS_FAILURES",
+		get("SOUSVIDE_WEB_LIVENESS_FAILURES"),
+		1,
+	);
+	fields.liveness = Liveness {
+		interval: interval.map_or(liveness.interval, |ms| {
+			(ms > 0).then(|| Duration::from_millis(ms))
+		}),
+		timeout: timeout.map_or(liveness.timeout, Duration::from_millis),
+		failures: failures.map_or(liveness.failures, |n| u32::try_from(n).unwrap_or(u32::MAX)),
+	};
 }
 
 fn cross_field_issue(fields: &Fields) -> Option<Issue> {
@@ -615,6 +676,28 @@ fn port_field(issues: &mut Vec<Issue>, key: &str, value: Option<&str>) -> Option
 	}
 }
 
+/// `string.integer.parse` into a whole number `>= min` (milliseconds or a count).
+fn millis_field(issues: &mut Vec<Issue>, key: &str, value: Option<&str>, min: u64) -> Option<u64> {
+	let value = value?;
+
+	match integer(value) {
+		Ok(number) => match u64::try_from(number) {
+			Ok(number) if number >= min => Some(number),
+			_ => {
+				issues.push(Issue::new(
+					key,
+					format!("Too small: expected number to be >={min}"),
+				));
+				None
+			}
+		},
+		Err(error) => {
+			issues.push(Issue::new(key, error.for_key(key)));
+			None
+		}
+	}
+}
+
 /// A non-empty path without NUL.
 fn path_field(issues: &mut Vec<Issue>, key: &str, value: Option<&str>) -> Option<String> {
 	let value = value?;
@@ -686,6 +769,39 @@ mod tests {
 		assert_eq!(config.web_port, 7677);
 		assert_eq!(config.hsts, None);
 		assert_eq!(config.web_command, WebCommand::Bun);
+		assert_eq!(config.liveness, Liveness::default());
+	}
+
+	#[test]
+	fn liveness() {
+		let (config, _) = parse_with_warnings(&env(&[
+			("SOUSVIDE_WEB_LIVENESS_INTERVAL_MS", "250"),
+			("SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS", "100"),
+			("SOUSVIDE_WEB_LIVENESS_FAILURES", "4"),
+		]))
+		.unwrap_or_else(|e| panic!("{e}"));
+
+		assert_eq!(
+			config.liveness,
+			Liveness {
+				interval: Some(Duration::from_millis(250)),
+				timeout: Duration::from_millis(100),
+				failures: 4,
+			}
+		);
+
+		let (config, _) = parse_with_warnings(&env(&[("SOUSVIDE_WEB_LIVENESS_INTERVAL_MS", "0")]))
+			.unwrap_or_else(|e| panic!("{e}"));
+		assert_eq!(config.liveness.interval, None);
+
+		assert_eq!(
+			error(&[
+				("NODE_ENV", "production"),
+				("SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS", "0"),
+				("SOUSVIDE_WEB_LIVENESS_FAILURES", "x"),
+			]),
+			"Invalid configuration:\nSOUSVIDE_WEB_LIVENESS_TIMEOUT_MS: Too small: expected number to be >=1\nSOUSVIDE_WEB_LIVENESS_FAILURES: SOUSVIDE_WEB_LIVENESS_FAILURES must be a well-formed integer string"
+		);
 	}
 
 	// The messages below are what `parseConfig` prints for the same input (checked with Bun).

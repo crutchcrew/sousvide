@@ -158,6 +158,7 @@ pub fn forwarded_for(headers: &HeaderMap) -> Option<String> {
 #[derive(Debug, Clone)]
 pub struct Upstream {
 	client: Client<HttpConnector, Body>,
+	port: u16,
 	base: String,
 	authority: String,
 	secret: String,
@@ -182,10 +183,23 @@ impl Upstream {
 
 		Self {
 			client,
+			port,
 			base: format!("http://{authority}"),
 			authority,
 			secret,
 		}
+	}
+
+	/// The child's loopback port.
+	#[must_use]
+	pub fn port(&self) -> u16 {
+		self.port
+	}
+
+	/// The per-boot secret the child checks in `X-Sousvide-Engine`.
+	#[must_use]
+	pub fn secret(&self) -> &str {
+		&self.secret
 	}
 
 	fn uri(&self, path_and_query: &str) -> Result<Uri, http::Error> {
