@@ -8,8 +8,8 @@
 //!
 //! The schema messages were taken from the app's schemas run through arktype: a non-object root is
 //! "Invalid input: expected object, received …", keys are checked in arktype's order (alphabetical,
-//! `rating` first in the watch patch), and an invalid `privacy` reads "valid according to an
-//! anonymous predicate" (the app's `enumType` message doesn't reach the client; kept as it is).
+//! `rating` first in the watch patch), and any invalid `privacy` gets `enumType`'s "Invalid option:
+//! expected one of …".
 
 use http::StatusCode;
 
@@ -355,7 +355,9 @@ fn optional_privacy(body: &Js) -> Result<Option<&'static str>, HttpError> {
 		Some(Js::String(text)) if PRIVACY.contains(&text.as_str()) => {
 			Ok(PRIVACY.iter().copied().find(|value| value == text))
 		}
-		Some(_) => Err(invalid("valid according to an anonymous predicate")),
+		Some(_) => Err(invalid(
+			r#"Invalid option: expected one of "public"|"unlisted"|"private""#,
+		)),
 	}
 }
 
@@ -571,11 +573,11 @@ mod tests {
 		);
 		assert_eq!(
 			create(r#"{"privacy":"x","title":1}"#),
-			"valid according to an anonymous predicate"
+			r#"Invalid option: expected one of "public"|"unlisted"|"private""#
 		);
 		assert_eq!(
 			create(r#"{"source":1,"privacy":"x"}"#),
-			"valid according to an anonymous predicate"
+			r#"Invalid option: expected one of "public"|"unlisted"|"private""#
 		);
 		assert_eq!(
 			create(r#"{"privacy":"x","description":1}"#),
