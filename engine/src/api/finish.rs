@@ -43,6 +43,7 @@ pub fn route_response(reply: Reply, request: &Request<'_>) -> Response<Body> {
 		status,
 		mut headers,
 		body,
+		stream,
 		..
 	} = reply;
 
@@ -88,7 +89,11 @@ pub fn route_response(reply: Reply, request: &Request<'_>) -> Response<Body> {
 		other => other,
 	};
 
-	let mut response = Response::new(body.map_or_else(Body::empty, Body::from));
+	let body = match stream {
+		Some(stream) => stream,
+		None => body.map_or_else(Body::empty, Body::from),
+	};
+	let mut response = Response::new(body);
 	*response.status_mut() = status;
 	*response.headers_mut() = headers;
 	on_request(response, request.path)
