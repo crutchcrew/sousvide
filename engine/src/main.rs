@@ -27,6 +27,9 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use url::Url;
 
+use sousvide_engine::images::fetch::HttpUpstream;
+use sousvide_engine::images::{ImageService, ImageSettings};
+
 use crate::config::{Config, WebCommand, invalid_message};
 use crate::metrics::Metrics;
 use crate::proxy::Upstream;
@@ -110,6 +113,29 @@ fn random_secret() -> Result<String, String> {
 		}))
 }
 
+/// The image routes, when `images` is among the features the engine serves. Paths resolve against
+/// the child's directory, as Bun resolves them.
+fn image_service(config: &Config, dir: &Path) -> Result<Option<Arc<ImageService>>, String> {
+	if !config.features.iter().any(|feature| feature == "images") {
+		return Ok(None);
+	}
+
+	let env = config::snapshot(std::env::vars());
+	let https = config.tls.is_some()
+		|| config
+			.public_origin
+			.as_ref()
+			.is_some_and(|origin| origin.scheme() == "https");
+	let base = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
+	let settings = ImageSettings::from_env(|key| env.get(key).cloned(), &base, https)?;
+	let upstream = HttpUpstream::new(settings.upstream_override.clone())?;
+
+	Ok(Some(Arc::new(ImageService::new(
+		settings,
+		Arc::new(upstream),
+	))))
+}
+
 async fn bind(host: &str, port: u16) -> Result<TcpListener, String> {
 	let address = tokio::net::lookup_host((host, port))
 		.await
@@ -164,6 +190,14 @@ async fn run(config: Config) -> ExitCode {
 
 	let dir = match web_dir(&config) {
 		Ok(dir) => dir,
+		Err(error) => {
+			eprintln!("{error}");
+			return ExitCode::FAILURE;
+		}
+	};
+
+	let images = match image_service(&config, &dir) {
+		Ok(images) => images,
 		Err(error) => {
 			eprintln!("{error}");
 			return ExitCode::FAILURE;
@@ -238,6 +272,7 @@ async fn run(config: Config) -> ExitCode {
 		status: status_rx,
 		version: app_version(&dir),
 		proto,
+		images,
 	});
 
 	let hsts = config
