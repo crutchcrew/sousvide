@@ -77,6 +77,7 @@ import { FAST_GOAL_SECS, liveRebufferingGoal, rebufferingGoal } from './rebuffer
 import { isSabrAttestationStall, isSabrEnforcementError, resetSabrSession } from './sabr-session'
 import { ShakaPlayerAdapter } from './shaka-adapter'
 import { readBandwidth, readDecodeLimits, writeBandwidth, writeDecodeLimits } from './storage'
+import { playbackExpiry, urlExpiry } from './url-expiry'
 import { fetchWatchParts, fetchWatchTicket, segmentsOf, WatchPartsError } from './watch-parts'
 
 const PROXY_PATH = '/player/proxy'
@@ -285,8 +286,8 @@ function secondsBufferedAhead(video: HTMLVideoElement): number {
 /** A live stream whose requests keep failing gets a fresh playback at most this often. */
 const LIVE_RECOVERY_INTERVAL_MS = 60_000
 
-/** Refresh signed live URLs before their six-hour expiry interrupts playback. */
-const LIVE_URL_REFRESH_MARGIN_MS = 5 * 60_000
+/** Refresh signed media URLs before their expiry interrupts playback. */
+const URL_REFRESH_MARGIN_MS = 5 * 60_000
 
 /** The largest delay setTimeout accepts; a longer one fires immediately. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1
@@ -352,6 +353,11 @@ function errorMessage(cause: unknown) {
 }
 
 export type PlaybackStatus = 'loading' | 'ready' | 'buffering' | 'error'
+
+interface PlaybackReload {
+	paused: boolean
+	cause?: 'sabr-probe' | 'url-expiry'
+}
 
 /** Seconds behind the seek range end that still count as the live edge, before any stall. */
 const LIVE_EDGE_SLACK_SECS = 10
@@ -538,6 +544,7 @@ export class Player {
 	#ticketRenewal: { loadId: number; promise: Promise<boolean> } | null = null
 	#ticketLost = false
 	#ticketRecoveredAt = Number.NEGATIVE_INFINITY
+	#urlsRecoveredAt = Number.NEGATIVE_INFINITY
 	#manualQuality: QualitySelection | null = null
 	#qualityLevels: QualityLevel[] = []
 	readonly #minimumHeight: number
@@ -1297,14 +1304,14 @@ export class Player {
 	 * `paused` is the viewer's choice when the video is unloaded (it always reads as paused then).
 	 */
 	// oxlint-disable-next-line typescript/promise-function-async
-	#reload(protocol: Protocol, paused = this.#video.paused, sabrProbe = false) {
+	#reload(protocol: Protocol, paused = this.#video.paused, cause?: PlaybackReload['cause']) {
 		this.#diagnostics?.record('recovery', { action: 'reload' })
 		const { currentTime } = this.#video
 		const behind = currentTime - this.seekRange().end
 		// oxlint-disable-next-line eslint/no-nested-ternary
 		const start = this.#isLive ? (behind < -this.liveEdgeSlack() ? behind : undefined) : currentTime
 
-		return this.#load(this.#videoId, start, protocol, { paused, sabrProbe })
+		return this.#load(this.#videoId, start, protocol, { paused, cause })
 	}
 
 	// oxlint-disable-next-line typescript/explicit-module-boundary-types, typescript/promise-function-async
@@ -1312,9 +1319,11 @@ export class Player {
 		return this.#load(videoId, startTime, protocol)
 	}
 
-	#resetLoadState(switching: { paused: boolean; sabrProbe?: boolean } | undefined) {
-		this.#resetStreamingRetry()
-		this.#sabrProbeReloading = switching?.sabrProbe ?? false
+	#resetLoadState(switching: PlaybackReload | undefined) {
+		// The retry delays can outlast the expiry cooldown. Keep their budget across expiry reloads
+		// so persistent 403s cannot start another round of automatic retries every minute.
+		this.#resetStreamingRetry(switching?.cause !== 'url-expiry')
+		this.#sabrProbeReloading = switching?.cause === 'sabr-probe'
 		this.#sabrProbeAbort?.abort()
 		this.#airplayRequested = false
 		clearTimeout(this.#airplayReturnTimer)
@@ -1439,7 +1448,7 @@ export class Player {
 		videoId: string,
 		startTime: number | undefined,
 		protocol: Protocol | undefined,
-		switching?: { paused: boolean; sabrProbe?: boolean },
+		switching?: PlaybackReload,
 	): Promise<boolean> {
 		// oxlint-disable-next-line eslint/no-plusplus
 		const loadId = ++this.#loadId
@@ -1493,7 +1502,7 @@ export class Player {
 				this.#video.removeAttribute('src')
 			}
 
-			await this.#unloadVideo()
+			await this.#unloadVideo(switching)
 			unloaded = true
 			this.#bandwidthSeed = seed
 			this.#reselectManual = this.#manualQuality !== null
@@ -1600,9 +1609,13 @@ export class Player {
 		this.#streamingRetryTimer = undefined
 	}
 
-	#resetStreamingRetry() {
+	#resetStreamingRetry(resetAttempts = true) {
 		this.#cancelStreamingRetry()
-		this.#streamingRetryAttempts = 0
+
+		if (resetAttempts) {
+			this.#streamingRetryAttempts = 0
+		}
+
 		this.#streamingRetryPending = false
 	}
 
@@ -1694,6 +1707,10 @@ export class Player {
 		video.addEventListener(
 			'play',
 			() => {
+				if (this.#refreshExpiredUrls()) {
+					return
+				}
+
 				this.#retryStreaming()
 
 				if (this.#pausedAt !== null && performance.now() - this.#pausedAt > STALE_PAUSE_MS) {
@@ -1784,6 +1801,7 @@ export class Player {
 			streaming: {
 				failureCallback: (error: shaka.util.Error) => {
 					if (
+						this.#disposed ||
 						this.#recoverSabr(error, reportedErrors) ||
 						this.#recoverAccess(error, reportedErrors)
 					) {
@@ -2218,12 +2236,12 @@ export class Player {
 		)
 	}
 
-	async #unloadVideo() {
+	async #unloadVideo(switching?: PlaybackReload) {
 		this.#latencyObserver?.disconnect()
 		this.#latencyObserver = null
 		this.#liveLatencies = []
 		this.#liveVp9Held = false
-		this.#resetStreamingRetry()
+		this.#resetStreamingRetry(switching?.cause !== 'url-expiry')
 		this.#sabrProbeReloading = false
 		this.#sabrProbeAbort?.abort()
 		clearTimeout(this.#sabrStallTimer)
@@ -2444,7 +2462,29 @@ export class Player {
 	}
 
 	#recoverAccess(error: shaka.util.Error, reportedErrors: WeakSet<shaka.util.Error>): boolean {
-		if (httpStatus(error) !== 401 || failedRequestPath(error)?.startsWith('/player/') !== true) {
+		const status = httpStatus(error)
+
+		if (status === 403 && !this.#isLive) {
+			const path = failedRequestPath(error)
+
+			if (path === null || !MEDIA_REQUEST_PATH.test(path)) {
+				return false
+			}
+
+			if (reportedErrors.has(error)) {
+				return true
+			}
+
+			if (!this.#refreshExpiredUrls('forbidden')) {
+				return false
+			}
+
+			reportedErrors.add(error)
+
+			return true
+		}
+
+		if (status !== 401 || failedRequestPath(error)?.startsWith('/player/') !== true) {
 			return false
 		}
 
@@ -2463,6 +2503,43 @@ export class Player {
 		this.#streamingRetryPending = false
 		this.#retryAfterAccessRecovery(renewal).catch((error_) => {
 			invariant.warn('[player]', 'ticket recovery failed', error_)
+		})
+
+		return true
+	}
+
+	#refreshExpiredUrls(trigger: 'play' | 'forbidden' = 'play'): boolean {
+		const now = Date.now()
+		const playback = this.#playback
+
+		if (
+			this.#disposed ||
+			this.#isLive ||
+			this.#airplay ||
+			isWirelessTarget(this.#video) ||
+			this.#loadingId !== null ||
+			playback === null ||
+			now - this.#urlsRecoveredAt < ACCESS_RECOVERY_INTERVAL_MS
+		) {
+			return false
+		}
+
+		if (trigger === 'play') {
+			const expiresAt = playbackExpiry(playback)
+
+			if (expiresAt === null || expiresAt * 1000 - now >= URL_REFRESH_MARGIN_MS) {
+				return false
+			}
+		}
+
+		this.#urlsRecoveredAt = now
+		this.#diagnostics?.record('recovery', { action: 'url-expiry-reload' })
+		this.#reload(
+			playback.protocol,
+			trigger === 'forbidden' && this.#video.paused,
+			'url-expiry',
+		).catch((error) => {
+			invariant.warn('[player]', 'URL expiry reload failed', error)
 		})
 
 		return true
@@ -2585,22 +2662,16 @@ export class Player {
 			return
 		}
 
-		const url = new URL(playback.manifest.url, location.origin)
+		const expiresAt = urlExpiry(playback.manifest.url)
 
-		const expiry =
-			/\/expire\/(?<seconds>[^/]+)\//u.exec(url.pathname)?.groups?.seconds ??
-			url.searchParams.get('expire')
+		if (expiresAt === null) {
+			return
+		}
 
-		const expiresAt = Number(expiry)
-		const delay = expiresAt * 1000 - LIVE_URL_REFRESH_MARGIN_MS - Date.now()
+		const delay = expiresAt * 1000 - URL_REFRESH_MARGIN_MS - Date.now()
 
 		// A delay past setTimeout's 32-bit limit would fire at once and reload in a loop.
-		if (
-			expiry === null ||
-			!Number.isSafeInteger(expiresAt) ||
-			delay <= 0 ||
-			delay > MAX_TIMEOUT_MS
-		) {
+		if (delay <= 0 || delay > MAX_TIMEOUT_MS) {
 			return
 		}
 
@@ -3086,6 +3157,8 @@ export class Player {
 			sabr.setStreamingURL(reload.streamingUrl)
 			sabr.setUstreamerConfig(reload.ustreamerConfig)
 			resetSabrSession(sabr)
+			// A later play event must check the expiry of the URL the adapter now uses.
+			session.streamingUrl = reload.streamingUrl
 		}
 
 		sabr.onReloadPlayerResponse(async (reloadPlaybackContext) => {
@@ -3120,7 +3193,7 @@ export class Player {
 			}
 
 			this.#sabrProbeAttempted = true
-			await this.#reload('sabr', this.#video.paused, true)
+			await this.#reload('sabr', this.#video.paused, 'sabr-probe')
 		} catch {
 			// Keep the session's original token and stall watchdog while the minter retries.
 		}
