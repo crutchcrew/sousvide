@@ -63,3 +63,19 @@ Reading it:
   or a refreshed feed.
 - The widest ranges (`pages/home`, `api-json/playlists`, `media/ceiling-8mib`, `media/proxy-ttfb`,
   maintenance's first run) are run-to-run noise from the shared machine.
+
+## `m1c-*`: the engine's pass-through cost (M1.c)
+
+Pages and JSON APIs only, 3 runs each, Apple M1, on ports 18500+ (`BENCH_PORT_BASE=18500`) while
+other agents compiled on the machine (load 2–4 unless noted). Read them as A/B pairs taken back to
+back, not as absolute numbers.
+
+- `m1c-ts.json`, then `m1c-engine-tcp.md` (the engine as on `rust-experiment`, Bun on loopback TCP)
+  and `m1c-engine-unix.md` (Bun on a Unix socket): the socket made pages 2–3× slower behind Bun's
+  `node:http` (`pages/watch` p50 2.17 → 5.78 ms, CPU per request 2.43 → 6.71 ms). Rejected.
+- `m1c-ab-base-b.json` (the engine at `d2f5b6a`) against `m1c-ab-new-b.md` (with the in-flight gauge
+  off the registry lock and the child's URI built from parts): p50 equal in every case, CPU per
+  request 0–4% lower, all within run-to-run ranges. Not kept. An earlier round of the same pair ran
+  into a load spike (8+) and was discarded.
+- Against `m0-ts.json`, the engine still adds +0.13–0.18 ms p50 per page (+9%) at this load: the cost
+  of the loopback hop through hyper's client and Bun's `node:http`, as at M0.
