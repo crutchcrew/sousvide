@@ -237,27 +237,19 @@ pub async fn delete_account(mut call: Call) -> Result<Reply, HttpError> {
 	}
 
 	let id = user.id.clone();
-
-	if is_last_admin(&call, &id).await? {
-		return Err(last_admin());
-	}
-
-	// Revoke first: Bun's revoked set then refuses the other devices' access tokens at once
 	let at = i64::try_from(crate::unix_ms()).unwrap_or(i64::MAX);
 	let user_id = id.clone();
-	let mut invalidations = call
-		.transaction(move |tx| session::revoke_all_sessions(tx, &user_id, None, at))
-		.await?;
-	invalidations.push(Invalidation::PairingsOfUser {
-		user_id: id.clone(),
-	});
 
-	let user_id = id.clone();
-	let deleted = call
+	// `assertNotLastAdmin`, `revokeAllSessions` and `deleteAccount` in one transaction: the account
+	// goes with every session family revoked, or nothing changes
+	let revoked = call
 		.transaction(move |tx| {
 			if last_admin_in(tx, &user_id)? {
-				return Ok(false);
+				return Ok(None);
 			}
+
+			// Revoke first, as Bun does: the events tell Bun's revoked set, the cascade then deletes the rows
+			let revoked = session::revoke_all_sessions(tx, &user_id, None, at)?;
 
 			let playlists: Vec<String> = tx
 				.prepare("SELECT id FROM playlists WHERE userId = ?")?
@@ -278,27 +270,30 @@ pub async fn delete_account(mut call: Call) -> Result<Reply, HttpError> {
 			tx.execute("DELETE FROM playlists WHERE userId = ?", params![user_id])?;
 			tx.execute("DELETE FROM users WHERE id = ?", params![user_id])?;
 
-			Ok(true)
+			Ok(Some(revoked))
 		})
 		.await?;
 
-	let reply = if deleted {
-		invalidations.extend([
-			Invalidation::User {
-				user_id: id.clone(),
-			},
-			Invalidation::ApiTokensOfUser {
-				user_id: id.clone(),
-			},
-			Invalidation::BasicAuthOfUser { user_id: id },
-		]);
-
-		Reply::no_content()
-	} else {
-		Reply::from(last_admin())
+	let Some(mut invalidations) = revoked else {
+		return Err(last_admin());
 	};
 
-	Ok(invalidations.into_iter().fold(reply, Reply::invalidate))
+	invalidations.extend([
+		Invalidation::PairingsOfUser {
+			user_id: id.clone(),
+		},
+		Invalidation::User {
+			user_id: id.clone(),
+		},
+		Invalidation::ApiTokensOfUser {
+			user_id: id.clone(),
+		},
+		Invalidation::BasicAuthOfUser { user_id: id },
+	]);
+
+	Ok(invalidations
+		.into_iter()
+		.fold(Reply::no_content(), Reply::invalidate))
 }
 
 fn last_admin() -> HttpError {
@@ -317,15 +312,6 @@ fn last_admin_in(connection: &rusqlite::Connection, user_id: &str) -> Result<boo
 		.collect::<Result<_, _>>()?;
 
 	Ok(admins.len() == 1 && admins[0] == user_id)
-}
-
-fn is_last_admin(
-	call: &Call,
-	user_id: &str,
-) -> impl Future<Output = Result<bool, HttpError>> + Send + 'static {
-	let user_id = user_id.to_owned();
-
-	call.read(move |connection| last_admin_in(connection, &user_id))
 }
 
 /// `PUT /api/account/password` with `{ currentPassword, newPassword }` (`changeAccountPassword`).
@@ -376,54 +362,60 @@ pub async fn change_password(mut call: Call) -> Result<Reply, HttpError> {
 		.map_err(|_| password_busy())?
 		.ok_or_else(|| HttpError::internal("cannot hash a password"))?;
 
-	let id = user.id.clone();
-	let at = i64::try_from(crate::unix_ms()).unwrap_or(i64::MAX);
-	call.write(move |connection| {
-		connection.execute(
-			"UPDATE users SET passwordHash = ?, updatedAt = ? WHERE id = ?",
-			params![hash, at, id],
-		)?;
-		Ok(())
-	})
-	.await?;
-
 	let keep = call
 		.identity()
 		.and_then(|identity| identity.session_id.clone());
-	let user_id = user.id.clone();
 	let at = i64::try_from(crate::unix_ms()).unwrap_or(i64::MAX);
-	let mut invalidations = vec![Invalidation::User {
-		user_id: user.id.clone(),
-	}];
-	invalidations.extend(
-		call.transaction(move |tx| session::revoke_all_sessions(tx, &user_id, keep.as_deref(), at))
-			.await?,
-	);
-
-	let user_id = user.id.clone();
-	let at = i64::try_from(crate::unix_ms()).unwrap_or(i64::MAX);
-	call.write(move |connection| {
-		connection.execute(
-			"UPDATE api_tokens SET revokedAt = ? WHERE userId = ? AND revokedAt IS NULL",
-			params![at, user_id],
-		)?;
-		Ok(())
-	})
-	.await?;
-
-	invalidations.extend([
-		Invalidation::ApiTokensOfUser {
-			user_id: user.id.clone(),
-		},
-		Invalidation::BasicAuthOfUser {
-			user_id: user.id.clone(),
-		},
-		Invalidation::PairingsOfUser { user_id: user.id },
-	]);
+	let user_id = user.id;
+	let invalidations = call
+		.transaction(move |tx| commit_password(tx, &user_id, &hash, keep.as_deref(), at))
+		.await?;
 
 	Ok(invalidations
 		.into_iter()
 		.fold(Reply::no_content(), Reply::invalidate))
+}
+
+/// `changePassword`'s write and every revocation `changeAccountPassword` makes after it, in one
+/// transaction: the new hash, every session family but `keep` (`revokeAllSessions`), every API
+/// token (`apiTokens.revokeAll`). Either all of it is committed or none: a password can't change
+/// while the other devices stay signed in. The events: the user, each revoked family, the user's
+/// API tokens, cached Basic credentials and approved TV pairings.
+fn commit_password(
+	tx: &rusqlite::Transaction<'_>,
+	user_id: &str,
+	hash: &str,
+	keep: Option<&str>,
+	at: i64,
+) -> Result<Vec<Invalidation>, HttpError> {
+	tx.execute(
+		"UPDATE users SET passwordHash = ?, updatedAt = ? WHERE id = ?",
+		params![hash, at, user_id],
+	)?;
+
+	let mut invalidations = vec![Invalidation::User {
+		user_id: user_id.to_owned(),
+	}];
+	invalidations.extend(session::revoke_all_sessions(tx, user_id, keep, at)?);
+
+	tx.execute(
+		"UPDATE api_tokens SET revokedAt = ? WHERE userId = ? AND revokedAt IS NULL",
+		params![at, user_id],
+	)?;
+
+	invalidations.extend([
+		Invalidation::ApiTokensOfUser {
+			user_id: user_id.to_owned(),
+		},
+		Invalidation::BasicAuthOfUser {
+			user_id: user_id.to_owned(),
+		},
+		Invalidation::PairingsOfUser {
+			user_id: user_id.to_owned(),
+		},
+	]);
+
+	Ok(invalidations)
 }
 
 /// What the preferences transaction came to.
@@ -458,6 +450,7 @@ pub async fn patch_preferences(mut call: Call) -> Result<Reply, HttpError> {
 		.unwrap_or(Js::Null);
 	let id = user.id.clone();
 	let posted = changes.clone();
+	let hides_ai = changes.contains("hideAiChannels");
 	let at = i64::try_from(crate::unix_ms()).unwrap_or(i64::MAX);
 	let saved = call
 		.transaction(move |tx| {
@@ -484,6 +477,15 @@ pub async fn patch_preferences(mut call: Call) -> Result<Reply, HttpError> {
 				"UPDATE users SET preferences = ?, updatedAt = ? WHERE id = ?",
 				params![Js::Object(merged.clone()).stringify(), at, id],
 			)?;
+
+			// `invalidateRecommendationPool`'s write, with the preferences: the pool leaves out
+			// hidden AI channels' videos
+			if hides_ai {
+				tx.execute(
+					"UPDATE feed_recommendation_pools SET builtAt = 0 WHERE userId = ?",
+					params![id],
+				)?;
+			}
 
 			Ok(Saved::Merged(merged))
 		})
@@ -516,17 +518,8 @@ pub async fn patch_preferences(mut call: Call) -> Result<Reply, HttpError> {
 		);
 	}
 
-	// `invalidateRecommendationPool`: the pool leaves out hidden AI channels' videos
-	if changes.contains("hideAiChannels") {
-		let id = user.id.clone();
-		call.write(move |connection| {
-			connection.execute(
-				"UPDATE feed_recommendation_pools SET builtAt = 0 WHERE userId = ?",
-				params![id],
-			)?;
-			Ok(())
-		})
-		.await?;
+	// The memory part of `invalidateRecommendationPool`; the transaction reset `builtAt`
+	if hides_ai {
 		reply = reply.invalidate(Invalidation::RecommendationPool { user_id: user.id });
 	}
 

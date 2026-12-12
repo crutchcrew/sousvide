@@ -10,7 +10,12 @@ import { userRowFactory } from '#tests/factories/user'
 import { createTestDb } from '#tests/setup/db'
 
 import { refreshTokensTable, sessionsTable } from '../db/schema/users'
-import { createTokenService, summarizeUserAgent, sweepSessions } from './tokens'
+import {
+	createRevokedSessions,
+	createTokenService,
+	summarizeUserAgent,
+	sweepSessions,
+} from './tokens'
 
 const SECRET = 'a'.repeat(32)
 
@@ -122,6 +127,19 @@ describe('auth tokens', () => {
 
 			const restarted = createTokenService({ db, secrets: [SECRET] })
 			expect(await restarted.verifyAccess(jwt)).toBeNull()
+		})
+	})
+
+	describe('revoked sessions', () => {
+		it('keeps the later window when a revocation arrives again or out of order', () => {
+			let at = START
+			const revoked = createRevokedSessions(() => at)
+
+			revoked.add('s', START + DAY)
+			revoked.add('s', START)
+			at = START + DAY + 60_000
+
+			expect(revoked.has('s')).toBe(true)
 		})
 	})
 

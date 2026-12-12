@@ -39,6 +39,8 @@ pub const JOB_LAST_DURATION: &str = "sousvide_job_last_duration_seconds";
 pub const JOB_RUNNING: &str = "sousvide_job_running";
 /// `prune-cache.ts`'s counter, for the engine's `cache-prune` job (reported through `JobReport`).
 pub const CACHE_PRUNED_ROWS: &str = "sousvide_cache_pruned_rows_total";
+/// Cache invalidations the web process didn't take at once, by `outcome` (`api::Undelivered`).
+pub const INVALIDATIONS_UNDELIVERED: &str = "sousvide_engine_invalidations_undelivered_total";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -104,7 +106,7 @@ impl Family {
 }
 
 /// Every family the engine exports: name, help, kind, histogram bounds.
-const FAMILIES: [(&str, &str, Kind, &[f64]); 18] = [
+const FAMILIES: [(&str, &str, Kind, &[f64]); 19] = [
 	(
 		HTTP_REQUESTS,
 		"HTTP requests by route, method and status",
@@ -200,6 +202,12 @@ const FAMILIES: [(&str, &str, Kind, &[f64]); 18] = [
 	(
 		CACHE_PRUNED_ROWS,
 		"Rows deleted by the cache pruning job, by table",
+		Kind::Counter,
+		&[],
+	),
+	(
+		INVALIDATIONS_UNDELIVERED,
+		"Cache invalidations the web process did not take on the first attempt, by outcome (retrying: queued for a retry; recovered: delivered by one; abandoned: given up)",
 		Kind::Counter,
 		&[],
 	),
