@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker'
 import { Factory } from 'fishery'
-import type { YT } from 'youtubei.js'
+import { Misc, type YT } from 'youtubei.js'
 
 import { PLAYLIST_KINDS, playlistsTable, systemPlaylists } from '#/server/db/schema/library'
 
@@ -60,11 +60,12 @@ export const youtubePlaylistFactory = Factory.define<YT.Playlist, YoutubePlaylis
 		({
 			info: {
 				title: transientParams.title ?? faker.lorem.sentence(),
-				author: {
-					name: transientParams.author ?? faker.company.name(),
-					id: transientParams.authorId,
-					thumbnails: [],
-				},
+				author: new Misc.Author(
+					{ simpleText: transientParams.author ?? faker.company.name() },
+					undefined,
+					undefined,
+					transientParams.authorId,
+				),
 				description: transientParams.description,
 				total_items: String(transientParams.totalItems ?? 0),
 				views: transientParams.views ?? 'No views',

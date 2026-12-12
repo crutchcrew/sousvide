@@ -1,4 +1,4 @@
-import { Utils, YTNodes, type YT } from 'youtubei.js'
+import { Misc, Utils, YTNodes, type YT } from 'youtubei.js'
 
 import type { VideoCardData } from '#/lib/video-card'
 import { recordYoutubeRequest } from '#/server/cache'
@@ -30,6 +30,11 @@ export class PlaylistNotFoundError extends Error {
 }
 
 export type FetchPlaylist = (id: string) => Promise<InstanceType<typeof YT.Playlist>>
+
+/** The playlist's owner; null when the page has neither a sidebar nor a header to name one. */
+export function playlistAuthor(playlist: InstanceType<typeof YT.Playlist>): Misc.Author | null {
+	return playlist.info.author instanceof Misc.Author ? playlist.info.author : null
+}
 
 export type FetchNext = (
 	playlist: InstanceType<typeof YT.Playlist>,
@@ -119,8 +124,7 @@ export async function getYoutubePlaylist(
 	const playlist = await loadYoutubePlaylist(id, opts?.fetchPlaylist)
 	const title = playlist.info.title ?? ''
 
-	// SAFETY: widens youtubei.js's type; `author` is absent when neither secondary_info nor header is present.
-	const author = (playlist.info.author as typeof playlist.info.author | undefined)?.name ?? ''
+	const author = playlistAuthor(playlist)?.name ?? ''
 	// oxlint-disable-next-line unicorn/prefer-number-coercion
 	const videoCount = Number.parseInt(playlist.info.total_items, 10) || 0
 

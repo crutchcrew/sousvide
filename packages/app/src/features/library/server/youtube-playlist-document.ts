@@ -12,6 +12,7 @@ import { PLAYLIST_PAGE_SIZE } from './playlist-entries'
 import {
 	fetchNextFromYoutube,
 	loadYoutubePlaylist,
+	playlistAuthor,
 	playlistItemCard,
 	type YoutubePlaylistDeps,
 } from './youtube-playlist'
@@ -119,8 +120,7 @@ function count(text: string | undefined): number {
 
 function header(id: string, playlist: Playlist): Omit<YoutubePlaylistDocument, 'videos'> {
 	const { info } = playlist
-	// SAFETY: widens youtubei.js's type; `author` is absent when the page has neither a sidebar nor a header.
-	const author = info.author as typeof info.author | undefined
+	const author = playlistAuthor(playlist)
 	const description = info.description ?? ''
 	const updated = decodeDate(info.last_updated.replace(/^(?:Last updated on|Updated) /u, ''))
 
