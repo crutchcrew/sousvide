@@ -794,7 +794,7 @@ async fn migrates_before_the_child_starts_and_checkpoints_after_it_exits() {
 		assert!(output.contains(&migrated), "{output}");
 		assert!(
 			output.contains(&format!(
-				"fake-child: owns \"proxy,images,migrations,jobs:db-maintenance,jobs:session-sweep,jobs:cache-prune,jobs:feed-events-prune\", migrations recorded at start: {folders}"
+				"fake-child: owns \"proxy,images,migrations,jobs:db-maintenance,jobs:session-sweep,jobs:cache-prune,jobs:feed-events-prune,api:hidden\", migrations recorded at start: {folders}"
 			)),
 			"{output}"
 		);

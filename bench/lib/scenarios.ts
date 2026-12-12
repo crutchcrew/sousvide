@@ -3,6 +3,7 @@
  * warms it up, then measures it `--runs` times back to back. bench/README.md says what each one
  * measures and why it uses the concurrency it does.
  */
+import { apiAreas } from './api-areas'
 import { type Case, type CaseLoad, MEDIA_BYTES, MIB } from './case'
 import { MEDIA_HOST, mediaQuery, PERF_USER, SEEDED_VIDEO_ID } from './env'
 import type { LoadRequest } from './load'
@@ -219,6 +220,7 @@ export const SCENARIOS = {
 		api('auth-feed', '/api/v1/auth/feed'),
 		api('feed', '/api/feed'),
 	],
+	'api-areas': apiAreas,
 	media,
 	images,
 	maintenance: [maintenance],

@@ -434,14 +434,11 @@ export async function fetchFeed(
 }
 
 /**
- * Marks the user's recommendation pool stale, because a rating changed the seeds the pool was
- * built from (likes, and dislikes that filter watched and subscription seeds). The stale pool
- * keeps serving (minus current exclusions) until the rebuild the next feed request starts replaces
- * it, so a rating never leaves Home without recommendations. Builds already in flight are
- * discarded, and the next request starts a fresh one. Affinity and dislikes also apply to the
- * cached pools at fetch time, so they take effect before the rebuild finishes.
+ * The in-memory half of `invalidateRecommendationPool`: bumps the generation, expires the cached
+ * pool and drops the subscription signature, without writing `builtAt`. The engine calls it (through
+ * `/api/engine/invalidate`) after it has written `builtAt` itself.
  */
-export function invalidateRecommendationPool(userId: string, db: Db = defaultDb): void {
+export function forgetRecommendationPool(userId: string): void {
 	poolGenerations.set(userId, poolGeneration(userId) + 1)
 
 	const pool = recommendationPools.get(userId)
@@ -452,6 +449,24 @@ export function invalidateRecommendationPool(userId: string, db: Db = defaultDb)
 
 	// A build that started with the old seeds must not publish over the next one.
 	currentSubscriptionSignatures.delete(userId)
+}
+
+/** Drops the user's cached subscription pool, so the next feed request rebuilds it. */
+export function forgetSubscriptionPool(userId: string): void {
+	subscriptionPools.delete(userId)
+}
+
+/**
+ * Marks the user's recommendation pool stale, because a rating changed the seeds the pool was
+ * built from (likes, and dislikes that filter watched and subscription seeds). The stale pool
+ * keeps serving (minus current exclusions) until the rebuild the next feed request starts replaces
+ * it, so a rating never leaves Home without recommendations. Builds already in flight are
+ * discarded, and the next request starts a fresh one. Affinity and dislikes also apply to the
+ * cached pools at fetch time, so they take effect before the rebuild finishes.
+ */
+export function invalidateRecommendationPool(userId: string, db: Db = defaultDb): void {
+	forgetRecommendationPool(userId)
+
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion -- Both LibraryDb variants support synchronous writes.
 	const database = db as typeof defaultDb
 

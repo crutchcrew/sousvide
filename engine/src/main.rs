@@ -35,6 +35,8 @@ use sousvide_engine::images::{ImageService, ImageSettings};
 use sousvide_engine::jobs::{JobContext, Lease, Runner, STOP_WAIT};
 
 use crate::config::{Config, WebCommand, invalid_message};
+use sousvide_engine::api::Api;
+use sousvide_engine::auth::session_store::SqliteSessionStore;
 use sousvide_engine::media::config::MediaConfig;
 use sousvide_engine::media::{ChildLink, Media, RequestObserver};
 
@@ -120,6 +122,21 @@ fn random_secret() -> Result<String, String> {
 		}))
 }
 
+/// Counts a request the engine answered itself in the request metrics, under its Astro route.
+fn request_observer(metrics: &Arc<Metrics>) -> RequestObserver {
+	let metrics = Arc::clone(metrics);
+
+	Box::new(move |route, method, status, seconds| {
+		let status = status.to_string();
+		metrics.inc(
+			HTTP_REQUESTS,
+			&[("route", route), ("method", method), ("status", &status)],
+			1.0,
+		);
+		metrics.observe(HTTP_DURATION, &[("route", route)], seconds);
+	})
+}
+
 fn serves(config: &Config, feature: &str) -> bool {
 	config.features.iter().any(|name| name == feature)
 }
@@ -133,7 +150,7 @@ fn database(config: &Config, dir: &Path) -> Option<(Database, DbSettings)> {
 		&& !config
 			.features
 			.iter()
-			.any(|feature| feature.starts_with("jobs:"))
+			.any(|feature| feature.starts_with("jobs:") || feature.starts_with("api:"))
 	{
 		return None;
 	}
@@ -365,49 +382,63 @@ async fn run(config: Config) -> ExitCode {
 	let (shutdown_tx, shutdown_rx) = watch::channel(false);
 	let proto = if tls.is_some() { "https" } else { "http" };
 
-	let media = if config.features.iter().any(|feature| feature == "proxy") {
+	let serves_api = config
+		.features
+		.iter()
+		.any(|feature| feature.starts_with("api:"));
+	let (media, api) = if serves(&config, "proxy") || serves_api {
 		let https = tls.is_some()
 			|| config
 				.public_origin
 				.as_ref()
 				.is_some_and(|origin| origin.scheme() == "https");
+		let child = ChildLink {
+			port: config.web_port,
+			secret: secret.clone(),
+		};
 		let built = MediaConfig::from_env(|name| std::env::var(name).ok(), &dir, https).and_then(
 			|media_config| {
 				let database = database
 					.clone()
 					.unwrap_or_else(|| Database::new(media_config.database_path.clone()));
-				let observer_metrics = Arc::clone(&metrics);
-				let observer: RequestObserver = Box::new(move |route, method, status, seconds| {
-					let status = status.to_string();
-					observer_metrics.inc(
-						HTTP_REQUESTS,
-						&[("route", route), ("method", method), ("status", &status)],
-						1.0,
-					);
-					observer_metrics.observe(HTTP_DURATION, &[("route", route)], seconds);
-				});
+				// One identity cache for the media and API routes, so both see the same view
+				let store = Arc::new(SqliteSessionStore::new(database.clone()));
+				let api = if serves_api {
+					Api::new(
+						media_config.clone(),
+						database,
+						Arc::clone(&store),
+						child.clone(),
+						&config.features,
+						Some(request_observer(&metrics)),
+					)?
+				} else {
+					None
+				};
+				let media = if serves(&config, "proxy") {
+					Some(Media::new(
+						media_config,
+						store,
+						child,
+						Some(request_observer(&metrics)),
+					)?)
+				} else {
+					None
+				};
 
-				Media::new(
-					media_config,
-					database,
-					ChildLink {
-						port: config.web_port,
-						secret: secret.clone(),
-					},
-					Some(observer),
-				)
+				Ok((media, api))
 			},
 		);
 
 		match built {
-			Ok(media) => Some(media),
+			Ok(built) => built,
 			Err(error) => {
-				eprintln!("[engine] cannot serve the media routes: {error}");
+				eprintln!("[engine] cannot serve the media and API routes: {error}");
 				return ExitCode::FAILURE;
 			}
 		}
 	} else {
-		None
+		(None, None)
 	};
 
 	let supervisor = Supervisor {
@@ -437,6 +468,7 @@ async fn run(config: Config) -> ExitCode {
 		proto,
 		images,
 		media,
+		api,
 		owned_database: owned_database.clone(),
 		jobs: jobs.clone(),
 		bench: std::env::var("SOUSVIDE_BENCH").as_deref() == Ok("1"),

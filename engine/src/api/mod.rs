@@ -1,0 +1,515 @@
+//! The JSON API routes the engine answers itself (M3), one `api:<area>` feature per area.
+//!
+//! # How a request flows
+//!
+//! [`Api::handle`] runs for every request before the catch-all proxy. A request the route table
+//! ([`router`]) doesn't match exactly goes to Bun untouched. A matched one runs `middleware.ts`'s
+//! steps in its order, then the route's, and every step that the engine can't decide exactly as
+//! Bun would hands the request to Bun instead ([`Outcome::Forward`]), where the unchanged TS route
+//! answers it:
+//!
+//! 1. A cross-site navigation with `next` (`foreignPairCodeRedirect`): Bun.
+//! 2. CSRF ([`gate::csrf_failure`], with the middleware's exemptions): the 403, answered here.
+//! 3. Identity ([`identity`]): cookie, bearer or Invidious API token, through the shared session
+//!    store. A refresh cookie next to an expired access cookie, Basic credentials, the legacy
+//!    `session` cookie, missing secrets or an unreadable database: Bun.
+//! 4. The anonymous gate ([`gate::anonymous_gate`]): the private instance's 401/403, answered here;
+//!    an anonymous request that would spend the pages' anonymous budget: Bun.
+//! 5. The route's access ([`router::Access`]): 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`.
+//! 6. The route's limit ([`limits`]): spent here for an engine-owned bucket, in Bun (one loopback
+//!    call) for a Bun-owned one; 429 `RATE_LIMITED` with `Retry-After`. Bun unreachable: Bun.
+//! 7. The handler, with a [`Call`]. Its `Err(HttpError)` is the JSON error; a database error is the
+//!    500 `INTERNAL_ERROR`.
+//! 8. The [`Invalidation`]s the reply carries are posted to Bun ([`invalidate`]).
+//! 9. `no-store` for a `noStore` route, then the middleware's headers and gzip ([`finish`]).
+//!
+//! The request metrics (`sousvide_http_requests_total`, `…_duration_seconds`) use the Astro route
+//! pattern as the `route` label, as the middleware does.
+//!
+//! # Adding an area
+//!
+//! See `engine/README.md`, "The API routes": a module in [`areas`] with its routes and handlers, a
+//! line in [`areas::AREAS`], its `api:<area>` feature in the binary's `ENGINE_FEATURES`, a
+//! differential script in `bench/contract/scripts/` and a bench case.
+
+pub mod areas;
+pub mod call;
+pub mod error;
+pub mod gate;
+pub mod invalidate;
+pub mod json;
+pub mod limits;
+pub mod params;
+pub mod reply;
+pub mod router;
+pub mod urls;
+
+mod finish;
+mod identity;
+
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
+
+use axum::body::Body;
+use bytes::Bytes;
+use http::header::{self, HeaderMap, HeaderValue};
+use http::request::Parts;
+use http::{Method, Request, Response, StatusCode};
+use http_body_util::BodyExt as _;
+use url::Url;
+
+pub use self::call::Call;
+pub use self::error::HttpError;
+pub use self::invalidate::Invalidation;
+pub use self::reply::Reply;
+pub use self::router::{Access, Route};
+
+use self::gate::{Gate, Instance};
+use self::limits::{Owner, Owners, RouteLimit};
+use self::router::Router;
+use crate::auth::access::AccessVerifier;
+use crate::auth::identity::IdentityResolver;
+use crate::auth::media_url::MediaUrls;
+use crate::auth::secrets::AuthSecrets;
+use crate::auth::session_store::SqliteSessionStore;
+use crate::db::Database;
+use crate::limits::rate::RateLimiter;
+use crate::media::config::MediaConfig;
+use crate::media::{ChildLink, RequestObserver};
+use crate::upstream::client::UpstreamClient;
+
+/// How long the engine waits for Bun's internal endpoints (limits, invalidation).
+const BUN_DEADLINE: Duration = Duration::from_secs(2);
+
+/// What an API request comes to.
+pub enum Outcome {
+	/// The engine's answer.
+	Response(Response<Body>),
+	/// The request, untouched, for Bun to answer.
+	Forward(Request<Body>),
+}
+
+/// The keys derived from the auth secrets, loaded once they exist (Bun writes the `auth-secret`
+/// file on its first boot).
+pub(crate) struct Keys {
+	resolver: Arc<IdentityResolver>,
+	urls: MediaUrls,
+}
+
+/// State the routes share.
+pub(crate) struct Shared {
+	config: MediaConfig,
+	database: Database,
+	store: Arc<SqliteSessionStore>,
+	keys: OnceLock<Arc<Keys>>,
+	limiter: RateLimiter,
+	owners: Owners,
+	bun: BunLink,
+	router: Router,
+	observer: Option<RequestObserver>,
+}
+
+/// What [`Api::with_routes`] needs besides the routes.
+pub struct Setup<'a> {
+	pub config: MediaConfig,
+	pub database: Database,
+	pub store: Arc<SqliteSessionStore>,
+	pub child: ChildLink,
+	/// The engine's features (`SOUSVIDE_ENGINE_FEATURES`), for the limits' owners.
+	pub features: &'a [String],
+	pub observer: Option<RequestObserver>,
+}
+
+/// The API routes of the enabled areas.
+pub struct Api {
+	shared: Arc<Shared>,
+}
+
+impl std::fmt::Debug for Api {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.debug_struct("Api")
+			.field("routes", &self.shared.router.routes().len())
+			.finish_non_exhaustive()
+	}
+}
+
+impl Api {
+	/// The routes of the areas among `features` (`api:<area>`), or `None` when none is enabled.
+	/// `config` is read like the media routes read it (`SOUSVIDE_ACCESS`, the Invidious API switch,
+	/// the auth secrets, the trusted proxies, the public origin); `store` is the session store the
+	/// media routes share.
+	pub fn new(
+		config: MediaConfig,
+		database: Database,
+		store: Arc<SqliteSessionStore>,
+		child: ChildLink,
+		features: &[String],
+		observer: Option<RequestObserver>,
+	) -> Result<Option<Self>, String> {
+		let routes = areas::routes(features, config.invidious_api);
+
+		if routes.is_empty() {
+			return Ok(None);
+		}
+
+		Self::with_routes(
+			Setup {
+				config,
+				database,
+				store,
+				child,
+				features,
+				observer,
+			},
+			routes,
+		)
+		.map(Some)
+	}
+
+	/// The API with exactly `routes`, whatever the features (tests, and areas under construction).
+	/// `setup.features` still decides who owns each limit bucket.
+	pub fn with_routes(setup: Setup<'_>, routes: Vec<Route>) -> Result<Self, String> {
+		Ok(Self {
+			shared: Arc::new(Shared {
+				owners: Owners::new(setup.features),
+				limiter: RateLimiter::new(crate::unix_ms()),
+				bun: BunLink::new(setup.child)?,
+				router: Router::new(routes),
+				keys: OnceLock::new(),
+				store: setup.store,
+				database: setup.database,
+				config: setup.config,
+				observer: setup.observer,
+			}),
+		})
+	}
+
+	/// The routes the engine answers.
+	#[must_use]
+	pub fn routes(&self) -> &[Route] {
+		self.shared.router.routes()
+	}
+
+	/// Answers an API request, or gives it back for Bun. `peer` is the socket's address as Node
+	/// prints it; `proto` is the listener's scheme.
+	pub async fn handle(&self, request: Request<Body>, peer: &str, proto: &str) -> Outcome {
+		let Some((route, params)) = self
+			.shared
+			.router
+			.find(request.method(), request.uri().path())
+		else {
+			return Outcome::Forward(request);
+		};
+
+		let route = route.clone();
+		let started = Instant::now();
+		let method = request.method().clone();
+		let outcome = Arc::clone(&self.shared)
+			.serve(&route, params, request, peer, proto)
+			.await;
+
+		if let (Outcome::Response(response), Some(observer)) = (&outcome, &self.shared.observer) {
+			observer(
+				route.astro,
+				method.as_str(),
+				response.status().as_u16(),
+				started.elapsed().as_secs_f64(),
+			);
+		}
+
+		outcome
+	}
+}
+
+impl Shared {
+	fn instance(&self) -> Instance {
+		Instance {
+			public_mode: self.config.public_mode,
+			invidious_api: self.config.invidious_api,
+		}
+	}
+
+	/// The keys, once the secrets exist.
+	fn keys(&self) -> Option<Arc<Keys>> {
+		if let Some(keys) = self.keys.get() {
+			return Some(Arc::clone(keys));
+		}
+
+		let secrets = match AuthSecrets::read(&self.config.auth_secrets, &self.config.data_dir) {
+			Ok(Some(secrets)) => secrets,
+			Ok(None) => return None,
+			Err(error) => {
+				eprintln!("[engine] cannot read the auth secrets: {error}");
+				return None;
+			}
+		};
+
+		let keys = Arc::new(Keys {
+			resolver: Arc::new(IdentityResolver::new(
+				AccessVerifier::new(&secrets),
+				self.config.https,
+				self.config.invidious_api,
+			)),
+			urls: MediaUrls::new(&secrets),
+		});
+		let _ = self.keys.set(keys);
+		self.keys.get().cloned()
+	}
+
+	/// The middleware, then the route. See the module docs for the order.
+	async fn serve(
+		self: Arc<Self>,
+		route: &Route,
+		params: Vec<(&'static str, String)>,
+		request: Request<Body>,
+		peer: &str,
+		proto: &str,
+	) -> Outcome {
+		let (parts, body) = request.into_parts();
+		let forward = |parts: Parts, body: Body| Outcome::Forward(Request::from_parts(parts, body));
+		let path = parts.uri.path().to_owned();
+		let invidious = self.config.invidious_api;
+
+		if gate::pair_code_edge(&parts.method, &parts.uri, &parts.headers) {
+			return forward(parts, body);
+		}
+
+		let origin = gate::site_origin(
+			self.config.public_origin.as_deref(),
+			&parts.headers,
+			&parts.uri,
+			proto,
+		);
+
+		if !gate::csrf_exempt(&parts.method, &path, &parts.headers, invidious)
+			&& let Some(message) =
+				gate::csrf_failure(&parts.method, &parts.headers, origin.as_deref())
+		{
+			return Outcome::Response(finish::on_request(gate::csrf_response(message), &path));
+		}
+
+		let Some(keys) = self.keys() else {
+			return forward(parts, body);
+		};
+
+		let Some(identity) = identity::resolve(&keys.resolver, &self.store, &parts).await else {
+			return forward(parts, body);
+		};
+
+		match gate::anonymous_gate(&parts.method, &path, identity.is_some(), self.instance()) {
+			Gate::Pass => {}
+			Gate::Forward => return forward(parts, body),
+			Gate::Refuse(refusal) => {
+				let response = gate::refusal_response(refusal, &path, &parts.headers, invidious);
+				return Outcome::Response(finish::on_request(response, &path));
+			}
+		}
+
+		let client_ip = self.config.trust_proxy.client_ip(
+			peer,
+			crate::js::header(&parts.headers, "x-forwarded-for").as_deref(),
+		);
+		let user_id = identity.as_ref().map(|identity| identity.user.id.clone());
+
+		let early = match (route.access, &identity) {
+			(Access::User | Access::Admin, None) => Some(HttpError::unauthenticated()),
+			(Access::Admin, Some(identity))
+				if identity.user.role != crate::auth::store::Role::Admin =>
+			{
+				Some(HttpError::forbidden())
+			}
+			_ => None,
+		};
+
+		let early = match (early, &route.limit) {
+			(Some(error), _) => Some(error),
+			(None, Some(limit)) => match self.spend(limit, user_id.as_deref(), &client_ip).await {
+				Spent::Allowed => None,
+				Spent::Limited(retry_after) => Some(HttpError::rate_limited(retry_after)),
+				Spent::Unavailable => return forward(parts, body),
+			},
+			(None, None) => None,
+		};
+
+		let signed_in = identity.is_some();
+		let request_headers = parts.headers.clone();
+		let method = parts.method.clone();
+
+		let mut reply = if let Some(error) = early {
+			Reply::from(error)
+		} else {
+			let call = Call {
+				shared: Arc::clone(&self),
+				keys,
+				parts,
+				body,
+				read_body: None,
+				params,
+				identity,
+				origin: origin.unwrap_or_default(),
+				client_ip,
+				now_ms: crate::unix_ms(),
+			};
+
+			(route.handler)(call).await.unwrap_or_else(Reply::from)
+		};
+
+		if let Some(request) = reply.forward.take() {
+			return Outcome::Forward(request);
+		}
+
+		if !reply.invalidations.is_empty() {
+			self.bun.invalidate(&reply.invalidations).await;
+		}
+
+		if route.no_store {
+			reply
+				.headers
+				.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+		}
+
+		Outcome::Response(finish::route_response(
+			reply,
+			&finish::Request {
+				method: &method,
+				path: &path,
+				headers: &request_headers,
+				signed_in,
+				invidious_api: invidious,
+			},
+		))
+	}
+
+	/// Spends `limit` for the request, in whichever process owns its bucket.
+	pub(crate) async fn spend(
+		&self,
+		limit: &RouteLimit,
+		user_id: Option<&str>,
+		client_ip: &str,
+	) -> Spent {
+		let Some(rule) = limit.rule() else {
+			eprintln!("[engine] no limit rule named {}", limit.bucket);
+			return Spent::Unavailable;
+		};
+
+		let checks = limit.checks(user_id, client_ip);
+
+		match self.owners.owner(limit.name()) {
+			Owner::Engine => {
+				let borrowed: Vec<(&str, _, &str)> = checks
+					.iter()
+					.map(|(key, group)| (key.as_str(), rule, group.as_str()))
+					.collect();
+
+				match self.limiter.check(&borrowed, crate::unix_ms()) {
+					None => Spent::Allowed,
+					Some(retry_after) => Spent::Limited(retry_after),
+				}
+			}
+			Owner::Bun => match self.bun.spend(limit, &checks).await {
+				Some(None) => Spent::Allowed,
+				Some(Some(retry_after)) => Spent::Limited(retry_after),
+				None => Spent::Unavailable,
+			},
+		}
+	}
+}
+
+pub(crate) enum Spent {
+	Allowed,
+	Limited(u64),
+	/// Bun owns the bucket and can't answer: Bun answers the request itself.
+	Unavailable,
+}
+
+/// The engine's calls to Bun's internal endpoints (`/api/engine/*`), which answer only requests
+/// carrying the per-boot secret.
+struct BunLink {
+	client: UpstreamClient,
+	child: ChildLink,
+}
+
+impl BunLink {
+	fn new(child: ChildLink) -> Result<Self, String> {
+		Ok(Self {
+			client: UpstreamClient::new(None)?,
+			child,
+		})
+	}
+
+	/// Posts JSON to `path` on Bun; the status and body, or why not.
+	async fn post(&self, path: &str, body: String) -> Result<(StatusCode, Bytes), String> {
+		let url = Url::parse(&format!("http://127.0.0.1:{}{path}", self.child.port))
+			.map_err(|error| error.to_string())?;
+		let mut headers = HeaderMap::new();
+		headers.insert(
+			"x-sousvide-engine",
+			HeaderValue::from_str(&self.child.secret).map_err(|error| error.to_string())?,
+		);
+		headers.insert("x-sousvide-probe", HeaderValue::from_static("1"));
+		headers.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
+		headers.insert(
+			header::CONTENT_TYPE,
+			HeaderValue::from_static("application/json"),
+		);
+
+		let exchange = async {
+			let response = self
+				.client
+				.send(Method::POST, &url, headers, Bytes::from(body))
+				.await
+				.map_err(|error| error.to_string())?;
+			let status = response.status();
+			let body = response
+				.into_body()
+				.collect()
+				.await
+				.map_err(|error| error.to_string())?
+				.to_bytes();
+
+			Ok((status, body))
+		};
+
+		tokio::time::timeout(BUN_DEADLINE, exchange)
+			.await
+			.map_err(|_| String::from("timed out"))?
+	}
+
+	/// Spends a Bun-owned bucket: `Some(retry_after)` as Bun's `checkLimits` answered, or `None`
+	/// when Bun couldn't answer.
+	async fn spend(&self, limit: &RouteLimit, checks: &[(String, String)]) -> Option<Option<u64>> {
+		match self
+			.post("/api/engine/limits", limits::bun_request(limit, checks))
+			.await
+		{
+			Ok((StatusCode::OK, body)) => limits::bun_answer(&body),
+			Ok((status, _)) => {
+				eprintln!("[engine] the web process refused a limit check: {status}");
+				None
+			}
+			Err(error) => {
+				eprintln!("[engine] cannot check a limit with the web process: {error}");
+				None
+			}
+		}
+	}
+
+	/// Tells Bun to drop the cache entries the engine's write made stale.
+	async fn invalidate(&self, invalidations: &[Invalidation]) {
+		match self
+			.post(
+				"/api/engine/invalidate",
+				invalidate::bun_request(invalidations),
+			)
+			.await
+		{
+			Ok((StatusCode::NO_CONTENT, _)) => {}
+			Ok((status, _)) => {
+				eprintln!("[engine] the web process refused to drop its caches: {status}");
+			}
+			Err(error) => {
+				eprintln!("[engine] cannot tell the web process to drop its caches: {error}");
+			}
+		}
+	}
+}

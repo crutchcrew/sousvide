@@ -1,0 +1,280 @@
+//! Rate limits for the API routes the engine answers, and which process owns each bucket.
+//!
+//! # The problem
+//!
+//! Bun's limiter is in memory. A bucket is a key (`user:<id>:progress`, `ip:<client>:search`), and
+//! several routes may spend the same one: `progress` is spent by `PATCH /api/watch/<id>` (which stays
+//! in Bun: it reaches YouTube), by `PUT /api/playlists/HL…/videos/<id>` and by
+//! `POST /api/v1/auth/history/<id>`. If the engine served some of those routes from a bucket of its
+//! own while Bun served the rest from another, a client would get each budget twice.
+//!
+//! # The design: one owner per bucket
+//!
+//! Every bucket name an API route spends is listed in [`SPENDERS`] with every place that spends it:
+//! the `api:<area>` feature of each route, or [`BUN`] for code that stays in Bun (pages, YouTube
+//! routes). At boot, a bucket whose spenders are all areas the engine serves is **owned by the
+//! engine**: it is counted here, in the engine's [`RateLimiter`] (the port of `createRateLimiter`),
+//! and Bun never sees a request that spends it. Every other bucket is **owned by Bun**: the engine
+//! asks Bun to spend it (`POST /api/engine/limits` on the loopback, with the per-boot secret), so
+//! the one bucket in Bun's memory counts every request whichever process answers it.
+//!
+//! - **No doubling, one bounded split.** A Bun-owned bucket lives only in Bun. An engine-owned
+//!   bucket is spent in the engine for every request the engine answers; the engine forwards a
+//!   request only before its limit is spent (identity Bun must settle, such as a refresh cookie
+//!   next to an expired access cookie), and Bun then spends its own copy of that bucket. That
+//!   happens once per access-token lifetime (ten minutes) per browser, so the extra budget is at
+//!   most one request per client per ten minutes.
+//! - **Bun-owned buckets cost a loopback round trip** (~0.1 ms) per limited request. When Bun can't
+//!   answer (restarting), the engine forwards the request to Bun instead, which then answers it
+//!   with its own route and bucket, or the front door's 503.
+//! - **A bucket changes owner only at boot**, when `SOUSVIDE_ENGINE_FEATURES` changes. Buckets
+//!   live in memory in both processes, so a restart resets them either way.
+//! - **Caps.** `MAX_BUCKETS` and the per-group cap apply per process, as they did per process
+//!   before. They guard memory, not budgets.
+//! - **The anonymous budget** (`anonymous:pages`, `ip:<client>:pages`) belongs to Bun's pages; the
+//!   engine forwards the anonymous requests that would spend it (see [`super::gate`]).
+//!
+//! # For an area
+//!
+//! A route declares its limit as the TS route does ([`RouteLimit`]: the `LIMITS` rule, the subject,
+//! the key name). Add the route's area to the bucket's row in [`SPENDERS`], and the owner follows.
+//! The rows for the limits routes declare are already there; a bucket a handler spends itself (the
+//! TS calls `checkLimits`: `refresh`, `register`, `invitation`, sign-in) needs a new row, with
+//! [`BUN`] wherever a page or a Bun route spends it too.
+
+use std::collections::HashMap;
+
+use crate::limits::rate::{Rule, rules};
+use crate::net::client_addr::{subject_group, subject_key};
+
+/// Marks a spender that stays in Bun.
+pub const BUN: &str = "bun";
+
+/// Every bucket name (`limit.key ?? limit.bucket`) an API route spends, with all its spenders.
+///
+/// Keep a row complete: a bucket that a Bun-only route also spends must list [`BUN`], or the engine
+/// would count it on its own and the budget would double.
+pub const SPENDERS: &[(&str, &[&str])] = &[
+	// `PATCH /api/watch/<id>` (Bun: YouTube), `PUT /api/playlists/HL…/videos/<id>`,
+	// `POST /api/v1/auth/history/<id>`
+	("progress", &[BUN, "api:library", "api:invidious-auth"]),
+	// `GET`/`PATCH /api/auth/pairings/<code>`; the pairing store lives in Bun's memory
+	("pairing-code", &[BUN]),
+	// Search, comments and suggestions reach YouTube
+	("search", &[BUN]),
+	("comments", &[BUN]),
+	("search-suggestions", &[BUN]),
+];
+
+/// Who a declared limit counts against (`RouteLimit.subject`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Subject {
+	/// The signed-in user, or the client's IP when signed out.
+	User,
+	/// The client's IP whoever is signed in.
+	Ip,
+	/// The IP first, then the signed-in user.
+	Both,
+}
+
+/// A rate limit a route declares (`RouteOptions.limit`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RouteLimit {
+	/// The `LIMITS` rule's name (`progress`, `pairingCode`), which sizes the bucket.
+	pub bucket: &'static str,
+	pub subject: Subject,
+	/// The bucket's name in its key; `bucket` by default.
+	pub key: Option<&'static str>,
+}
+
+impl RouteLimit {
+	#[must_use]
+	pub const fn new(bucket: &'static str, subject: Subject) -> Self {
+		Self {
+			bucket,
+			subject,
+			key: None,
+		}
+	}
+
+	/// A key name of its own (`{ key: 'comments' }`).
+	#[must_use]
+	pub const fn key(self, key: &'static str) -> Self {
+		Self {
+			key: Some(key),
+			..self
+		}
+	}
+
+	/// The bucket's name in its keys.
+	#[must_use]
+	pub fn name(&self) -> &'static str {
+		self.key.unwrap_or(self.bucket)
+	}
+
+	/// The rule `LIMITS[bucket]`.
+	#[must_use]
+	pub fn rule(&self) -> Option<Rule> {
+		rules::ALL
+			.iter()
+			.find(|(name, _)| *name == self.bucket)
+			.map(|(_, rule)| *rule)
+	}
+
+	/// `limitChecks`: the `(key, group)` pairs to spend, coarsest first, for `user_id` (signed in or
+	/// not) and the client's address.
+	#[must_use]
+	pub fn checks(&self, user_id: Option<&str>, client_ip: &str) -> Vec<(String, String)> {
+		let name = self.name();
+		let ip = || {
+			(
+				format!("{}:{name}", subject_key(None, client_ip)),
+				subject_group(None, client_ip),
+			)
+		};
+
+		match (self.subject, user_id) {
+			(Subject::Ip, _) | (_, None) => vec![ip()],
+			(Subject::User, Some(id)) => vec![user_check(id, name)],
+			(Subject::Both, Some(id)) => vec![ip(), user_check(id, name)],
+		}
+	}
+}
+
+fn user_check(user_id: &str, name: &str) -> (String, String) {
+	(format!("user:{user_id}:{name}"), format!("user:{user_id}"))
+}
+
+/// Which process counts a bucket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Owner {
+	Engine,
+	Bun,
+}
+
+/// The owner of every bucket, decided once from the features the engine serves.
+#[derive(Debug, Clone, Default)]
+pub struct Owners {
+	owners: HashMap<&'static str, Owner>,
+}
+
+impl Owners {
+	/// Owners for an engine that serves `features`.
+	#[must_use]
+	pub fn new(features: &[String]) -> Self {
+		let owners = SPENDERS
+			.iter()
+			.map(|(bucket, spenders)| {
+				let engine = spenders
+					.iter()
+					.all(|spender| features.iter().any(|feature| feature == spender));
+
+				(*bucket, if engine { Owner::Engine } else { Owner::Bun })
+			})
+			.collect();
+
+		Self { owners }
+	}
+
+	/// Who owns the bucket named `name`. A bucket missing from [`SPENDERS`] stays Bun's: counting it
+	/// here could double it.
+	#[must_use]
+	pub fn owner(&self, name: &str) -> Owner {
+		self.owners.get(name).copied().unwrap_or(Owner::Bun)
+	}
+}
+
+/// The JSON Bun's `POST /api/engine/limits` takes: `{"checks":[[key, bucket, group], …]}`.
+#[must_use]
+pub fn bun_request(limit: &RouteLimit, checks: &[(String, String)]) -> String {
+	let checks: Vec<[&str; 3]> = checks
+		.iter()
+		.map(|(key, group)| [key.as_str(), limit.bucket, group.as_str()])
+		.collect();
+
+	serde_json::json!({ "checks": checks }).to_string()
+}
+
+/// Bun's answer: `{"retryAfter": <seconds> | null}`.
+#[must_use]
+pub fn bun_answer(body: &[u8]) -> Option<Option<u64>> {
+	let value: serde_json::Value = serde_json::from_slice(body).ok()?;
+	let retry = value.get("retryAfter")?;
+
+	if retry.is_null() {
+		return Some(None);
+	}
+
+	retry.as_u64().map(Some)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn a_bucket_is_the_engine_s_only_when_every_spender_is() {
+		let all: Vec<String> = ["api:library", "api:invidious-auth", "api:hidden"]
+			.iter()
+			.map(|s| (*s).to_owned())
+			.collect();
+		let owners = Owners::new(&all);
+
+		// `PATCH /api/watch` stays in Bun, so `progress` does too
+		assert_eq!(owners.owner("progress"), Owner::Bun);
+		assert_eq!(owners.owner("search"), Owner::Bun);
+		assert_eq!(owners.owner("unlisted"), Owner::Bun);
+	}
+
+	#[test]
+	fn every_spender_is_bun_or_an_api_area() {
+		for (bucket, spenders) in SPENDERS {
+			assert!(!spenders.is_empty(), "{bucket}");
+			for spender in *spenders {
+				assert!(
+					*spender == BUN || spender.starts_with("api:"),
+					"{bucket}: {spender}"
+				);
+			}
+		}
+	}
+
+	#[test]
+	fn checks_are_the_keys_route_options_builds() {
+		let progress = RouteLimit::new("progress", Subject::User);
+		assert_eq!(
+			progress.checks(Some("u1"), "1.2.3.4"),
+			[("user:u1:progress".to_owned(), "user:u1".to_owned())]
+		);
+		assert_eq!(
+			progress.checks(None, "2001:db8:1:2:3::4"),
+			[(
+				"ip:2001:db8:1:2::/64:progress".to_owned(),
+				"ip:2001:db8:1::/48".to_owned()
+			)]
+		);
+		let pairing = RouteLimit::new("pairingCode", Subject::Both).key("pairing-code");
+		assert_eq!(
+			pairing.checks(Some("u1"), "1.2.3.4"),
+			[
+				(
+					"ip:1.2.3.4:pairing-code".to_owned(),
+					"ip:1.2.3.4".to_owned()
+				),
+				("user:u1:pairing-code".to_owned(), "user:u1".to_owned())
+			]
+		);
+		assert!(pairing.rule().is_some());
+		assert_eq!(
+			bun_request(&pairing, &pairing.checks(Some("u1"), "1.2.3.4")),
+			r#"{"checks":[["ip:1.2.3.4:pairing-code","pairingCode","ip:1.2.3.4"],["user:u1:pairing-code","pairingCode","user:u1"]]}"#
+		);
+	}
+
+	#[test]
+	fn reads_bun_s_answer() {
+		assert_eq!(bun_answer(br#"{"retryAfter":null}"#), Some(None));
+		assert_eq!(bun_answer(br#"{"retryAfter":3}"#), Some(Some(3)));
+		assert_eq!(bun_answer(b"nope"), None);
+	}
+}

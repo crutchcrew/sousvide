@@ -87,3 +87,8 @@ const owned = new Set(
 export function engineOwns(feature: string, features: ReadonlySet<string> = owned): boolean {
 	return features.has(feature)
 }
+
+/** Whether the engine has taken over any feature starting with `prefix`, such as `api:`. */
+export function engineOwnsAny(prefix: string, features: ReadonlySet<string> = owned): boolean {
+	return [...features].some((feature) => feature.startsWith(prefix))
+}

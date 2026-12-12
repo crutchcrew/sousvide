@@ -11,6 +11,9 @@
 //!   first resolve against [`Lookup::cached`]; only when that misses do they run the resolution again
 //!   with [`Lookup::database`] inside `spawn_blocking`.
 //!
+//! The API routes (`crate::api`) skip the cache with [`Lookup::fresh`]: a JSON route reads the
+//! database anyway, and its answers must follow Bun's writes at once.
+//!
 //! Errors (no database yet, a locked file) are reported through [`Lookup::failed`], and the caller
 //! hands the request to Bun rather than guessing.
 
@@ -156,6 +159,8 @@ impl SqliteSessionStore {
 pub struct Lookup<'a> {
 	store: &'a SqliteSessionStore,
 	database: bool,
+	/// Read the database even when the cache has an answer (and refresh the cache).
+	fresh: bool,
 	missed: Cell<bool>,
 	failed: Cell<bool>,
 }
@@ -167,6 +172,7 @@ impl<'a> Lookup<'a> {
 		Self {
 			store,
 			database: false,
+			fresh: false,
 			missed: Cell::new(false),
 			failed: Cell::new(false),
 		}
@@ -177,6 +183,18 @@ impl<'a> Lookup<'a> {
 	pub fn database(store: &'a SqliteSessionStore) -> Self {
 		Self {
 			database: true,
+			..Self::cached(store)
+		}
+	}
+
+	/// Answers from the database every time, as the app answers from its own memory the moment its
+	/// writes commit: the API routes use it, so a sign-out or a role change Bun commits applies to
+	/// their next request. Blocking.
+	#[must_use]
+	pub fn fresh(store: &'a SqliteSessionStore) -> Self {
+		Self {
+			database: true,
+			fresh: true,
 			..Self::cached(store)
 		}
 	}
@@ -199,7 +217,9 @@ impl<'a> Lookup<'a> {
 		key: &str,
 		read: impl FnOnce() -> Result<V, DbError>,
 	) -> V {
-		if let Some(value) = cache.get(key) {
+		if !self.fresh
+			&& let Some(value) = cache.get(key)
+		{
 			return value;
 		}
 
@@ -325,6 +345,23 @@ mod tests {
 		let warm = Lookup::cached(&store);
 		assert!(warm.load_user("u1").is_some());
 		assert!(!warm.missed());
+		let _ = std::fs::remove_file(path);
+	}
+
+	#[test]
+	fn a_fresh_lookup_sees_a_revocation_the_cache_still_hides() {
+		let (path, store) = database();
+		assert!(!Lookup::database(&store).is_session_revoked("s1"));
+
+		let connection = Connection::open(&path).unwrap_or_else(|e| panic!("{e}"));
+		connection
+			.execute("UPDATE sessions SET revokedAt = 1 WHERE id = 's1'", [])
+			.unwrap_or_else(|e| panic!("{e}"));
+
+		assert!(!Lookup::database(&store).is_session_revoked("s1"));
+		assert!(Lookup::fresh(&store).is_session_revoked("s1"));
+		// And the cache now holds the fresh answer
+		assert!(Lookup::cached(&store).is_session_revoked("s1"));
 		let _ = std::fs::remove_file(path);
 	}
 
