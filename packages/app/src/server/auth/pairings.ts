@@ -26,22 +26,6 @@ export interface PairingDevice {
 	appVersion: string | null
 }
 
-/**
- * A device name as it may be shown next to a sign-in question: each run of white space and control
- * characters is one space, and format, surrogate and private-use characters (zero-width and
- * direction-override ones among them) are gone, so the name can't hide or reorder the text around
- * it. Letters of any script, digits, punctuation and symbols stay. Null when nothing is left.
- */
-export function cleanDeviceName(name: string): string | null {
-	const cleaned = name
-		.replaceAll(/[\p{Cc}\p{Z}]+/gu, ' ')
-		.replaceAll(/[\p{Cf}\p{Cs}\p{Co}]+/gu, '')
-		.replaceAll(/ {2,}/gu, ' ')
-		.trim()
-
-	return cleaned === '' ? null : cleaned
-}
-
 /** A pairing as the phone sees it. */
 export interface PairingView extends PairingDevice {
 	/** Displayed form, `XXXX-XXXX`. */
@@ -58,8 +42,9 @@ interface Pairing extends PairingDevice {
 	status: PairingStatus
 	createdAt: Date
 	expiresAt: Date
-	/** The user who approved or denied it. */
+	/** The user who approved or denied it, and when (milliseconds since the epoch). */
 	decidedBy: string | null
+	decidedAt?: number
 	lastPolledAt: number | null
 }
 
@@ -90,9 +75,11 @@ export interface PairingStore {
 	poll: (deviceCode: string) => PollResult
 	/**
 	 * Drops the pairings `userId` approved, so none becomes a session afterwards. Called wherever
-	 * all of a user's sessions are revoked: an approval is a session about to be opened.
+	 * all of a user's sessions are revoked: an approval is a session about to be opened. With
+	 * `revokedAt` (the engine's revocation, which may arrive late or twice), only the approvals made
+	 * by then.
 	 */
-	dropApprovedBy: (userId: string) => void
+	dropApprovedBy: (userId: string, revokedAt?: number) => void
 }
 
 function hashDeviceCode(deviceCode: string): string {
@@ -144,8 +131,7 @@ function pollAnswer({ status, decidedBy, client, deviceName, appVersion }: Pairi
 /** Records the phone's decision on `pairing`, unless somebody already made one. */
 function applyDecision(
 	pairing: Pairing,
-	userId: string,
-	decision: 'approve' | 'deny',
+	{ userId, decision, at }: { userId: string; decision: 'approve' | 'deny'; at: number },
 ): DecideResult {
 	const status = decision === 'approve' ? 'approved' : 'denied'
 
@@ -155,8 +141,18 @@ function applyDecision(
 
 	pairing.status = status
 	pairing.decidedBy = userId
+	pairing.decidedAt = at
 
 	return 'decided'
+}
+
+/** Whether `userId` approved the pairing by `revokedAt`. */
+function approvedBy(
+	{ status, decidedBy, decidedAt = 0 }: Pairing,
+	userId: string,
+	revokedAt: number,
+) {
+	return status === 'approved' && decidedBy === userId && decidedAt <= revokedAt
 }
 
 /**
@@ -255,7 +251,9 @@ export function createPairingStore({
 		decide(input, userId, decision) {
 			const pairing = live(normalizeUserCode(input))
 
-			return pairing === null ? 'not-found' : applyDecision(pairing, userId, decision)
+			return pairing === null
+				? 'not-found'
+				: applyDecision(pairing, { userId, decision, at: now() })
 		},
 
 		poll(deviceCode) {
@@ -281,9 +279,9 @@ export function createPairingStore({
 			return pollAnswer(pairing)
 		},
 
-		dropApprovedBy(userId) {
+		dropApprovedBy(userId, revokedAt = Infinity) {
 			for (const pairing of byUserCode.values()) {
-				if (pairing.status === 'approved' && pairing.decidedBy === userId) {
+				if (approvedBy(pairing, userId, revokedAt)) {
 					remove(pairing)
 				}
 			}

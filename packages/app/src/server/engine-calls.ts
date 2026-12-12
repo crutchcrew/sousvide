@@ -30,7 +30,7 @@ const invalidation = type.or(
 	{ kind: "'api-token'", hash: 'string' },
 	{ kind: "'api-tokens-of-user'", userId: 'string' },
 	{ kind: "'basic-auth-of-user'", userId: 'string' },
-	{ kind: "'pairings-of-user'", userId: 'string' },
+	{ kind: "'pairings-of-user'", userId: 'string', revokedAt: 'number' },
 	{ kind: "'recommendation-pool'", userId: 'string' },
 	{ kind: "'subscription-pool'", userId: 'string' },
 	{ kind: "'cached'", key: 'string' },
@@ -96,7 +96,7 @@ export function applyInvalidation(event: Invalidation, pools: FeedPools): void {
 		}
 
 		case 'pairings-of-user': {
-			pairings.dropApprovedBy(event.userId)
+			pairings.dropApprovedBy(event.userId, event.revokedAt)
 			break
 		}
 

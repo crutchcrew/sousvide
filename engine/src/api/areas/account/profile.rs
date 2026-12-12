@@ -281,6 +281,7 @@ pub async fn delete_account(mut call: Call) -> Result<Reply, HttpError> {
 	invalidations.extend([
 		Invalidation::PairingsOfUser {
 			user_id: id.clone(),
+			revoked_at: at,
 		},
 		Invalidation::User {
 			user_id: id.clone(),
@@ -412,6 +413,7 @@ fn commit_password(
 		},
 		Invalidation::PairingsOfUser {
 			user_id: user_id.to_owned(),
+			revoked_at: at,
 		},
 	]);
 

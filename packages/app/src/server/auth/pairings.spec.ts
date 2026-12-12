@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 
+import { cleanDeviceName } from './device-name'
 import {
-	cleanDeviceName,
 	createPairingStore,
 	PAIRING_INTERVAL_SECONDS,
 	PAIRING_TTL_MS,
@@ -145,6 +145,20 @@ describe('pairings', () => {
 					),
 				).toEqual(['expired', 'denied', 'approved', 'pending'])
 				expect(store.open(approved?.userCode ?? '')).toBeNull()
+			})
+
+			it('keeps an approval made after the revocation it is given', () => {
+				const [before, after] = Array.from({ length: 2 }, () => store.start(livingRoomTv))
+
+				store.decide(before?.userCode ?? '', 'alice', 'approve')
+				const revokedAt = time
+				time += 1
+				store.decide(after?.userCode ?? '', 'alice', 'approve')
+				store.dropApprovedBy('alice', revokedAt)
+
+				expect(
+					[before, after].map((started) => store.poll(started?.deviceCode ?? '').status),
+				).toEqual(['expired', 'approved'])
 			})
 		})
 
