@@ -30,16 +30,16 @@ section 6 were checked on the web on the same date. Everything else comes from r
 
 ## 1. What the backend is today
 
-| Area | Location | Non-test TS lines | Notes for a port |
-| --- | --- | --- | --- |
-| Player / playback | `features/player/server` | ~5,060 | Byte proxy, SABR reload, PO tokens (jsdom), HLS rewrite, DASH manifests, storyboards, AirPlay, transcripts |
-| JSON API (`/api`) | `pages/api` | ~3,850 (86 routes) | Thin routes over feature modules |
-| Invidious-compatible API | `pages/api/v1` + `server/invidious` | ~930 + ~1,990 | Has explicit arktype **contracts** in `server/invidious/contracts`, which make good parity tests |
-| Auth | `server/auth` | ~3,370 | HS256 JWT access tokens (jose), refresh rotation, pairing codes, Invidious tokens, CSRF, sign-in backoff; Bun.password (argon2id) |
-| Library | `features/library/server` | ~3,090 | Playlists, ratings, history, cache prune, video backfill |
-| Imports | `features/import/server` | ~2,530 | Takeout zip streaming, CSV, OPML, FreeTube, Invidious; NewPipe (a SQLite file inside a zip) |
-| Search / channel / feed / comments | `features/*/server` | ~2,440 / ~2,120 / ~2,150 / ~1,310 | Mostly YouTube parsing plus SQLite caching; the feed ranks its recommendations in SQL and in-process |
-| Infra | `server/*` | rest of ~46k | Config, limits (639), metrics, lifecycle and drain, jobs runner, backup, compression, image cache and transform (sharp) |
+| Area                               | Location                            | Non-test TS lines                 | Notes for a port                                                                                                                  |
+| ---------------------------------- | ----------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Player / playback                  | `features/player/server`            | ~5,060                            | Byte proxy, SABR reload, PO tokens (jsdom), HLS rewrite, DASH manifests, storyboards, AirPlay, transcripts                        |
+| JSON API (`/api`)                  | `pages/api`                         | ~3,850 (86 routes)                | Thin routes over feature modules                                                                                                  |
+| Invidious-compatible API           | `pages/api/v1` + `server/invidious` | ~930 + ~1,990                     | Has explicit arktype **contracts** in `server/invidious/contracts`, which make good parity tests                                  |
+| Auth                               | `server/auth`                       | ~3,370                            | HS256 JWT access tokens (jose), refresh rotation, pairing codes, Invidious tokens, CSRF, sign-in backoff; Bun.password (argon2id) |
+| Library                            | `features/library/server`           | ~3,090                            | Playlists, ratings, history, cache prune, video backfill                                                                          |
+| Imports                            | `features/import/server`            | ~2,530                            | Takeout zip streaming, CSV, OPML, FreeTube, Invidious; NewPipe (a SQLite file inside a zip)                                       |
+| Search / channel / feed / comments | `features/*/server`                 | ~2,440 / ~2,120 / ~2,150 / ~1,310 | Mostly YouTube parsing plus SQLite caching; the feed ranks its recommendations in SQL and in-process                              |
+| Infra                              | `server/*`                          | rest of ~46k                      | Config, limits (639), metrics, lifecycle and drain, jobs runner, backup, compression, image cache and transform (sharp)           |
 
 Facts that shape the design:
 
@@ -63,13 +63,13 @@ Facts that shape the design:
 
 ## 2. Architecture options
 
-| Option | Shape | Verdict |
-| --- | --- | --- |
-| **A. Astro in front** | Astro 7's new `src/fetch.ts` (Advanced Routing, Hono-compatible) forwards `/api/*` and friends to Rust and renders the rest | Good **first step** only if you want zero change in deployment. Video bytes still go through Bun, which removes the main benefit. |
-| **B. Rust in front** (recommended) | axum handles every request. It serves engine routes itself and reverse-proxies the rest (HTML, `/_astro/*`, `/_server-islands/*`, `/docs`) to Astro over a Unix socket. | Bytes never touch JS. One place for TLS, limits and metrics. The catch-all proxy makes it a strangler fig: start with 100% pass-through, then take over one route at a time. |
-| C. napi-rs addons inside Bun | Rust `.node` modules for CPU leaves (image resize, Takeout parsing) | A useful **tactical** option, not an architecture. Bun's N-API mostly works, but there are open late-2026 bugs (RSS growth with napi-rs addons #49204, a finalizer segfault #41655), and calls have to stay coarse. Prisma left its Rust engine because of boundary costs. |
-| D. Astro SSR inside a Rust host (deno_core / ssr-rs) | — | Rejected. Nothing targets Astro, and you would have to shim the Node adapter's Web APIs yourself. |
-| E. Static Astro, Rust serves everything | — | Rejected. It drops SSR, which you want to keep. |
+| Option                                               | Shape                                                                                                                                                                   | Verdict                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Astro in front**                                | Astro 7's new `src/fetch.ts` (Advanced Routing, Hono-compatible) forwards `/api/*` and friends to Rust and renders the rest                                             | Good **first step** only if you want zero change in deployment. Video bytes still go through Bun, which removes the main benefit.                                                                                                                                          |
+| **B. Rust in front** (recommended)                   | axum handles every request. It serves engine routes itself and reverse-proxies the rest (HTML, `/_astro/*`, `/_server-islands/*`, `/docs`) to Astro over a Unix socket. | Bytes never touch JS. One place for TLS, limits and metrics. The catch-all proxy makes it a strangler fig: start with 100% pass-through, then take over one route at a time.                                                                                               |
+| C. napi-rs addons inside Bun                         | Rust `.node` modules for CPU leaves (image resize, Takeout parsing)                                                                                                     | A useful **tactical** option, not an architecture. Bun's N-API mostly works, but there are open late-2026 bugs (RSS growth with napi-rs addons #49204, a finalizer segfault #41655), and calls have to stay coarse. Prisma left its Rust engine because of boundary costs. |
+| D. Astro SSR inside a Rust host (deno_core / ssr-rs) | —                                                                                                                                                                       | Rejected. Nothing targets Astro, and you would have to shim the Node adapter's Web APIs yourself.                                                                                                                                                                          |
+| E. Static Astro, Rust serves everything              | —                                                                                                                                                                       | Rejected. It drops SSR, which you want to keep.                                                                                                                                                                                                                            |
 
 ### Target topology (B)
 
@@ -116,25 +116,26 @@ Facts that shape the design:
 
 ## 3. Mapping modules to Rust
 
-| Today (TS) | Rust | Phase | Difficulty |
-| --- | --- | --- | --- |
-| `start.ts`, `http-redirect.ts`, TLS, `lifecycle.ts`, `compression.ts`, `metrics.ts`, `client-address.ts` | axum 0.8, hyper 1, tower-http 0.7 (compression, timeout, limit), rustls, metrics-exporter-prometheus 0.19 | 1 | Low. Keep **metric names identical**, because `deploy/grafana-dashboard.json` and `prometheus-alerts.yml` depend on them. |
-| Catch-all reverse proxy to Astro | hyper client over UDS; forwards Host, X-Forwarded-*, streaming bodies | 1 | Low. Astro's trust-proxy setting must then trust only the engine. |
-| `features/player/server/proxy.ts`, `proxy-quota.ts`, `ticket-gate.ts`, `lib/playback-ticket.ts`, `server/auth/signed-urls.ts`, `invidious-media.ts` | reqwest 0.13 streaming → axum `Body::from_stream`; HMAC (`hmac`/`sha2`) | 1 | Low to medium. Port the allow-list, Range handling, quotas and logging exactly. |
-| `image-transform.ts`, `image-cache.ts`, `image-endpoint.ts`, `avatar.ts`, `/vi`, `/ggpht`, `/img` | `libvips` 2.3 (closest to sharp) **or** `image` 0.25 + `fast_image_resize` 6 + `webp` / `libwebp-sys` for lossy WebP | 1 | Medium. The pure-Rust `image-webp` encodes lossless only. `/_image` must accept Astro's query format and enforce `remotePatterns` (`i.ytimg.com`). Port the cache-ownership fix from audit 01 / PR #19. |
-| `server/db/*` and migrations | rusqlite 0.44 (one writer connection, reader pool, `spawn_blocking`), sea-query 1.0 or hand-written SQL; a ~50-line migrator of your own that reads the **drizzle folders and `__drizzle_migrations`** as they are | 2 | Medium. Keep drizzle-kit as the schema tool, or move schema authoring to SQL files. sqlx 0.9.1 rejects files outside its naming scheme, and refinery wants `V{n}__` names. |
-| `server/jobs/runner.ts`, `backup.ts`, `prune-cache.ts`, session sweep, `db-maintenance`, `aislist-job.ts`, `feed-events-prune` | `tokio::time` interval loops (no framework needed); `rusqlite::backup` for online backups | 2 | Medium. This fixes the event-loop stall in audit 22 by design. Re-run the backup drills from audits 02–06 and 21 against the new code. |
-| `features/import/server/*` | `zip` 9 (sync, in `spawn_blocking`), `csv`, `quick-xml` 0.42 (OPML), serde_json, rusqlite (read-only NewPipe database) | 3 | Medium. Streaming and memory limits improve. Temporary files get an explicit mode `0600`, which closes audit 26. |
-| `server/auth/*`, `csrf.ts`, `signin-backoff.ts`, `limits.ts`, `password-work.ts`, `invites.ts` | jsonwebtoken 12 (HS256, same `kid`s and keys), `argon2` (verifies Bun.password's PHC `$argon2id$` hashes as is), `governor` or a hand-rolled token bucket | 1 (verify) / 3 (issue) | Medium to high: security-critical. Verification moves in phase 1 so that engine routes can authenticate. Issuing, refresh rotation and pairing move in phase 3. |
-| Library, ratings, history, playlists (`fractional-indexing`), hidden, feed (DB parts), comment store and cursors | rusqlite + SQL ported 1:1 | 3 | Medium. Mostly SQL. The feed's ranking logic (1.6k lines) is the largest single piece. |
-| `/api/v1/*` Invidious surface, Atom feeds | axum + serde, validated against the arktype contracts | 3 | Medium. It's broad but mechanical once the data layer exists. |
-| `youtubei.js` parsing (search, channel, playlist, comments, `/next`), `googlevideo` SABR reload, `po-token.ts` (bgutils + jsdom), player-script decipher | **Stays in Bun** behind `/_yt/*` with coarse, normalized DTOs | 4 (only if justified) | High. See section 5. |
+| Today (TS)                                                                                                                                               | Rust                                                                                                                                                                                                               | Phase                  | Difficulty                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start.ts`, `http-redirect.ts`, TLS, `lifecycle.ts`, `compression.ts`, `metrics.ts`, `client-address.ts`                                                 | axum 0.8, hyper 1, tower-http 0.7 (compression, timeout, limit), rustls, metrics-exporter-prometheus 0.19                                                                                                          | 1                      | Low. Keep **metric names identical**, because `deploy/grafana-dashboard.json` and `prometheus-alerts.yml` depend on them.                                                                               |
+| Catch-all reverse proxy to Astro                                                                                                                         | hyper client over UDS; forwards Host, X-Forwarded-*, streaming bodies                                                                                                                                              | 1                      | Low. Astro's trust-proxy setting must then trust only the engine.                                                                                                                                       |
+| `features/player/server/proxy.ts`, `proxy-quota.ts`, `ticket-gate.ts`, `lib/playback-ticket.ts`, `server/auth/signed-urls.ts`, `invidious-media.ts`      | reqwest 0.13 streaming → axum `Body::from_stream`; HMAC (`hmac`/`sha2`)                                                                                                                                            | 1                      | Low to medium. Port the allow-list, Range handling, quotas and logging exactly.                                                                                                                         |
+| `image-transform.ts`, `image-cache.ts`, `image-endpoint.ts`, `avatar.ts`, `/vi`, `/ggpht`, `/img`                                                        | `libvips` 2.3 (closest to sharp) **or** `image` 0.25 + `fast_image_resize` 6 + `webp` / `libwebp-sys` for lossy WebP                                                                                               | 1                      | Medium. The pure-Rust `image-webp` encodes lossless only. `/_image` must accept Astro's query format and enforce `remotePatterns` (`i.ytimg.com`). Port the cache-ownership fix from audit 01 / PR #19. |
+| `server/db/*` and migrations                                                                                                                             | rusqlite 0.44 (one writer connection, reader pool, `spawn_blocking`), sea-query 1.0 or hand-written SQL; a ~50-line migrator of your own that reads the **drizzle folders and `__drizzle_migrations`** as they are | 2                      | Medium. Keep drizzle-kit as the schema tool, or move schema authoring to SQL files. sqlx 0.9.1 rejects files outside its naming scheme, and refinery wants `V{n}__` names.                              |
+| `server/jobs/runner.ts`, `backup.ts`, `prune-cache.ts`, session sweep, `db-maintenance`, `aislist-job.ts`, `feed-events-prune`                           | `tokio::time` interval loops (no framework needed); `rusqlite::backup` for online backups                                                                                                                          | 2                      | Medium. This fixes the event-loop stall in audit 22 by design. Re-run the backup drills from audits 02–06 and 21 against the new code.                                                                  |
+| `features/import/server/*`                                                                                                                               | `zip` 9 (sync, in `spawn_blocking`), `csv`, `quick-xml` 0.42 (OPML), serde_json, rusqlite (read-only NewPipe database)                                                                                             | 3                      | Medium. Streaming and memory limits improve. Temporary files get an explicit mode `0600`, which closes audit 26.                                                                                        |
+| `server/auth/*`, `csrf.ts`, `signin-backoff.ts`, `limits.ts`, `password-work.ts`, `invites.ts`                                                           | jsonwebtoken 12 (HS256, same `kid`s and keys), `argon2` (verifies Bun.password's PHC `$argon2id$` hashes as is), `governor` or a hand-rolled token bucket                                                          | 1 (verify) / 3 (issue) | Medium to high: security-critical. Verification moves in phase 1 so that engine routes can authenticate. Issuing, refresh rotation and pairing move in phase 3.                                         |
+| Library, ratings, history, playlists (`fractional-indexing`), hidden, feed (DB parts), comment store and cursors                                         | rusqlite + SQL ported 1:1                                                                                                                                                                                          | 3                      | Medium. Mostly SQL. The feed's ranking logic (1.6k lines) is the largest single piece.                                                                                                                  |
+| `/api/v1/*` Invidious surface, Atom feeds                                                                                                                | axum + serde, validated against the arktype contracts                                                                                                                                                              | 3                      | Medium. It's broad but mechanical once the data layer exists.                                                                                                                                           |
+| `youtubei.js` parsing (search, channel, playlist, comments, `/next`), `googlevideo` SABR reload, `po-token.ts` (bgutils + jsdom), player-script decipher | **Stays in Bun** behind `/_yt/*` with coarse, normalized DTOs                                                                                                                                                      | 4 (only if justified)  | High. See section 5.                                                                                                                                                                                    |
 
 ## 4. Phased plan (strangler fig)
 
 Each phase ships on its own and keeps the existing e2e suite green.
 
 **Phase 0: create the seams (TS only, ~1–2 weeks)**
+
 - **Front-end side.** Add a `#/engine` client module with typed functions returning plain DTOs,
   backed in-process by today's server code. Make the 47 `.astro` files use only it; one boundaries
   rule enforces that (`entry` → `engine` only).
@@ -145,6 +146,7 @@ Each phase ships on its own and keeps the existing e2e suite green.
   RSS.
 
 **Phase 1: Rust front door, media and images (~3–5 weeks)**
+
 - **Pass-through first.** The engine starts as a pure pass-through to Astro, and the Docker image
   ships both binaries (static musl Rust; `cargo zigbuild` for amd64 and arm64).
 - **Take over the routes.** Then the engine takes the byte routes, `/_image`, `/healthz`, `/readyz`
@@ -155,6 +157,7 @@ Each phase ships on its own and keeps the existing e2e suite green.
   identical metrics output.
 
 **Phase 2: the engine owns SQLite and jobs (~3–4 weeks)**
+
 - **Migrations.** The engine runs them at startup, before it spawns Bun.
 - **Writes.** Bun keeps a connection only for paths that haven't moved. SQLite WAL across processes
   on one host is supported; keep `busy_timeout`, and expect occasional `SQLITE_BUSY` under heavy
@@ -164,6 +167,7 @@ Each phase ships on its own and keeps the existing e2e suite green.
   drills pass.
 
 **Phase 3: data APIs, auth issuance and imports (~6–10 weeks)**
+
 - **Port order:** imports, then library and playlists, then auth issuance, then the feed and the
   Invidious `/api/v1`.
 - **Shadow mode.** For each GET JSON route, the engine can compute its response alongside the TS
@@ -171,6 +175,7 @@ Each phase ships on its own and keeps the existing e2e suite green.
 - **The Bun side shrinks.** It ends up as Astro pages plus `/_yt/*`.
 
 **Phase 4 (optional): the YouTube layer**
+
 - **Rust takes over orchestration only.** It calls `/_yt/*` for parsed data, keeps the caching and
   storage logic itself, and leaves the parsers in TS.
 - **Revisit native Rust later.** Consider it only if a Rust client shows sustained releases (watch
@@ -201,20 +206,21 @@ review time.
 
 ## 6. Ecosystem snapshot (checked 2026-12-11)
 
-| Concern | Pick | Version |
-| --- | --- | --- |
-| HTTP | axum / hyper / tokio / tower-http / reqwest | 0.8.9 / 1.13.1 / 1.54.2 / 0.7.1 / 0.13.5 |
-| SQLite | rusqlite (+ deadpool-sqlite or hand-rolled pool) | 0.44.0 |
-| Query building | sea-query (optional) | 1.0.2 |
-| Images | libvips bindings, or image + fast_image_resize + webp | 2.3.0 / 0.25.10 + 6.2.0 + 0.3.1 |
-| Zip / XML | zip / quick-xml | 9.9.0 / 0.42.0 |
-| JWT / passwords | jsonwebtoken / argon2 | 12.0.0 / — |
-| Protobuf (if SABR is ever needed) | prost | 0.14.6 |
-| Metrics | metrics-exporter-prometheus | 0.19.0 |
-| Astro | 7.5.1 (`src/fetch.ts` Advanced Routing, route caching, Rust compiler) | — |
-| napi-rs (option C) | napi 3.17.0; Bun 1.4.5 N-API | — |
+| Concern                           | Pick                                                                  | Version                                  |
+| --------------------------------- | --------------------------------------------------------------------- | ---------------------------------------- |
+| HTTP                              | axum / hyper / tokio / tower-http / reqwest                           | 0.8.9 / 1.13.1 / 1.54.2 / 0.7.1 / 0.13.5 |
+| SQLite                            | rusqlite (+ deadpool-sqlite or hand-rolled pool)                      | 0.44.0                                   |
+| Query building                    | sea-query (optional)                                                  | 1.0.2                                    |
+| Images                            | libvips bindings, or image + fast_image_resize + webp                 | 2.3.0 / 0.25.10 + 6.2.0 + 0.3.1          |
+| Zip / XML                         | zip / quick-xml                                                       | 9.9.0 / 0.42.0                           |
+| JWT / passwords                   | jsonwebtoken / argon2                                                 | 12.0.0 / —                               |
+| Protobuf (if SABR is ever needed) | prost                                                                 | 0.14.6                                   |
+| Metrics                           | metrics-exporter-prometheus                                           | 0.19.0                                   |
+| Astro                             | 7.5.1 (`src/fetch.ts` Advanced Routing, route caching, Rust compiler) | —                                        |
+| napi-rs (option C)                | napi 3.17.0; Bun 1.4.5 N-API                                          | —                                        |
 
 Not verified:
+
 - reqwest 0.13's default TLS backend;
 - the crypto-backend feature that jsonwebtoken 12 requires;
 - Astro 7's docs for server islands and Actions;
