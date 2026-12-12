@@ -1,24 +1,61 @@
 <script lang="ts">
+	import { captionDrag } from '../caption-drag'
+	import { captionPlacement, type Box } from '../captions'
 	import { getPlayerContext } from '../player.state'
 
+	interface Props {
+		picture: Box | null
+	}
+
+	const { picture }: Props = $props()
+
 	const player = getPlayerContext()
+
+	const placement = $derived(captionPlacement(player.captionAnchor))
+
+	const lines = $derived(player.captionLines)
+
+	let dragging = $state(false)
 </script>
 
-<!-- The caption lines over the bottom of the picture, white on a dark box each, as the native client draws them (sousvide-swift, `CaptionsOverlay`). They rise above the control row while it shows. Hidden from assistive technology: the audio says the same. -->
-<!-- Sized as a container so the text grows with the picture: 15px on a phone-sized player, then 4% of the picture's height. That is 4cqh, or 2.25cqw (4% of a 16:9 picture's height) where the player is taller than the picture, as in fullscreen on an upright phone. -->
-<div
-	aria-hidden="true"
-	class="[container-type:size] pointer-events-none absolute inset-x-0 top-0 bottom-(--strip)"
->
-	<!-- 42px is the control row above the seek strip (its 36px buttons and the 6px under them); --lift and --rest raise it on touch and in fullscreen. -->
+<!-- Hidden from assistive technology because the audio carries the same content. -->
+<div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 bottom-(--strip)">
+	<!-- The picture sizes the text and clips cues that grow past an edge after placement. -->
 	<div
-		data-controls={!player.controlsHidden}
-		class="absolute inset-x-0 bottom-[calc(var(--rest,0px)+var(--spacing-stack))] flex flex-col items-center gap-0.5 px-gutter text-[max(0.9375rem,min(4cqh,2.25cqw))] leading-snug font-medium text-on-media transition-[bottom] duration-fast ease-in-out data-[controls=true]:bottom-[calc(var(--lift,0px)+var(--rest,0px)+42px+var(--spacing-stack-sm))] motion-reduce:transition-none"
+		class="[container-type:size] absolute overflow-clip"
+		style:left="{picture?.left ?? 0}px"
+		style:top="{picture?.top ?? 0}px"
+		style:width={picture ? `${picture.width}px` : '100%'}
+		style:height={picture ? `${picture.height}px` : '100%'}
+		style:--bar="{picture?.top ?? 0}px"
 	>
-		{#each player.captionLines as line, index (index)}
-			<span class="max-w-full rounded-sm bg-scrim/75 px-1.5 py-0.5 text-center">
-				{line}
-			</span>
-		{/each}
+		<!-- The 42px control row includes its 36px buttons and 6px below them. The letterbox bar already clears part or all of that space. -->
+		<div
+			data-player-captions
+			data-controls={!player.controlsHidden}
+			data-dragging={dragging}
+			style:left={placement.left}
+			style:right={placement.right}
+			style:top={placement.top}
+			style:bottom={placement.bottom}
+			style:translate={placement.translate}
+			style:max-width={placement.maxWidth}
+			style:align-items={placement.alignItems}
+			class={[
+				'absolute flex w-max flex-col gap-0.5 text-[max(0.9375rem,4cqh)] leading-snug font-medium text-on-media',
+				'cursor-grab touch-none select-none [-webkit-touch-callout:none] data-[controls=false]:data-[dragging=false]:cursor-none data-[dragging=true]:cursor-grabbing',
+				'transition-[bottom] duration-fast ease-in-out data-[dragging=true]:transition-none motion-reduce:transition-none',
+				'[--caption-floor:max(var(--spacing-stack-sm),calc(var(--rest,0px)+var(--spacing-stack)-var(--bar)))]',
+				'data-[controls=true]:[--caption-floor:calc(var(--lift,0px)+var(--rest,0px)+42px+var(--spacing-stack-sm)-var(--bar))]',
+				lines.length > 0 && 'pointer-events-auto',
+			]}
+			{@attach captionDrag(player, (active) => (dragging = active))}
+		>
+			{#each lines as line, index (index)}
+				<span class="max-w-full rounded-sm bg-scrim/75 px-1.5 py-0.5 text-center wrap-anywhere">
+					{line}
+				</span>
+			{/each}
+		</div>
 	</div>
 </div>

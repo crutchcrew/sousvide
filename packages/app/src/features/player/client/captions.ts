@@ -11,6 +11,124 @@ import type { TranscriptCue, TranscriptTrack } from '#/lib/transcript'
 /** Overlapping cues (YouTube's automatic captions roll) show the newest lines, at most this many. */
 export const MAX_LINES = 2
 
+/** A rectangle in CSS px. A caption block is relative to the picture's top-left corner. */
+export interface Box {
+	left: number
+	top: number
+	width: number
+	height: number
+}
+
+export type CaptionColumn = 'left' | 'center' | 'right'
+
+export type CaptionRow = 'top' | 'middle' | 'bottom'
+
+/**
+ * The block's position as percentages of the picture. Edge anchors measure the gap between the
+ * matching picture and block edges. Center and middle anchors measure the block's center from the
+ * picture's left and top edges, respectively.
+ */
+export interface CaptionAnchor {
+	column: CaptionColumn
+	row: CaptionRow
+	x: number
+	y: number
+}
+
+/** Bottom center, where captions sit before the viewer moves them. */
+export const DEFAULT_CAPTION_ANCHOR: CaptionAnchor = {
+	column: 'center',
+	row: 'bottom',
+	x: 50,
+	y: 0,
+}
+
+/** The distance in CSS px a press must travel to start dragging. */
+export const CAPTION_DRAG_THRESHOLD = 4
+
+/** The largest box of this aspect ratio that fits the video area, centered within it. */
+export function pictureBox(width: number, height: number, ratio: number): Box | null {
+	if ([width, height, ratio].some((value) => !Number.isFinite(value) || value <= 0)) {
+		return null
+	}
+
+	if (width / height > ratio) {
+		const pictureWidth = height * ratio
+
+		return { left: (width - pictureWidth) / 2, top: 0, width: pictureWidth, height }
+	}
+
+	const pictureHeight = width / ratio
+
+	return { left: 0, top: (height - pictureHeight) / 2, width, height: pictureHeight }
+}
+
+/** Moves the block just far enough to fit, pinning oversized blocks to the start of the axis. */
+export function clampBox(block: Box, picture: Pick<Box, 'width' | 'height'>): Box {
+	return {
+		...block,
+		left: Math.min(Math.max(block.left, 0), Math.max(0, picture.width - block.width)),
+		top: Math.min(Math.max(block.top, 0), Math.max(0, picture.height - block.height)),
+	}
+}
+
+/** The cell of the picture's 3×3 grid containing the clamped block's center picks its anchor. */
+export function anchorFor(block: Box, picture: Pick<Box, 'width' | 'height'>): CaptionAnchor {
+	const centerX = block.left + block.width / 2
+	const centerY = block.top + block.height / 2
+	let column: CaptionColumn = 'center'
+	let row: CaptionRow = 'middle'
+	let x = centerX
+	let y = centerY
+
+	if (centerX < picture.width / 3) {
+		column = 'left'
+		x = block.left
+	} else if (centerX > (2 * picture.width) / 3) {
+		column = 'right'
+		x = picture.width - block.left - block.width
+	}
+
+	if (centerY < picture.height / 3) {
+		row = 'top'
+		y = block.top
+	} else if (centerY > (2 * picture.height) / 3) {
+		row = 'bottom'
+		y = picture.height - block.top - block.height
+	}
+
+	return { column, row, x: (x / picture.width) * 100, y: (y / picture.height) * 100 }
+}
+
+/** The inline CSS that positions the block and gives changing cues room to grow. */
+export interface CaptionPlacement {
+	left: string | undefined
+	right: string | undefined
+	top: string | undefined
+	bottom: string | undefined
+	translate: string
+	maxWidth: string
+	alignItems: 'flex-start' | 'center' | 'flex-end'
+}
+
+export function captionPlacement({ column, row, x, y }: CaptionAnchor): CaptionPlacement {
+	const centered = column === 'center'
+	const bottom = row === 'bottom'
+	const alignItems = { left: 'flex-start', center: 'center', right: 'flex-end' } as const
+
+	return {
+		left: column === 'right' ? undefined : `${x}%`,
+		right: column === 'right' ? `${x}%` : undefined,
+		top: bottom ? undefined : `${y}%`,
+		bottom: bottom ? `max(${y}%, var(--caption-floor))` : undefined,
+		translate: `${centered ? '-50%' : '0'} ${row === 'middle' ? '-50%' : '0'}`,
+		maxWidth: centered
+			? `min(calc(100% - 2 * var(--spacing-gutter)), ${2 * Math.min(x, 100 - x)}%)`
+			: `calc(${100 - x}% - var(--spacing-gutter))`,
+		alignItems: alignItems[column],
+	}
+}
+
 /** What is selected and what it shows; `track` null is Off. `cues` stay empty while a track loads. */
 export interface CaptionState {
 	track: TranscriptTrack | null
