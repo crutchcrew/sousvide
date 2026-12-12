@@ -26,7 +26,7 @@ describe('token-cache', () => {
 		const cache = createTokenCache()
 
 		for (let index = 0; index < 1000; index += 1) {
-			cache.set(String(index), ENTRY)
+			cache.set(`${index}`, ENTRY)
 		}
 
 		cache.get('0')

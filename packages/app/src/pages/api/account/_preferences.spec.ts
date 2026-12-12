@@ -15,7 +15,7 @@ import { PATCH } from './preferences'
 type Json = string | number | boolean | Json[] | { [key: string]: Json }
 
 describe('PATCH /api/account/preferences', () => {
-	describeAuthz([{ method: 'PATCH', path: `/api/account/preferences`, handler: PATCH }])
+	describeAuthz([{ method: 'PATCH', path: '/api/account/preferences', handler: PATCH }])
 
 	const ORIGIN = 'http://localhost'
 

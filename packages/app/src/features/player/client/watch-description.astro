@@ -86,7 +86,7 @@ if (video.familySafe === true) {
 			let expanded = false
 			toggle.addEventListener('click', () => {
 				expanded = !expanded
-				toggle.setAttribute('aria-expanded', String(expanded))
+				toggle.setAttribute('aria-expanded', `${expanded}`)
 
 				if (expanded) {
 					body.classList.remove('line-clamp-3')

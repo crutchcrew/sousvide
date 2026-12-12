@@ -365,8 +365,8 @@ describe('refresh-channels', () => {
 			const TICK_MS = 2 * MINUTE
 			let warnCount = 0
 			const origWarn = invariant.warn
-			invariant.warn = (...args: unknown[]) => {
-				if (String(args[0]).includes('backlog')) {
+			invariant.warn = (message: string) => {
+				if (message.includes('backlog')) {
 					warnCount += 1
 				}
 			}

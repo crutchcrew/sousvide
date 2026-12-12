@@ -58,7 +58,7 @@ export function invidiousLimited(
 		{ ...INVIDIOUS_JSON, status: 429 },
 	)
 
-	response.headers.set('Retry-After', String(retryAfter))
+	response.headers.set('Retry-After', `${retryAfter}`)
 
 	return response
 }

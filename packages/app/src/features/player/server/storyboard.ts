@@ -49,7 +49,7 @@ export function storyboardSheetUrl(level: Storyboard, sheet: number): URL | null
 		return null
 	}
 
-	const url = new URL(level.url.replace('$M', String(sheet)))
+	const url = new URL(level.url.replace('$M', `${sheet}`))
 
 	// The spec comes from YouTube, but the proxy fetches whatever it names; keep it to YouTube's image hosts.
 	if (url.protocol !== 'https:' || !url.hostname.endsWith('.ytimg.com')) {

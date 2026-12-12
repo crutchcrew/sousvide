@@ -193,7 +193,7 @@ async function claimAndHandle(
 				'Too many history imports are running. Try again shortly',
 			)
 
-			response.headers.set('Retry-After', String(IMPORT_LIMITS.busyRetryAfterSec))
+			response.headers.set('Retry-After', `${IMPORT_LIMITS.busyRetryAfterSec}`)
 
 			return response
 		}

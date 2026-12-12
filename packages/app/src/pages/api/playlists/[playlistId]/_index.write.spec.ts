@@ -67,13 +67,13 @@ describe('PATCH, DELETE /api/playlists/:playlistId', () => {
 	describeAuthz([
 		{
 			method: 'PATCH',
-			path: `/api/playlists/:playlist`,
+			path: '/api/playlists/:playlist',
 			handler: PATCH,
 			playlistParam: 'playlistId',
 		},
 		{
 			method: 'DELETE',
-			path: `/api/playlists/:playlist`,
+			path: '/api/playlists/:playlist',
 			handler: DELETE,
 			playlistParam: 'playlistId',
 		},

@@ -26,7 +26,7 @@ export const POST: APIRoute = route.public(async ({ request }) => {
 			return noStore(
 				Response.json(
 					{ error: { code: 'SLOW_DOWN', message: 'Polling too often. Wait the interval' } },
-					{ status: 429, headers: { 'Retry-After': String(result.retryAfter) } },
+					{ status: 429, headers: { 'Retry-After': `${result.retryAfter}` } },
 				),
 			)
 		}

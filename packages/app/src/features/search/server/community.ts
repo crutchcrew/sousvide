@@ -269,7 +269,7 @@ function attachmentData(node: Helpers.YTNode): AttachmentData {
 /* The accessibility label carries the exact count, like upstream reads; the short text is the fallback. */
 function likeText(button: YTNodes.ToggleButton | null | undefined): string {
 	if (button?.like_count !== undefined && Number.isFinite(button.like_count)) {
-		return String(button.like_count)
+		return `${button.like_count}`
 	}
 
 	return button?.short_like_count ?? '0'

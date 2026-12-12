@@ -19,7 +19,7 @@ const bobId = 'UClFs_Sr0QMSThLaLWx7OJ9g'
 const fullList = toCsv(
 	Array.from({ length: MIN_CHANNELS }, (_, index) => ({
 		handle: `@channel${index}`,
-		channelId: `UC${String(index).padStart(22, '0')}`,
+		channelId: `UC${`${index}`.padStart(22, '0')}`,
 	})),
 )
 
@@ -40,7 +40,7 @@ async function failureOf(load: Promise<AislistLoad>): Promise<string | null> {
 	try {
 		await load
 	} catch (error) {
-		return error instanceof Error ? error.message : String(error)
+		return error instanceof Error ? error.message : 'rejected with a non-Error value'
 	}
 
 	return null

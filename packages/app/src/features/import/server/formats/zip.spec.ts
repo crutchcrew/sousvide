@@ -13,7 +13,7 @@ describe('import ZIP reading', () => {
 		).toThrow('decompression limit')
 
 		const entries = Object.fromEntries(
-			Array.from({ length: 51 }, (_, index) => [String(index), new Uint8Array(0)]),
+			Array.from({ length: 51 }, (_, index) => [`${index}`, new Uint8Array(0)]),
 		)
 
 		expect(() => extractNewPipeDatabase(zipSync(entries))).toThrow('50 entries')
@@ -54,7 +54,7 @@ describe('import ZIP reading', () => {
 		const missing = zipSync({ 'other.db': new Uint8Array(1) })
 
 		const entries = Object.fromEntries(
-			Array.from({ length: 51 }, (_, index) => [String(index), new Uint8Array(0)]),
+			Array.from({ length: 51 }, (_, index) => [`${index}`, new Uint8Array(0)]),
 		)
 
 		expect(() => extractNewPipeDatabase(missing)).toThrow(MissingNewPipeDatabaseError)

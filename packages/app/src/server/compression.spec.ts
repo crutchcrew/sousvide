@@ -146,10 +146,7 @@ describe('compressResponse', () => {
 		it('replaces Content-Length with Content-Encoding and keeps the rest', () => {
 			const response = compressResponse(
 				get(),
-				page(
-					{ 'Content-Length': String(BODY.length), 'Cache-Control': 'no-store' },
-					{ status: 201 },
-				),
+				page({ 'Content-Length': `${BODY.length}`, 'Cache-Control': 'no-store' }, { status: 201 }),
 				'/feed',
 			)
 

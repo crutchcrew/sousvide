@@ -24,7 +24,7 @@ function send(handler: APIRoute, videoId: string): Promise<Response> | Response 
 }
 
 describe('POST /api/feed/click', () => {
-	describeAuthz([{ method: 'POST', path: `/api/feed/click`, handler: POST }])
+	describeAuthz([{ method: 'POST', path: '/api/feed/click', handler: POST }])
 
 	it('records the click of a request without Origin, and answers 204', async () => {
 		const response = await send(POST, 'dQw4w9WgXcQ')

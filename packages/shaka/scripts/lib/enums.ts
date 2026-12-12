@@ -64,7 +64,7 @@ function keyName(property: ObjectProperty | ObjectMethodProperty): string {
 		return key.name
 	}
 
-	return key.type === 'Literal' ? String(key.value) : ''
+	return key.type === 'Literal' ? `${key.value}` : ''
 }
 
 /** Key to value source for an object literal of primitive literals, otherwise null. */

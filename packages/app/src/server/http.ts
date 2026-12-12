@@ -79,7 +79,7 @@ function mapErrors<C>(handler: Handler<C>): (ctx: C) => Promise<Response> {
 					{
 						error: { code: 'SERVER_BUSY', message: 'Too many sign-ins at once. Try again shortly' },
 					} satisfies ErrorBody,
-					{ status: 503, headers: { 'Retry-After': String(PASSWORD_BUSY_RETRY_AFTER) } },
+					{ status: 503, headers: { 'Retry-After': `${PASSWORD_BUSY_RETRY_AFTER}` } },
 				)
 			}
 

@@ -30,7 +30,7 @@ async function render(
 		.use(rehypeStringify)
 		.process(new VFile({ path, value: markdown }))
 
-	return String(file)
+	return file.toString()
 }
 
 describe('markdown pipeline', () => {
@@ -65,7 +65,7 @@ describe('markdown pipeline', () => {
 				.use(rehypeStringify)
 				.process(new VFile({ path: '/repo/content/de/index.md', value: '[a](install/docker.md)' }))
 
-			expect(String(file)).toBe('<p><a href="/de/docs/install/docker">a</a></p>')
+			expect(file.toString()).toBe('<p><a href="/de/docs/install/docker">a</a></p>')
 		})
 
 		it('does nothing for a file outside the content folder', async () => {

@@ -54,7 +54,7 @@ describe('listPlaylistEntries with a query', () => {
 		for (const [index, row] of watched.entries()) {
 			// oxlint-disable-next-line eslint/no-await-in-loop -- Twelve rows; the factory ranks each above the last.
 			const video = await videoFactory.transient({ db }).create({
-				id: `QUERY${String(index).padStart(6, '0')}`,
+				id: `QUERY${`${index}`.padStart(6, '0')}`,
 				title: row.title,
 				channelId: row.channel === 'Chef Anna' ? annaChannel.id : bobChannel.id,
 			})

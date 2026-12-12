@@ -50,7 +50,7 @@ export function parseStoryboards(
 			return []
 		}
 
-		const url = new URL(base.replace('$L', String(index)).replace('$N', name))
+		const url = new URL(base.replace('$L', `${index}`).replace('$N', name))
 		url.searchParams.set('sigh', sigh)
 
 		return [
@@ -106,7 +106,7 @@ export function storyboardVtt(sb: Storyboard, origin: string, now?: number): str
 		const image = Math.floor(i / (sb.rows * sb.columns))
 		const x = (i % sb.columns) * sb.width
 		const y = (Math.floor(i / sb.columns) % sb.rows) * sb.height
-		const url = storyboardUrl(origin, sb.url.replace('$M', String(image)), now)
+		const url = storyboardUrl(origin, sb.url.replace('$M', `${image}`), now)
 		cues.push(
 			`${timestamp(i * sb.interval)} --> ${timestamp((i + 1) * sb.interval)}`,
 			`${url}#xywh=${x},${y},${sb.width - 2},${sb.height}`,

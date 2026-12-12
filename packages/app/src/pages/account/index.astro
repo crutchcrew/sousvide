@@ -36,7 +36,7 @@ if (render !== null) {
 	Astro.response.headers.set('Cache-Control', 'no-store')
 
 	if (render.retryAfter !== undefined) {
-		Astro.response.headers.set('Retry-After', String(render.retryAfter))
+		Astro.response.headers.set('Retry-After', `${render.retryAfter}`)
 	}
 }
 ---

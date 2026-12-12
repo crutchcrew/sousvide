@@ -82,21 +82,21 @@ describe('PUT, PATCH, DELETE /api/playlists/:playlistId/videos/:videoId', () => 
 	describeAuthz([
 		{
 			method: 'PUT',
-			path: `/api/playlists/:playlist/videos/dQw4w9WgXcQ`,
+			path: '/api/playlists/:playlist/videos/dQw4w9WgXcQ',
 			handler: PUT,
 			params: { videoId: 'dQw4w9WgXcQ' },
 			playlistParam: 'playlistId',
 		},
 		{
 			method: 'PATCH',
-			path: `/api/playlists/:playlist/videos/dQw4w9WgXcQ`,
+			path: '/api/playlists/:playlist/videos/dQw4w9WgXcQ',
 			handler: PATCH,
 			params: { videoId: 'dQw4w9WgXcQ' },
 			playlistParam: 'playlistId',
 		},
 		{
 			method: 'DELETE',
-			path: `/api/playlists/:playlist/videos/dQw4w9WgXcQ`,
+			path: '/api/playlists/:playlist/videos/dQw4w9WgXcQ',
 			handler: DELETE,
 			params: { videoId: 'dQw4w9WgXcQ' },
 			playlistParam: 'playlistId',

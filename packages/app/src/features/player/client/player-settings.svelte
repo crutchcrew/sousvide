@@ -102,12 +102,12 @@
 
 		/* Booleans post as 'true' | 'false' like the other switches, so an unchecked box is sent too. */
 		return {
-			sponsorblock: String(sponsorblock),
-			sponsorblockSegmentsOnHover: String(sponsorblockSegmentsOnHover),
+			sponsorblock: `${sponsorblock}`,
+			sponsorblockSegmentsOnHover: `${sponsorblockSegmentsOnHover}`,
 			...Object.fromEntries(
 				choices.flatMap(([category, { segment, button }]) => [
-					[`sponsorblock_${category}_segment`, String(segment)],
-					[`sponsorblock_${category}_button`, String(button)],
+					[`sponsorblock_${category}_segment`, `${segment}`],
+					[`sponsorblock_${category}_button`, `${button}`],
 				]),
 			),
 		}

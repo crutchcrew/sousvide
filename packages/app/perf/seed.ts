@@ -30,11 +30,11 @@ if (import.meta.main) {
 	const start = performance.now()
 	const now = Date.now()
 	// oxlint-disable-next-line eslint/func-style, unicorn/consistent-function-scoping
-	const channelId = (n: number) => `UC${String(n).padStart(22, '0')}`
+	const channelId = (n: number) => `UC${`${n}`.padStart(22, '0')}`
 	// oxlint-disable-next-line eslint/func-style, unicorn/consistent-function-scoping
-	const videoId = (n: number) => `perf${String(n).padStart(7, '0')}`
+	const videoId = (n: number) => `perf${`${n}`.padStart(7, '0')}`
 	// oxlint-disable-next-line eslint/func-style, unicorn/consistent-function-scoping
-	const userId = (n: number) => `perf${String(n).padStart(12, '0')}`
+	const userId = (n: number) => `perf${`${n}`.padStart(12, '0')}`
 	const passwordHash = await password.hash('perf-password-123')
 
 	try {

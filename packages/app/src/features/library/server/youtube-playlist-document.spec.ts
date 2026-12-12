@@ -31,7 +31,7 @@ function chunk(
 		Parser.parseItem(
 			playlistVideoRawFactory
 				.transient({
-					videoId: `v${String(from + offset).padStart(10, '0')}`,
+					videoId: `v${`${from + offset}`.padStart(10, '0')}`,
 					position: from + offset + 1,
 					channelId: 'UCsynthetic123456789012',
 				})

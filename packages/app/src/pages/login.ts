@@ -23,7 +23,7 @@ interface LoginContext {
 function rateLimited(retryAfter: number): Response {
 	return new Response('Too many requests', {
 		status: 429,
-		headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' },
+		headers: { 'Retry-After': `${retryAfter}`, 'Cache-Control': 'no-store' },
 	})
 }
 
@@ -74,7 +74,7 @@ export function createLogin({
 			if (result.status === 'busy') {
 				return new Response('Server busy', {
 					status: 503,
-					headers: { 'Retry-After': String(result.retryAfter), 'Cache-Control': 'no-store' },
+					headers: { 'Retry-After': `${result.retryAfter}`, 'Cache-Control': 'no-store' },
 				})
 			}
 
