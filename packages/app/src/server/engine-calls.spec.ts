@@ -2,8 +2,9 @@ import { describe, expect, it } from 'bun:test'
 
 import { cached } from './cache'
 import { engineTrust } from './engine'
-import { engineInvalidate, engineLimits, type FeedPools } from './engine-calls'
+import { engineInvalidate, engineLimits, engineSignInAttempt, type FeedPools } from './engine-calls'
 import { HttpError } from './http-error'
+import { createSignInBackoff } from './signin-backoff'
 
 const SECRET = 'e'.repeat(64)
 
@@ -182,6 +183,68 @@ describe('the engine’s calls', () => {
 			])
 
 			expect(statuses).toEqual([400, 400, 404])
+		})
+	})
+
+	describe('engineSignInAttempt', () => {
+		const IP = '2001:db8:1:2:3:4:5:6'
+
+		function attempt(outcome: string, headers = fromEngine): Request {
+			return post('signin-attempt', JSON.stringify({ username: 'alice', ip: IP, outcome }), headers)
+		}
+
+		/** Reports `outcomes` for one pair in order: each answer as text, the lines logged, the lock left. */
+		async function report(outcomes: string[]) {
+			const backoff = createSignInBackoff(() => 1_000_000)
+			const logged: string[] = []
+			const answers: string[] = []
+
+			function logFailure(address: string, username: string) {
+				logged.push(`${address} ${username}`)
+			}
+
+			for (const outcome of outcomes) {
+				const options = { ...owned, reserve: backoff.reserve, logFailure }
+
+				// oxlint-disable-next-line eslint/no-await-in-loop -- Each report settles the attempt the next one reserves.
+				const response = await engineSignInAttempt(attempt(outcome), options)
+
+				// oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+				answers.push(await response.text())
+			}
+
+			return { answers, logged, locked: backoff.retryAfter('alice', '2001:db8:1:2::/64') }
+		}
+
+		const admitted = '{"retryAfter":null}'
+
+		it('counts failures as the sign-in form does, and locks the pair after ten', async () => {
+			const { answers, logged, locked } = await report(Array.from({ length: 11 }, () => 'failed'))
+
+			expect({ answers, logged: logged.length, first: logged[0], locked }).toEqual({
+				answers: [...Array.from({ length: 10 }, () => admitted), '{"retryAfter":30}'],
+				logged: 10,
+				first: `${IP} alice`,
+				locked: 30,
+			})
+		})
+
+		it('forgets the failures on success, and counts a busy queue as nothing', async () => {
+			const failed = Array.from({ length: 9 }, () => 'failed')
+			const { answers, locked } = await report([...failed, 'ok', ...failed, 'busy', 'failed'])
+
+			expect({ refused: answers.filter((answer) => answer !== admitted), locked }).toEqual({
+				refused: [],
+				locked: 30,
+			})
+		})
+
+		it('refuses an unknown outcome, and anyone but the engine', async () => {
+			const unknown = engineSignInAttempt(attempt('maybe'), owned)
+			const stranger = engineSignInAttempt(attempt('ok', {}), owned)
+			const statuses = await Promise.all([status(unknown), status(stranger)])
+
+			expect(statuses).toEqual([400, 404])
 		})
 	})
 })
