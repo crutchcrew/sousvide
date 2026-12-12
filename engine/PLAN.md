@@ -110,6 +110,13 @@ against the engine stack, on the same machine, back to back), a local image buil
     `/avatars/*`.
   - Port the disk cache with its ownership rules; libvips or image + fast_image_resize + lossy WebP.
   - Feature `images`.
+  - **Result (2026-12-11, `bench/results/m1b-engine.md` against `m0-ts`, and
+    `m1b-engine-vs-ts.md` against TS in the same session, load average 6–9 on 8 cores):** `/vi`
+    and cached transforms serve 3–4× the requests at a quarter of the p99 or less and about half
+    the CPU per request. Cold transforms (image + fast_image_resize + libwebp, compared with sharp's
+    libvips output and speed; no libvips binding, which the static musl build would have to carry)
+    serve 14–19% more requests, with p50 and p90 down and p99 equal or better. Peak RSS is 41–61%
+    lower.
 - **Gate:** media throughput and time to first byte, and image p50/p99, better than the TS baseline;
   lower RSS under the media load; e2e green.
 
