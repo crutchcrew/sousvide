@@ -59,8 +59,8 @@ describe('runBackup with foreign key violations', () => {
 		const error = await failure(runBackup(sqlite, dir))
 
 		expect(violations).toHaveLength(11)
-		expect(String(error)).toContain('foreign_key_check failed')
-		expect(String(error)).toEndWith(`First 10: ${JSON.stringify(violations.slice(0, 10))}`)
+		expect(`${error}`).toContain('foreign_key_check failed')
+		expect(`${error}`).toEndWith(`First 10: ${JSON.stringify(violations.slice(0, 10))}`)
 		expect(await snapshot(dir)).toEqual(originals)
 	})
 
