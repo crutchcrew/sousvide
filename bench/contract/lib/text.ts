@@ -4,19 +4,27 @@
 export interface Window {
 	from: number
 	to: number
+	/** The scripts' `volatile` patterns: values each stack makes up on its own, e.g. random ids. */
+	volatile?: RegExp[]
 }
 
 /**
  * Replaces what the run wrote at its own clock: ISO dates and millisecond timestamps (13 digits)
- * inside the run's window become `<now>`. Nothing else changes; ids, signed URLs (signed per
- * three-hour bucket) and the seeded data compare as they are.
+ * inside the run's window become `<now>`, and matches of the scripts' `volatile` patterns become
+ * `<volatile>`. Nothing else changes; ids, signed URLs (signed per three-hour bucket) and the
+ * seeded data compare as they are.
  */
 export function normalise(text: string, window: Window): string {
 	function inside(ms: number): boolean {
 		return ms >= window.from && ms <= window.to
 	}
 
-	return text
+	const stable = (window.volatile ?? []).reduce(
+		(current, pattern) => current.replaceAll(pattern, '<volatile>'),
+		text,
+	)
+
+	return stable
 		.replaceAll(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/gu, (iso) =>
 			inside(Date.parse(iso)) ? '<now>' : iso,
 		)
