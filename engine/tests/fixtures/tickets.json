@@ -1,0 +1,386 @@
+{
+	"generatedBy": "engine/tests/fixtures/generate.ts (run it to regenerate; never edit by hand)",
+	"keysets": {
+		"primary": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+		"other": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+		"rotated": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+		"unicode": ["éè😀éè😀éè😀éè😀éè😀éè😀éè😀éè😀éè😀éè😀éè😀", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+		"generated": ["q9Xv3kQe0oZt7nY2LwB8sR1fH6mJ4cDuVgKpTiEaO5x"]
+	},
+	"ttlSeconds": 900,
+	"maxLifetimeSeconds": 21600,
+	"signing": [
+		{
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA"
+		},
+		{
+			"keyset": "primary",
+			"nowMs": 1780272001234,
+			"videoId": "dQw4w9WgXcQ",
+			"clientKey": "2001:db8:abcd:1::/64",
+			"ticket": "1780272001.1780272901.dQw4w9WgXcQ.7Oqhv4zgAGlp_48994KEbKecAiEGa_pipPmjQGVI1aI"
+		},
+		{
+			"keyset": "rotated",
+			"nowMs": 1780272000000,
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.58SGG_xbl2qr3rcdTZCPNm5Njex98mPs_VzxRFFJ-FI"
+		},
+		{
+			"keyset": "unicode",
+			"nowMs": 1780277000000,
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "some client",
+			"ticket": "1780277000.1780277900.DLOQOUWmRpI.WxgTcY54Uj_ru9mTERl38XjokZ2BEDoxWPDLAOFBHN0"
+		},
+		{
+			"keyset": "generated",
+			"nowMs": 1780272000999,
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "",
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.b9Jb5VP5o94U23hdx4Axbx7pBbkBHs-Manho96ZkiTo"
+		}
+	],
+	"verify": [
+		{
+			"name": "fresh",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": true
+		},
+		{
+			"name": "any video",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": null,
+			"clientKey": "203.0.113.7",
+			"valid": true
+		},
+		{
+			"name": "other video",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "dQw4w9WgXcQ",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "other client",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.8",
+			"valid": false
+		},
+		{
+			"name": "ipv6 client",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PXDXhm9ZLcTbAYcow9XnpFw9I4a_QzfY06EkAMif96k",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "2001:db8:abcd:1::/64",
+			"valid": true
+		},
+		{
+			"name": "ipv6 ticket, ipv4 client",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PXDXhm9ZLcTbAYcow9XnpFw9I4a_QzfY06EkAMif96k",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "null ticket",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": null,
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "empty ticket",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "one second before expiry",
+			"keyset": "primary",
+			"nowMs": 1780272899999,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": true
+		},
+		{
+			"name": "at expiry",
+			"keyset": "primary",
+			"nowMs": 1780272900000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "rotated, old ticket",
+			"keyset": "rotated",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": true
+		},
+		{
+			"name": "rotated, new ticket",
+			"keyset": "rotated",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.58SGG_xbl2qr3rcdTZCPNm5Njex98mPs_VzxRFFJ-FI",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": true
+		},
+		{
+			"name": "new ticket, old keyset",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.58SGG_xbl2qr3rcdTZCPNm5Njex98mPs_VzxRFFJ-FI",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "tampered signature",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzAA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "tampered exp",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272901.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "leading zeros",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "0001780272000.01780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "exp at the 6 hour cap",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780293600.DLOQOUWmRpI.kDyfqBVopC0w1bO9zsZl5FD8KBlrqxrZ_6uI_FgFKMI",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": true
+		},
+		{
+			"name": "exp past the 6 hour cap",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780293601.DLOQOUWmRpI.9s5gehKQvGp78wK0HFw93OqNM8f7-zIt6Psj-ebQ21E",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "iat in the future",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272100.1780272200.DLOQOUWmRpI.4g3e2SXITDdKB3sH1A_cZQ7OPy8mazyI-CXhi_MlAfA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": true
+		},
+		{
+			"name": "iat zero, exp far",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "0.1780272100.DLOQOUWmRpI.3FolwjsG1HToxcU5J-tw8ghNS3ufM97_sX0kgTa7qgA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "twelve-digit fields",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "999999999999.999999999999.DLOQOUWmRpI.pVI91wk8fuhZp_ylRO4Hg4QkiWUBZkwLOnlKOWSZTFg",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": true
+		},
+		{
+			"name": "thirteen-digit iat",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "0000000000001.1780272900.DLOQOUWmRpI.2JMBiBIElmmFcdILiBNIK0JZQWTUtJ_0RyytvbQj0HY",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "short video id",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.short.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": null,
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "signature too long",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoAA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "padded signature",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA=",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "trailing newline",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA\n",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "non-ASCII digits",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "١780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "plus sign",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "+780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "extra field",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1.1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": false
+		},
+		{
+			"name": "signed by the unicode keyset",
+			"keyset": "unicode",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.E6tco-Osr2sv18U5fchdHGlVYdJJZDsISZTPtu9h44g",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"valid": true
+		}
+	],
+	"renew": [
+		{
+			"name": "fresh, renewed at once",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"renewed": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA"
+		},
+		{
+			"name": "renewed after ten minutes",
+			"keyset": "primary",
+			"nowMs": 1780272600000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"renewed": "1780272000.1780273500.DLOQOUWmRpI.MpbKzmce_baOTjnQZhnrNMt69y6ijzJ-SbrM8EQzauk"
+		},
+		{
+			"name": "renewed after expiry",
+			"keyset": "primary",
+			"nowMs": 1780272900000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"renewed": null
+		},
+		{
+			"name": "renewed for another video",
+			"keyset": "primary",
+			"nowMs": 1780272001000,
+			"ticket": "1780272000.1780272900.DLOQOUWmRpI.PQ-0XNwhUzs_KMNtLCJ8dIr9GCAuVFJKGg24yDkfzoA",
+			"videoId": "dQw4w9WgXcQ",
+			"clientKey": "203.0.113.7",
+			"renewed": null
+		},
+		{
+			"name": "null ticket",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": null,
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"renewed": null
+		},
+		{
+			"name": "near the cap",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780250460.1780272030.DLOQOUWmRpI.gBrlzDbmrn7YHoy8yFjFXe5mAIbDq_YVnd2PJ-JQptM",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"renewed": "1780250460.1780272060.DLOQOUWmRpI.69eVaITDq534rjA-SBGKSlICLDu3UjGt6_9Bn0guy4g"
+		},
+		{
+			"name": "at the cap",
+			"keyset": "primary",
+			"nowMs": 1780272000000,
+			"ticket": "1780250400.1780272030.DLOQOUWmRpI.e-6kSkpGkJ8r6jEoRlEP2KG6x7nVSWemfeGd92zglvM",
+			"videoId": "DLOQOUWmRpI",
+			"clientKey": "203.0.113.7",
+			"renewed": null
+		}
+	]
+}
