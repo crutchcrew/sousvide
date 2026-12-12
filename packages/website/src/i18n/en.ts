@@ -143,7 +143,7 @@ export const en = {
 	'home.f6.label': '06 · Apps',
 	'home.f6.title': 'Bring the apps you already use',
 	'home.f6.text':
-		'The Invidious-compatible API is off until you turn it on. Then apps written for Invidious, such as Yattee, Clipious and FreeTube, connect to your instance, signing in with a sousvide account if the instance is private. LibRedirect sends YouTube links to your instance even with the API off. The native API the web app uses is documented too.',
+		'The Invidious-compatible API is off until you turn it on. Then apps written for Invidious, such as Yattee and FreeTube, connect to your instance, signing in with a sousvide account if the instance is private. LibRedirect sends YouTube links to your instance even with the API off. The native API the web app uses is documented too.',
 	'home.f6.link': 'Connect an app',
 	'home.compose.label': 'Install',
 	'home.compose.title': 'One container, one volume.',

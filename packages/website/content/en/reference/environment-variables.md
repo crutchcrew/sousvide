@@ -38,7 +38,7 @@ only local connections.
 | ------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SOUSVIDE_ACCESS`               | `private`  | `private` requires sign-in; `public` permits anonymous browsing and playback. Change only when you intend to serve anonymous users.                                                                                                                                              |
 | `SOUSVIDE_REGISTRATION`         | `invite`   | `open`, `invite` or `closed`. Choose who may create accounts after the first admin.                                                                                                                                                                                              |
-| `SOUSVIDE_ENABLE_INVIDIOUS_API` | `off`      | Opt-in (`on`/`off`): serves the Invidious-compatible `/api/v1/*` API for Yattee, Clipious, FreeTube and Materialious. Off returns JSON 404. Signed media routes work either way. See [Invidious-compatible API](#invidious-compatible-api).                                      |
+| `SOUSVIDE_ENABLE_INVIDIOUS_API` | `off`      | Opt-in (`on`/`off`): serves the Invidious-compatible `/api/v1/*` API for Yattee, FreeTube and Materialious. Off returns JSON 404. Signed media routes work either way. See [Invidious-compatible API](#invidious-compatible-api).                                                |
 | `SOUSVIDE_PUBLIC_DOCS`          | `false`    | `true` serves `/docs`, `/llms.txt` and `/llms-full.txt` to everyone, including signed-out visitors on a private instance. Otherwise only admins can read them.                                                                                                                   |
 | `SOUSVIDE_AUTH_SECRETS`         | Empty list | Comma-separated signing secrets, each at least 32 characters. Unset generates and persists `SOUSVIDE_DATA_DIR/auth-secret`. Set for managed secrets or rotation: the first signs, all verify. Preserve the existing secret when rotating if existing tokens should remain valid. |
 
@@ -130,6 +130,6 @@ are in the [API reference](api.md#invidious-compatible-api); client setup is in
 - **Token revocation.** Manage and revoke tokens under Settings → Security → Connected apps. Tokens
   expire after 180 idle days; a consent request may set an absolute expiry with `expire` (seconds from
   authorization).
-- **Private-mode limits.** Clipious and Yattee must use Basic authentication, or run against a public
+- **Private-mode limits.** Yattee must use Basic authentication, or run against a public
   instance. Materialious sends credentials only on `auth/*` and has no Basic support, so its read
   endpoints fail on private instances.

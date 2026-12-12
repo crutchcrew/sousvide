@@ -464,11 +464,11 @@ HLS) обслуговуються незалежно від прапорця, б
 трафік ретранслюється, тож плануйте пропускну здатність.
 
 **Приватний режим.** Клієнти автентифікуються через Basic (`user:password`) або токен з
-`/authorize_token`. Yattee, Clipious і FreeTube працюють із Basic. Materialious надсилає облікові дані
+`/authorize_token`. Yattee і FreeTube працюють із Basic. Materialious надсилає облікові дані
 лише на `auth/*` і не може читати з приватного екземпляра; для нього використовуйте публічний режим.
 
 ### Налаштування клієнтів
 
-Покрокове налаштування Yattee, Clipious, FreeTube, Materialious і LibRedirect описано в розділі
+Покрокове налаштування Yattee, FreeTube, Materialious і LibRedirect описано в розділі
 [підключення застосунків](../use/apps.md). Для LibRedirect `/watch`, `/channel`, `/c`, `/user`,
 `/embed` і `/results` перенаправляють на сторінки sousvide.

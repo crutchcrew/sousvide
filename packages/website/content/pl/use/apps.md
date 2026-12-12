@@ -1,6 +1,6 @@
 ---
 title: Łączenie aplikacji
-description: Używaj aplikacji Invidious, takich jak Yattee, Clipious i FreeTube, ze swoją instancją przez opcjonalne API zgodne z Invidious.
+description: Używaj aplikacji Invidious, takich jak Yattee i FreeTube, ze swoją instancją przez opcjonalne API zgodne z Invidious.
 ---
 
 sousvide nie ma jeszcze własnej aplikacji mobilnej ani telewizyjnej; planowane są natywne aplikacje
@@ -50,13 +50,12 @@ Zanim je włączysz, miej na uwadze:
 
 Użyj adresu, który otwierasz w przeglądarce, na przykład `https://sousvide.example.com`.
 
-| Aplikacja    | Gdzie                                                        | Uwagi                                                                                                                                                             |
-| ------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Yattee       | Locations, Add Location, Invidious, a potem URL instancji    | Na prywatnej instancji dodaj swoją nazwę użytkownika i hasło sousvide (uwierzytelnianie Basic).                                                                   |
-| Clipious     | Settings, Servers, Add server, a potem URL instancji         | Na prywatnej instancji użyj uwierzytelniania Basic ze swoją nazwą użytkownika i hasłem sousvide; samo logowanie tokenem nie pozwala odczytać prywatnej instancji. |
-| FreeTube     | Settings, General, API: Backend Invidious, a potem URL       | Działa z prywatnymi instancjami przez uwierzytelnianie Basic.                                                                                                     |
-| Materialious | Instancja Invidious w jej środowisku lub ustawieniach        | Tylko instancje publiczne: dane logowania wysyła tylko przy odczycie danych twojego konta.                                                                        |
-| LibRedirect  | YouTube service, Invidious, a potem URL jako custom instance | Przekierowuje linki YouTube na własne strony sousvide; działa z włączonym API i bez niego.                                                                        |
+| Aplikacja    | Gdzie                                                        | Uwagi                                                                                           |
+| ------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Yattee       | Locations, Add Location, Invidious, a potem URL instancji    | Na prywatnej instancji dodaj swoją nazwę użytkownika i hasło sousvide (uwierzytelnianie Basic). |
+| FreeTube     | Settings, General, API: Backend Invidious, a potem URL       | Działa z prywatnymi instancjami przez uwierzytelnianie Basic.                                   |
+| Materialious | Instancja Invidious w jej środowisku lub ustawieniach        | Tylko instancje publiczne: dane logowania wysyła tylko przy odczycie danych twojego konta.      |
+| LibRedirect  | YouTube service, Invidious, a potem URL jako custom instance | Przekierowuje linki YouTube na własne strony sousvide; działa z włączonym API i bez niego.      |
 
 ## Zarządzaj połączonymi aplikacjami
 

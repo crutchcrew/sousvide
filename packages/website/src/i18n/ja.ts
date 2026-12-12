@@ -145,7 +145,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	'home.f6.label': '06 · アプリ',
 	'home.f6.title': '使い慣れたアプリをそのまま',
 	'home.f6.text':
-		'Invidious 互換 API は、有効にするまでオフのままです。有効にすると、Yattee、Clipious、FreeTube など Invidious 向けに作られたアプリがインスタンスに接続します。非公開のインスタンスでは、sousvide のアカウントでサインインします。LibRedirect は、API がオフのままでも YouTube のリンクをあなたのインスタンスへ転送します。Web アプリが使うネイティブ API もドキュメント化されています。',
+		'Invidious 互換 API は、有効にするまでオフのままです。有効にすると、Yattee、FreeTube など Invidious 向けに作られたアプリがインスタンスに接続します。非公開のインスタンスでは、sousvide のアカウントでサインインします。LibRedirect は、API がオフのままでも YouTube のリンクをあなたのインスタンスへ転送します。Web アプリが使うネイティブ API もドキュメント化されています。',
 	'home.f6.link': 'アプリを接続する',
 	'home.compose.label': 'インストール',
 	'home.compose.title': 'コンテナー 1\u00A0つ、ボリューム 1\u00A0つ。',

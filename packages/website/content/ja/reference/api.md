@@ -298,8 +298,8 @@ JSON、camelCase、数値は数値のまま返します。メディアの URL �
 
 **メディアの URL。** 動画、DASH/HLS、字幕、サムネイル、ストーリーボードは、このインスタンスを指すように書き換えられ、署名されます。署名の有効期間は最長 6 時間です（クライアントは動画のドキュメントを再取得します）。すべてのトラフィックがリレーされるので、帯域幅を見込んでおいてください。
 
-**プライベートモード。** クライアントは Basic 認証（`user:password`）または `/authorize_token` のトークンで認証します。Yattee、Clipious、FreeTube は Basic 認証で動作します。Materialious は認証情報を `auth/*` にしか送らないため、プライベートインスタンスからは読み取れません。Materialious にはパブリックモードを使ってください。
+**プライベートモード。** クライアントは Basic 認証（`user:password`）または `/authorize_token` のトークンで認証します。Yattee と FreeTube は Basic 認証で動作します。Materialious は認証情報を `auth/*` にしか送らないため、プライベートインスタンスからは読み取れません。Materialious にはパブリックモードを使ってください。
 
 ### クライアントの設定
 
-Yattee、Clipious、FreeTube、Materialious、LibRedirect の詳しい設定手順は [アプリの接続](../use/apps.md) にあります。LibRedirect では、`/watch`、`/channel`、`/c`、`/user`、`/embed`、`/results` が sousvide のページにリダイレクトされます。
+Yattee、FreeTube、Materialious、LibRedirect の詳しい設定手順は [アプリの接続](../use/apps.md) にあります。LibRedirect では、`/watch`、`/channel`、`/c`、`/user`、`/embed`、`/results` が sousvide のページにリダイレクトされます。

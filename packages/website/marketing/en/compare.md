@@ -20,7 +20,7 @@ out; a detail that could not be verified is marked _unverified_.
 | **Watch Later / Likes** | Yes                                                                                                                | Playlists                                                                         | Playlists                                                              | Playlists                               | Local playlists             | Playlists                                      | Playlists                                              |
 | **Home feed**           | Popular unwatched from subscriptions, mixed with recommendations                                                   | Subscription feed, popular/trending                                               | Subscription feed, trending                                            | Subscription feed, trending             | Subscription feed, trending | Multi-source feed                              | Subscription feed                                      |
 | **Player**              | Shaka 5, adaptive DASH/SABR, server-side PO tokens                                                                 | HTML5; companion (youtube.js) for stream URLs                                     | HTML5; backend (NewPipeExtractor)                                      | Built-in extractor or Invidious API     | Custom (ExoPlayer-based)    | Native (ExoPlayer on Android)                  | HTML5 via Invidious or local fallback                  |
-| **Mobile / TV clients** | Web; Invidious clients such as Yattee and Clipious through the opt-in API (planned: iOS, tvOS)                     | Web; Yattee (iOS/tvOS/macOS) and Materialious (Android TV) as third-party clients | Web (PWA); LibreTube (Android)                                         | Desktop only                            | Android only                | Android, desktop                               | Web, Android, Android TV, desktop                      |
+| **Mobile / TV clients** | Web; Invidious clients such as Yattee through the opt-in API (planned: iOS, tvOS)                                  | Web; Yattee (iOS/tvOS/macOS) and Materialious (Android TV) as third-party clients | Web (PWA); LibreTube (Android)                                         | Desktop only                            | Android only                | Android, desktop                               | Web, Android, Android TV, desktop                      |
 | **Public API**          | Native API, documented; opt-in Invidious-compatible API                                                            | REST/JSON, documented                                                             | JSON API                                                               | None                                    | NewPipe Extractor library   | Plugin system (JavaScript sources)             | None documented                                        |
 | **License**             | AGPL-3.0                                                                                                           | AGPL-3.0                                                                          | AGPL-3.0                                                               | AGPL-3.0                                | GPL-3.0                     | Source First 1.1 (non-FOSS)                    | AGPL-3.0                                               |
 | **Latest release**      | Pre-1.0                                                                                                            | v2.20260804.1 (Aug 2026)                                                          | Active commits (Sep 2026)                                              | v0.25.3-beta (Aug 2026)                 | v0.29.1 (Aug 2026)          | Build 391 (Jul 2026)                           | v1.18.8 (Oct 2026)                                     |
@@ -64,15 +64,14 @@ channel blocklist.
 - **No mobile app of its own**: sousvide is web-first. Native iOS and tvOS clients are planned
   but not available. NewPipe, Grayjay, and Yattee (a native client for Apple platforms) serve mobile
   and TV users now. Until sousvide has its own, an instance with the Invidious-compatible API turned
-  on works with apps written for Invidious, such as Yattee and Clipious.
+  on works with apps written for Invidious, such as Yattee.
 - **No project-hosted instance**: sousvide is self-hosted only. Invidious and Piped offer dozens of public
   instances.
 - **Ecosystem**: Invidious has a mature API used by third-party apps (Yattee, Materialious,
   LibRedirect). sousvide's native API, the one its web app uses, is
   [documented](/docs/reference/api) but not versioned yet,
   and may change before 1.0. Its Invidious-compatible API is opt-in
-  (`SOUSVIDE_ENABLE_INVIDIOUS_API=on`) and covers the endpoints those apps use, not all of Invidious: Yattee,
-  Clipious and FreeTube can use an instance (Materialious too, on a public one). LibRedirect can
+  (`SOUSVIDE_ENABLE_INVIDIOUS_API=on`) and covers the endpoints those apps use, not all of Invidious: Yattee and FreeTube can use an instance (Materialious too, on a public one). LibRedirect can
   send YouTube links to an instance with or without it.
 
 ### What the table leaves out

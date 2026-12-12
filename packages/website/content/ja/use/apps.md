@@ -1,6 +1,6 @@
 ---
 title: アプリを接続する
-description: オプトインの Invidious 互換 API を通じて、Yattee、Clipious、FreeTube などの Invidious アプリをインスタンスで使います。
+description: オプトインの Invidious 互換 API を通じて、Yattee、FreeTube などの Invidious アプリをインスタンスで使います。
 ---
 
 sousvide には、まだ独自のモバイルアプリや TV アプリがありません。ネイティブの iOS アプリと tvOS アプリは計画中です。それまでのあいだは、[Invidious](https://invidious.io) 向けに作られたアプリでインスタンスを使えます。インスタンスはそれらのアプリが使う Invidious API に応答でき、アプリは Web アプリとまったく同じように、サーバーを経由して動画をストリーミングします。
@@ -34,13 +34,12 @@ API がオンなら、`curl` は `"branch":"sousvide"` を含む短い JSON ド�
 
 `https://sousvide.example.com` のように、ブラウザーで開くアドレスを使います。
 
-| アプリ       | 設定場所                                                                    | 備考                                                                                                                                                       |
-| ------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Yattee       | Locations、Add Location、Invidious の順に進み、インスタンスの URL を入力    | 非公開のインスタンスでは、sousvide のユーザー名とパスワードを追加します（Basic 認証）。                                                                    |
-| Clipious     | Settings、Servers、Add server の順に進み、インスタンスの URL を入力         | 非公開のインスタンスでは、sousvide のユーザー名とパスワードで Basic 認証を使います。トークンでのサインインだけでは、非公開のインスタンスを読み取れません。 |
-| FreeTube     | Settings、General、API: Backend Invidious の順に進み、URL を入力            | Basic 認証により、非公開のインスタンスでも使えます。                                                                                                       |
-| Materialious | 環境変数または設定で Invidious のインスタンスを指定                         | 公開のインスタンスのみ。認証情報を送るのは、アカウント自身のデータを読み取るときだけです。                                                                 |
-| LibRedirect  | YouTube のサービスで Invidious を選び、URL をカスタムインスタンスとして指定 | YouTube のリンクを sousvide 自身のページに送ります。API が有効でも無効でも使えます。                                                                       |
+| アプリ       | 設定場所                                                                    | 備考                                                                                       |
+| ------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Yattee       | Locations、Add Location、Invidious の順に進み、インスタンスの URL を入力    | 非公開のインスタンスでは、sousvide のユーザー名とパスワードを追加します（Basic 認証）。    |
+| FreeTube     | Settings、General、API: Backend Invidious の順に進み、URL を入力            | Basic 認証により、非公開のインスタンスでも使えます。                                       |
+| Materialious | 環境変数または設定で Invidious のインスタンスを指定                         | 公開のインスタンスのみ。認証情報を送るのは、アカウント自身のデータを読み取るときだけです。 |
+| LibRedirect  | YouTube のサービスで Invidious を選び、URL をカスタムインスタンスとして指定 | YouTube のリンクを sousvide 自身のページに送ります。API が有効でも無効でも使えます。       |
 
 ## 接続しているアプリを管理する
 

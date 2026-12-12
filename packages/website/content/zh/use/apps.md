@@ -1,6 +1,6 @@
 ---
 title: 连接应用
-description: 通过可选开启的 Invidious 兼容 API，在你的实例上使用 Yattee、Clipious 和 FreeTube 等 Invidious 应用。
+description: 通过可选开启的 Invidious 兼容 API，在你的实例上使用 Yattee、FreeTube 等 Invidious 应用。
 ---
 
 sousvide 目前还没有自己的移动端或电视应用；原生 iOS 和 tvOS 应用已在计划中。在此之前，为 [Invidious](https://invidious.io) 编写的应用可以使用你的实例：它可以响应这些应用所使用的 Invidious API，而这些应用会像 Web 应用一样通过你的服务器串流视频。
@@ -34,13 +34,12 @@ API 开启时，`curl` 会输出一个包含 `"branch":"sousvide"` 的简短 JSO
 
 使用你在浏览器中打开的地址，例如 `https://sousvide.example.com`。
 
-| 应用         | 位置                                                    | 说明                                                                                            |
-| ------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Yattee       | Locations、Add Location、Invidious，然后填入实例 URL    | 在私有实例上，请添加你的 sousvide 用户名和密码（Basic 认证）。                                  |
-| Clipious     | Settings、Servers、Add server，然后填入实例 URL         | 在私有实例上，请使用 Basic 认证，填入你的 sousvide 用户名和密码；仅靠令牌登录无法读取私有实例。 |
-| FreeTube     | Settings、General、API: Backend Invidious，然后填入 URL | 通过 Basic 认证支持私有实例。                                                                   |
-| Materialious | 在其环境变量或设置中配置 Invidious 实例                 | 仅支持公开实例：它只在读取你账户自己的数据时才发送凭据。                                        |
-| LibRedirect  | YouTube 服务、Invidious，然后把 URL 填为自定义实例      | 把 YouTube 链接转到 sousvide 自己的页面；无论是否开启 API 都可以使用。                          |
+| 应用         | 位置                                                    | 说明                                                                   |
+| ------------ | ------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Yattee       | Locations、Add Location、Invidious，然后填入实例 URL    | 在私有实例上，请添加你的 sousvide 用户名和密码（Basic 认证）。         |
+| FreeTube     | Settings、General、API: Backend Invidious，然后填入 URL | 通过 Basic 认证支持私有实例。                                          |
+| Materialious | 在其环境变量或设置中配置 Invidious 实例                 | 仅支持公开实例：它只在读取你账户自己的数据时才发送凭据。               |
+| LibRedirect  | YouTube 服务、Invidious，然后把 URL 填为自定义实例      | 把 YouTube 链接转到 sousvide 自己的页面；无论是否开启 API 都可以使用。 |
 
 ## 管理已连接的应用
 

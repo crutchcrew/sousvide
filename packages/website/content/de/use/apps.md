@@ -1,6 +1,6 @@
 ---
 title: Apps verbinden
-description: Nutze Invidious-Apps wie Yattee, Clipious und FreeTube mit deiner Instanz über die optionale Invidious-kompatible API.
+description: Nutze Invidious-Apps wie Yattee und FreeTube mit deiner Instanz über die optionale Invidious-kompatible API.
 ---
 
 sousvide hat noch keine eigene App für Mobilgeräte oder Fernseher; native Apps für iOS und tvOS sind
@@ -50,13 +50,12 @@ Bevor du sie einschaltest, solltest du Folgendes wissen:
 
 Nutze die Adresse, die du im Browser öffnest, etwa `https://sousvide.example.com`.
 
-| App          | Wo                                                                 | Hinweise                                                                                                                                                                   |
-| ------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Yattee       | Locations, Add Location, Invidious, dann die URL der Instanz       | Auf einer privaten Instanz trägst du deinen sousvide-Benutzernamen und dein Passwort ein (Basic-Authentifizierung).                                                        |
-| Clipious     | Settings, Servers, Add server, dann die URL der Instanz            | Nutze auf einer privaten Instanz Basic-Authentifizierung mit deinem sousvide-Benutzernamen und Passwort; eine reine Token-Anmeldung kann eine private Instanz nicht lesen. |
-| FreeTube     | Settings, General, API: Backend Invidious, dann die URL            | Funktioniert mit privaten Instanzen über Basic-Authentifizierung.                                                                                                          |
-| Materialious | Die Invidious-Instanz in seiner Umgebung oder seinen Einstellungen | Nur öffentliche Instanzen: Es sendet Zugangsdaten nur, wenn es die eigenen Daten deines Kontos liest.                                                                      |
-| LibRedirect  | YouTube-Dienst, Invidious, dann die URL als eigene Instanz         | Leitet YouTube-Links auf die eigenen Seiten von sousvide; funktioniert mit und ohne eingeschaltete API.                                                                    |
+| App          | Wo                                                                 | Hinweise                                                                                                            |
+| ------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Yattee       | Locations, Add Location, Invidious, dann die URL der Instanz       | Auf einer privaten Instanz trägst du deinen sousvide-Benutzernamen und dein Passwort ein (Basic-Authentifizierung). |
+| FreeTube     | Settings, General, API: Backend Invidious, dann die URL            | Funktioniert mit privaten Instanzen über Basic-Authentifizierung.                                                   |
+| Materialious | Die Invidious-Instanz in seiner Umgebung oder seinen Einstellungen | Nur öffentliche Instanzen: Es sendet Zugangsdaten nur, wenn es die eigenen Daten deines Kontos liest.               |
+| LibRedirect  | YouTube-Dienst, Invidious, dann die URL als eigene Instanz         | Leitet YouTube-Links auf die eigenen Seiten von sousvide; funktioniert mit und ohne eingeschaltete API.             |
 
 ## Verbundene Apps verwalten
 

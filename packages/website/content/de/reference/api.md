@@ -479,12 +479,12 @@ umgeschrieben und signiert. Signaturen gelten höchstens 6 Stunden (Clients rufe
 ab). Der gesamte Traffic läuft über die Instanz, plan die Bandbreite also ein.
 
 **Privater Modus.** Clients authentifizieren sich mit Basic (`user:password`) oder einem Token von
-`/authorize_token`. Yattee, Clipious und FreeTube funktionieren mit Basic. Materialious schickt
+`/authorize_token`. Yattee und FreeTube funktionieren mit Basic. Materialious schickt
 Zugangsdaten nur an `auth/*` und kann von einer privaten Instanz nicht lesen; nutz dafür den öffentlichen
 Modus.
 
 ### Client-Einrichtung
 
-Eine Schritt-für-Schritt-Einrichtung für Yattee, Clipious, FreeTube, Materialious und LibRedirect findest
+Eine Schritt-für-Schritt-Einrichtung für Yattee, FreeTube, Materialious und LibRedirect findest
 du unter [Apps verbinden](../use/apps.md). Für LibRedirect leiten `/watch`, `/channel`, `/c`, `/user`,
 `/embed` und `/results` auf sousvide-Seiten weiter.

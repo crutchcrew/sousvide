@@ -28,13 +28,13 @@ description: 服务器读取的每一个变量，包括默认值以及何时需�
 
 ## 访问与认证
 
-| 变量                            | 默认值    | 用途及何时修改                                                                                                                                                                                                             |
-| ------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_ACCESS`               | `private` | `private` 要求登录；`public` 允许匿名浏览和播放。仅在你打算为匿名用户提供服务时才修改。                                                                                                                                    |
-| `SOUSVIDE_REGISTRATION`         | `invite`  | `open`、`invite` 或 `closed`。决定在第一个管理员之后谁可以创建账户。                                                                                                                                                       |
-| `SOUSVIDE_ENABLE_INVIDIOUS_API` | `off`     | 需手动启用（`on`/`off`）：为 Yattee、Clipious、FreeTube 和 Materialious 提供 Invidious 兼容的 `/api/v1/*` API。关闭时返回 JSON 404。带签名的媒体路由无论开关与否都可用。请参阅 [Invidious 兼容 API](#invidious-兼容-api)。 |
-| `SOUSVIDE_PUBLIC_DOCS`          | `false`   | `true` 会向所有人提供 `/docs`、`/llms.txt` 和 `/llms-full.txt`，包括私有实例上未登录的访客。否则只有管理员可以阅读。                                                                                                       |
-| `SOUSVIDE_AUTH_SECRETS`         | 空列表    | 以逗号分隔的签名密钥，每个至少 32 个字符。未设置时会生成并持久保存 `SOUSVIDE_DATA_DIR/auth-secret`。需要托管密钥或轮换密钥时设置：第一个用于签名，所有密钥都用于验证。如果希望现有令牌继续有效，轮换时请保留现有密钥。     |
+| 变量                            | 默认值    | 用途及何时修改                                                                                                                                                                                                         |
+| ------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_ACCESS`               | `private` | `private` 要求登录；`public` 允许匿名浏览和播放。仅在你打算为匿名用户提供服务时才修改。                                                                                                                                |
+| `SOUSVIDE_REGISTRATION`         | `invite`  | `open`、`invite` 或 `closed`。决定在第一个管理员之后谁可以创建账户。                                                                                                                                                   |
+| `SOUSVIDE_ENABLE_INVIDIOUS_API` | `off`     | 需手动启用（`on`/`off`）：为 Yattee、FreeTube 和 Materialious 提供 Invidious 兼容的 `/api/v1/*` API。关闭时返回 JSON 404。带签名的媒体路由无论开关与否都可用。请参阅 [Invidious 兼容 API](#invidious-兼容-api)。       |
+| `SOUSVIDE_PUBLIC_DOCS`          | `false`   | `true` 会向所有人提供 `/docs`、`/llms.txt` 和 `/llms-full.txt`，包括私有实例上未登录的访客。否则只有管理员可以阅读。                                                                                                   |
+| `SOUSVIDE_AUTH_SECRETS`         | 空列表    | 以逗号分隔的签名密钥，每个至少 32 个字符。未设置时会生成并持久保存 `SOUSVIDE_DATA_DIR/auth-secret`。需要托管密钥或轮换密钥时设置：第一个用于签名，所有密钥都用于验证。如果希望现有令牌继续有效，轮换时请保留现有密钥。 |
 
 首个账户的设置、邀请码和恢复命令请参阅[访问与账户](../configure/access.md)，谁可以阅读文档请参阅[端点](endpoints.md#docs)。请妥善保管签名密钥；数据库备份不包含 `SOUSVIDE_DATA_DIR/auth-secret`，因此请同时备份数据库和整个数据目录。
 
@@ -103,5 +103,5 @@ description: 服务器读取的每一个变量，包括默认值以及何时需�
 - **带宽。** 对于每个客户端，视频、HLS/DASH、字幕和图片都会经由本实例中转。请为这部分流量做好规划；公开模式允许在现有代理额度内进行匿名播放。
 - **登录。** 客户端可以使用 `/login`、Basic 认证，或在 `/authorize_token` 授权的 API 令牌。修改密码会让已连接的应用退出登录。
 - **令牌撤销。** 在 Settings → Security → Connected apps 中管理和撤销令牌。令牌闲置 180 天后过期；授权请求可以通过 `expire`（自授权起的秒数）设置一个绝对过期时间。
-- **私有模式的限制。** Clipious 和 Yattee 必须使用 Basic 认证，或者连接公开实例。Materialious 只在 `auth/*`
+- **私有模式的限制。** Yattee 必须使用 Basic 认证，或者连接公开实例。Materialious 只在 `auth/*`
   上发送凭据，并且不支持 Basic 认证，因此它的读取端点在私有实例上会失败。
