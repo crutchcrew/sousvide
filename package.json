@@ -14,7 +14,7 @@
 		"test": "vp run -r test"
 	},
 	"devDependencies": {
-		"@astrojs/compiler-rs": "^0.5.3",
+		"@astrojs/compiler-rs": "^0.6.0",
 		"@configg/bases": "^0.1.19",
 		"@total-typescript/ts-reset": "^0.6.1",
 		"@tsconfig/bases": "^1.0.31",
