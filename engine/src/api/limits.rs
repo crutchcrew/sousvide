@@ -37,8 +37,10 @@
 //! # For an area
 //!
 //! A route declares its limit as the TS route does ([`RouteLimit`]: the `LIMITS` rule, the subject,
-//! the key name). Add the route's area to the bucket's row in [`SPENDERS`] (the rows for every
-//! bucket an API route spends today are already there), and the owner follows.
+//! the key name). Add the route's area to the bucket's row in [`SPENDERS`], and the owner follows.
+//! The rows for the limits routes declare are already there; a bucket a handler spends itself (the
+//! TS calls `checkLimits`: `refresh`, `register`, `invitation`, sign-in) needs a new row, with
+//! [`BUN`] wherever a page or a Bun route spends it too.
 
 use std::collections::HashMap;
 

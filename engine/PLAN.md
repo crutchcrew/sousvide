@@ -211,9 +211,151 @@ against the engine stack, on the same machine, back to back), a local image buil
   history, hidden, subscriptions, ratings, preferences, sessions and tokens, and the matching
   `/api/v1/auth/*` Invidious routes.
 - **Imports:** Takeout zip, CSV, OPML, FreeTube, Invidious and NewPipe.
-- **Out of scope for now:** routes that need YouTube data. They stay in Bun.
-- **Gate:** API p50/p99 and import throughput better than TS; contract tests (arktype → JSON Schema)
-  and e2e green.
+- **Out of scope for now:** routes that need YouTube data. They stay in Bun. A ported route whose
+  one branch needs YouTube hands that branch to Bun with `Call::forward`.
+- **Gate:** API p50/p99 and import throughput better than TS; contract tests (the differential
+  harness in `bench/contract/`, with arktype contracts on the Invidious routes) and e2e green.
 
-The YouTube layer (youtubei.js, googlevideo, PO tokens) stays in Bun throughout. See section 5 of the
-research.
+How an area is built (handlers, registration, limits, invalidation, the differential script, the
+bench case) is in README's "API routes". Each area is one agent and one branch.
+
+- **M3.a Foundation and the `api:hidden` pilot.** `engine/src/api/` (dispatch, auth parity, limits,
+  invalidation, replies), `bench/contract/` (the differential harness), the `api-areas` bench
+  scenario, and the hidden/feedback routes ported.
+  - **Result (2026-12-12):** `engine/src/api/` (README, "API routes"). Engine routes answer only when
+    the request matches exactly and the engine can settle it as Bun would; everything else (HEAD,
+    OPTIONS, trailing slashes, `%`-encoded paths, a refresh-only or legacy cookie, the anonymous
+    budget) is forwarded. API identity reads SQLite on every request, so Bun's revocations and
+    role changes apply at once. Each limit bucket has one owner, fixed at boot (`SPENDERS`); Bun's
+    buckets are spent over the loopback (`POST /api/engine/limits`), and engine writes tell Bun
+    which caches to drop (`POST /api/engine/invalidate`, before the response). Handlers can
+    `Call::forward` a branch to Bun and `Call::spend` a limit themselves.
+  - **Parity:** `bun bench/contract/run.ts --area hidden` (release engine) sends 101 requests per
+    profile (private and public): 28×200, 34×204, 8×400, 20×401, 9×403, 2×404. 0 mismatches in
+    status, headers, body or any table row. Bun answered 101 `/api` requests in the TS stack and
+    11 in the engine stack (the deliberate forwards and the Bun-served
+    `GET /api/feed/subscriptions` read of what the engine wrote). `tests/api.rs` covers the
+    pipeline against a fake Bun; `areas/hidden.rs` and `api/*` carry the unit tests.
+  - **Bench (`bench/results/m3a-engine.md`, 3 runs each, back to back, 8 connections):**
+    `hidden-read` (`GET /api/hidden` and `/api/feed/feedback`, 80 rows with signed avatars) p50
+    3.30 → 0.55 ms, p99 7.98 → 3.23 ms, 2117 → 12031 req/s; `hidden-write` (`PUT`/`DELETE`
+    `/api/hidden/videos/<id>`) p50 0.64 → 0.30 ms, p99 4.32 → 1.87 ms, 9294 → 23419 req/s. Peak
+    RSS −16%. CPU per request about even on reads (0.50 → 0.52 ms) and +17% on writes (0.12 →
+    0.14 ms, the engine's thread pool plus the idle Bun child).
+  - **e2e** behind the release engine (`E2E_ENGINE`): 36/36, no `SQLITE_` errors; the suite's
+    `PUT /api/hidden/videos/<id>` goes through the engine.
+  - **Open:** a forwarded branch spends the route's declared limit again in Bun; the media routes
+    keep their 2 s identity cache (API routes read fresh); an engine write waits for Bun's
+    invalidation call (bounded at 2 s, failures logged); the harness depends on the bench seed.
+- **M3.b `api:library`:** native playlists, Watch later, Liked and History, and the viewer state
+  (`PATCH /api/watch/<id>`). Moves the `progress` bucket's `BUN` spender (the watch `PATCH`) to
+  `api:library`.
+- **M3.c `api:subscriptions`:** subscriptions and the feed click. `PUT` starts Bun's channel refresh
+  (`refreshChannelNow`, YouTube): add an event kind Bun acts on (`refresh-channel`).
+- **M3.d `api:account`:** account, password, preferences, avatar, API tokens, registration, refresh
+  and sessions, `/api/instance`. Its handlers call `checkLimits` themselves (`register`,
+  `invitation`, `refresh`, sign-in): add those buckets to `SPENDERS`, with `BUN` where the pages
+  spend them too (the sign-in form). Most writes here need invalidations (`user`, `session-revoked`,
+  `api-token`, `api-tokens-of-user`, `basic-auth-of-user`, `pairings-of-user`).
+- **M3.e `api:invidious-auth`:** `/api/v1/auth/*`. Reuses M3.b's and M3.c's SQL, so it starts after
+  they merge. Every answer checked with the route's arktype contract (`contract(schema)` steps).
+- **M3.f `api:imports`:** the import uploads, preview and status. Parsing Takeout zips, CSV, OPML,
+  FreeTube, Invidious and NewPipe exports; the post-import feed warm-up reaches YouTube, so it needs
+  a Bun event kind (`warm-feeds`). Gate: import throughput.
+
+**Parallel split.** Wave 1 runs four agents at once: M3.b, M3.c, M3.d and M3.f. They share no
+route, no SQL module and no bucket row except `progress` (M3.b only). Wave 2 is M3.e, alone, after
+M3.b and M3.c merge.
+
+**Files.** An area owns `engine/src/api/areas/<area>.rs` (or `areas/<area>/`), its tests, and
+`bench/contract/scripts/<area>.ts`. It may only **append** (one entry or row each, no reordering) to:
+
+- `engine/src/config.rs` (`ENGINE_FEATURES`), `engine/src/api/areas/mod.rs` (`AREAS`, `mod`);
+- `engine/src/api/limits.rs` (`SPENDERS` rows; M3.b also edits the `progress` row);
+- `engine/src/api/invalidate.rs` and `packages/app/src/server/engine-calls.ts` (a new event kind,
+  with its Bun side and a spec case);
+- `bench/lib/api-areas.ts` (cases), `bench/contract/scripts/index.ts` (`SCRIPTS`);
+- README's feature table and the "API routes" tables, and this section (its own result).
+
+It must not edit the rest of `engine/src/api/` (`mod`, `call`, `reply`, `error`, `json`, `gate`,
+`finish`, `identity`, `params`, `router`, `urls`), `engine/src/auth/`, `bench/contract/run.ts` or
+`bench/contract/lib/`. A foundation change an area needs goes in its own commit, says why, and
+reruns every area's contract script; the coordinator merges those first.
+
+**Route inventory** (`packages/app/src/pages/api/`, route files only). YouTube: **Y** the route
+reaches YouTube (or another outside service), **part** one branch does, **–** SQLite and memory
+only.
+
+| File                                                                                                                                                                                     | Methods          | YouTube | Area                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------- | ------------------------ |
+| `hidden/index.ts`                                                                                                                                                                        | GET              | –       | `api:hidden` (M3.a)      |
+| `hidden/videos/index.ts`                                                                                                                                                                 | DELETE           | –       | `api:hidden` (M3.a)      |
+| `hidden/videos/[id].ts`                                                                                                                                                                  | PUT DELETE       | –       | `api:hidden` (M3.a)      |
+| `hidden/channels/[id].ts`                                                                                                                                                                | PUT DELETE       | –       | `api:hidden` (M3.a)      |
+| `feed/feedback/index.ts`                                                                                                                                                                 | GET              | –       | `api:hidden` (M3.a)      |
+| `feed/feedback/videos/[id].ts`                                                                                                                                                           | PUT DELETE       | –       | `api:hidden` (M3.a)      |
+| `feed/feedback/channels/[id].ts`                                                                                                                                                         | PUT DELETE       | –       | `api:hidden` (M3.a)      |
+| `playlists/index.ts`                                                                                                                                                                     | GET POST         | part¹   | `api:library`            |
+| `playlists/[playlistId]/index.ts`                                                                                                                                                        | GET PATCH DELETE | part²   | `api:library`            |
+| `playlists/[playlistId]/videos/index.ts`                                                                                                                                                 | DELETE           | –       | `api:library`            |
+| `playlists/[playlistId]/videos/[videoId].ts`                                                                                                                                             | PUT PATCH DELETE | part³   | `api:library`            |
+| `watch/[id].ts`                                                                                                                                                                          | PATCH            | –       | `api:library`            |
+| `watch/[id].ts`                                                                                                                                                                          | GET              | Y       | Bun                      |
+| `subscriptions/index.ts`                                                                                                                                                                 | GET              | –       | `api:subscriptions`      |
+| `subscriptions/[channelId].ts`                                                                                                                                                           | PUT DELETE       | part⁴   | `api:subscriptions`      |
+| `feed/click.ts`                                                                                                                                                                          | POST             | –       | `api:subscriptions`      |
+| `account/index.ts`                                                                                                                                                                       | GET PATCH DELETE | –       | `api:account`            |
+| `account/password.ts`                                                                                                                                                                    | PUT              | –       | `api:account`            |
+| `account/preferences.ts`                                                                                                                                                                 | PATCH            | –       | `api:account`            |
+| `account/avatar.ts`                                                                                                                                                                      | GET PUT DELETE   | part⁵   | `api:account`            |
+| `account/tokens/index.ts`                                                                                                                                                                | GET              | –       | `api:account`            |
+| `account/tokens/[id].ts`                                                                                                                                                                 | DELETE           | –       | `api:account`            |
+| `auth/register.ts`                                                                                                                                                                       | POST             | –       | `api:account`            |
+| `auth/refresh.ts`                                                                                                                                                                        | POST             | –       | `api:account`            |
+| `auth/sessions/index.ts`                                                                                                                                                                 | GET POST         | –       | `api:account`            |
+| `auth/sessions/[id].ts`                                                                                                                                                                  | DELETE           | –       | `api:account`            |
+| `instance.ts`                                                                                                                                                                            | GET              | –       | `api:account`            |
+| `v1/auth/feed.ts`                                                                                                                                                                        | GET              | –       | `api:invidious-auth`     |
+| `v1/auth/history/index.ts`                                                                                                                                                               | GET DELETE       | –       | `api:invidious-auth`     |
+| `v1/auth/history/[id].ts`                                                                                                                                                                | POST DELETE      | part³   | `api:invidious-auth`     |
+| `v1/auth/notifications.ts`                                                                                                                                                               | GET POST         | –       | `api:invidious-auth`     |
+| `v1/auth/playlists/index.ts`                                                                                                                                                             | GET POST         | –       | `api:invidious-auth`     |
+| `v1/auth/playlists/[plid]/index.ts`                                                                                                                                                      | GET PATCH DELETE | –       | `api:invidious-auth`     |
+| `v1/auth/playlists/[plid]/videos/index.ts`                                                                                                                                               | POST             | part³   | `api:invidious-auth`     |
+| `v1/auth/playlists/[plid]/videos/[indexId].ts`                                                                                                                                           | DELETE           | –       | `api:invidious-auth`     |
+| `v1/auth/subscriptions/index.ts`                                                                                                                                                         | GET              | –       | `api:invidious-auth`     |
+| `v1/auth/subscriptions/[ucid].ts`                                                                                                                                                        | POST DELETE      | part⁴   | `api:invidious-auth`     |
+| `v1/stats.ts`, `v1/popular.ts`                                                                                                                                                           | GET              | –       | `api:invidious-auth`⁶    |
+| `imports/[kind].ts`                                                                                                                                                                      | POST             | part⁷   | `api:imports`            |
+| `imports/preview.ts`                                                                                                                                                                     | POST             | part⁷   | `api:imports`            |
+| `imports/status.ts`                                                                                                                                                                      | GET DELETE       | part⁷   | `api:imports`            |
+| `auth/pairings/index.ts`, `token.ts`                                                                                                                                                     | POST             | –       | Bun⁸                     |
+| `auth/pairings/[code].ts`                                                                                                                                                                | GET PATCH        | –       | Bun⁸                     |
+| `feed/index.ts`, `feed/live.ts`                                                                                                                                                          | GET              | Y       | Bun                      |
+| `feed/live-count.ts`                                                                                                                                                                     | GET              | Y       | Bun                      |
+| `feed/subscriptions.ts`                                                                                                                                                                  | GET              | Y       | Bun⁹                     |
+| `search.ts`, `search/suggestions.ts`                                                                                                                                                     | GET              | Y       | Bun                      |
+| `channels/[id].ts`, `[tab].ts`, `search.ts`                                                                                                                                              | GET              | Y       | Bun                      |
+| `watch/[id]/comments.ts`, `transcript.ts`                                                                                                                                                | GET              | Y       | Bun                      |
+| `manifest/dash/id/[id].ts` (and `[exp]/[sig]`), `manifest/hls_variant/[...rest].ts`                                                                                                      | GET HEAD OPTIONS | Y       | Bun                      |
+| `v1/videos`, `v1/captions`, `v1/storyboards` `/[id].ts`                                                                                                                                  | GET HEAD OPTIONS | Y       | Bun                      |
+| `v1/channels/**`, `v1/comments/[id].ts`, `v1/post/**`, `v1/hashtag/[tag].ts`, `v1/playlists/[plid].ts`, `v1/resolveurl.ts`, `v1/search.ts`, `v1/search/suggestions.ts`, `v1/trending.ts` | GET (OPTIONS)    | Y       | Bun                      |
+| `v1/[...path].ts`                                                                                                                                                                        | ALL OPTIONS      | –       | Bun (Invidious 404)      |
+| `engine/invalidate.ts`, `engine/limits.ts`, `engine/po-token-ignored.ts`                                                                                                                 | POST             | –       | Bun (the engine's calls) |
+| `bench/jobs/[name].ts`                                                                                                                                                                   | POST             | –       | Bun (bench only)         |
+
+1. `POST` with `source` copies a YouTube playlist: forward that branch.
+2. A YouTube playlist id (not a native one) is fetched: forward.
+3. Adding a video the database doesn't have yet fetches it (`addVideo` → `getVideoInfo`): forward
+   when the row is missing. The History playlist spends `progress` inside the handler
+   (`call.spend`).
+4. Subscribing starts `refreshChannelNow` in Bun without waiting: a Bun event after the write.
+5. `PUT ?source=gravatar` (and a JSON `email` body) fetches Gravatar under the `gravatarImport`
+   limit: forward, or port the fetch.
+6. Optional: aggregate reads (counts, the popular list from the cache table); port if cheap.
+7. Parsing and the import job are SQLite only; warming feeds afterwards reaches YouTube (a Bun event).
+8. The pairing store lives in Bun's memory.
+9. Reads the subscription pool Bun keeps in memory and refreshes from YouTube.
+
+The YouTube layer (youtubei.js, googlevideo, PO tokens) stays in Bun throughout. See section 5 of
+the research.
