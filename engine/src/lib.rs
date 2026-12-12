@@ -11,6 +11,7 @@
 //! - [`limits`]: the token-bucket limiter, the anonymous budget, the proxy quota and stream slots.
 //! - [`db`]: the app's SQLite database (a writer, a pool of readers) and the drizzle-compatible
 //!   migrator.
+//! - [`jobs`]: the background job runner and the jobs the engine owns (`jobs:<name>`).
 //! - [`images`]: the image routes (`/_image`, `/vi`, `/ggpht`, `/img`, `/avatars`), their transform
 //!   and their disk cache.
 //!
@@ -20,6 +21,7 @@
 pub mod auth;
 pub mod db;
 pub mod images;
+pub mod jobs;
 pub mod limits;
 pub mod media;
 pub mod net;
