@@ -624,7 +624,11 @@ every branch). What it shares with Bun:
   fail2ban reads in one step.
 - **Caches.** Every identity, session, token, role or preference write sends its events before the
   response: `user`, `session-revoked`, `api-token`, `api-tokens-of-user`, `basic-auth-of-user`,
-  `pairings-of-user`, `recommendation-pool`. `bench/contract/scripts/account.ts` checks that Bun
+  `pairings-of-user`, `recommendation-pool`.
+- **One transaction per change.** A password change writes the hash and revokes every other session
+  family and every API token in one transaction; an account deletion revokes its sessions and
+  deletes its rows in one. Either all of it is committed or none (Bun's own routes make these
+  writes one after another). `bench/contract/scripts/account.ts` checks that Bun
   refuses a revoked session, a deleted account and a revoked API token at once, and reads a changed
   preference.
 - **To Bun, before anything is spent or written:** a body the engine can't read as `JSON.parse`

@@ -366,6 +366,11 @@ pub async fn delete_session(call: Call) -> Result<Reply, HttpError> {
 			return Err(HttpError::unauthenticated());
 		};
 
+		// Settled before anything is written: a forward drops the reply and its events
+		if matches!(identity.credential, Credential::ApiToken { .. }) {
+			return Ok(call.forward());
+		}
+
 		let revoked = match identity.session_id.filter(|sid| !sid.is_empty()) {
 			Some(sid) => Some(
 				call.transaction(move |tx| session::revoke_family(tx, &sid, at))
@@ -376,18 +381,14 @@ pub async fn delete_session(call: Call) -> Result<Reply, HttpError> {
 
 		let mut reply = done();
 
-		match identity.credential {
-			// A bearer request never touches cookies, not even to clear them
-			Credential::Bearer => {}
-			Credential::Cookie => {
-				for cookie in session::clear_cookies(call.shared.config.https) {
-					reply.headers.append(
-						header::SET_COOKIE,
-						HeaderValue::from_str(&cookie).map_err(HttpError::internal)?,
-					);
-				}
+		// A bearer request never touches cookies, not even to clear them
+		if identity.credential == Credential::Cookie {
+			for cookie in session::clear_cookies(call.shared.config.https) {
+				reply.headers.append(
+					header::SET_COOKIE,
+					HeaderValue::from_str(&cookie).map_err(HttpError::internal)?,
+				);
 			}
-			Credential::ApiToken { .. } => return Ok(call.forward()),
 		}
 
 		return Ok(revoked.into_iter().fold(reply, Reply::invalidate));
