@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::io::Write as _;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::date;
 use super::error::{FormatKind, ImportError};
@@ -214,7 +214,13 @@ pub fn parse_export(
 				.split('\n')
 				.map(|line| line.strip_suffix('\r').unwrap_or(line))
 				.filter(|line| !line.is_empty())
-				.map(parse)
+				// A line is a small document the parser never pauses in: the lines are where to stop
+				.map(|line| {
+					if cancel.load(Ordering::Relaxed) {
+						return Err(ImportError::Aborted);
+					}
+					parse(line)
+				})
 				.collect::<Result<_, _>>()?;
 			lines.iter().map(Option::as_ref).collect()
 		}
@@ -578,7 +584,15 @@ fn read_newpipe(
 		}
 	}
 
+	// Playlist rows may share a `uid`, each taking all its streams: the videos they come to count
+	// against the row limit too
+	let mut materialized = 0_usize;
+
 	for row in &playlists.rows {
+		if cancel.load(Ordering::Relaxed) {
+			return Err(Failure::Cancelled);
+		}
+
 		let title = js::trim(get(&playlists, row, "name").text());
 
 		if title.is_empty() {
@@ -589,6 +603,14 @@ fn read_newpipe(
 		let members = key(get(&playlists, row, "uid"))
 			.and_then(|uid| groups.get(&uid))
 			.map_or(&[][..], Vec::as_slice);
+		materialized += members.len();
+
+		if materialized > limits.rows {
+			return Err(Failure::Invalid(
+				"its playlists come to more videos than the row limit".to_owned(),
+			));
+		}
+
 		let mut videos = Vec::new();
 
 		for (index, stream) in members.iter().enumerate() {
@@ -890,5 +912,44 @@ mod tests {
 			parse_newpipe_database(&bytes, 0.0, &cancelled),
 			Err(ImportError::Aborted)
 		));
+	}
+
+	/// 100 playlist rows sharing a `uid`, with 100 streams, are 10,000 videos from 200 rows.
+	#[test]
+	fn counts_the_videos_of_playlists_sharing_an_id_against_the_row_limit() {
+		let bytes = database(&format!(
+			"{SUBSCRIPTIONS} CREATE TABLE streams (uid INTEGER PRIMARY KEY, service_id INTEGER, url TEXT, title TEXT); CREATE TABLE stream_history (stream_id INTEGER, access_date INTEGER); CREATE TABLE playlists (uid INTEGER, name TEXT); CREATE TABLE playlist_stream_join (playlist_id INTEGER, stream_id INTEGER, join_index INTEGER); INSERT INTO streams VALUES (1, 0, 'https://youtu.be/dQw4w9WgXcQ', 'T'); WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n LIMIT 100) INSERT INTO playlists SELECT 1, 'P' FROM n; WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n LIMIT 100) INSERT INTO playlist_stream_join SELECT 1, 1, x FROM n;"
+		));
+		let videos = read(&bytes, &never(), Limits::DEFAULT).map(|parsed| {
+			parsed
+				.playlists
+				.items
+				.iter()
+				.map(|p| p.videos.len())
+				.sum::<usize>()
+		});
+		assert!(matches!(videos, Ok(10_000)));
+		assert!(matches!(
+			read(
+				&bytes,
+				&never(),
+				Limits {
+					rows: 5000,
+					..Limits::DEFAULT
+				}
+			),
+			Err(Failure::Invalid(_))
+		));
+	}
+
+	#[test]
+	fn a_line_delimited_export_stops_once_cancelled() {
+		let lines = "{\"videoId\":\"dQw4w9WgXcQ\",\"timeWatched\":1}\n".repeat(1000);
+		let raised = Arc::new(AtomicBool::new(true));
+		assert!(matches!(
+			parse_export(lines.as_bytes(), 0.0, &raised),
+			Err(ImportError::Aborted)
+		));
+		assert!(parse_export(lines.as_bytes(), 0.0, &never()).is_ok());
 	}
 }
