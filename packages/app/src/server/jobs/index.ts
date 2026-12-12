@@ -3,13 +3,9 @@
 // check`/`bun test` never import this file. The feature jobs (refresh-channels, backfill-videos,
 // feed-events-prune) register themselves from `src/jobs.ts`, which the middleware imports first.
 
-import { invariant } from '@crutchcrew/invariant'
-
-import { sweepApiTokens } from '../auth/invidious/api-tokens'
-import { sweepSessions } from '../auth/tokens'
 import { runCanary } from '../canary'
-import { db, sqlite } from '../db'
-import { backupFirstDelayMs, runBackup } from './backup'
+import { backupFirstDelayMs } from './backup'
+import { maintainDatabase, sweepExpiredSessions } from './maintenance'
 import { registerJob, startJobs } from './runner'
 
 const HOUR = 60 * 60_000
@@ -26,19 +22,7 @@ registerJob({
 		return delay
 	},
 	run: async () => {
-		try {
-			sqlite.run('PRAGMA optimize;')
-			sqlite.run('PRAGMA wal_checkpoint(TRUNCATE);')
-		} catch (error) {
-			invariant.error('[jobs] db-maintenance: pragma failed:', error)
-		}
-
-		try {
-			const result = await runBackup()
-			invariant.log(`[jobs] backup: path=${result.path} pruned=${result.pruned}`)
-		} catch (error) {
-			invariant.error('[jobs] backup failed:', error)
-		}
+		await maintainDatabase()
 	},
 })
 
@@ -47,15 +31,7 @@ registerJob({
 	name: 'session-sweep',
 	intervalMs: DAY,
 	run: async () => {
-		try {
-			const removed = sweepSessions(db) + sweepApiTokens(db)
-
-			if (removed > 0) {
-				invariant.log(`[jobs] session-sweep: removed ${removed} expired or revoked sessions`)
-			}
-		} catch (error) {
-			invariant.error('[jobs] session-sweep failed:', error)
-		}
+		sweepExpiredSessions()
 	},
 })
 

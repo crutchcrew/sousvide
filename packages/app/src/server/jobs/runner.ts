@@ -4,7 +4,7 @@ import { getYoutubeRequestCount } from '../cache'
 import { sqlite } from '../db'
 import { collect, counter, gauge } from '../metrics'
 
-interface Job {
+export interface Job {
 	name: string
 	intervalMs: number
 	jitterMs?: number
@@ -83,7 +83,6 @@ collect('jobs', () => {
  */
 export function tick(
 	name: string,
-	// oxlint-disable-next-line eslint/no-shadow
 	run: () => Promise<{ count: number }>,
 ): () => Promise<undefined> {
 	return async (): Promise<undefined> => {
@@ -120,9 +119,8 @@ export function releaseLease(name: string, owner: string): void {
 	sqlite.query('DELETE FROM job_leases WHERE name = ? AND owner = ?').run(name, owner)
 }
 
-export function registerJob(job: Job): void {
-	jobs.set(job.name, job)
-	stats[job.name] ??= {
+function statsFor(name: string): JobStats {
+	stats[name] ??= {
 		runs: 0,
 		failures: 0,
 		consecutiveFailures: 0,
@@ -131,6 +129,13 @@ export function registerJob(job: Job): void {
 		lastDurationMs: null,
 		lastError: null,
 	}
+
+	return stats[name]
+}
+
+export function registerJob(job: Job): void {
+	jobs.set(job.name, job)
+	statsFor(job.name)
 }
 
 export function jobStats(): Record<string, JobStats> {
@@ -162,7 +167,8 @@ async function schedule(name: string, firstRun: boolean): Promise<void> {
 	const timer = setTimeout(() => {
 		timers.delete(name)
 
-		const task = run(name).finally(() => {
+		// Looked up when the timer fires, so a job registered again since then runs its new callback.
+		const task = runJob(jobs.get(name) ?? job).finally(() => {
 			running.delete(task)
 			// oxlint-disable-next-line eslint/no-void
 			void schedule(name, false)
@@ -175,8 +181,13 @@ async function schedule(name: string, firstRun: boolean): Promise<void> {
 	timers.set(name, timer)
 }
 
-async function run(name: string): Promise<void> {
-	const state = stats[name]
+/**
+ * Runs a job once, as its timer does: takes the lease, then counts the run and, when the callback
+ * throws, the failure. Exported so tests can run a job through the real runner without scheduling it.
+ */
+export async function runJob(job: Job): Promise<void> {
+	const { name } = job
+	const state = statsFor(name)
 
 	try {
 		// Renewed by every run (refresh-channels runs every ~2 min), so leadership stays put while this
@@ -188,8 +199,7 @@ async function run(name: string): Promise<void> {
 		state.running = true
 		state.runs += 1
 		state.lastStartedAt = Date.now()
-		// oxlint-disable-next-line typescript/no-non-null-assertion
-		const result = await jobs.get(name)!.run()
+		const result = await job.run()
 		state.consecutiveFailures = 0
 		state.lastError = null
 
