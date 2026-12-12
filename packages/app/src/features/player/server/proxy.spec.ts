@@ -5,6 +5,7 @@ import type { APIContext } from 'astro'
 import { SabrError } from 'googlevideo/protos'
 
 import { TICKET_HEADER } from '#/lib/ticket'
+import { TICKET_TTL_SECONDS } from '#/server/auth/tickets'
 import { tickets } from '#/server/auth/token-service'
 import { LIMITS } from '#/server/limits'
 import * as policy from '#/server/policy'
@@ -76,6 +77,7 @@ describe('player proxy server', () => {
 		spyOn(policy, 'isPublicMode').mockRestore()
 		spyOn(policy, 'needsSignIn').mockRestore()
 		spyOn(upstream, 'upstreamFetch').mockRestore()
+		spyOn(Date, 'now').mockRestore()
 	})
 
 	describe('the player proxy', () => {
@@ -110,6 +112,17 @@ describe('player proxy server', () => {
 			const foreign = tickets.signTicket('DLOQOUWmRpI', freshAddress())
 			const wrongClient = await proxy(context(address, { [TICKET_HEADER]: foreign }))
 			expect(wrongClient.status).toBe(401)
+		})
+
+		it('answers 401 to an expired ticket', async () => {
+			const upstreamCall = spyOn(upstream, 'upstreamFetch').mockImplementation(upstreamOk)
+			const address = freshAddress()
+			const ticket = tickets.signTicket('DLOQOUWmRpI', address)
+			spyOn(Date, 'now').mockReturnValue(Date.now() + (TICKET_TTL_SECONDS + 1) * 1000)
+
+			const response = await proxy(context(address, { [TICKET_HEADER]: ticket }))
+			expect(await drained(response)).toBe(401)
+			expect(upstreamCall).not.toHaveBeenCalled()
 		})
 
 		it('charges the proxy bucket for invalid signatures before refusing', async () => {

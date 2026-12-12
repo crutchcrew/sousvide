@@ -11,6 +11,7 @@ import {
 	attestationReplacementFailure,
 	attestationSupersededFailure,
 } from './engine-sabr-attestation-test-harness'
+import { sabrReloadFailure, sabrTicketRecovery } from './engine-sabr-reload-test-harness'
 import {
 	attachedRemoteSettings,
 	fetchSpy,
@@ -80,6 +81,8 @@ describe('player engine SABR', () => {
 		await callback({})
 		expect(fetchSpy).toHaveBeenCalledTimes(2)
 	})
+
+	it('renews and repeats a SABR reload refused with 401', sabrTicketRecovery)
 
 	it('enforcement errors reload once until the viewer starts a new load', async () => {
 		const { engine, player, onError } = await sabrEngine()
@@ -283,18 +286,5 @@ describe('player engine SABR', () => {
 		expect(record).toHaveBeenCalledWith('recovery', { action: 'sabr-enforcement-reload' })
 	})
 
-	it('failed session reload preserves state and permits another attempt', async () => {
-		const { sabr, callback } = await sabrEngine()
-		const contexts = new Map([[1, 'context']])
-		Reflect.set(sabr, 'sabrContexts', contexts)
-		fetchSpy.mockResolvedValueOnce(new Response('', { status: 500 }))
-		const failed = await Promise.allSettled([callback({}), callback({})])
-		expect(failed.map(({ status }) => status)).toEqual(['rejected', 'rejected'])
-		expect(contexts.size).toBe(1)
-		fetchSpy.mockResolvedValueOnce(
-			Response.json({ streamingUrl: 'https://example.googlevideo.com/new', ustreamerConfig: '' }),
-		)
-		await callback({})
-		expect(contexts.size).toBe(0)
-	})
+	it('failed session reload preserves state and permits another attempt', sabrReloadFailure)
 })

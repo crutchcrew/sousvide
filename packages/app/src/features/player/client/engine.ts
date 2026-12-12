@@ -8,7 +8,7 @@ import { SabrStreamingAdapter } from 'googlevideo/sabr-streaming-adapter'
 import * as v from 'valibot'
 
 import { PlayerError, playerInvariant } from '#/features/player/errors'
-import { holdTicket } from '#/lib/playback-ticket'
+import { holdTicket, ticketHeaders } from '#/lib/playback-ticket'
 import type { SponsorBlockSegment } from '#/lib/sponsorblock'
 import { TICKET_HEADER, ticketExpiry, ticketVideoId } from '#/lib/ticket'
 import { isNearEnd } from '#/lib/watch-progress'
@@ -77,7 +77,8 @@ import { FAST_GOAL_SECS, liveRebufferingGoal, rebufferingGoal } from './rebuffer
 import { isSabrAttestationStall, isSabrEnforcementError, resetSabrSession } from './sabr-session'
 import { ShakaPlayerAdapter } from './shaka-adapter'
 import { readBandwidth, readDecodeLimits, writeBandwidth, writeDecodeLimits } from './storage'
-import { fetchWatchParts, segmentsOf, WatchPartsError } from './watch-parts'
+import { playbackExpiry, urlExpiry } from './url-expiry'
+import { fetchWatchParts, fetchWatchTicket, segmentsOf, WatchPartsError } from './watch-parts'
 
 const PROXY_PATH = '/player/proxy'
 
@@ -164,6 +165,12 @@ const SABR_ATTESTATION_ERROR =
 const TICKET_RENEW_LEAD_MS = 120_000
 
 const TICKET_RETRY_MS = 15_000
+
+const ACCESS_RECOVERY_INTERVAL_MS = 60_000
+
+const SESSION_EXPIRED = 'Your viewing session expired. Reload the page to keep watching.'
+
+type TicketRefresh = { ticket: string | null } | { retry: boolean }
 
 const PLAYBACK_POSITION_KEY = 'youtube_playback_positions'
 
@@ -276,8 +283,8 @@ function secondsBufferedAhead(video: HTMLVideoElement): number {
 /** A live stream whose requests keep failing gets a fresh playback at most this often. */
 const LIVE_RECOVERY_INTERVAL_MS = 60_000
 
-/** Refresh signed live URLs before their six-hour expiry interrupts playback. */
-const LIVE_URL_REFRESH_MARGIN_MS = 5 * 60_000
+/** Refresh signed media URLs before their expiry interrupts playback. */
+const URL_REFRESH_MARGIN_MS = 5 * 60_000
 
 /** The largest delay setTimeout accepts; a longer one fires immediately. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1
@@ -291,6 +298,10 @@ const MEDIA_REQUEST_PATH = /^\/player\/(?:proxy\/videoplayback|[^/]+\/live)(?:\/
 /** The proxied live manifest. */
 const MANIFEST_REQUEST_PREFIX = '/player/proxy/api/manifest/'
 
+const requestUriData = v.tuple([v.string()])
+
+const httpStatusData = v.tuple([v.unknown(), v.number()])
+
 /**
  * The path of a request that failed for good (a bad status, no response, a timeout) after Shaka's
  * retries; null for any other error. Every network error carries the request URI as its first datum.
@@ -300,11 +311,27 @@ function failedRequestPath(error: shaka.util.Error): string | null {
 		return null
 	}
 
-	// oxlint-disable-next-line typescript/no-unsafe-assignment
-	const [uri] = error.data
+	const parsed = v.safeParse(requestUriData, error.data)
 
-	// oxlint-disable-next-line anti-slop/no-runtime-typeof
-	return typeof uri === 'string' ? new URL(uri, location.origin).pathname : null
+	if (!parsed.success) {
+		return null
+	}
+
+	try {
+		return new URL(parsed.output[0], location.origin).pathname
+	} catch {
+		return null
+	}
+}
+
+function httpStatus(error: shaka.util.Error): number | null {
+	if (error.code !== shaka.util.Error.Code.BAD_HTTP_STATUS) {
+		return null
+	}
+
+	const parsed = v.safeParse(httpStatusData, error.data)
+
+	return parsed.success ? parsed.output[1] : null
 }
 
 function errorMessage(cause: unknown) {
@@ -323,6 +350,11 @@ function errorMessage(cause: unknown) {
 }
 
 export type PlaybackStatus = 'loading' | 'ready' | 'buffering' | 'error'
+
+interface PlaybackReload {
+	paused: boolean
+	cause?: 'sabr-probe' | 'url-expiry'
+}
 
 /** Seconds behind the seek range end that still count as the live edge, before any stall. */
 const LIVE_EDGE_SLACK_SECS = 10
@@ -430,6 +462,10 @@ const LOAD_FAILED = 'Could not load the video. Try again.'
 
 /** What to show for a `playback` part that came back null. `UNPLAYABLE` and `UPCOMING` carry YouTube's wording. */
 function playbackFailure(error: WatchPartError | undefined): string {
+	if (error?.code === 'TICKET_REQUIRED') {
+		return SESSION_EXPIRED
+	}
+
 	if (error?.code === 'UNPLAYABLE' || error?.code === 'UPCOMING') {
 		return error.message === '' ? 'Unplayable video' : error.message
 	}
@@ -502,6 +538,10 @@ export class Player {
 	/** Public mode, anonymous: the signed ticket every `/player/*` request carries, renewed before it expires. */
 	#ticket: string | null
 	#ticketTimer: ReturnType<typeof setTimeout> | undefined
+	#ticketRenewal: { loadId: number; promise: Promise<boolean> } | null = null
+	#ticketLost = false
+	#ticketRecoveredAt = Number.NEGATIVE_INFINITY
+	#urlsRecoveredAt = Number.NEGATIVE_INFINITY
 	#manualQuality: QualitySelection | null = null
 	#qualityLevels: QualityLevel[] = []
 	readonly #minimumHeight: number
@@ -601,6 +641,7 @@ export class Player {
 		const minimum = preferenceHeight(quality.minimum)
 		this.#minimumHeight = Number.isFinite(minimum) ? minimum : 144
 		this.#watchViewing(video, this.#listeners.signal)
+		this.#watchTicket(video, this.#listeners.signal)
 	}
 
 	/**
@@ -1260,14 +1301,14 @@ export class Player {
 	 * `paused` is the viewer's choice when the video is unloaded (it always reads as paused then).
 	 */
 	// oxlint-disable-next-line typescript/promise-function-async
-	#reload(protocol: Protocol, paused = this.#video.paused, sabrProbe = false) {
+	#reload(protocol: Protocol, paused = this.#video.paused, cause?: PlaybackReload['cause']) {
 		this.#diagnostics?.record('recovery', { action: 'reload' })
 		const { currentTime } = this.#video
 		const behind = currentTime - this.seekRange().end
 		// oxlint-disable-next-line eslint/no-nested-ternary
 		const start = this.#isLive ? (behind < -this.liveEdgeSlack() ? behind : undefined) : currentTime
 
-		return this.#load(this.#videoId, start, protocol, { paused, sabrProbe })
+		return this.#load(this.#videoId, start, protocol, { paused, cause })
 	}
 
 	// oxlint-disable-next-line typescript/explicit-module-boundary-types, typescript/promise-function-async
@@ -1275,9 +1316,11 @@ export class Player {
 		return this.#load(videoId, startTime, protocol)
 	}
 
-	#resetLoadState(switching: { paused: boolean; sabrProbe?: boolean } | undefined) {
-		this.#resetStreamingRetry()
-		this.#sabrProbeReloading = switching?.sabrProbe ?? false
+	#resetLoadState(switching: PlaybackReload | undefined) {
+		// The retry delays can outlast the expiry cooldown. Keep their budget across expiry reloads
+		// so persistent 403s cannot start another round of automatic retries every minute.
+		this.#resetStreamingRetry(switching?.cause !== 'url-expiry')
+		this.#sabrProbeReloading = switching?.cause === 'sabr-probe'
 		this.#sabrProbeAbort?.abort()
 		this.#airplayRequested = false
 		clearTimeout(this.#airplayReturnTimer)
@@ -1358,7 +1401,25 @@ export class Player {
 		videoId: string,
 		protocol: Protocol | undefined,
 		{ first, isStale }: { first: boolean; isStale: () => boolean },
-	): Promise<Playback> {
+	): Promise<Playback | null> {
+		if (isStale()) {
+			return null
+		}
+
+		const ticket = this.#ticket
+
+		if (ticket !== null) {
+			const ticketReady = await this.#ensureTicket()
+
+			if (isStale()) {
+				return null
+			}
+
+			playerInvariant(!this.#ticketLost, SESSION_EXPIRED)
+			// Sending an expired ticket after a transient failure would mask it as a refusal.
+			playerInvariant(ticketReady || ticketExpiry(ticket) * 1000 > Date.now(), LOAD_FAILED)
+		}
+
 		const withSegments = first && this.#events.onSegments !== undefined
 
 		const { playback, document } = await fetchPlayback(videoId, protocol, {
@@ -1374,6 +1435,10 @@ export class Player {
 		return playback
 	}
 
+	#isCurrentLoad(loadId: number): boolean {
+		return !this.#disposed && loadId === this.#loadId
+	}
+
 	/**
 	 * `switching`: the same video over another protocol, so the viewer's quality choice stays and a
 	 * viewer who was paused stays paused. Resolves false when the load failed after the old stream
@@ -1384,11 +1449,11 @@ export class Player {
 		videoId: string,
 		startTime: number | undefined,
 		protocol: Protocol | undefined,
-		switching?: { paused: boolean; sabrProbe?: boolean },
+		switching?: PlaybackReload,
 	): Promise<boolean> {
 		// oxlint-disable-next-line eslint/no-plusplus
 		const loadId = ++this.#loadId
-		const isStale = () => this.#disposed || loadId !== this.#loadId
+		const isStale = () => !this.#isCurrentLoad(loadId)
 		let unloaded = false
 		this.#loadingId = loadId
 		this.#videoId = videoId
@@ -1412,13 +1477,9 @@ export class Player {
 				this.#applyQualityMode(false)
 			}
 
-			if (isStale()) {
-				return true
-			}
-
 			const playback = await this.#resolve(videoId, protocol, { first: !switching, isStale })
 
-			if (isStale()) {
+			if (isStale() || playback === null) {
 				return true
 			}
 
@@ -1442,7 +1503,7 @@ export class Player {
 				this.#video.removeAttribute('src')
 			}
 
-			await this.#unloadVideo()
+			await this.#unloadVideo(switching)
 			unloaded = true
 			this.#bandwidthSeed = seed
 			this.#reselectManual = this.#manualQuality !== null
@@ -1549,9 +1610,13 @@ export class Player {
 		this.#streamingRetryTimer = undefined
 	}
 
-	#resetStreamingRetry() {
+	#resetStreamingRetry(resetAttempts = true) {
 		this.#cancelStreamingRetry()
-		this.#streamingRetryAttempts = 0
+
+		if (resetAttempts) {
+			this.#streamingRetryAttempts = 0
+		}
+
 		this.#streamingRetryPending = false
 	}
 
@@ -1562,6 +1627,34 @@ export class Player {
 
 		this.#cancelStreamingRetry()
 		this.#streamingRetryPending = false
+
+		if (this.#ticketDue()) {
+			this.#retryWithTicket().catch((error) => {
+				invariant.warn('[player]', 'streaming retry failed', error)
+			})
+
+			return
+		}
+
+		this.#retryPlayer()
+	}
+
+	async #retryWithTicket() {
+		const loadId = this.#loadId
+		await this.#ensureTicket()
+
+		if (!this.#isCurrentLoad(loadId)) {
+			return
+		}
+
+		if (this.#video.paused) {
+			this.#streamingRetryPending = true
+		} else {
+			this.#retryPlayer()
+		}
+	}
+
+	#retryPlayer() {
 		this.#diagnostics?.record('recovery', { action: 'retryStreaming' })
 		this.#player?.retryStreaming(0)
 	}
@@ -1615,6 +1708,10 @@ export class Player {
 		video.addEventListener(
 			'play',
 			() => {
+				if (this.#refreshExpiredUrls()) {
+					return
+				}
+
 				this.#retryStreaming()
 
 				if (this.#pausedAt !== null && performance.now() - this.#pausedAt > STALE_PAUSE_MS) {
@@ -1704,7 +1801,11 @@ export class Player {
 			},
 			streaming: {
 				failureCallback: (error: shaka.util.Error) => {
-					if (this.#recoverSabr(error, reportedErrors)) {
+					if (
+						this.#disposed ||
+						this.#recoverSabr(error, reportedErrors) ||
+						this.#recoverAccess(error, reportedErrors)
+					) {
 						return
 					}
 
@@ -1893,7 +1994,7 @@ export class Player {
 				return
 			}
 
-			if (this.#recoverSabr(error, reportedErrors)) {
+			if (this.#recoverSabr(error, reportedErrors) || this.#recoverAccess(error, reportedErrors)) {
 				return
 			}
 
@@ -2136,12 +2237,12 @@ export class Player {
 		)
 	}
 
-	async #unloadVideo() {
+	async #unloadVideo(switching?: PlaybackReload) {
 		this.#latencyObserver?.disconnect()
 		this.#latencyObserver = null
 		this.#liveLatencies = []
 		this.#liveVp9Held = false
-		this.#resetStreamingRetry()
+		this.#resetStreamingRetry(switching?.cause !== 'url-expiry')
 		this.#sabrProbeReloading = false
 		this.#sabrProbeAbort?.abort()
 		clearTimeout(this.#sabrStallTimer)
@@ -2343,8 +2444,7 @@ export class Player {
 			return false
 		}
 
-		// oxlint-disable-next-line typescript/no-unsafe-member-access -- Shaka puts the HTTP status at index 1 in its untyped error data.
-		if (error.code === shaka.util.Error.Code.BAD_HTTP_STATUS && error.data[1] === 403) {
+		if (httpStatus(error) === 403) {
 			return true
 		}
 
@@ -2360,6 +2460,108 @@ export class Player {
 			this.#recoverSabrAttestationStall(error, reportedErrors) ||
 			this.#recoverSabrEnforcement(error, reportedErrors)
 		)
+	}
+
+	#recoverAccess(error: shaka.util.Error, reportedErrors: WeakSet<shaka.util.Error>): boolean {
+		const status = httpStatus(error)
+
+		if (status === 403 && !this.#isLive) {
+			const path = failedRequestPath(error)
+
+			if (path === null || !MEDIA_REQUEST_PATH.test(path)) {
+				return false
+			}
+
+			if (reportedErrors.has(error)) {
+				return true
+			}
+
+			if (!this.#refreshExpiredUrls('forbidden')) {
+				return false
+			}
+
+			reportedErrors.add(error)
+
+			return true
+		}
+
+		if (status !== 401 || failedRequestPath(error)?.startsWith('/player/') !== true) {
+			return false
+		}
+
+		if (reportedErrors.has(error)) {
+			return true
+		}
+
+		const renewal = this.#recoverTicket()
+
+		if (!renewal) {
+			return false
+		}
+
+		reportedErrors.add(error)
+		this.#cancelStreamingRetry()
+		this.#streamingRetryPending = false
+		this.#retryAfterAccessRecovery(renewal).catch((error_) => {
+			invariant.warn('[player]', 'ticket recovery failed', error_)
+		})
+
+		return true
+	}
+
+	#refreshExpiredUrls(trigger: 'play' | 'forbidden' = 'play'): boolean {
+		const now = Date.now()
+		const playback = this.#playback
+
+		if (
+			this.#disposed ||
+			this.#isLive ||
+			this.#airplay ||
+			isWirelessTarget(this.#video) ||
+			this.#loadingId !== null ||
+			playback === null ||
+			now - this.#urlsRecoveredAt < ACCESS_RECOVERY_INTERVAL_MS
+		) {
+			return false
+		}
+
+		if (trigger === 'play') {
+			const expiresAt = playbackExpiry(playback)
+
+			if (expiresAt === null || expiresAt * 1000 - now >= URL_REFRESH_MARGIN_MS) {
+				return false
+			}
+		}
+
+		this.#urlsRecoveredAt = now
+		this.#diagnostics?.record('recovery', { action: 'url-expiry-reload' })
+		this.#reload(
+			playback.protocol,
+			trigger === 'forbidden' && this.#video.paused,
+			'url-expiry',
+		).catch((error) => {
+			invariant.warn('[player]', 'URL expiry reload failed', error)
+		})
+
+		return true
+	}
+
+	async #retryAfterAccessRecovery(renewal: Promise<boolean>) {
+		const loadId = this.#loadId
+		const renewed = await renewal
+
+		if (!this.#isCurrentLoad(loadId)) {
+			return
+		}
+
+		if (renewed) {
+			this.#scheduleStreamingRetry(0)
+		} else if (this.#ticketLost) {
+			this.#setStatus('error')
+			this.#events.onError?.(SESSION_EXPIRED)
+		} else {
+			this.#scheduleStreamingRetry()
+		}
 	}
 
 	#recoverSabrAttestationStall(
@@ -2463,22 +2665,16 @@ export class Player {
 			return
 		}
 
-		const url = new URL(playback.manifest.url, location.origin)
+		const expiresAt = urlExpiry(playback.manifest.url)
 
-		const expiry =
-			/\/expire\/(?<seconds>[^/]+)\//u.exec(url.pathname)?.groups?.seconds ??
-			url.searchParams.get('expire')
+		if (expiresAt === null) {
+			return
+		}
 
-		const expiresAt = Number(expiry)
-		const delay = expiresAt * 1000 - LIVE_URL_REFRESH_MARGIN_MS - Date.now()
+		const delay = expiresAt * 1000 - URL_REFRESH_MARGIN_MS - Date.now()
 
 		// A delay past setTimeout's 32-bit limit would fire at once and reload in a loop.
-		if (
-			expiry === null ||
-			!Number.isSafeInteger(expiresAt) ||
-			delay <= 0 ||
-			delay > MAX_TIMEOUT_MS
-		) {
+		if (delay <= 0 || delay > MAX_TIMEOUT_MS) {
 			return
 		}
 
@@ -2914,29 +3110,58 @@ export class Player {
 		})
 
 		let reloadPending: Promise<void> | null = null
+		const isStale = () => controller.signal.aborted || !this.#isCurrentLoad(loadId)
 
 		const reloadSession = async (reloadPlaybackContext: ReloadPlaybackContext) => {
+			if (isStale()) {
+				return
+			}
+
 			diagnostics?.record('recovery', { action: 'sabr-context-reload' })
+
 			const bytes = ReloadPlaybackContext.encode(reloadPlaybackContext).finish()
 
-			const response = await fetch(`/player/${encodeURIComponent(videoId)}/sabr`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', ...this.#ticketHeaders() },
-				body: JSON.stringify({ reloadPlaybackContext: shaka.util.Uint8ArrayUtils.toBase64(bytes) }),
+			const body = JSON.stringify({
+				reloadPlaybackContext: shaka.util.Uint8ArrayUtils.toBase64(bytes),
 			})
+
+			const post = async () =>
+				fetch(`/player/${encodeURIComponent(videoId)}/sabr`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json', ...this.#ticketHeaders() },
+					body,
+					signal: controller.signal,
+				})
+
+			let response = await post()
+
+			if (
+				!isStale() &&
+				response.status === 401 &&
+				(await this.#recoverTicket()) === true &&
+				!isStale()
+			) {
+				response = await post()
+			}
+
+			if (isStale()) {
+				return
+			}
 
 			playerInvariant(response.ok, () => `SABR reload failed: HTTP ${response.status}`)
 
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
 			const reload = (await response.json()) as SabrReload
 
-			if (controller.signal.aborted || loadId !== this.#loadId || this.#disposed) {
+			if (isStale()) {
 				return
 			}
 
 			sabr.setStreamingURL(reload.streamingUrl)
 			sabr.setUstreamerConfig(reload.ustreamerConfig)
 			resetSabrSession(sabr)
+			// A later play event must check the expiry of the URL the adapter now uses.
+			session.streamingUrl = reload.streamingUrl
 		}
 
 		sabr.onReloadPlayerResponse(async (reloadPlaybackContext) => {
@@ -2971,7 +3196,7 @@ export class Player {
 			}
 
 			this.#sabrProbeAttempted = true
-			await this.#reload('sabr', this.#video.paused, true)
+			await this.#reload('sabr', this.#video.paused, 'sabr-probe')
 		} catch {
 			// Keep the session's original token and stall watchdog while the minter retries.
 		}
@@ -2992,64 +3217,194 @@ export class Player {
 		Object.assign(request.headers, this.#ticketHeaders())
 	}
 
-	/** Fetches a fresh ticket shortly before the current one expires; stops on dispose. */
-	#scheduleTicketRenewal() {
+	#watchTicket(video: HTMLVideoElement, signal: AbortSignal) {
+		const wake = () => {
+			if (navigator.onLine) {
+				this.#renewInBackground()
+			}
+		}
+
+		document.addEventListener(
+			'visibilitychange',
+			() => {
+				if (document.visibilityState === 'visible') {
+					wake()
+				}
+			},
+			{ signal },
+		)
+		document.addEventListener('resume', wake, { signal })
+		globalThis.addEventListener('pageshow', wake, { signal })
+		globalThis.addEventListener('online', wake, { signal })
+		video.addEventListener('play', wake, { signal })
+	}
+
+	#renewInBackground(force = false) {
+		this.#ensureTicket(force).catch((error) => {
+			invariant.warn('[player]', 'ticket renewal failed', error)
+		})
+	}
+
+	#scheduleTicketCheck(delay: number, retry = false) {
+		clearTimeout(this.#ticketTimer)
+		this.#ticketTimer = setTimeout(() => {
+			if (
+				document.visibilityState === 'visible' &&
+				navigator.onLine &&
+				(!retry || ticketExpiry(this.#ticket ?? '') * 1000 > Date.now())
+			) {
+				this.#renewInBackground(true)
+			}
+		}, delay)
+	}
+
+	/** Schedule at expiry near the six-hour cap, where a renewal may return the same expiry. */
+	#scheduleTicketRenewal(renewed = false) {
 		const ticket = this.#ticket
 
 		if (ticket === null || this.#disposed) {
 			return
 		}
 
-		const delay = ticketExpiry(ticket) * 1000 - TICKET_RENEW_LEAD_MS - Date.now()
-		this.#ticketTimer = setTimeout(
-			() => {
-				this.#renewInBackground(ticket)
-			},
-			Math.max(0, delay),
+		const remaining = ticketExpiry(ticket) * 1000 - Date.now()
+
+		const delay =
+			renewed && remaining <= TICKET_RENEW_LEAD_MS
+				? Math.max(TICKET_RETRY_MS, remaining)
+				: remaining - TICKET_RENEW_LEAD_MS
+
+		this.#scheduleTicketCheck(Math.max(0, delay))
+	}
+
+	#ticketDue(): boolean {
+		return (
+			this.#ticket !== null &&
+			ticketExpiry(this.#ticket) * 1000 - TICKET_RENEW_LEAD_MS <= Date.now()
 		)
 	}
 
-	#renewInBackground(ticket: string) {
-		this.#renewTicket(ticket).catch(() => null)
+	#recoverTicket(): Promise<boolean> | null {
+		const now = Date.now()
+
+		if (
+			this.#ticket === null ||
+			this.#disposed ||
+			now - this.#ticketRecoveredAt < ACCESS_RECOVERY_INTERVAL_MS
+		) {
+			return null
+		}
+
+		this.#ticketRecoveredAt = now
+		this.#diagnostics?.record('recovery', { action: 'ticket-renew' })
+
+		return this.#ensureTicket(true)
 	}
 
-	/**
-	 * Asks for a fresh ticket and keeps it. Answers whether asking again is worth it: after a network
-	 * error, a rate limit or a 5xx, but not once the server refused the ticket (the 6 hour cap, a new
-	 * network), which never heals.
-	 */
-	async #askForTicket(ticket: string): Promise<boolean> {
-		try {
-			const document = await fetchWatchParts(ticketVideoId(ticket), ['ticket'], {
-				headers: { [TICKET_HEADER]: ticket },
-			})
+	async #ensureTicket(force = false): Promise<boolean> {
+		const loadId = this.#loadId
+		const flight = this.#ticketRenewal
 
-			if (document.ticket !== null && document.ticket !== undefined) {
-				this.#ticket = document.ticket
-				holdTicket(document.ticket)
+		if (this.#disposed || this.#ticketLost) {
+			return false
+		}
+
+		if (flight !== null) {
+			const renewed = await flight.promise
+
+			if (!this.#isCurrentLoad(loadId)) {
+				return false
 			}
 
-			return document.errors.ticket?.code !== 'TICKET_REQUIRED'
+			// The previous load still owns its request; give this load its own attempt once it settles.
+			return flight.loadId === loadId ? renewed : this.#ensureTicket(force)
+		}
+
+		const ticket = this.#ticket
+
+		if (ticket === null) {
+			return true
+		}
+
+		if (this.#videoId !== '' && ticketVideoId(ticket) !== this.#videoId) {
+			return false
+		}
+
+		if (!force && !this.#ticketDue()) {
+			return true
+		}
+
+		const promise = this.#refreshTicket(ticket, loadId).finally(() => {
+			this.#ticketRenewal = null
+		})
+
+		this.#ticketRenewal = { loadId, promise }
+
+		return promise
+	}
+
+	async #requestTicket(ticket: string, isStale: () => boolean): Promise<TicketRefresh> {
+		try {
+			const videoId = ticketVideoId(ticket)
+
+			const document = await fetchWatchParts(videoId, ['ticket'], {
+				headers: { [TICKET_HEADER]: ticket },
+				signal: this.#listeners.signal,
+			})
+
+			const failure = document.errors.ticket
+
+			if (failure?.code !== 'TICKET_REQUIRED' || isStale()) {
+				// A viewer who signed in since the page loaded can now play without a ticket.
+				return document.ticket !== undefined && failure === undefined
+					? { ticket: document.ticket }
+					: { retry: true }
+			}
+
+			const result = await fetchWatchTicket(videoId, this.#listeners.signal)
+
+			return 'ticket' in result ? result : { retry: result.limited }
 		} catch (error) {
-			return !(error instanceof WatchPartsError) || error.status === 429 || error.status >= 500
+			const refused =
+				error instanceof WatchPartsError &&
+				error.status >= 400 &&
+				error.status < 500 &&
+				error.status !== 429
+
+			return { retry: !refused }
 		}
 	}
 
-	async #renewTicket(ticket: string) {
-		const retryable = await this.#askForTicket(ticket)
+	async #refreshTicket(ticket: string, loadId: number): Promise<boolean> {
+		const isStale = () => !this.#isCurrentLoad(loadId) || this.#ticket !== ticket
 
-		if (this.#disposed) {
-			return
+		const result = await this.#requestTicket(ticket, isStale)
+
+		if (isStale()) {
+			return false
 		}
 
-		if (this.#ticket !== ticket) {
-			this.#scheduleTicketRenewal()
-		} else if (retryable && ticketExpiry(ticket) * 1000 > Date.now()) {
-			// The old ticket still works until it expires: retry shortly.
-			this.#ticketTimer = setTimeout(() => {
-				this.#renewInBackground(ticket)
-			}, TICKET_RETRY_MS)
+		clearTimeout(this.#ticketTimer)
+
+		if ('ticket' in result) {
+			this.#ticket = result.ticket
+
+			// The page may already hold a ticket from a replacement player.
+			if (ticketHeaders()[TICKET_HEADER] === ticket) {
+				holdTicket(result.ticket)
+			}
+
+			this.#scheduleTicketRenewal(true)
+
+			return true
 		}
+
+		if (!result.retry) {
+			this.#ticketLost = true
+		} else if (ticketExpiry(ticket) * 1000 > Date.now()) {
+			this.#scheduleTicketCheck(TICKET_RETRY_MS, true)
+		}
+
+		return false
 	}
 
 	/**

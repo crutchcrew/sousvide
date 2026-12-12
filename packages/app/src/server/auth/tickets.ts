@@ -24,7 +24,7 @@ export interface Tickets {
 	signTicket: (videoId: string, clientKey: string) => string
 	/** True for an unexpired ticket with a valid signature for `clientKey`, bound to `videoId` when one is given. */
 	verifyTicket: (ticket: string | null, videoId: string | null, clientKey: string) => boolean
-	/** A fresh ticket for a still-valid one, keeping its `iat`; null once the 6 hour cap is reached. */
+	/** A fresh ticket for an authentic one, even expired, keeping its `iat`; null once the 6 hour cap is reached. */
 	renewTicket: (ticket: string | null, videoId: string, clientKey: string) => string | null
 }
 
@@ -96,12 +96,11 @@ export async function createTickets({
 		return `${iat}.${exp}.${videoId}.${sign(signingKey, { videoId, iat, exp, clientKey })}`
 	}
 
-	/** The issue time of a valid ticket, or null. */
-	function verified(
+	function authentic(
 		ticket: string | null,
 		videoId: string | null,
 		clientKey: string,
-	): number | null {
+	): { iat: number; exp: number } | null {
 		const match = ticket === null ? null : TICKET_FORMAT.exec(ticket)
 
 		if (!match) {
@@ -118,7 +117,7 @@ export async function createTickets({
 		const iat = Number(rawIat)
 		const exp = Number(rawExp)
 
-		if (exp <= Math.floor(now() / 1000) || exp > iat + TICKET_MAX_LIFETIME_SECONDS) {
+		if (exp > iat + TICKET_MAX_LIFETIME_SECONDS) {
 			return null
 		}
 
@@ -134,20 +133,26 @@ export async function createTickets({
 			valid = constantTimeEqual(signature, expected) || valid
 		}
 
-		return valid ? iat : null
+		return valid ? { iat, exp } : null
 	}
 
 	return {
 		signTicket: (videoId, clientKey) => issue(videoId, clientKey, Math.floor(now() / 1000)),
-		verifyTicket: (ticket, videoId, clientKey) => verified(ticket, videoId, clientKey) !== null,
-		renewTicket(ticket, videoId, clientKey) {
-			const iat = verified(ticket, videoId, clientKey)
+		verifyTicket(ticket, videoId, clientKey) {
+			const claims = authentic(ticket, videoId, clientKey)
 
-			if (iat === null || Math.floor(now() / 1000) >= iat + TICKET_MAX_LIFETIME_SECONDS) {
+			return claims !== null && claims.exp > Math.floor(now() / 1000)
+		},
+		renewTicket(ticket, videoId, clientKey) {
+			// A sleeping page may miss its renewal timer. The same client could have renewed on
+			// time or could mint a new ticket from the same address.
+			const claims = authentic(ticket, videoId, clientKey)
+
+			if (claims === null || Math.floor(now() / 1000) >= claims.iat + TICKET_MAX_LIFETIME_SECONDS) {
 				return null
 			}
 
-			return issue(videoId, clientKey, iat)
+			return issue(videoId, clientKey, claims.iat)
 		},
 	}
 }

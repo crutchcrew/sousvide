@@ -19,6 +19,8 @@ const browserGlobals = {
 	location: page.location,
 	Event: page.Event,
 	EventTarget: page.EventTarget,
+	addEventListener: page.addEventListener.bind(page),
+	dispatchEvent: page.dispatchEvent.bind(page),
 	ManagedMediaSource: page.EventTarget,
 }
 
@@ -126,7 +128,7 @@ export function setupEngineTests(): void {
 export async function loadingEngine(
 	diagnosticsEnabled = false,
 	playback?: Playback,
-	quality?: engineModule.QualityPreferences,
+	options?: engineModule.QualityPreferences | { ticket: string },
 ): Promise<{
 	engine: InstanceType<typeof Player>
 	video: HTMLVideoElement
@@ -134,6 +136,8 @@ export async function loadingEngine(
 	remote: EventTarget
 	onQualityLevels: Mock<() => void>
 	onTracks: Mock<() => void>
+	onError: Mock<(message: string) => void>
+	onStatus: Mock<(status: engineModule.PlaybackStatus) => void>
 	fetchPlayback: ReturnType<typeof spyOnFetch>
 	/** Answers a load started without `playback` with this one, and waits for the load to finish. */
 	finishLoad: (finished: Playback) => Promise<void>
@@ -163,12 +167,17 @@ export async function loadingEngine(
 		// Capture published audio and caption tracks.
 	})
 
+	const onError = mock<(message: string) => void>()
+	const onStatus = mock<(status: engineModule.PlaybackStatus) => void>()
+
+	const withTicket = options !== undefined && 'ticket' in options
+
 	const engine = new Player(
 		video,
-		{ onQualityLevels, onTracks },
-		quality,
+		{ onQualityLevels, onTracks, onError, onStatus },
+		withTicket ? undefined : options,
 		undefined,
-		undefined,
+		withTicket ? options.ticket : undefined,
 		diagnosticsEnabled,
 	)
 
@@ -218,9 +227,16 @@ export async function loadingEngine(
 		remote,
 		onQualityLevels,
 		onTracks,
+		onError,
+		onStatus,
 		fetchPlayback: fetchSpy,
 		finishLoad,
 	}
+}
+
+/** The client reads the ticket fields without verifying the signature. */
+export function ticketFor(videoId: string, expSeconds: number): string {
+	return `${expSeconds - 900}.${expSeconds}.${videoId}.${'a'.repeat(43)}`
 }
 
 export function setTracks(tracks: Shaka.extern.Track[]): void {
