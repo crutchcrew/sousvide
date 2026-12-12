@@ -482,6 +482,11 @@ hands the request to Bun:
    challenge on a 401, the security headers, and gzip exactly as `compressResponse` decides (a JSON
    body has no `Content-Length` in Bun, so it is always compressed when the client accepts gzip).
 
+Steps 1–8 run in a task of their own, which the connection awaits. A client that leaves (an HTTP/2
+reset drops the request) can't stop a handler between its commit and its invalidations, or halfway
+through a limit spend: the work finishes, and only the answer has no one to go to. A handler that
+panics is the 500 `INTERNAL_ERROR`.
+
 The request metrics count the engine's answers under the Astro route (`/api/hidden/videos/[id]`), as
 the middleware does, so dashboards don't change when an area moves.
 
@@ -499,10 +504,14 @@ which reaches YouTube, and by two library routes). Two copies of a bucket would 
   Bun's memory counts both processes. When Bun can't answer, the engine forwards the request to Bun,
   which answers it with its own route.
 
-The one split left is bounded: a request the engine forwards before its limit (a refresh cookie, see
-above) spends Bun's copy of an engine-owned bucket, once per access-token lifetime (ten minutes) per
-browser. Owners change only at boot, and both processes' buckets reset on a restart, as before. The
-pilot declares no limit; the first area with one exercises the loopback call.
+A client can choose to reach Bun's route before the engine spends anything: the legacy `session`
+cookie, a refresh cookie without a valid access cookie and Basic credentials make the engine forward
+at the identity step, and a `%`-encoded path or a trailing slash isn't matched by the engine's router
+but is still routed by Astro. Bun then spends its copy of the bucket. A bucket whose routes a client
+can reach that way must list `BUN`, or the client gets its budget twice (spend it in the engine,
+then add `Cookie: session=x`): `refresh` is Bun's for that reason. A handler that hands a request to
+Bun after its limit checks `Call::owns_limit` so the request is counted once. Owners change only at
+boot, and both processes' buckets reset on a restart, as before.
 
 ### Bun's caches
 
@@ -510,9 +519,22 @@ Bun keeps SQLite-derived state in memory. When the engine writes rows one of the
 names the entry in the reply (`Reply::invalidate`), and after the commit, before the response
 leaves, posts `POST /api/engine/invalidate` (`{"events":[{"kind":…}]}`) to Bun on the loopback, with
 the per-boot secret and `X-Sousvide-Probe`; Bun answers 204 (`src/server/engine-calls.ts`). Waiting
-keeps read-your-writes: the client's next request, whichever process answers it, sees the change. A
-failed call is logged (`[engine] cannot tell the web process to drop its caches: …`) and the response
-still goes out; the entries then expire on their own TTLs.
+keeps read-your-writes: the client's next request, whichever process answers it, sees the change.
+
+Some of these entries are security state (a revoked session, a revoked API token), so delivery is
+not best effort (`src/api/delivery.rs`):
+
+- The events go in bodies of at most 32 KiB, as many as it takes: Bun refuses a body over 64 KiB
+  and applies none of it (a password change that signs 800 devices out is 72 KB of events).
+- What Bun didn't take on the first attempt (unreachable, a timeout, a 5xx) is logged (`[engine]
+  cannot tell the web process to drop its caches …`), and the response still goes out. One
+  background task resends it with a backoff (250 ms doubling to 10 s) until Bun takes it or ten
+  minutes, an access token's lifetime, have passed; giving up is an `[engine] error:` line. A body
+  Bun refuses with a 4xx (it applies none of it) is resent one event at a time, so one event it
+  doesn't take can't hold back the rest. Every kind Bun is sent again is idempotent (a set or a
+  delete); the two that ask Bun to act (`warm-feeds`, `cancel-warming`) are never resent.
+- `sousvide_engine_invalidations_undelivered_total{outcome}` counts the events that missed the first
+  attempt: `retrying`, then `recovered` or `abandoned`.
 
 | Bun's state (file)                                                      | TTL                 | Derived from                                 | Event (`kind`)                                                          |
 | ----------------------------------------------------------------------- | ------------------- | -------------------------------------------- | ----------------------------------------------------------------------- |
@@ -598,15 +620,20 @@ every branch). What it shares with Bun:
   queue is per process, as Bun's is, so with both answering password routes the peak is twice one
   process's (2 × 2 × 64 MiB by default). An unknown user is checked against a dummy hash, so it
   costs the same as a wrong password. Another hash format (bcrypt) goes to Bun.
-- **Limits.** `refresh` is the engine's own bucket; `register`, `invitation` and the sign-in
-  buckets are Bun's, spent over `POST /api/engine/limits`. The sign-in backoff (per username and
+- **Limits.** `refresh`, `register`, `invitation` and the sign-in buckets are Bun's, spent over
+  `POST /api/engine/limits` (`refresh` because a client can take `POST /api/auth/refresh` to Bun's
+  route unspent, with the legacy cookie or a `%`-encoded path). The sign-in backoff (per username and
   address, `server/signin-backoff.ts`) stays in Bun's memory too: after checking a password the
   engine reports `POST /api/engine/signin-attempt` (`{"username", "ip", "outcome": "ok" | "failed" |
   "busy"}` → `{"retryAfter": n | null}`), and Bun reserves, settles and logs the failure line
   fail2ban reads in one step.
 - **Caches.** Every identity, session, token, role or preference write sends its events before the
   response: `user`, `session-revoked`, `api-token`, `api-tokens-of-user`, `basic-auth-of-user`,
-  `pairings-of-user`, `recommendation-pool`. `bench/contract/scripts/account.ts` checks that Bun
+  `pairings-of-user`, `recommendation-pool`.
+- **One transaction per change.** A password change writes the hash and revokes every other session
+  family and every API token in one transaction; an account deletion revokes its sessions and
+  deletes its rows in one. Either all of it is committed or none (Bun's own routes make these
+  writes one after another). `bench/contract/scripts/account.ts` checks that Bun
   refuses a revoked session, a deleted account and a revoked API token at once, and reads a changed
   preference.
 - **To Bun, before anything is spent or written:** a body the engine can't read as `JSON.parse`

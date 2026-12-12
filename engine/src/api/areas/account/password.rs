@@ -125,13 +125,9 @@ impl PasswordWork {
 		let permit = if let Ok(permit) = Arc::clone(&self.slots).try_acquire_owned() {
 			permit
 		} else {
-			if self.waiting.fetch_add(1, Ordering::SeqCst) >= MAX_WAITING {
-				self.waiting.fetch_sub(1, Ordering::SeqCst);
-				return Err(Busy);
-			}
-
+			let waiting = Waiting::enter(&self.waiting).ok_or(Busy)?;
 			let permit = Arc::clone(&self.slots).acquire_owned().await;
-			self.waiting.fetch_sub(1, Ordering::SeqCst);
+			drop(waiting);
 			permit.map_err(|_| Busy)?
 		};
 
@@ -143,6 +139,26 @@ impl PasswordWork {
 		})
 		.await
 		.map_err(|_| Busy)
+	}
+}
+
+/// One run in the waiting room, counted for as long as the guard lives: a request dropped while it
+/// waits (the client left) gives its place back, as one that got its slot does.
+struct Waiting<'a>(&'a AtomicUsize);
+
+impl<'a> Waiting<'a> {
+	/// Takes a place, or `None` when [`MAX_WAITING`] runs already wait.
+	fn enter(count: &'a AtomicUsize) -> Option<Self> {
+		let waiting = Self(count);
+
+		// On refusal the guard is dropped here, which gives the place back
+		(count.fetch_add(1, Ordering::SeqCst) < MAX_WAITING).then_some(waiting)
+	}
+}
+
+impl Drop for Waiting<'_> {
+	fn drop(&mut self) {
+		self.0.fetch_sub(1, Ordering::SeqCst);
 	}
 }
 
@@ -349,6 +365,64 @@ mod tests {
 		}
 
 		for task in running {
+			assert_eq!(task.await.ok(), Some(Ok(())));
+		}
+	}
+
+	/// Polls `future` once.
+	fn poll_once<F: Future + Unpin>(future: &mut F) -> std::task::Poll<F::Output> {
+		let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+
+		std::pin::Pin::new(future).poll(&mut context)
+	}
+
+	#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+	async fn a_waiter_that_leaves_gives_its_place_back() {
+		let work = Arc::new(PasswordWork::new(2));
+		let (release, gate) = std::sync::mpsc::channel::<()>();
+		let gate = Arc::new(std::sync::Mutex::new(gate));
+		let mut holding = Vec::new();
+
+		// Both slots held
+		for _ in 0..2 {
+			let work = Arc::clone(&work);
+			let gate = Arc::clone(&gate);
+			holding.push(tokio::spawn(async move {
+				work.run(move || {
+					let _ = gate.lock().map(|gate| gate.recv());
+				})
+				.await
+			}));
+		}
+
+		while work.slots.available_permits() > 0 {
+			tokio::task::yield_now().await;
+		}
+
+		// A full waiting room whose clients all leave (an HTTP/2 reset drops the request's future)
+		let mut queued: Vec<_> = (0..MAX_WAITING)
+			.map(|_| Box::pin(work.run(|| ())))
+			.collect();
+
+		for run in &mut queued {
+			assert!(poll_once(run).is_pending());
+		}
+
+		assert_eq!(work.waiting.load(Ordering::SeqCst), MAX_WAITING);
+		drop(queued);
+		assert_eq!(work.waiting.load(Ordering::SeqCst), 0);
+
+		// The next run waits for a slot rather than being refused
+		let mut next = Box::pin(work.run(|| ()));
+		assert!(poll_once(&mut next).is_pending());
+
+		for _ in 0..3 {
+			let _ = release.send(());
+		}
+
+		assert_eq!(next.await, Ok(()));
+
+		for task in holding {
 			assert_eq!(task.await.ok(), Some(Ok(())));
 		}
 	}

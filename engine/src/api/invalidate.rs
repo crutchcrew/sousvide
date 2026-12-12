@@ -10,8 +10,9 @@
 //!
 //! - **Read-your-writes.** The client gets its answer only after Bun dropped the entry, so a page
 //!   or a Bun-served API call that follows sees the write.
-//! - **Bun down or restarting:** its caches are empty when it comes back, so a failed post only
-//!   logs `[engine] cannot tell the web process to drop its caches: …` and the response goes out.
+//! - **Delivered, not best effort:** in chunks under Bun's body cap, and a chunk Bun didn't take is
+//!   retried in the background for an access token's lifetime ([`super::delivery`]). The response
+//!   doesn't wait for the retries.
 //! - **Each kind maps to one call** that Bun's own write path already makes after the same write
 //!   (`packages/app/src/server/engine-invalidate.ts`). The engine makes the database write itself,
 //!   including any the TS function makes next to the cache call (`invalidateRecommendationPool`
@@ -25,7 +26,7 @@
 use serde::Serialize;
 
 /// A cache entry Bun must drop. Serialized as `{"kind": …, …}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Invalidation {
 	/// `userCache.delete(userId)`: after a write to the user's row (profile, preferences, avatar,
@@ -91,6 +92,17 @@ pub enum Invalidation {
 		#[serde(rename = "userId")]
 		user_id: String,
 	},
+}
+
+impl Invalidation {
+	/// Whether Bun may be sent the event again after a failed attempt: every kind that drops or
+	/// records state (a delete or a set, harmless twice), not the two that ask Bun to act. A late
+	/// `cancel-warming` would stop a warm-up the user started after it, and `warm-feeds` would start
+	/// a second one.
+	#[must_use]
+	pub fn retryable(&self) -> bool {
+		!matches!(self, Self::WarmFeeds { .. } | Self::CancelWarming { .. })
+	}
 }
 
 /// The body of `POST /api/engine/invalidate`.

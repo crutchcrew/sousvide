@@ -366,6 +366,11 @@ pub async fn delete_session(call: Call) -> Result<Reply, HttpError> {
 			return Err(HttpError::unauthenticated());
 		};
 
+		// Settled before anything is written: a forward drops the reply and its events
+		if matches!(identity.credential, Credential::ApiToken { .. }) {
+			return Ok(call.forward());
+		}
+
 		let revoked = match identity.session_id.filter(|sid| !sid.is_empty()) {
 			Some(sid) => Some(
 				call.transaction(move |tx| session::revoke_family(tx, &sid, at))
@@ -376,18 +381,14 @@ pub async fn delete_session(call: Call) -> Result<Reply, HttpError> {
 
 		let mut reply = done();
 
-		match identity.credential {
-			// A bearer request never touches cookies, not even to clear them
-			Credential::Bearer => {}
-			Credential::Cookie => {
-				for cookie in session::clear_cookies(call.shared.config.https) {
-					reply.headers.append(
-						header::SET_COOKIE,
-						HeaderValue::from_str(&cookie).map_err(HttpError::internal)?,
-					);
-				}
+		// A bearer request never touches cookies, not even to clear them
+		if identity.credential == Credential::Cookie {
+			for cookie in session::clear_cookies(call.shared.config.https) {
+				reply.headers.append(
+					header::SET_COOKIE,
+					HeaderValue::from_str(&cookie).map_err(HttpError::internal)?,
+				);
 			}
-			Credential::ApiToken { .. } => return Ok(call.forward()),
 		}
 
 		return Ok(revoked.into_iter().fold(reply, Reply::invalidate));
@@ -432,7 +433,8 @@ fn invalid_refresh_token() -> HttpError {
 
 /// `POST /api/auth/refresh`: the next access and refresh tokens. The body is read before the
 /// limit is spent (Bun spends first): a body the engine doesn't take goes to Bun unspent, which
-/// spends and answers as before.
+/// spends and answers as before. The `refresh` bucket is Bun's (`limits::SPENDERS`), so either way
+/// it is counted once.
 pub async fn refresh(mut call: Call) -> Result<Reply, HttpError> {
 	let body = json_body(&mut call, 1024).await?;
 	let presented = body
@@ -456,8 +458,13 @@ pub async fn refresh(mut call: Call) -> Result<Reply, HttpError> {
 		format!("ip:{}", ip_key48(&ip)),
 	);
 
-	if let Some(retry_after) = call.spend_keyed("refresh", vec![check]).await? {
-		return Ok(no_store(Reply::from(HttpError::rate_limited(retry_after))));
+	match call.spend_keyed("refresh", vec![check]).await {
+		Ok(None) => {}
+		Ok(Some(retry_after)) => {
+			return Ok(no_store(Reply::from(HttpError::rate_limited(retry_after))));
+		}
+		// Bun owns the bucket and didn't answer: nothing was spent, so Bun takes the request
+		Err(_) => return Ok(call.forward()),
 	}
 
 	let rotating = std::sync::Arc::clone(&keys);
