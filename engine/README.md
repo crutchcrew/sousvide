@@ -504,10 +504,14 @@ which reaches YouTube, and by two library routes). Two copies of a bucket would 
   Bun's memory counts both processes. When Bun can't answer, the engine forwards the request to Bun,
   which answers it with its own route.
 
-The one split left is bounded: a request the engine forwards before its limit (a refresh cookie, see
-above) spends Bun's copy of an engine-owned bucket, once per access-token lifetime (ten minutes) per
-browser. Owners change only at boot, and both processes' buckets reset on a restart, as before. The
-pilot declares no limit; the first area with one exercises the loopback call.
+A client can choose to reach Bun's route before the engine spends anything: the legacy `session`
+cookie, a refresh cookie without a valid access cookie and Basic credentials make the engine forward
+at the identity step, and a `%`-encoded path or a trailing slash isn't matched by the engine's router
+but is still routed by Astro. Bun then spends its copy of the bucket. A bucket whose routes a client
+can reach that way must list `BUN`, or the client gets its budget twice (spend it in the engine,
+then add `Cookie: session=x`): `refresh` is Bun's for that reason. A handler that hands a request to
+Bun after its limit checks `Call::owns_limit` so the request is counted once. Owners change only at
+boot, and both processes' buckets reset on a restart, as before.
 
 ### Bun's caches
 
@@ -616,8 +620,9 @@ every branch). What it shares with Bun:
   queue is per process, as Bun's is, so with both answering password routes the peak is twice one
   process's (2 × 2 × 64 MiB by default). An unknown user is checked against a dummy hash, so it
   costs the same as a wrong password. Another hash format (bcrypt) goes to Bun.
-- **Limits.** `refresh` is the engine's own bucket; `register`, `invitation` and the sign-in
-  buckets are Bun's, spent over `POST /api/engine/limits`. The sign-in backoff (per username and
+- **Limits.** `refresh`, `register`, `invitation` and the sign-in buckets are Bun's, spent over
+  `POST /api/engine/limits` (`refresh` because a client can take `POST /api/auth/refresh` to Bun's
+  route unspent, with the legacy cookie or a `%`-encoded path). The sign-in backoff (per username and
   address, `server/signin-backoff.ts`) stays in Bun's memory too: after checking a password the
   engine reports `POST /api/engine/signin-attempt` (`{"username", "ip", "outcome": "ok" | "failed" |
   "busy"}` → `{"retryAfter": n | null}`), and Bun reserves, settles and logs the failure line
