@@ -725,3 +725,39 @@ the research.
     twice the load; an A/B against the M3 binary at the same load (`account-write`, `hidden-write`)
     is even. Contract, every area: 1079 requests per profile, 0 mismatches; e2e 36/36.
   - **Open:** the invalidation and sign-in report calls still go over HTTP (not per request).
+- **Rebase (2026-12-12).** `rust-experiment` was moved onto main (5 commits: the backup fix 3675fa4,
+  its docs, a type cleanup, a dependency bump, the player cursor) by replaying every commit's own
+  tree three-way with main's changes, merges included, so the merges keep their resolutions (a plain
+  `rebase --rebase-merges` re-merged them and lost edits made inside them, such as M0's
+  `net` → `forwarding` rename). The branch's diff against main is the old diff against its base.
+- **M4 review** (Sol 6.1, three slices). Database and backups, and API parity: approved in round 1
+  with no findings. Limits: round 1 found S1: a spend that timed out, or whose connection was lost
+  after the write, may still land in Bun, and the engine then forwarded the request (Bun counted it
+  again) or retried it on a new connection. Fixed in f700a2e (socket: only a failed write is
+  retried or handed over; an exchange without an answer is a 503 `UNAVAILABLE`, `Retry-After: 5`,
+  from the route's limit and from the handlers that forward on a failed spend). Round 2: still open
+  over HTTP, where every error but a timeout counted as nothing spent; fixed in 6707908 (only a
+  connection never made, `UpstreamError::Connect`, or a 4xx hands the request over). Round 3
+  approved.
+- **Gate result (2026-12-12, `bench/results/m4-engine.md`, TS and engine back to back, load 2.4–5):
+  passed.**
+  - Every API case beats the TS stack on p50, p99 and req/s. `account-refresh`, M3's one loss, is
+    12737 → 42178 req/s (p50 0.53 → 0.18 ms); `library-progress` 4980 → 20165, `invidious-write`
+    3594 → 12812, `subscriptions-read` 190 → 3702 (p50 37.2 → 2.02 ms), `api-json/history` 380 →
+    3662, `auth-feed` p50 46.5 → 7.27 ms.
+  - Media: `proxy-8mib` and `videoplayback-8mib` about +90% MiB/s, TTFB p50 −57%. Images: `/vi`
+    3.6× req/s, warm transforms 4.3×.
+  - Maintenance: p99 during the jobs 2425 → 14.5 ms, p99 outside them even; `db-maintenance` takes
+    2419 → 2980 ms (the backup's compaction, off the live database). With the `videoId` indexes
+    the TS stack's own `cache-prune` fell to 82 ms; the engine's, batched to give the write lock
+    back, takes 327 ms.
+  - Pages stay about +0.15 ms p50 (the hop); peak RSS of both processes together is about +8% on
+    the page cases and −35% on maintenance.
+  - Checks at the tag: cargo fmt, clippy and 450 tests; `bun run check`; `bun run test` (4237);
+    the contract harness (private 1149, public 1149, invite 162 requests, 0 mismatches); e2e
+    behind the release engine 36/36.
+- **Open after M4:** the invalidation and sign-in report calls still use HTTP; library playlist
+  pages and Invidious `video_thumbnails` still sign each URL alone (`aux_url`); without the engine,
+  `backup.ts` keeps audit issues 03, 04, 06, 21 and 27; an older `sousvide-admin` isn't refused by
+  a newer database. Kept as parity with Bun: the media routes' 2 s identity cache, Bun's 500 for a
+  `PUT /api/subscriptions/<id>` while YouTube is down, and the per-process import gates.
