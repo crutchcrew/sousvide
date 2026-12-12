@@ -82,11 +82,13 @@ async function runProfile({
 	engine,
 }: ProfileRun): Promise<ProfileReport> {
 	const { dirs, credentials } = await prepare(profile, scripts)
+
 	const window: Window = {
 		from: Date.now(),
 		to: Number.POSITIVE_INFINITY,
 		volatile: scripts.flatMap((script) => script.volatile ?? []),
 	}
+
 	const tsFeatures = features.filter((feature) => !feature.startsWith('api:')).join(',') || 'none'
 
 	const stacks = await Promise.all([
