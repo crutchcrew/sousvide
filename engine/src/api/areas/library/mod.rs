@@ -33,10 +33,10 @@
 //! transaction, and the `recommendation-pool` event for Bun's memory, exactly where Bun calls
 //! `invalidateRecommendationPool`. No other cache of Bun's derives from these tables.
 
-mod body;
+pub(crate) mod body;
 mod cursor;
 pub mod rank;
-mod store;
+pub(crate) mod store;
 
 use http::header::{self, HeaderValue};
 use http::{Method, StatusCode};
@@ -75,7 +75,7 @@ const MOVE_BODY_MAX: usize = 256;
 const PATCH_BODY_MAX: usize = 1024;
 
 /// The bucket History writes spend (`{ bucket: 'progress', subject: 'user' }`).
-const PROGRESS: RouteLimit = RouteLimit::new("progress", Subject::User);
+pub(crate) const PROGRESS: RouteLimit = RouteLimit::new("progress", Subject::User);
 
 /// The routes, in the order of the TS files.
 #[must_use]
@@ -281,13 +281,13 @@ fn error(status: StatusCode, code: &'static str, message: &'static str) -> HttpE
 }
 
 /// `isSystemPlaylistAlias`.
-fn is_alias(id: &str) -> bool {
+pub(crate) fn is_alias(id: &str) -> bool {
 	matches!(id, "WL" | "LL" | "HL")
 }
 
 /// `resolvePlaylist(user, id, { write })`: the playlist an id names for this viewer. A missing
 /// playlist and someone else's private one are the same 404; `write` also needs ownership (403).
-fn resolve(
+pub(crate) fn resolve(
 	connection: &rusqlite::Connection,
 	viewer_id: &str,
 	id: &str,
@@ -317,7 +317,7 @@ fn resolve(
 }
 
 /// `assertCustom`: system playlists keep their title, description and privacy, and stay.
-fn assert_custom(head: &Head) -> Result<(), HttpError> {
+pub(crate) fn assert_custom(head: &Head) -> Result<(), HttpError> {
 	if head.kind.is_some() {
 		return Err(error(
 			StatusCode::FORBIDDEN,
@@ -330,7 +330,7 @@ fn assert_custom(head: &Head) -> Result<(), HttpError> {
 }
 
 /// `assertWritable`: History takes a watch only while the viewer keeps one.
-fn assert_writable(head: &Head, viewer: &Viewer) -> Result<(), HttpError> {
+pub(crate) fn assert_writable(head: &Head, viewer: &Viewer) -> Result<(), HttpError> {
 	if head.kind() == Some(Kind::History) && !viewer.watch_history {
 		return Err(error(
 			StatusCode::CONFLICT,
@@ -343,7 +343,7 @@ fn assert_writable(head: &Head, viewer: &Viewer) -> Result<(), HttpError> {
 }
 
 /// `playlistTitle`: trimmed, not empty, at most 150 UTF-16 code units.
-fn playlist_title(value: &str) -> Result<String, HttpError> {
+pub(crate) fn playlist_title(value: &str) -> Result<String, HttpError> {
 	let title = crate::js::trim(value);
 
 	if title.is_empty() {
@@ -366,7 +366,7 @@ fn playlist_title(value: &str) -> Result<String, HttpError> {
 }
 
 /// `playlistDescription`.
-fn playlist_description(value: String) -> Result<String, HttpError> {
+pub(crate) fn playlist_description(value: String) -> Result<String, HttpError> {
 	if crate::js::utf16_len(&value) > DESCRIPTION_MAX {
 		return Err(error(
 			StatusCode::BAD_REQUEST,
@@ -378,7 +378,7 @@ fn playlist_description(value: String) -> Result<String, HttpError> {
 	Ok(value)
 }
 
-fn title_taken() -> HttpError {
+pub(crate) fn title_taken() -> HttpError {
 	error(
 		StatusCode::CONFLICT,
 		"PLAYLIST_TITLE_TAKEN",
@@ -387,7 +387,7 @@ fn title_taken() -> HttpError {
 }
 
 /// `writtenHead`: the head of a playlist the transaction just wrote.
-fn written_head(connection: &rusqlite::Connection, id: &str) -> Result<Head, HttpError> {
+pub(crate) fn written_head(connection: &rusqlite::Connection, id: &str) -> Result<Head, HttpError> {
 	store::read_head(connection, id)?
 		.ok_or_else(|| HttpError::internal("A playlist that was just written exists"))
 }
@@ -409,7 +409,7 @@ fn words(query: &str) -> Vec<String> {
 }
 
 /// A new playlist id, as `nope-id`'s `customAlphabet(lowercase + numbers, 16)` makes them.
-fn new_playlist_id() -> Result<String, HttpError> {
+pub(crate) fn new_playlist_id() -> Result<String, HttpError> {
 	const ALPHABET: &[u8; 36] = b"abcdefghijklmnopqrstuvwxyz0123456789";
 	let mut id = String::with_capacity(16);
 
@@ -435,7 +435,7 @@ fn now_ms(call: &Call) -> i64 {
 }
 
 /// `likedPlaylistChanged`: the recommendation pool's memory in Bun, after a write to `LL`.
-fn liked_changed(reply: Reply, head: &Head) -> Reply {
+pub(crate) fn liked_changed(reply: Reply, head: &Head) -> Reply {
 	if head.kind() == Some(Kind::Liked) {
 		reply.invalidate(Invalidation::RecommendationPool {
 			user_id: head.user_id.clone(),
@@ -446,7 +446,10 @@ fn liked_changed(reply: Reply, head: &Head) -> Reply {
 }
 
 /// The database half of `likedPlaylistChanged`, in the write's transaction.
-fn reset_if_liked(connection: &rusqlite::Connection, head: &Head) -> Result<(), HttpError> {
+pub(crate) fn reset_if_liked(
+	connection: &rusqlite::Connection,
+	head: &Head,
+) -> Result<(), HttpError> {
 	if head.kind() == Some(Kind::Liked) {
 		store::reset_recommendation_pool(connection, &head.user_id)?;
 	}
