@@ -25,23 +25,30 @@ interface Case {
 	out: string[] | null
 }
 
-/** Mulberry32: a small seeded generator, so every run writes the same cases. */
+/**
+ * Park–Miller: a small seeded generator, so every run writes the same cases. Every product stays
+ * below 2^53, so the arithmetic is exact.
+ */
 function seeded(seed: number): () => number {
-	let state = seed
+	let state = seed % 2_147_483_647
 
 	return () => {
-		state = (state + 0x6d_2b_79_f5) | 0
-		let value = Math.imul(state ^ (state >>> 15), 1 | state)
-		value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value
+		state = (state * 48_271) % 2_147_483_647
 
-		return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296
+		return state / 2_147_483_647
 	}
 }
 
 const random = seeded(20_261_212)
 
 function pick<T>(list: readonly T[]): T {
-	return list[Math.floor(random() * list.length)] as T
+	const item = list[Math.floor(random() * list.length)]
+
+	if (item === undefined) {
+		throw new Error('pick from an empty list')
+	}
+
+	return item
 }
 
 function attempt(make: () => string[]): string[] | null {
@@ -81,7 +88,7 @@ const pool = [
 	`A${'0'.repeat(25)}1V`,
 	`B${'0'.repeat(25)}`,
 	`B${'z'.repeat(25)}`,
-	`Z${'z'}`,
+	'Zz',
 	'Zy',
 	'a0',
 	'a0V',

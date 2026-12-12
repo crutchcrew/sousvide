@@ -3,6 +3,7 @@
  * one read-heavy and one write-heavy case per area, the same requests whichever stack answers.
  */
 import { Database } from 'bun:sqlite'
+import { Buffer } from 'node:buffer'
 
 import type { Case } from './case'
 import { BASE_URL, PERF_USER, seededUserId } from './env'
@@ -63,8 +64,11 @@ const LONG_PLAYLIST = 'PLbench-long'
 
 /** `'a0'`…`'az'` then `'b00'`…`'bzz'`: valid fractional-indexing keys in ascending order. */
 function rankKeys(count: number): string[] {
-	const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
-	const keys = [...digits].map((digit) => `a${digit}`)
+	const digits = Array.from({ length: 62 }, (_, index) =>
+		'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.charAt(index),
+	)
+
+	const keys = digits.map((digit) => `a${digit}`)
 
 	for (const first of digits) {
 		for (const second of digits) {
@@ -166,7 +170,7 @@ function seedHeartbeatUsers(databasePath: string): void {
 						['WL', 'watch_later', 'Watch later'],
 						['LL', 'liked', 'Liked videos'],
 						['HL', 'history', 'History'],
-					]) {
+					] as const) {
 						database.run(
 							'INSERT OR IGNORE INTO playlists (id, userId, kind, title, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)',
 							[`${prefix}${userId}`, userId, kind, title, now, now],
