@@ -27,10 +27,8 @@
 	"overrides": {
 		"@emnapi/core": "1.11.3",
 		"@emnapi/runtime": "1.11.3",
-		"@emnapi/wasi-threads": "1.2.3"
+		"@emnapi/wasi-threads": "1.2.3",
+		"tsrs": "7.1.0-rc.3"
 	},
-	"packageManager": "bun@1.4.5",
-	"patchedDependencies": {
-		"tsrs@7.1.0-beta.tsrs7": "patches/tsrs@7.1.0-beta.tsrs7.patch"
-	}
+	"packageManager": "bun@1.4.5"
 }
