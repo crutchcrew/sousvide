@@ -21,7 +21,9 @@
 //! transaction rechecked each video with correlated lookups that, without an index on
 //! `playlist_videos(videoId)` or `feed_events(videoId)`, skip-scan those tables once per video
 //! (audit 22: ~2 ms a video on the benchmark database, so ~250 ms for 100 videos, all of it while
-//! holding SQLite's write lock). Here:
+//! holding SQLite's write lock). Deleting a video also checked or cascaded to `playlist_videos`,
+//! `video_ratings` and `feed_recommendations` by a full scan each, as none had an index starting
+//! with `videoId`; the `video_id_indexes` migration adds those three (M4.a). Here:
 //!
 //! - Every query runs on tokio's blocking pool through [`Database`]; reads go to a read-only
 //!   connection and never hold the write lock.
@@ -30,9 +32,8 @@
 //!   instead of one lookup per video), so a concurrent reference added between the two is still
 //!   honoured.
 //! - Writes are short `BEGIN IMMEDIATE` transactions. A batch of videos is sized so its transaction
-//!   holds the lock for about [`WRITE_BUDGET`]: deleting a video costs a foreign-key check of
-//!   `playlist_videos` per row, so the batch size adapts to what the last batch cost (at most 497
-//!   videos, as the app's chunks).
+//!   holds the lock for about [`WRITE_BUDGET`]: the batch size adapts to what the last batch cost
+//!   per video (its foreign-key checks and cascades), at most 497 videos, as the app's chunks.
 //! - Between two transactions the lock stays free for at least as long as the last one held it, so a
 //!   Bun write waiting for it gets in instead of being starved ([`WriteLocks`]).
 //!
@@ -112,10 +113,11 @@ const CHANNEL_PRUNABLE: &str = "id = ?1 AND coalesce(refreshedAt, createdAt) < ?
 /// or a feed event), and for each video no playlist entry, feed feedback, hidden video, feed event or
 /// non-zero rating.
 ///
-/// The per-video conditions are set-based: each `NOT IN` scans its table once for the whole batch
-/// (the unary `+` keeps SQLite from turning `videoId IN (…)` into a skip-scan of the
-/// `(playlistId, videoId)` key, one per video). Every column compared is `NOT NULL`, so `NOT IN`
-/// means `NOT EXISTS`.
+/// `playlist_videos` and `video_ratings` are probed per video through their `videoId` indexes. The
+/// other tables have no index starting with the video id, so those conditions are set-based: each
+/// `NOT IN` scans its table once for the whole batch (the unary `+` keeps SQLite from turning
+/// `videoId IN (…)` into a skip-scan of a key that starts with `userId`, one per video). Every
+/// column compared is `NOT NULL`, so `NOT IN` means `NOT EXISTS`.
 pub const PRUNABLE_VIDEOS: &str = "SELECT v.id FROM videos v \
 	WHERE v.id IN (SELECT value FROM json_each(?1)) AND v.channelId = ?2 \
 	AND EXISTS (SELECT 1 FROM channels c WHERE c.id = ?2 AND coalesce(c.refreshedAt, c.createdAt) < ?3 \
@@ -123,16 +125,14 @@ pub const PRUNABLE_VIDEOS: &str = "SELECT v.id FROM videos v \
 		AND NOT EXISTS (SELECT 1 FROM feed_feedback f WHERE f.targetId = c.id) \
 		AND NOT EXISTS (SELECT 1 FROM hidden_channels h WHERE h.channelId = c.id) \
 		AND NOT EXISTS (SELECT 1 FROM feed_events e WHERE e.channelId = c.id)) \
-	AND v.id NOT IN (SELECT p.videoId FROM playlist_videos p \
-		WHERE +p.videoId IN (SELECT value FROM json_each(?1))) \
+	AND NOT EXISTS (SELECT 1 FROM playlist_videos p WHERE p.videoId = v.id) \
 	AND v.id NOT IN (SELECT f.targetId FROM feed_feedback f \
 		WHERE +f.targetId IN (SELECT value FROM json_each(?1))) \
 	AND v.id NOT IN (SELECT h.videoId FROM hidden_videos h \
 		WHERE +h.videoId IN (SELECT value FROM json_each(?1))) \
 	AND v.id NOT IN (SELECT e.videoId FROM feed_events e \
 		WHERE +e.videoId IN (SELECT value FROM json_each(?1))) \
-	AND v.id NOT IN (SELECT r.videoId FROM video_ratings r \
-		WHERE +r.videoId IN (SELECT value FROM json_each(?1)) AND r.value <> 0) \
+	AND NOT EXISTS (SELECT 1 FROM video_ratings r WHERE r.videoId = v.id AND r.value <> 0) \
 	ORDER BY v.id";
 
 /// What one run deleted, per table.
@@ -333,7 +333,6 @@ pub(crate) async fn prune(
 
 	let idle_cutoff = now - CHANNEL_IDLE_MS;
 	let protected = Arc::new(protected_ids(database).await?);
-	warm_foreign_keys(database).await?;
 	let mut cursor = String::new();
 	// What the last video batch taught about this database carries over to the next channel
 	let mut batch = FIRST_VIDEO_BATCH;
@@ -503,26 +502,6 @@ async fn protected_ids(database: &Database) -> Result<HashSet<String>, DbError> 
 			}
 
 			Ok(ids)
-		})
-		.await
-}
-
-/// Reads, on a reader, the tables whose foreign keys to `videos` SQLite checks or cascades by a full
-/// scan for every video deleted (none of them has an index starting with `videoId`). Their pages are
-/// then in the OS cache when the first batch deletes under the lock, instead of being read from disk
-/// while Bun waits (40–70 ms on the benchmark database just after a restart, against ~1 ms warm).
-async fn warm_foreign_keys(database: &Database) -> Result<(), DbError> {
-	database
-		.read(|connection| {
-			for table in ["playlist_videos", "video_ratings", "feed_recommendations"] {
-				connection.query_row(
-					&format!("SELECT count(*) FROM {table} NOT INDEXED"),
-					[],
-					|row| row.get::<_, i64>(0),
-				)?;
-			}
-
-			Ok(())
 		})
 		.await
 }

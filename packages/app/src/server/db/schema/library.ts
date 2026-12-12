@@ -140,6 +140,10 @@ export const playlistVideosTable = sqliteTable(
 	(table) => [
 		primaryKey({ columns: [table.playlistId, table.videoId] }),
 		index('playlist_videos_rank').on(table.playlistId, table.rank),
+		// Lookups by video alone: the foreign-key check when a video is deleted, and `cache-prune`'s
+		// "is this video on any playlist" (audit 22). The key starts with `playlistId`, so without
+		// this both scan the whole table.
+		index('playlist_videos_video_id').on(table.videoId),
 	],
 )
 
@@ -168,5 +172,8 @@ export const videoRatingsTable = sqliteTable(
 		check('video_ratings_value', sql`${table.value} IN (-1, 0, 1)`),
 		// "This user's ratings, newest first" for recommendations.
 		index('video_ratings_user_rated').on(table.userId, table.ratedAt),
+		// The foreign-key check when a video is deleted (`cache-prune`) and the job's rating lookups;
+		// the key starts with `userId`, so without this each deleted video scans the table.
+		index('video_ratings_video_id').on(table.videoId),
 	],
 )
