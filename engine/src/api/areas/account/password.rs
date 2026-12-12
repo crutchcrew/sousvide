@@ -40,9 +40,10 @@ pub const BUSY_RETRY_AFTER: u64 = 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Busy;
 
-/// The common-password list the app ships (`server/common-passwords.txt`).
-const COMMON_PASSWORDS: &str =
-	include_str!("../../../../../packages/app/src/server/common-passwords.txt");
+/// A copy of the common-password list the app ships (`server/common-passwords.txt`), kept beside
+/// the code so the engine builds from `engine/` alone (the Docker build copies only that). A test
+/// fails when the two differ.
+const COMMON_PASSWORDS: &str = include_str!("common-passwords.txt");
 
 fn argon2() -> Option<Argon2<'static>> {
 	let params = Params::new(MEMORY_KIB, PASSES, LANES, Some(OUTPUT_BYTES)).ok()?;
@@ -261,6 +262,18 @@ pub fn check(password: &str, username: &str) -> Option<PolicyError> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn the_common_passwords_are_the_apps() {
+		let apps = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+			.join("../packages/app/src/server/common-passwords.txt");
+		let apps = std::fs::read_to_string(apps).unwrap_or_else(|e| panic!("{e}"));
+
+		assert_eq!(
+			COMMON_PASSWORDS, apps,
+			"copy packages/app/src/server/common-passwords.txt over engine/src/api/areas/account/common-passwords.txt"
+		);
+	}
 
 	/// Made by Bun 1.4.5: `await Bun.password.hash('correct horse battery staple')`.
 	const BUN_HASH: &str = "$argon2id$v=19$m=65536,t=2,p=1$/3wSacPub2mC2sR49k5NSZj3TeEHWL7eXY2RxH5tTfU$vzPNS468Xw8Q4IbJWIiSo2of2V+bAHKQb6NNFfXGI3U";
