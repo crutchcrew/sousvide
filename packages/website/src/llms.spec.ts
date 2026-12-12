@@ -5,7 +5,7 @@ import { PAGE_SLUGS } from './sidebar'
 
 const options = { origin: 'https://example.org/' }
 
-const pages: LlmsPage[] = PAGE_SLUGS.map((slug) => ({
+const pages = PAGE_SLUGS.map<LlmsPage>((slug) => ({
 	slug,
 	title: `Title of ${slug}`,
 	description: `About ${slug}.`,

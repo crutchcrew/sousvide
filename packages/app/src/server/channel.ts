@@ -775,8 +775,7 @@ export async function fetchRss(id: string): Promise<Upload[]> {
 			// oxlint-disable-next-line typescript/no-unsafe-member-access
 			const entries = [feed?.entry ?? []].flat()
 
-			// oxlint-disable-next-line typescript/no-explicit-any
-			return entries.flatMap((entry: any) => {
+			return entries.flatMap((entry) => {
 				const upload = parseRssEntry(entry, id)
 
 				return upload ? [upload] : []

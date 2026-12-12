@@ -1,5 +1,5 @@
 import { invariant } from '@crutchcrew/invariant'
-import { YTNodes } from 'youtubei.js'
+import { YTNodes, type Helpers } from 'youtubei.js'
 
 import type { VideoCardData } from '#/lib/video-card'
 import { recordYoutubeRequest } from '#/server/cache'
@@ -22,25 +22,12 @@ export interface SearchPage {
 /**
  * Extracts the body continuation token from a search memo, filtering out header-level continuations.
  */
-function extractContinuationToken(
-	// oxlint-disable-next-line typescript/no-explicit-any
-	memo: any,
-	// oxlint-disable-next-line typescript/no-explicit-any
-	headerMemo?: any,
-): string | null {
-	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access
-	const all = memo.getType(YTNodes.ContinuationItem)
-	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/strict-boolean-expressions
-	const headerItems = headerMemo ? headerMemo.getType(YTNodes.ContinuationItem) : []
-
-	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access
-	const body = all.find(
-		// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/strict-boolean-expressions
-		(c: any) => !headerItems.includes(c),
-	)
+function extractContinuationToken(memo: Helpers.Memo, headerMemo?: Helpers.Memo): string | null {
+	const headerItems = new Set(headerMemo?.getType(YTNodes.ContinuationItem))
+	const body = memo.getType(YTNodes.ContinuationItem).find((item) => !headerItems.has(item))
 
 	// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-return
-	return body?.endpoint?.payload?.token ?? null
+	return body?.endpoint.payload?.token ?? null
 }
 
 /**
@@ -56,7 +43,7 @@ function parseSearchMemoItems(
 	},
 	opts?: { now?: number; type?: SearchType | null },
 ): Omit<SearchPage, 'nextCursor'> {
-	const channels: SearchChannelResult[] = items.channels
+	const channels = items.channels
 		.map((c) => parseSearchChannel(c))
 		.filter((c): c is SearchChannelResult => c !== null)
 
@@ -82,7 +69,7 @@ function parseSearchMemoItems(
 		}),
 	]
 
-	const playlists: SearchPlaylistResult[] = items.lockups.flatMap((l) => {
+	const playlists = items.lockups.flatMap((l) => {
 		const playlist = l instanceof YTNodes.LockupView ? parseSearchPlaylist(l) : null
 
 		return playlist ? [playlist] : []
@@ -126,30 +113,20 @@ export async function searchPage(
 			{ retry: true },
 		)
 
-		// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-		const memo = (resp as any).on_response_received_commands_memo
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
+		const memo = resp.on_response_received_commands_memo
 		invariant(memo, 'No continuation memo in search response')
 
-		// oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unsafe-assignment, typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-		const headerMemo = (resp as any).header_memo
+		const headerMemo = resp.header_memo
 
-		// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access
 		const videoNodes = memo.getType(YTNodes.Video)
-		// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access
 		const channelNodes = memo.getType(YTNodes.Channel)
-		// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access
 		const lockupNodes = memo.getType(YTNodes.LockupView)
-		// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access
 		const shortsNodes = memo.getType(YTNodes.ShortsLockupView)
 
 		const { channels, playlists, videos } = parseSearchMemoItems(
 			{
-				// oxlint-disable-next-line typescript/no-unsafe-assignment
 				videos: videoNodes,
-				// oxlint-disable-next-line typescript/no-unsafe-assignment
 				channels: channelNodes,
-				// oxlint-disable-next-line typescript/no-unsafe-assignment
 				lockups: [...lockupNodes, ...shortsNodes],
 			},
 			{ type },

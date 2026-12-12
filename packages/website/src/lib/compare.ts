@@ -50,7 +50,7 @@ function sections(markdown: string, level: '##' | '###'): Split {
 	const matches = [...markdown.matchAll(new RegExp(`^${level} (.+)$`, 'gmu'))]
 	const starts = matches.map((match) => match.index)
 
-	const parts: Section[] = matches.map((match, index) => ({
+	const parts = matches.map<Section>((match, index) => ({
 		title: (match.at(1) ?? '').trim(),
 		body: markdown
 			.slice(match.index + match[0].length, starts.at(index + 1) ?? markdown.length)
