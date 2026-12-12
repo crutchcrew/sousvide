@@ -432,7 +432,8 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
     block's length complement, fflate doesn't (a damaged stored entry fails a step earlier).
   - **Open:** the warm-up hand-off costs a loopback round trip; the gates and the preview
     supersede are per engine process, as Bun's were per process.
-- **M3 review** (Sol 6.1, after the M3 gate).
+- **M3 review** (round 1: Sol 6.1 on the foundation, account and imports; Gemini 4 Neon on the
+  data areas after Sol's run on them was refused by its provider). Each fix set is a sub-bullet.
   - **Security findings S1–S4 (2026-12-12), each with a test that failed before:** (S1)
     invalidations go to Bun in bodies of at most 32 KiB (800 revoked sessions were one 72 KB body
     that Bun refused with a 413, applying none), and what Bun didn't take is retried in the
@@ -447,9 +448,28 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
     take `POST /api/auth/refresh` to Bun's route unspent (the legacy cookie, a `%`-encoded path), so
     an engine copy doubled the budget. `Call::owns_limit` is new, for handlers that forward after
     spending. Full contract run: 1051 requests per profile, 0 mismatches; e2e 36/36.
-  - **Open:** `progress` has the same forward-before-spend exposure as `refresh` (the legacy
-    cookie, a `%`-encoded path); its row is left to the library fix. Engine refreshes now pay a
-    loopback round trip (M3.d's `account-refresh` numbers no longer hold; not re-benched).
+  - **Open:** engine refreshes now pay a loopback round trip (M3.d's `account-refresh` numbers no
+    longer hold; not re-benched).
+  - **`api:library` and `api:invidious-auth`:** (S1) `addToPlaylist` and `recordWatch` counted a
+    row error from `INSERT … RETURNING` as a row (`query_map(…).count()`), so a trigger or
+    constraint failure answered success and committed half a rating or watch; it now propagates
+    and rolls back. (S2) `progress` is spent once per History write, where Bun spends it (before
+    its fetch): an engine-owned bucket before a stub or unknown video is handed to Bun (it was
+    after, so a user out of tokens got Bun's fresh copy), a Bun-owned one left to Bun's route (the
+    Invidious watch spent it over the loopback and Bun spent it again). Bun's copy still counts the
+    engine-spent forwards; it can't stand down, as it can't tell them from requests forwarded
+    before any limit (Basic credentials, a refresh cookie), and it adds no budget.
+    `Call::engine_owns` (foundation) and `bun bench/contract/run.ts --without <feature>` (harness
+    foundation) came with it. (S3) Body keys are checked in the schema's declaration order, which is
+    arktype 3.0.5's (run on the app's schemas; its `json` lists optional keys sorted, hence the old
+    alphabetical order). (S4) `add_video` and `patch_viewer` read the preferences inside their
+    `BEGIN IMMEDIATE` transaction. Contract: 28 new steps (multi-invalid bodies, limited stub and
+    unknown-video writes on both route families, an admin burst of stub watches that is refused
+    from the 31st when spent twice). The pre-fix binary fails 23 of them with every area on, and
+    30 requests of the burst `--without api:library`. The fixed one: every area, 1078 requests per
+    profile, 0 mismatches; `--area invidious-auth --without api:library` (251) and `--area library
+    --without api:invidious-auth` (380), 0 mismatches in both profiles. e2e behind the release
+    engine: 36/36 (the non-`@youtube` suite).
 
 **Parallel split.** Wave 1 runs four agents at once: M3.b, M3.c, M3.d and M3.f. They share no
 route, no SQL module and no bucket row except `progress` (M3.b only). Wave 2 is M3.e, alone, after

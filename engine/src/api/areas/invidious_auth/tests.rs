@@ -363,3 +363,45 @@ fn routes_exist_once_per_method_and_path() {
 		);
 	}
 }
+
+/// The playlist bodies report their first invalid key in the schemas' declaration order, as
+/// arktype 3.0.5 does for the app's `bodySchema` and `patchSchema`.
+#[test]
+fn playlist_bodies_check_keys_in_declaration_order() {
+	fn message<T: std::fmt::Debug>(result: Result<T, HttpError>) -> String {
+		match result {
+			Ok(value) => format!("OK {value:?}"),
+			Err(error) => error.message.into_owned(),
+		}
+	}
+	let js = |text: &str| ok(body::decode(text.as_bytes()));
+	let number = "Invalid input: expected string, received number";
+	let boolean = "Invalid input: expected string, received boolean";
+
+	assert_eq!(
+		message(create_fields(&js(r#"{"privacy":1,"title":true}"#))),
+		boolean
+	);
+	assert_eq!(
+		message(create_fields(&js(r#"{"title":1,"privacy":true}"#))),
+		number
+	);
+	assert_eq!(
+		message(patch_fields(&js(r#"{"privacy":1,"title":true}"#))),
+		boolean
+	);
+	assert_eq!(
+		message(patch_fields(&js(r#"{"description":1,"title":true}"#))),
+		boolean
+	);
+	assert_eq!(
+		message(patch_fields(&js(r#"{"privacy":1,"description":true}"#))),
+		boolean
+	);
+	assert_eq!(
+		message(patch_fields(&js(
+			r#"{"privacy":true,"description":1,"title":"x"}"#
+		))),
+		number
+	);
+}

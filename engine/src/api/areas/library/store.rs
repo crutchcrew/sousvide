@@ -439,12 +439,25 @@ pub fn add_to_playlist(
 	now_ms: i64,
 ) -> Result<bool, HttpError> {
 	let rank = rank_at_top(connection, playlist_id)?;
-	let added = connection
-		.prepare_cached(INSERT_ENTRY)?
-		.query_map(params![playlist_id, video_id, rank, now_ms], |_| Ok(()))?
-		.count();
 
-	Ok(added > 0)
+	insert_entry(connection, playlist_id, video_id, &rank, now_ms)
+}
+
+/// [`INSERT_ENTRY`]: whether it wrote the row (`returning` gives one row, `on conflict do nothing`
+/// none). The insert happens on the first step, so a trigger's `RAISE` or a constraint comes back
+/// as that step's error, never as a row.
+fn insert_entry(
+	connection: &Connection,
+	playlist_id: &str,
+	video_id: &str,
+	rank: &str,
+	now_ms: i64,
+) -> Result<bool, HttpError> {
+	Ok(connection
+		.prepare_cached(INSERT_ENTRY)?
+		.query_row(params![playlist_id, video_id, rank, now_ms], |_| Ok(()))
+		.optional()?
+		.is_some())
 }
 
 /// `removeFromPlaylist`.
@@ -474,12 +487,8 @@ pub fn record_watch(
 
 	let history = viewer.system_id(Kind::History);
 	let rank = rank_at_top(connection, &history)?;
-	let added = connection
-		.prepare_cached(INSERT_ENTRY)?
-		.query_map(params![history, video_id, rank, now_ms], |_| Ok(()))?
-		.count();
 
-	if added > 0 {
+	if insert_entry(connection, &history, video_id, &rank, now_ms)? {
 		return Ok(true);
 	}
 

@@ -143,13 +143,23 @@ export const history: Step[] = [
 		path: '/api/account/preferences',
 		json: { watchHistory: true },
 	}),
-	// The `progress` bucket: a burst of 60, then one a second. The admin's is untouched until here
+	/*
+	 * The `progress` bucket: a burst of 60, then one a second. The admin's is untouched until here.
+	 * Stubs, which Bun answers: each spends one token wherever the bucket lives, so a run
+	 * `--without api:library` (Bun's bucket) would refuse from the 31st if one were spent twice.
+	 */
 	{
-		name: 'iv: watch until limited',
+		name: 'iv: watch stubs until limited',
+		method: 'POST',
+		path: `/api/v1/auth/history/${STUB_VIDEO}`,
+		as: 'admin',
+		repeat: 62,
+	},
+	{
+		name: 'iv: watch, limited',
 		method: 'POST',
 		path: `/api/v1/auth/history/${seeded(366)}`,
 		as: 'admin',
-		repeat: 62,
 	},
 	{
 		name: 'iv: watch a stub, limited',
@@ -157,6 +167,26 @@ export const history: Step[] = [
 		path: `/api/v1/auth/history/${STUB_VIDEO}`,
 		as: 'admin',
 		contract: failed,
+	},
+	{
+		name: 'iv: watch an unknown video, limited',
+		method: 'POST',
+		path: `/api/v1/auth/history/${UNKNOWN_VIDEO}`,
+		as: 'admin',
+		contract: failed,
+	},
+	{
+		name: 'iv: native watch of a stub, limited bucket',
+		method: 'PATCH',
+		path: `/api/watch/${STUB_VIDEO}`,
+		as: 'admin',
+		json: { played: true },
+	},
+	{
+		name: 'iv: native PUT of an unknown video into history, limited bucket',
+		method: 'PUT',
+		path: `/api/playlists/HL/videos/${UNKNOWN_VIDEO}`,
+		as: 'admin',
 	},
 	{
 		name: 'iv: watch a bad id, limited',
