@@ -157,11 +157,38 @@ impl Js {
 		}
 	}
 
-	/// `JSON.parse(text)`, or `None` where this parser and JavaScript's could disagree (invalid
-	/// JSON, a lone surrogate escape, a number out of range): the caller hands the request to Bun.
+	/// `JSON.parse(text)` of JSON the app stored (`JSON.stringify`'s output), or `None` where this
+	/// parser and JavaScript's could disagree (invalid JSON, a lone surrogate escape, a number out
+	/// of range, nesting past 128 levels): the caller hands the request to Bun. A request body is
+	/// read by [`crate::api::body`] instead, which takes all of these as `JSON.parse` does.
 	#[must_use]
 	pub fn parse(text: &str) -> Option<Self> {
 		serde_json::from_str(text).ok()
+	}
+}
+
+impl From<crate::api::body::Js> for Js {
+	/// A request body's value with the keys in JavaScript's order. The body parser nests at most
+	/// a few dozen levels (deeper containers stand as empty ones), so the recursion is bounded.
+	fn from(value: crate::api::body::Js) -> Self {
+		use crate::api::body::Js as Body;
+
+		match value {
+			Body::Null => Self::Null,
+			Body::Bool(value) => Self::Bool(value),
+			Body::Number(value) => Self::Number(value),
+			Body::String(value) => Self::String(value),
+			Body::Array(items) => Self::Array(items.into_iter().map(Self::from).collect()),
+			Body::Object(entries) => {
+				let mut object = JsObject::new();
+
+				for (key, value) in entries {
+					object.set(key, Self::from(value));
+				}
+
+				Self::Object(object)
+			}
+		}
 	}
 }
 

@@ -579,8 +579,7 @@ fn patch_fields(input: &body::Js) -> Result<PatchFields, HttpError> {
 /// `Location`).
 async fn create_playlist(mut call: Call) -> Result<Reply, HttpError> {
 	let user_id = user_id(&call)?;
-	let bytes = call.body_bytes(CREATE_MAX).await?;
-	let input = body::decode(&bytes)?;
+	let input = call.json_body(CREATE_MAX).await?.value;
 	let (title, privacy) = create_fields(&input)?;
 
 	let title = checked_title(title.as_deref().unwrap_or_default())?;
@@ -655,8 +654,7 @@ async fn update_playlist(mut call: Call) -> Result<Reply, HttpError> {
 			.await?;
 	}
 
-	let bytes = call.body_bytes(PATCH_MAX).await?;
-	let input = body::decode(&bytes)?;
+	let input = call.json_body(PATCH_MAX).await?.value;
 	let (title, description, privacy) = patch_fields(&input)?;
 
 	let title = title.as_deref().map(checked_title).transpose()?;
@@ -728,13 +726,17 @@ async fn add_video(mut call: Call) -> Result<Reply, HttpError> {
 			.await?;
 	}
 
-	let bytes = call.body_bytes(VIDEO_MAX).await?;
-	let input = body::decode(&bytes)?;
-	body::object(&input)?;
-	let video_id = body::optional_string(&input, "videoId")?;
+	let input = call.json_body(VIDEO_MAX).await?;
+	body::object(&input.value)?;
+	let video_id = body::optional_string(&input.value, "videoId")?;
 
 	let video_id = match video_id {
 		Some(id) if is_video_id(&id) => id,
+		// The message echoes the id, and `JSON.stringify` writes a lone surrogate back as its
+		// escape where this one holds U+FFFD: Bun answers (nothing was spent or written)
+		Some(id) if input.lone_surrogates && id.contains('\u{FFFD}') => {
+			return Ok(call.forward());
+		}
 		other => {
 			return Err(HttpError::new(
 				StatusCode::BAD_REQUEST,

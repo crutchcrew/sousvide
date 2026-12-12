@@ -374,7 +374,7 @@ fn playlist_bodies_check_keys_in_declaration_order() {
 			Err(error) => error.message.into_owned(),
 		}
 	}
-	let js = |text: &str| ok(body::decode(text.as_bytes()));
+	let js = |text: &str| ok(crate::api::body::decode(text.as_bytes())).value;
 	let number = "Invalid input: expected string, received number";
 	let boolean = "Invalid input: expected string, received boolean";
 

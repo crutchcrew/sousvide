@@ -247,21 +247,16 @@ impl Call {
 		async move { shared.bun_post(path, body).await }
 	}
 
-	/// `parseJson` without the schema: the body as JSON, 400 `INVALID_JSON` when it doesn't parse.
-	/// Validate the shape in the handler with the route's own messages (arktype's
-	/// `firstValidationMessage`), as 400 `INVALID_BODY`.
-	pub async fn json_body(&mut self, max_bytes: usize) -> Result<serde_json::Value, HttpError> {
+	/// `parseJson` without the schema: the body as `JSON.parse` reads it ([`super::body`]), 400
+	/// `INVALID_JSON` when it doesn't parse, 413 past `max_bytes`. Validate the shape in the
+	/// handler with the route's own messages (arktype's `firstValidationMessage`), as 400
+	/// `INVALID_BODY`.
+	pub async fn json_body(
+		&mut self,
+		max_bytes: usize,
+	) -> Result<super::body::JsonBody, HttpError> {
 		let bytes = self.body_bytes(max_bytes).await?;
-		// `new TextDecoder().decode`: invalid UTF-8 becomes U+FFFD, one leading BOM is dropped
-		let text = String::from_utf8_lossy(&bytes);
-		let text = text.strip_prefix('\u{FEFF}').unwrap_or(&text);
 
-		serde_json::from_str(text).map_err(|_| {
-			HttpError::new(
-				http::StatusCode::BAD_REQUEST,
-				"INVALID_JSON",
-				"Invalid JSON body",
-			)
-		})
+		super::body::decode(&bytes)
 	}
 }
