@@ -68,7 +68,10 @@ function seededSubscriptions(user: number): string[] {
 	return Array.from({ length: 300 }, (_, slot) => benchChannelId((user * 17 + slot) % 2000))
 }
 
-/** Runs `work` on the run's database while the server keeps it open, as `seedMarks` does. */
+/**
+ * Runs `work` on the run's database while the server keeps it open, as `seedMarks` does, then
+ * checkpoints, so the measured run doesn't pay for the WAL a reset between runs left behind.
+ */
 function withDatabase(databasePath: string, work: (database: Database) => void): void {
 	const database = new Database(databasePath)
 
@@ -77,6 +80,7 @@ function withDatabase(databasePath: string, work: (database: Database) => void):
 		database.transaction(() => {
 			work(database)
 		})()
+		database.run('PRAGMA wal_checkpoint(TRUNCATE)')
 	} finally {
 		database.close()
 	}
