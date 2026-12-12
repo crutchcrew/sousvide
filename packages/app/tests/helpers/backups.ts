@@ -38,7 +38,7 @@ export async function snapshot(dir: string): Promise<Record<string, string>> {
 	const names = await Array.fromAsync(new Glob('*').scan({ cwd: dir, dot: true }))
 
 	const entries = await Promise.all(
-		names.map(async (name) => [name, await digest(join(dir, name))] as const),
+		names.map(async (name) => digest(join(dir, name)).then((result) => [name, result] as const)),
 	)
 
 	return Object.fromEntries(entries)
