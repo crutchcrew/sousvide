@@ -35,12 +35,12 @@ use sousvide_engine::images::{ImageService, ImageSettings};
 use sousvide_engine::jobs::{JobContext, Lease, Runner, STOP_WAIT};
 
 use crate::config::{Config, WebCommand, invalid_message};
-use sousvide_engine::api::Api;
+use sousvide_engine::api::{Api, DeliveryObserver};
 use sousvide_engine::auth::session_store::SqliteSessionStore;
 use sousvide_engine::media::config::MediaConfig;
 use sousvide_engine::media::{ChildLink, Media, RequestObserver};
 
-use crate::metrics::{HTTP_DURATION, HTTP_REQUESTS, Metrics};
+use crate::metrics::{HTTP_DURATION, HTTP_REQUESTS, INVALIDATIONS_UNDELIVERED, Metrics};
 use crate::proxy::Upstream;
 use crate::routes::App;
 use crate::server::Finish;
@@ -134,6 +134,19 @@ fn request_observer(metrics: &Arc<Metrics>) -> RequestObserver {
 			1.0,
 		);
 		metrics.observe(HTTP_DURATION, &[("route", route)], seconds);
+	})
+}
+
+/// Counts the invalidations Bun didn't take at once, by what became of them.
+fn delivery_observer(metrics: &Arc<Metrics>) -> DeliveryObserver {
+	let metrics = Arc::clone(metrics);
+
+	Box::new(move |outcome, count| {
+		metrics.inc(
+			INVALIDATIONS_UNDELIVERED,
+			&[("outcome", outcome.label())],
+			f64::from(count),
+		);
 	})
 }
 
@@ -413,6 +426,7 @@ async fn run(config: Config) -> ExitCode {
 						child.clone(),
 						&config.features,
 						Some(request_observer(&metrics)),
+						Some(delivery_observer(&metrics)),
 					)?
 				} else {
 					None

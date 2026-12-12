@@ -20,7 +20,8 @@
 //!    call) for a Bun-owned one; 429 `RATE_LIMITED` with `Retry-After`. Bun unreachable: Bun.
 //! 7. The handler, with a [`Call`]. Its `Err(HttpError)` is the JSON error; a database error is the
 //!    500 `INTERNAL_ERROR`.
-//! 8. The [`Invalidation`]s the reply carries are posted to Bun ([`invalidate`]).
+//! 8. The [`Invalidation`]s the reply carries are posted to Bun ([`invalidate`]), in chunks under
+//!    Bun's body cap; what Bun didn't take is retried in the background ([`delivery`]).
 //! 9. `no-store` for a `noStore` route, then the middleware's headers and gzip ([`finish`]).
 //!
 //! The request metrics (`sousvide_http_requests_total`, `…_duration_seconds`) use the Astro route
@@ -34,6 +35,7 @@
 
 pub mod areas;
 pub mod call;
+pub mod delivery;
 pub mod error;
 pub mod gate;
 pub mod invalidate;
@@ -59,11 +61,13 @@ use http_body_util::BodyExt as _;
 use url::Url;
 
 pub use self::call::Call;
+pub use self::delivery::{DeliveryObserver, Undelivered};
 pub use self::error::HttpError;
 pub use self::invalidate::Invalidation;
 pub use self::reply::Reply;
 pub use self::router::{Access, Route};
 
+use self::delivery::{Deliveries, Failure};
 use self::gate::{Gate, Instance};
 use self::limits::{KeyedCheck, Owner, Owners, RouteLimit};
 use self::router::Router;
@@ -107,6 +111,7 @@ pub(crate) struct Shared {
 	bun: BunLink,
 	router: Router,
 	observer: Option<RequestObserver>,
+	deliveries: Deliveries,
 }
 
 /// What [`Api::with_routes`] needs besides the routes.
@@ -118,6 +123,8 @@ pub struct Setup<'a> {
 	/// The engine's features (`SOUSVIDE_ENGINE_FEATURES`), for the limits' owners.
 	pub features: &'a [String],
 	pub observer: Option<RequestObserver>,
+	/// Counts invalidations Bun didn't take at once ([`Undelivered`]).
+	pub deliveries: Option<DeliveryObserver>,
 }
 
 /// The API routes of the enabled areas.
@@ -145,6 +152,7 @@ impl Api {
 		child: ChildLink,
 		features: &[String],
 		observer: Option<RequestObserver>,
+		deliveries: Option<DeliveryObserver>,
 	) -> Result<Option<Self>, String> {
 		let routes = areas::routes(features, config.invidious_api);
 
@@ -160,6 +168,7 @@ impl Api {
 				child,
 				features,
 				observer,
+				deliveries,
 			},
 			routes,
 		)
@@ -180,6 +189,7 @@ impl Api {
 				database: setup.database,
 				config: setup.config,
 				observer: setup.observer,
+				deliveries: Deliveries::new(setup.deliveries),
 			}),
 		})
 	}
@@ -354,12 +364,11 @@ impl Shared {
 			(route.handler)(call).await.unwrap_or_else(Reply::from)
 		};
 
+		// Before a forward too: whatever the handler committed, Bun must hear of
+		self.deliver(std::mem::take(&mut reply.invalidations)).await;
+
 		if let Some(request) = reply.forward.take() {
 			return Outcome::Forward(request);
-		}
-
-		if !reply.invalidations.is_empty() {
-			self.bun.invalidate(&reply.invalidations).await;
 		}
 
 		if route.no_store {
@@ -534,22 +543,25 @@ impl BunLink {
 		}
 	}
 
-	/// Tells Bun to drop the cache entries the engine's write made stale.
-	async fn invalidate(&self, invalidations: &[Invalidation]) {
-		match self
+	/// Tells Bun to drop the cache entries the engine's write made stale: one body, which Bun
+	/// applies whole or not at all ([`delivery`] chunks and retries).
+	async fn invalidate(&self, invalidations: &[Invalidation]) -> Result<(), Failure> {
+		let failure = match self
 			.post(
 				"/api/engine/invalidate",
 				invalidate::bun_request(invalidations),
 			)
 			.await
 		{
-			Ok((StatusCode::NO_CONTENT, _)) => {}
-			Ok((status, _)) => {
-				eprintln!("[engine] the web process refused to drop its caches: {status}");
-			}
-			Err(error) => {
-				eprintln!("[engine] cannot tell the web process to drop its caches: {error}");
-			}
-		}
+			Ok((StatusCode::NO_CONTENT, _)) => return Ok(()),
+			Ok((status, _)) => Failure::Refused(status),
+			Err(error) => Failure::Unreachable(error),
+		};
+
+		eprintln!(
+			"[engine] cannot tell the web process to drop its caches ({} event(s)): {failure}",
+			invalidations.len()
+		);
+		Err(failure)
 	}
 }
