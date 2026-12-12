@@ -29,6 +29,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use url::Url;
 
+use sousvide_engine::db::{Database, DbSettings};
 use sousvide_engine::images::fetch::HttpUpstream;
 use sousvide_engine::images::{ImageService, ImageSettings};
 
@@ -118,10 +119,65 @@ fn random_secret() -> Result<String, String> {
 		}))
 }
 
+fn serves(config: &Config, feature: &str) -> bool {
+	config.features.iter().any(|name| name == feature)
+}
+
+/// The engine's one handle on the app's database, when a feature it serves reads or owns it. Paths
+/// resolve against the child's directory, as Bun resolves them.
+fn database(config: &Config, dir: &Path) -> Option<(Database, DbSettings)> {
+	if !["proxy", "images", "migrations"]
+		.iter()
+		.any(|feature| serves(config, feature))
+	{
+		return None;
+	}
+
+	let env = config::snapshot(std::env::vars());
+	let base = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
+	let settings = DbSettings::from_env(|key| env.get(key).cloned(), &base);
+
+	Some((Database::new(settings.database_path.clone()), settings))
+}
+
+/// With the `migrations` feature: applies the migrations Bun would have applied at boot, before Bun
+/// starts.
+async fn migrate(database: &Database, settings: &DbSettings) -> Result<(), String> {
+	let report = database
+		.migrate(settings.migrations_path.clone())
+		.await
+		.map_err(|error| {
+			format!(
+				"[engine] cannot migrate the database {}: {error}",
+				settings.database_path.display()
+			)
+		})?;
+
+	if report.applied.is_empty() {
+		log::info(format_args!(
+			"database is up to date ({} migrations)",
+			report.already
+		));
+	} else {
+		log::info(format_args!(
+			"migrated the database: applied {} ({}), {} already applied",
+			report.applied.len(),
+			report.applied.join(", "),
+			report.already
+		));
+	}
+
+	Ok(())
+}
+
 /// The image routes, when `images` is among the features the engine serves. Paths resolve against
 /// the child's directory, as Bun resolves them.
-fn image_service(config: &Config, dir: &Path) -> Result<Option<Arc<ImageService>>, String> {
-	if !config.features.iter().any(|feature| feature == "images") {
+fn image_service(
+	config: &Config,
+	dir: &Path,
+	database: Option<&Database>,
+) -> Result<Option<Arc<ImageService>>, String> {
+	if !serves(config, "images") {
 		return Ok(None);
 	}
 
@@ -134,10 +190,15 @@ fn image_service(config: &Config, dir: &Path) -> Result<Option<Arc<ImageService>
 	let base = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
 	let settings = ImageSettings::from_env(|key| env.get(key).cloned(), &base, https)?;
 	let upstream = HttpUpstream::new(settings.upstream_override.clone())?;
+	let database = database.map_or_else(
+		|| Database::new(settings.database_path.clone()),
+		Database::clone,
+	);
 
-	Ok(Some(Arc::new(ImageService::new(
+	Ok(Some(Arc::new(ImageService::with_database(
 		settings,
 		Arc::new(upstream),
+		database,
 	))))
 }
 
@@ -201,7 +262,24 @@ async fn run(config: Config) -> ExitCode {
 		}
 	};
 
-	let images = match image_service(&config, &dir) {
+	let database = database(&config, &dir);
+	let owned_database = if serves(&config, "migrations") {
+		database.as_ref().map(|(database, _)| database.clone())
+	} else {
+		None
+	};
+
+	// Before the child starts: Bun skips its own migration when the engine owns them
+	if let (Some(owned), Some((_, settings))) = (&owned_database, &database)
+		&& let Err(error) = migrate(owned, settings).await
+	{
+		eprintln!("{error}");
+		return ExitCode::FAILURE;
+	}
+
+	let database = database.map(|(database, _)| database);
+
+	let images = match image_service(&config, &dir, database.as_ref()) {
 		Ok(images) => images,
 		Err(error) => {
 			eprintln!("{error}");
@@ -260,6 +338,9 @@ async fn run(config: Config) -> ExitCode {
 				.is_some_and(|origin| origin.scheme() == "https");
 		let built = MediaConfig::from_env(|name| std::env::var(name).ok(), &dir, https).and_then(
 			|media_config| {
+				let database = database
+					.clone()
+					.unwrap_or_else(|| Database::new(media_config.database_path.clone()));
 				let observer_metrics = Arc::clone(&metrics);
 				let observer: RequestObserver = Box::new(move |route, method, status, seconds| {
 					let status = status.to_string();
@@ -273,6 +354,7 @@ async fn run(config: Config) -> ExitCode {
 
 				Media::new(
 					media_config,
+					database,
 					ChildLink {
 						port: config.web_port,
 						secret: secret.clone(),
@@ -320,6 +402,7 @@ async fn run(config: Config) -> ExitCode {
 		proto,
 		images,
 		media,
+		owned_database: owned_database.clone(),
 	});
 
 	let hsts = config
@@ -394,6 +477,7 @@ async fn run(config: Config) -> ExitCode {
 	}
 
 	if let Some(code) = failed_at_boot {
+		close_database(database.as_ref(), owned_database.is_some()).await;
 		return ExitCode::from(u8::try_from(code).unwrap_or(1));
 	}
 
@@ -408,9 +492,28 @@ async fn run(config: Config) -> ExitCode {
 		}
 	};
 
+	// 3. Bun has exited and closed its connection: the engine closes the database last
+	close_database(database.as_ref(), owned_database.is_some()).await;
+
 	match outcome {
 		Ok(Outcome::Stopped { clean: true }) => ExitCode::SUCCESS,
 		Ok(Outcome::FailedAtBoot(code)) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
 		Ok(Outcome::Stopped { clean: false }) | Err(_) => ExitCode::FAILURE,
+	}
+}
+
+/// Closes the engine's connections once the child is gone. When the engine owns the database it
+/// folds the WAL back first (`wal_checkpoint(TRUNCATE)`), which Bun leaves to it in that case.
+async fn close_database(database: Option<&Database>, owned: bool) {
+	let Some(database) = database else {
+		return;
+	};
+
+	if owned {
+		log::info(format_args!("checkpointing WAL and closing SQLite"));
+	}
+
+	if let Err(error) = database.close(owned).await {
+		log::warn(format_args!("closing SQLite: {error}"));
 	}
 }
