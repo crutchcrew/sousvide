@@ -2,6 +2,7 @@
 //! a line in [`AREAS`]; nothing else in the API core changes when one is added.
 
 pub mod hidden;
+pub mod library;
 
 use super::router::Route;
 
@@ -13,10 +14,16 @@ pub struct Area {
 }
 
 /// Every area the engine can serve. Append a line per area.
-pub const AREAS: &[Area] = &[Area {
-	feature: "api:hidden",
-	routes: |_| hidden::routes(),
-}];
+pub const AREAS: &[Area] = &[
+	Area {
+		feature: "api:hidden",
+		routes: |_| hidden::routes(),
+	},
+	Area {
+		feature: "api:library",
+		routes: |_| library::routes(),
+	},
+];
 
 /// The routes of the areas among `features`.
 #[must_use]
