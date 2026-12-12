@@ -1,0 +1,870 @@
+//! The engine in front of a fake web process: the test binary itself, re-run as the child through
+//! `SOUSVIDE_WEB_COMMAND` (see `fake_child`). Each test uses its own ports in 18010–18099.
+
+use std::convert::Infallible;
+use std::fmt::Write as _;
+use std::io::Read as _;
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use bytes::Bytes;
+use http::{HeaderMap, Request, Response, StatusCode};
+use http_body_util::{BodyExt as _, Full, StreamBody};
+use hyper::body::{Frame, Incoming};
+use hyper_util::rt::{TokioExecutor, TokioIo};
+
+const FAKE_CHILD: &str = "SOUSVIDE_FAKE_CHILD";
+
+// ---------- the fake child ----------
+
+async fn child_routes(
+	request: Request<Incoming>,
+) -> Result<Response<axum::body::Body>, Infallible> {
+	use axum::body::Body;
+
+	let path = request.uri().path().to_owned();
+	let mut response = Response::new(Body::empty());
+
+	match path.as_str() {
+		"/healthz" => *response.body_mut() = Body::from("ok v0.0.0-fake\n"),
+		"/metrics" => {
+			*response.body_mut() = Body::from(
+				"# HELP sousvide_http_requests_total HTTP requests by route, method and status\n# TYPE sousvide_http_requests_total counter\nsousvide_http_requests_total{method=\"GET\",route=\"/\",status=\"200\"} 3\n",
+			);
+		}
+		"/echo" => {
+			let mut text = format!("{} {}\n", request.method(), request.uri());
+
+			for (name, value) in request.headers() {
+				let _ = writeln!(text, "{name}: {}", value.to_str().unwrap_or("?"));
+			}
+
+			*response.body_mut() = Body::from(text);
+		}
+		"/cookies" => {
+			for cookie in [
+				"a=1; Path=/",
+				"b=2; Path=/; HttpOnly",
+				"c=3; Path=/; Secure",
+			] {
+				response.headers_mut().append(
+					http::header::SET_COOKIE,
+					cookie.parse().unwrap_or_else(|e| panic!("{e}")),
+				);
+			}
+		}
+		"/range" => {
+			let full = b"0123456789".to_vec();
+			let range = request
+				.headers()
+				.get(http::header::RANGE)
+				.and_then(|v| v.to_str().ok())
+				.map(str::to_owned);
+			response.headers_mut().insert(
+				http::header::ACCEPT_RANGES,
+				"bytes".parse().unwrap_or_else(|e| panic!("{e}")),
+			);
+
+			if range.as_deref() == Some("bytes=2-5") {
+				*response.status_mut() = StatusCode::PARTIAL_CONTENT;
+				response.headers_mut().insert(
+					http::header::CONTENT_RANGE,
+					"bytes 2-5/10".parse().unwrap_or_else(|e| panic!("{e}")),
+				);
+				*response.body_mut() = Body::from(full[2..6].to_vec());
+			} else {
+				*response.body_mut() = Body::from(full);
+			}
+		}
+		"/stream" => {
+			// One chunk now, the next after a second: the client must see the first before the second exists
+			let (tx, rx) = tokio::sync::mpsc::channel::<Result<Frame<Bytes>, Infallible>>(2);
+			tokio::spawn(async move {
+				let _ = tx
+					.send(Ok(Frame::data(Bytes::from_static(b"first;"))))
+					.await;
+				tokio::time::sleep(Duration::from_millis(1000)).await;
+				let _ = tx
+					.send(Ok(Frame::data(Bytes::from_static(b"second"))))
+					.await;
+			});
+			let stream = tokio_stream_from(rx);
+			*response.body_mut() = Body::new(StreamBody::new(stream));
+		}
+		"/upload" => {
+			let mut body = request.into_body();
+			let mut total = 0_usize;
+
+			while let Some(frame) = body.frame().await {
+				if let Ok(data) = frame.map(Frame::into_data)
+					&& let Ok(data) = data
+				{
+					total += data.len();
+				}
+			}
+
+			*response.body_mut() = Body::from(format!("{total}"));
+		}
+		"/exit" => std::process::exit(3),
+		_ => *response.status_mut() = StatusCode::NOT_FOUND,
+	}
+
+	Ok(response)
+}
+
+/// A `Stream` over an mpsc receiver, without pulling in tokio-stream.
+fn tokio_stream_from<T: Send + 'static>(
+	mut rx: tokio::sync::mpsc::Receiver<T>,
+) -> impl futures_core_stream::Stream<Item = T> {
+	futures_core_stream::from_fn(move |cx| rx.poll_recv(cx))
+}
+
+mod futures_core_stream {
+	use std::pin::Pin;
+	use std::task::{Context, Poll};
+
+	pub use futures_core::Stream;
+
+	pub struct FromFn<F>(F);
+
+	pub fn from_fn<T, F: FnMut(&mut Context<'_>) -> Poll<Option<T>> + Unpin>(f: F) -> FromFn<F> {
+		FromFn(f)
+	}
+
+	impl<T, F: FnMut(&mut Context<'_>) -> Poll<Option<T>> + Unpin> Stream for FromFn<F> {
+		type Item = T;
+
+		fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<T>> {
+			(self.0)(cx)
+		}
+	}
+}
+
+/// The fake web process. It does nothing unless the engine started it (`SOUSVIDE_FAKE_CHILD`).
+#[test]
+#[ignore = "run by the engine as its child"]
+fn fake_child() {
+	if std::env::var(FAKE_CHILD).is_err() {
+		return;
+	}
+
+	let port: u16 = std::env::var("PORT")
+		.ok()
+		.and_then(|p| p.parse().ok())
+		.unwrap_or_else(|| panic!("PORT"));
+	let runtime = tokio::runtime::Runtime::new().unwrap_or_else(|e| panic!("{e}"));
+
+	runtime.block_on(async move {
+		let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+			.await
+			.unwrap_or_else(|e| panic!("{e}"));
+		eprintln!("fake-child: listening on {port}");
+		// Exit with the engine if it is killed outright, as a test failure might
+		let parent = std::os::unix::process::parent_id();
+		tokio::spawn(async move {
+			loop {
+				tokio::time::sleep(Duration::from_millis(200)).await;
+
+				if std::os::unix::process::parent_id() != parent {
+					std::process::exit(0);
+				}
+			}
+		});
+		let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+			.unwrap_or_else(|e| panic!("{e}"));
+
+		loop {
+			tokio::select! {
+				accepted = listener.accept() => {
+					let Ok((stream, _)) = accepted else { continue };
+					tokio::spawn(async move {
+						let _ = hyper::server::conn::http1::Builder::new()
+							.serve_connection(TokioIo::new(stream), hyper::service::service_fn(child_routes))
+							.await;
+					});
+				}
+				_ = term.recv() => {
+					eprintln!("fake-child: SIGTERM");
+					std::process::exit(0);
+				}
+			}
+		}
+	});
+}
+
+// ---------- the engine under test ----------
+
+struct Engine {
+	process: Child,
+	port: u16,
+}
+
+impl Engine {
+	fn start(port: u16, web_port: u16, extra: &[(&str, &str)], command: Option<String>) -> Self {
+		let exe = std::env::current_exe().unwrap_or_else(|e| panic!("{e}"));
+		let command = command.unwrap_or_else(|| {
+			format!(
+				"'{}' fake_child --exact --ignored --nocapture --test-threads=1",
+				exe.display()
+			)
+		});
+		let mut process = Command::new(env!("CARGO_BIN_EXE_sousvide-engine"));
+		process
+			.env_clear()
+			.env("PATH", std::env::var("PATH").unwrap_or_default())
+			.env(FAKE_CHILD, "1")
+			.env("SOUSVIDE_HOST", "127.0.0.1")
+			.env("SOUSVIDE_PORT", port.to_string())
+			.env("SOUSVIDE_WEB_PORT", web_port.to_string())
+			.env("SOUSVIDE_WEB_COMMAND", command)
+			.env("SOUSVIDE_WEB_DIR", std::env::temp_dir())
+			.stdout(Stdio::piped())
+			.stderr(Stdio::piped());
+
+		for (name, value) in extra {
+			process.env(name, value);
+		}
+
+		Self {
+			process: process.spawn().unwrap_or_else(|e| panic!("{e}")),
+			port,
+		}
+	}
+
+	fn url(&self, path: &str) -> String {
+		format!("http://127.0.0.1:{}{path}", self.port)
+	}
+
+	fn signal(&self, signal: &str) {
+		let status = Command::new("kill")
+			.arg(format!("-{signal}"))
+			.arg(self.process.id().to_string())
+			.status();
+		assert!(status.is_ok_and(|s| s.success()));
+	}
+
+	/// Waits for exit; returns the code and everything the engine (and its child) printed.
+	fn wait(mut self, deadline: Duration) -> (Option<i32>, String) {
+		let started = Instant::now();
+
+		loop {
+			if let Ok(Some(status)) = self.process.try_wait() {
+				let mut output = String::new();
+
+				if let Some(mut out) = self.process.stdout.take() {
+					let _ = out.read_to_string(&mut output);
+				}
+
+				if let Some(mut err) = self.process.stderr.take() {
+					let _ = err.read_to_string(&mut output);
+				}
+
+				return (status.code(), output);
+			}
+
+			assert!(
+				started.elapsed() < deadline,
+				"engine did not exit in {deadline:?}"
+			);
+			std::thread::sleep(Duration::from_millis(50));
+		}
+	}
+}
+
+impl Drop for Engine {
+	/// SIGTERM first, so the engine stops its child; the child runs in its own process group and would
+	/// outlive a killed engine.
+	fn drop(&mut self) {
+		if let Ok(None) = self.process.try_wait() {
+			let _ = Command::new("kill")
+				.arg("-TERM")
+				.arg(self.process.id().to_string())
+				.status();
+			let started = Instant::now();
+
+			while started.elapsed() < Duration::from_secs(10) {
+				if let Ok(Some(_)) = self.process.try_wait() {
+					return;
+				}
+
+				std::thread::sleep(Duration::from_millis(20));
+			}
+		}
+
+		let _ = self.process.kill();
+	}
+}
+
+type Client = hyper_util::client::legacy::Client<
+	hyper_util::client::legacy::connect::HttpConnector,
+	Full<Bytes>,
+>;
+
+fn client() -> Client {
+	hyper_util::client::legacy::Client::builder(TokioExecutor::new()).build_http()
+}
+
+async fn send(client: &Client, request: Request<Full<Bytes>>) -> (StatusCode, HeaderMap, String) {
+	let response = client
+		.request(request)
+		.await
+		.unwrap_or_else(|e| panic!("{e}"));
+	let (parts, body) = response.into_parts();
+	let bytes = body
+		.collect()
+		.await
+		.unwrap_or_else(|e| panic!("{e}"))
+		.to_bytes();
+
+	(
+		parts.status,
+		parts.headers,
+		String::from_utf8_lossy(&bytes).into_owned(),
+	)
+}
+
+async fn get(client: &Client, url: &str) -> (StatusCode, HeaderMap, String) {
+	send(
+		client,
+		Request::get(url)
+			.body(Full::default())
+			.unwrap_or_else(|e| panic!("{e}")),
+	)
+	.await
+}
+
+/// Polls `/healthz` until the engine reports the child up.
+async fn until_ready(client: &Client, engine: &Engine) {
+	let started = Instant::now();
+
+	loop {
+		if let Ok(Ok(response)) = tokio::time::timeout(
+			Duration::from_secs(2),
+			client.request(
+				Request::get(engine.url("/healthz"))
+					.body(Full::default())
+					.unwrap_or_else(|e| panic!("{e}")),
+			),
+		)
+		.await
+			&& response.status() == StatusCode::OK
+		{
+			return;
+		}
+
+		assert!(
+			started.elapsed() < Duration::from_secs(20),
+			"engine never became ready"
+		);
+		tokio::time::sleep(Duration::from_millis(100)).await;
+	}
+}
+
+fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+	headers.get(name).and_then(|v| v.to_str().ok())
+}
+
+// ---------- tests ----------
+
+#[tokio::test]
+#[expect(
+	clippy::too_many_lines,
+	reason = "one engine walks through the proxy behaviours in order"
+)]
+async fn proxies_headers_cookies_ranges_and_streams() {
+	let engine = Engine::start(18010, 18011, &[("SOUSVIDE_TRUST_PROXY", "127.0.0.1")], None);
+	let client = client();
+	until_ready(&client, &engine).await;
+
+	// Forwarding headers: the client from X-Forwarded-For (the peer is a trusted proxy), the secret set
+	let (status, _, body) = send(
+		&client,
+		Request::get(engine.url("/echo?x=1"))
+			.header("host", "svid.example.com")
+			.header("x-forwarded-for", "6.6.6.6, 9.9.9.9")
+			.header("x-sousvide-engine", "forged")
+			.header("x-sousvide-probe", "1")
+			.header("connection", "keep-alive, x-hop")
+			.header("x-hop", "drop me")
+			.body(Full::default())
+			.unwrap_or_else(|e| panic!("{e}")),
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK);
+	assert!(body.starts_with("GET /echo?x=1\n"), "{body}");
+	assert!(body.contains("host: svid.example.com\n"), "{body}");
+	assert!(body.contains("x-forwarded-for: 9.9.9.9\n"), "{body}");
+	assert!(body.contains("x-forwarded-proto: http\n"), "{body}");
+	assert!(
+		body.contains("x-forwarded-host: svid.example.com\n"),
+		"{body}"
+	);
+	assert!(!body.contains("forged"), "{body}");
+	assert!(!body.contains("x-sousvide-probe"), "{body}");
+	assert!(!body.contains("x-hop"), "{body}");
+	let secret = body
+		.lines()
+		.find_map(|line| line.strip_prefix("x-sousvide-engine: "))
+		.unwrap_or_else(|| panic!("no secret in {body}"));
+	assert_eq!(secret.len(), 64);
+
+	// Every Set-Cookie line survives
+	let (_, headers, _) = get(&client, &engine.url("/cookies")).await;
+	let cookies: Vec<&str> = headers
+		.get_all("set-cookie")
+		.iter()
+		.filter_map(|v| v.to_str().ok())
+		.collect();
+	assert_eq!(
+		cookies,
+		[
+			"a=1; Path=/",
+			"b=2; Path=/; HttpOnly",
+			"c=3; Path=/; Secure"
+		]
+	);
+
+	// Range requests reach the child and its 206 comes back
+	let (status, headers, body) = send(
+		&client,
+		Request::get(engine.url("/range"))
+			.header("range", "bytes=2-5")
+			.body(Full::default())
+			.unwrap_or_else(|e| panic!("{e}")),
+	)
+	.await;
+	assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+	assert_eq!(header(&headers, "content-range"), Some("bytes 2-5/10"));
+	assert_eq!(body, "2345");
+
+	// HEAD keeps the length and sends no body
+	let (status, headers, body) = send(
+		&client,
+		Request::head(engine.url("/range"))
+			.body(Full::default())
+			.unwrap_or_else(|e| panic!("{e}")),
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK);
+	assert_eq!(header(&headers, "content-length"), Some("10"));
+	assert_eq!(body, "");
+
+	// A large upload streams through
+	let upload = vec![b'x'; 8 * 1024 * 1024];
+	let (status, _, body) = send(
+		&client,
+		Request::post(engine.url("/upload"))
+			.body(Full::new(Bytes::from(upload)))
+			.unwrap_or_else(|e| panic!("{e}")),
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK);
+	assert_eq!(body, (8 * 1024 * 1024).to_string());
+
+	// The first chunk arrives before the child has written the second
+	let started = Instant::now();
+	let response = client
+		.request(
+			Request::get(engine.url("/stream"))
+				.body(Full::default())
+				.unwrap_or_else(|e| panic!("{e}")),
+		)
+		.await
+		.unwrap_or_else(|e| panic!("{e}"));
+	let mut body = response.into_body();
+	let first = body
+		.frame()
+		.await
+		.and_then(Result::ok)
+		.and_then(|f| f.into_data().ok())
+		.unwrap_or_default();
+	assert_eq!(&first[..], b"first;");
+	assert!(
+		started.elapsed() < Duration::from_millis(800),
+		"first chunk took {:?}",
+		started.elapsed()
+	);
+	let rest = body
+		.collect()
+		.await
+		.unwrap_or_else(|e| panic!("{e}"))
+		.to_bytes();
+	assert_eq!(&rest[..], b"second");
+	assert!(started.elapsed() >= Duration::from_millis(900));
+
+	// Health passes through with the security headers; metrics merge both registries
+	let (status, headers, body) = get(&client, &engine.url("/healthz")).await;
+	assert_eq!(
+		(status, body.as_str()),
+		(StatusCode::OK, "ok v0.0.0-fake\n")
+	);
+	assert_eq!(header(&headers, "x-content-type-options"), Some("nosniff"));
+	assert_eq!(header(&headers, "strict-transport-security"), None);
+
+	let (status, headers, body) = get(&client, &engine.url("/metrics")).await;
+	assert_eq!(status, StatusCode::OK);
+	assert_eq!(
+		header(&headers, "content-type"),
+		Some("text/plain; version=0.0.4")
+	);
+	assert_eq!(
+		body.matches("# TYPE sousvide_http_requests_total counter")
+			.count(),
+		1,
+		"{body}"
+	);
+	assert!(
+		body.contains(
+			"sousvide_http_requests_total{method=\"GET\",route=\"/\",status=\"200\"} 3\n"
+		),
+		"{body}"
+	);
+	assert!(
+		body.contains(
+			"sousvide_http_requests_total{method=\"GET\",route=\"/healthz\",status=\"200\"} "
+		),
+		"{body}"
+	);
+	assert!(body.contains("sousvide_engine_child_up 1\n"), "{body}");
+
+	// A forwarded scrape is refused without a token (development rule)
+	let (status, _, _) = send(
+		&client,
+		Request::get(engine.url("/metrics"))
+			.header("x-forwarded-for", "1.2.3.4")
+			.body(Full::default())
+			.unwrap_or_else(|e| panic!("{e}")),
+	)
+	.await;
+	assert_eq!(status, StatusCode::NOT_FOUND);
+
+	engine.signal("TERM");
+	let (code, output) = engine.wait(Duration::from_secs(20));
+	assert_eq!(code, Some(0), "{output}");
+	// The child's output passes through, and it got SIGTERM after the engine drained
+	assert!(
+		output.contains("fake-child: listening on 18011"),
+		"{output}"
+	);
+	assert!(output.contains("fake-child: SIGTERM"), "{output}");
+}
+
+#[tokio::test]
+async fn answers_502_when_the_child_dies_and_restarts_it() {
+	let engine = Engine::start(18020, 18021, &[], None);
+	let client = client();
+	until_ready(&client, &engine).await;
+
+	// The child exits without answering
+	let (status, headers, body) = get(&client, &engine.url("/exit")).await;
+	assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+	assert_eq!(header(&headers, "cache-control"), Some("no-store"));
+
+	// Until it is back: 503 from the engine, and /healthz says error
+	let mut saw_unavailable = false;
+	let started = Instant::now();
+
+	loop {
+		let (status, headers, body) = get(&client, &engine.url("/echo")).await;
+
+		if status == StatusCode::OK {
+			break;
+		}
+
+		if status == StatusCode::SERVICE_UNAVAILABLE {
+			saw_unavailable = true;
+			assert_eq!(header(&headers, "retry-after"), Some("5"));
+		} else {
+			assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+		}
+
+		assert!(
+			started.elapsed() < Duration::from_secs(15),
+			"child never came back"
+		);
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+
+	assert!(saw_unavailable);
+	let (_, _, metrics) = get(&client, &engine.url("/metrics")).await;
+	assert!(
+		metrics.contains("sousvide_engine_child_restarts_total 1\n"),
+		"{metrics}"
+	);
+	assert!(
+		metrics.contains("sousvide_engine_proxy_errors_total{reason=\"upstream\"} 1\n"),
+		"{metrics}"
+	);
+}
+
+#[tokio::test]
+async fn health_reports_a_child_that_never_answers() {
+	// A child that runs but never listens
+	let engine = Engine::start(
+		18030,
+		18031,
+		&[("SOUSVIDE_METRICS_TOKEN", "0123456789abcdef0123456789abcdef")],
+		Some("sleep 30".to_owned()),
+	);
+	let client = client();
+	let started = Instant::now();
+
+	let (status, body) = loop {
+		if let Ok(Ok(response)) = tokio::time::timeout(
+			Duration::from_secs(1),
+			client.request(
+				Request::get(engine.url("/healthz"))
+					.body(Full::default())
+					.unwrap_or_else(|e| panic!("{e}")),
+			),
+		)
+		.await
+		{
+			let status = response.status();
+			let body = response
+				.into_body()
+				.collect()
+				.await
+				.map_or_else(|_| Bytes::new(), http_body_util::Collected::to_bytes);
+			break (status, String::from_utf8_lossy(&body).into_owned());
+		}
+
+		assert!(started.elapsed() < Duration::from_secs(10));
+		tokio::time::sleep(Duration::from_millis(50)).await;
+	};
+
+	assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+	assert!(body.starts_with("error v"), "{body}");
+
+	let (status, _, body) = get(&client, &engine.url("/readyz")).await;
+	assert_eq!(
+		(status, body.as_str()),
+		(StatusCode::SERVICE_UNAVAILABLE, "degraded\n")
+	);
+
+	let (status, headers, body) = send(
+		&client,
+		Request::get(engine.url("/readyz"))
+			.header("authorization", "Bearer 0123456789abcdef0123456789abcdef")
+			.body(Full::default())
+			.unwrap_or_else(|e| panic!("{e}")),
+	)
+	.await;
+	assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+	assert_eq!(
+		header(&headers, "content-type"),
+		Some("application/json; charset=utf-8")
+	);
+	assert_eq!(body, r#"{"status":"degraded","checks":{"web":false}}"#);
+
+	let (status, _, body) = get(&client, &engine.url("/anything")).await;
+	assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+
+	// Metrics need the token now
+	let (status, _, _) = get(&client, &engine.url("/metrics")).await;
+	assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn drains_in_flight_requests_before_stopping_the_child() {
+	let engine = Engine::start(18040, 18041, &[], None);
+	let client = client();
+	until_ready(&client, &engine).await;
+
+	let streaming = {
+		let client = client.clone();
+		let url = engine.url("/stream");
+		tokio::spawn(async move { get(&client, &url).await })
+	};
+
+	tokio::time::sleep(Duration::from_millis(200)).await;
+	engine.signal("TERM");
+
+	let (status, _, body) = streaming.await.unwrap_or_else(|e| panic!("{e}"));
+	assert_eq!((status, body.as_str()), (StatusCode::OK, "first;second"));
+
+	let (code, output) = engine.wait(Duration::from_secs(20));
+	assert_eq!(code, Some(0), "{output}");
+	let drained = output
+		.find("SIGTERM received")
+		.unwrap_or_else(|| panic!("{output}"));
+	let stopped = output
+		.find("fake-child: SIGTERM")
+		.unwrap_or_else(|| panic!("{output}"));
+	assert!(drained < stopped, "{output}");
+}
+
+#[test]
+fn exits_with_the_childs_code_when_it_fails_at_boot() {
+	let engine = Engine::start(
+		18050,
+		18051,
+		&[],
+		Some("sh -c 'echo boom >&2; exit 7'".to_owned()),
+	);
+	let (code, output) = engine.wait(Duration::from_secs(10));
+
+	assert_eq!(code, Some(7), "{output}");
+	assert!(output.contains("boom"), "{output}");
+}
+
+#[test]
+fn rejects_invalid_production_config_like_config_ts() {
+	let engine = Engine::start(
+		18060,
+		18061,
+		&[("NODE_ENV", "production"), ("SOUSVIDE_HSTS", "yes")],
+		None,
+	);
+	let (code, output) = engine.wait(Duration::from_secs(10));
+
+	assert_eq!(code, Some(1));
+	assert_eq!(
+		output,
+		"Invalid configuration:\nSOUSVIDE_HSTS: Invalid option: expected one of \"on\"|\"off\"\n"
+	);
+}
+
+#[test]
+fn reports_unreadable_tls_files_like_start_ts() {
+	let engine = Engine::start(
+		18062,
+		18063,
+		&[
+			("SOUSVIDE_TLS_CERT_PATH", "/nonexistent/cert.pem"),
+			("SOUSVIDE_TLS_KEY_PATH", "/nonexistent/key.pem"),
+		],
+		None,
+	);
+	let (code, output) = engine.wait(Duration::from_secs(10));
+
+	assert_eq!(code, Some(1));
+	assert_eq!(
+		output,
+		"Invalid configuration:\nSOUSVIDE_TLS_CERT_PATH: cannot read \"/nonexistent/cert.pem\"\n"
+	);
+}
+
+fn scratch(name: &str) -> PathBuf {
+	let dir = std::env::temp_dir().join(format!(
+		"sousvide-engine-test-{}-{name}",
+		std::process::id()
+	));
+	std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+	dir
+}
+
+#[tokio::test]
+async fn terminates_tls_sends_hsts_and_redirects_plain_http() {
+	let certified = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()])
+		.unwrap_or_else(|e| panic!("{e}"));
+	let dir = scratch("tls");
+	let cert_path = dir.join("cert.pem");
+	let key_path = dir.join("key.pem");
+	std::fs::write(&cert_path, certified.cert.pem()).unwrap_or_else(|e| panic!("{e}"));
+	std::fs::write(&key_path, certified.signing_key.serialize_pem())
+		.unwrap_or_else(|e| panic!("{e}"));
+
+	let _engine = Engine::start(
+		18070,
+		18071,
+		&[
+			(
+				"SOUSVIDE_TLS_CERT_PATH",
+				cert_path.to_str().unwrap_or_default(),
+			),
+			(
+				"SOUSVIDE_TLS_KEY_PATH",
+				key_path.to_str().unwrap_or_default(),
+			),
+			("SOUSVIDE_HTTP_REDIRECT_PORT", "18072"),
+			("SOUSVIDE_PUBLIC_ORIGIN", "https://localhost:18070"),
+		],
+		None,
+	);
+
+	// The redirect listener: 308 to the public origin, path and query kept
+	let plain = client();
+	let started = Instant::now();
+	let (status, headers, ()) = loop {
+		if let Ok(Ok(response)) = tokio::time::timeout(
+			Duration::from_secs(1),
+			plain.request(
+				Request::get("http://127.0.0.1:18072/watch?v=abc")
+					.body(Full::default())
+					.unwrap_or_else(|e| panic!("{e}")),
+			),
+		)
+		.await
+		{
+			let (parts, _) = response.into_parts();
+			break (parts.status, parts.headers, ());
+		}
+
+		assert!(started.elapsed() < Duration::from_secs(10));
+		tokio::time::sleep(Duration::from_millis(50)).await;
+	};
+	assert_eq!(status, StatusCode::PERMANENT_REDIRECT);
+	assert_eq!(
+		header(&headers, "location"),
+		Some("https://localhost:18070/watch?v=abc")
+	);
+
+	// HTTPS with the generated certificate trusted
+	let mut roots = rustls::RootCertStore::empty();
+	roots
+		.add(certified.cert.der().clone())
+		.unwrap_or_else(|e| panic!("{e}"));
+	let tls_config = rustls::ClientConfig::builder_with_provider(Arc::new(
+		rustls::crypto::aws_lc_rs::default_provider(),
+	))
+	.with_safe_default_protocol_versions()
+	.unwrap_or_else(|e| panic!("{e}"))
+	.with_root_certificates(roots)
+	.with_no_client_auth();
+	let connector = tokio_rustls::TlsConnector::from(Arc::new(tls_config));
+
+	let started = Instant::now();
+	let body = loop {
+		let attempt = async {
+			let tcp = tokio::net::TcpStream::connect(("127.0.0.1", 18070))
+				.await
+				.ok()?;
+			let name = rustls::pki_types::ServerName::try_from("localhost").ok()?;
+			let tls = connector.connect(name, tcp).await.ok()?;
+			let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(tls))
+				.await
+				.ok()?;
+			tokio::spawn(connection);
+			let response = sender
+				.send_request(
+					Request::get("/echo")
+						.header("host", "localhost:18070")
+						.body(Full::<Bytes>::default())
+						.ok()?,
+				)
+				.await
+				.ok()?;
+			let hsts = header(response.headers(), "strict-transport-security").map(str::to_owned);
+			let status = response.status();
+			let body = response.into_body().collect().await.ok()?.to_bytes();
+			Some((status, hsts, String::from_utf8_lossy(&body).into_owned()))
+		};
+
+		if let Some((StatusCode::OK, hsts, body)) = attempt.await {
+			assert_eq!(hsts.as_deref(), Some("max-age=31536000"));
+			break body;
+		}
+
+		assert!(
+			started.elapsed() < Duration::from_secs(20),
+			"HTTPS never answered"
+		);
+		tokio::time::sleep(Duration::from_millis(100)).await;
+	};
+
+	assert!(body.contains("x-forwarded-proto: https\n"), "{body}");
+	let _ = std::fs::remove_dir_all(dir);
+}
