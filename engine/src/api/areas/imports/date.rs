@@ -39,20 +39,24 @@ pub fn parse(text: &str) -> Option<f64> {
 	};
 
 	let (value, local) = parse_date_time(&bytes)?;
-	let value = if local {
-		value - local_offset_ms(value)?
-	} else {
-		value
-	};
+	let value = if local { local_to_utc(value)? } else { value };
 
 	time_clip(value)
 }
 
-/// The local zone's offset at local time `ms` (`localTimeOffset(ms, TimeType::LocalTime)`).
-fn local_offset_ms(ms: f64) -> Option<f64> {
+/// The instant of the local time `ms` (milliseconds of a civil time, read as if it were UTC), as
+/// `JavaScriptCore` resolves it: in a gap (the clocks spring forward) the time as many minutes past
+/// the gap, in an overlap (they fall back) the earlier of the two. The instant comes from the
+/// resolved time itself: its offset, subtracted from the civil time asked for, is an hour off in a
+/// gap.
+fn local_to_utc(ms: f64) -> Option<f64> {
 	static ZONE: OnceLock<TimeZone> = OnceLock::new();
 	let zone = ZONE.get_or_init(|| TimeZone::try_system().unwrap_or(TimeZone::UTC));
 
+	local_to_utc_in(zone, ms)
+}
+
+fn local_to_utc_in(zone: &TimeZone, ms: f64) -> Option<f64> {
 	#[expect(
 		clippy::cast_possible_truncation,
 		reason = "the value is inside the time range, far below 2^63"
@@ -62,15 +66,20 @@ fn local_offset_ms(ms: f64) -> Option<f64> {
 		.ok()?
 		.to_zoned(TimeZone::UTC)
 		.datetime();
-	let offset = local_offset_for(zone, civil)?;
+	let instant = resolve(zone, civil)?;
 
-	Some(f64::from(offset) * 1000.0)
+	#[expect(
+		clippy::cast_precision_loss,
+		reason = "milliseconds of the time range, below 2^53"
+	)]
+	Some(instant as f64 + (ms - whole as f64))
 }
 
-fn local_offset_for(zone: &TimeZone, civil: DateTime) -> Option<i32> {
+/// `civil` in `zone`, gaps and overlaps resolved as `compatible` does: milliseconds since 1970.
+fn resolve(zone: &TimeZone, civil: DateTime) -> Option<i64> {
 	let zoned = zone.to_ambiguous_zoned(civil).compatible().ok()?;
 
-	Some(zoned.offset().seconds())
+	Some(zoned.timestamp().as_millisecond())
 }
 
 const MAX_INT: i32 = 0x7FFF_FFFF;
@@ -1070,6 +1079,58 @@ mod tests {
 			"2026–10–01",
 		] {
 			assert_eq!(parse(nan), None, "{nan}");
+		}
+	}
+
+	/// What Bun answers (`TZ=<zone> bun -e 'Date.parse(…)'`) for local times in a gap and an
+	/// overlap; a gap read one hour early (New York's 02:30 as 01:30 EST) before.
+	#[test]
+	fn resolves_gaps_and_overlaps_as_bun() {
+		let local = |zone: &str, text: &str| {
+			let zone = TimeZone::get(zone).unwrap_or_else(|e| panic!("{e}"));
+			let (value, local) =
+				parse_date_time(text.as_bytes()).unwrap_or_else(|| panic!("{text}"));
+			assert!(local, "{text} is local time");
+			local_to_utc_in(&zone, value)
+		};
+
+		for (zone, text, bun) in [
+			(
+				"America/New_York",
+				"2026-03-08T02:30:00",
+				1_772_955_000_000.0,
+			),
+			(
+				"America/New_York",
+				"March 8, 2026 02:30",
+				1_772_955_000_000.0,
+			),
+			(
+				"America/New_York",
+				"2026-11-01T01:30:00",
+				1_793_511_000_000.0,
+			),
+			(
+				"America/New_York",
+				"2026-03-29T01:30:00",
+				1_774_762_200_000.0,
+			),
+			("Europe/London", "2026-03-29T01:30:00", 1_774_747_800_000.0),
+			("Europe/London", "2026-10-25T01:30:00", 1_792_888_200_000.0),
+			("Europe/Berlin", "2026-03-29T02:30:00", 1_774_747_800_000.0),
+			("Europe/Berlin", "2026-10-25T02:30:00", 1_792_888_200_000.0),
+			(
+				"Australia/Lord_Howe",
+				"2026-10-04T02:15:00",
+				1_791_042_300_000.0,
+			),
+			(
+				"Australia/Lord_Howe",
+				"2026-04-05T01:45:00",
+				1_775_313_900_000.0,
+			),
+		] {
+			assert_eq!(local(zone, text), Some(bun), "{zone} {text}");
 		}
 	}
 }
