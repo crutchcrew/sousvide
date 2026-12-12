@@ -13,7 +13,7 @@ use crate::net::client_addr::TrustedProxies;
 use crate::upstream::override_rules::UpstreamOverride;
 
 /// What the media routes need to know about the instance.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct MediaConfig {
 	/// `SOUSVIDE_ACCESS=public` (`config.public`); private by default.
 	pub public_mode: bool,

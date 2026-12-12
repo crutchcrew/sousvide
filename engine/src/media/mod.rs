@@ -36,8 +36,10 @@ pub mod config;
 pub mod path;
 pub mod relay;
 pub mod sabr;
-pub mod store;
 pub mod targets;
+
+/// The session store moved to [`crate::auth::session_store`], which the API routes share.
+pub use crate::auth::session_store as store;
 
 mod routes;
 
@@ -61,7 +63,6 @@ use crate::auth::media_url::MediaUrls;
 use crate::auth::secrets::AuthSecrets;
 use crate::auth::signed_url::AirplayUrls;
 use crate::auth::ticket::Tickets;
-use crate::db::Database;
 use crate::limits::log::LimitLog;
 use crate::limits::proxy_quota::ProxyQuota;
 use crate::limits::rate::RateLimiter;
@@ -201,18 +202,18 @@ fn refused(refusal: Refusal) -> Response<Body> {
 }
 
 impl Media {
-	/// The media routes for `config`, reading identity through `database` (the engine's shared
-	/// handle on `config.database_path`). Fails only when the TLS provider can't be set up.
+	/// The media routes for `config`, reading identity through `store` (on the engine's shared
+	/// handle on `config.database_path`, and shared with the API routes). Fails only when the TLS
+	/// provider can't be set up.
 	pub fn new(
 		config: MediaConfig,
-		database: Database,
+		store: Arc<SqliteSessionStore>,
 		child: ChildLink,
 		observer: Option<RequestObserver>,
 	) -> Result<Self, String> {
 		let mut config = config;
 		let now = crate::unix_ms();
 		let client = UpstreamClient::new(config.upstream_override.take())?;
-		let store = Arc::new(SqliteSessionStore::new(database));
 		let quota = ProxyQuota::new(config.daily_bytes, now);
 
 		Ok(Self {

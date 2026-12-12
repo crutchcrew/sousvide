@@ -6,6 +6,8 @@
 //! checks, and so on. The tests under `engine/tests/` load fixtures that the TypeScript code itself
 //! generated (`engine/tests/fixtures/generate.ts`) and check the ports against every case.
 //!
+//! - [`api`]: the JSON API routes the engine answers itself (`api:<area>`), their auth, limits and
+//!   the cache invalidations they send Bun.
 //! - [`auth`]: access tokens, playback tickets, signed URLs and how a request names its user.
 //! - [`net`]: the client address behind trusted proxies, and the keys limits are counted by.
 //! - [`limits`]: the token-bucket limiter, the anonymous budget, the proxy quota and stream slots.
@@ -18,6 +20,7 @@
 //! The modules take plain inputs (`&http::HeaderMap`, `&str` addresses, a clock in milliseconds) and
 //! return plain decisions, so the axum layer can call them without this crate knowing about axum.
 
+pub mod api;
 pub mod auth;
 pub mod db;
 pub mod images;
