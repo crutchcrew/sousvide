@@ -79,7 +79,7 @@ export async function send({ stack, step, credentials, window }: Exchange): Prom
 	const response = await fetch(`${stack.url}${step.path}`, {
 		method: step.method ?? 'GET',
 		headers: requestHeaders(step, credentials),
-		body: step.json === undefined ? step.text : JSON.stringify(step.json),
+		body: step.bytes ?? (step.json === undefined ? step.text : JSON.stringify(step.json)),
 		redirect: 'manual',
 		// Bun extension: the bytes as sent, so the encoding is compared too
 		decompress: false,
