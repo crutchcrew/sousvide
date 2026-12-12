@@ -510,9 +510,22 @@ Bun keeps SQLite-derived state in memory. When the engine writes rows one of the
 names the entry in the reply (`Reply::invalidate`), and after the commit, before the response
 leaves, posts `POST /api/engine/invalidate` (`{"events":[{"kind":…}]}`) to Bun on the loopback, with
 the per-boot secret and `X-Sousvide-Probe`; Bun answers 204 (`src/server/engine-calls.ts`). Waiting
-keeps read-your-writes: the client's next request, whichever process answers it, sees the change. A
-failed call is logged (`[engine] cannot tell the web process to drop its caches: …`) and the response
-still goes out; the entries then expire on their own TTLs.
+keeps read-your-writes: the client's next request, whichever process answers it, sees the change.
+
+Some of these entries are security state (a revoked session, a revoked API token), so delivery is
+not best effort (`src/api/delivery.rs`):
+
+- The events go in bodies of at most 32 KiB, as many as it takes: Bun refuses a body over 64 KiB
+  and applies none of it (a password change that signs 800 devices out is 72 KB of events).
+- What Bun didn't take on the first attempt (unreachable, a timeout, a 5xx) is logged (`[engine]
+  cannot tell the web process to drop its caches …`), and the response still goes out. One
+  background task resends it with a backoff (250 ms doubling to 10 s) until Bun takes it or ten
+  minutes, an access token's lifetime, have passed; giving up is an `[engine] error:` line. A body
+  Bun refuses with a 4xx (it applies none of it) is resent one event at a time, so one event it
+  doesn't take can't hold back the rest. Every kind Bun is sent again is idempotent (a set or a
+  delete); the two that ask Bun to act (`warm-feeds`, `cancel-warming`) are never resent.
+- `sousvide_engine_invalidations_undelivered_total{outcome}` counts the events that missed the first
+  attempt: `retrying`, then `recovered` or `abandoned`.
 
 | Bun's state (file)                                                      | TTL                 | Derived from                                 | Event (`kind`)                                                          |
 | ----------------------------------------------------------------------- | ------------------- | -------------------------------------------- | ----------------------------------------------------------------------- |

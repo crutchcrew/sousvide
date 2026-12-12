@@ -168,6 +168,7 @@ fn api(port: u16) -> Api {
 			},
 			features: &[],
 			observer: None,
+			deliveries: None,
 		},
 		routes(),
 	)
