@@ -388,7 +388,11 @@ impl ImageService {
 					let Some(auth) = self.auth() else {
 						return Access::Forward;
 					};
-					let Ok(url) = Url::parse(&format!("http://localhost{}", request.uri)) else {
+					let path = request
+						.uri
+						.path_and_query()
+						.map_or("/", http::uri::PathAndQuery::as_str);
+					let Ok(url) = Url::parse(&format!("http://localhost{path}")) else {
 						return Access::Forward;
 					};
 					let now_s = i64::try_from(crate::unix_ms() / 1000).unwrap_or(i64::MAX);

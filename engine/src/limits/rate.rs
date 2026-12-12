@@ -217,17 +217,20 @@ impl RateLimiter {
 				}
 			}
 
-			*shard.group_counts.entry(group.to_owned()).or_insert(0) += 1;
-			shard.buckets.insert(
-				key.to_owned(),
-				Bucket {
+			// The shard may have been unlocked to sweep the others, and another request for this key
+			// may have created its bucket meanwhile: count a new bucket only once.
+			if let std::collections::hash_map::Entry::Vacant(slot) =
+				shard.buckets.entry(key.to_owned())
+			{
+				slot.insert(Bucket {
 					group: group.to_owned(),
 					tokens: rule.capacity,
 					updated_at: time,
 					full_at: time,
-				},
-			);
-			self.total.fetch_add(1, Ordering::Relaxed);
+				});
+				*shard.group_counts.entry(group.to_owned()).or_insert(0) += 1;
+				self.total.fetch_add(1, Ordering::Relaxed);
+			}
 		}
 
 		let Some(bucket) = shard.buckets.get_mut(key) else {

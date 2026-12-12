@@ -117,6 +117,9 @@ struct Index {
 
 impl Index {
 	fn insert(&mut self, name: String, format: String, size: u64, etag: Option<Arc<str>>) {
+		// Replacing an entry (two formats found by a scan, or two writers racing) must not leave its old
+		// size in the total or its old position in the order, where eviction would remove the new one.
+		self.remove(&name);
 		let seq = self.next;
 		self.next += 1;
 		self.order.insert(seq, name.clone());
@@ -469,6 +472,21 @@ mod tests {
 			.put(key, value, "webp", etag)
 			.await
 			.unwrap_or_else(|e| panic!("{e}"));
+	}
+
+	#[test]
+	fn replacing_an_entry_keeps_the_total_and_order() {
+		let mut index = Index::default();
+		index.insert("a".to_owned(), "webp".to_owned(), 10, None);
+		index.insert("a".to_owned(), "avif".to_owned(), 4, None);
+		index.insert("b".to_owned(), "webp".to_owned(), 6, None);
+
+		assert_eq!(index.total, 10);
+		// Evicting down to 6 bytes takes the oldest live entry, "a", not "b" through a stale position
+		let evicted: Vec<String> = index.evict(6).into_iter().map(|(name, _)| name).collect();
+		assert_eq!(evicted, ["a"]);
+		assert!(index.entries.contains_key("b"));
+		assert_eq!(index.total, 6);
 	}
 
 	#[test]

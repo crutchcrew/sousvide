@@ -119,6 +119,22 @@ pub async fn serve(
 	}
 }
 
+/// Counts one request in flight for as long as it lives.
+struct InFlight(Finish);
+
+impl InFlight {
+	fn start(finish: Finish) -> Self {
+		finish.track(1);
+		Self(finish)
+	}
+}
+
+impl Drop for InFlight {
+	fn drop(&mut self) {
+		self.0.track(-1);
+	}
+}
+
 async fn connection<S>(stream: S, peer: String, router: Router, finish: Finish, watcher: Watcher)
 where
 	S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -129,9 +145,9 @@ where
 		let finish = finish.clone();
 
 		async move {
-			finish.track(1);
+			// A guard, so a request whose future hyper drops (client gone, stream reset) still leaves
+			let _in_flight = InFlight::start(finish.clone());
 			let result = router.oneshot(request.map(Body::new)).await;
-			finish.track(-1);
 
 			let mut response = match result {
 				Ok(response) => response,
