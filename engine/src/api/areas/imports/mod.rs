@@ -30,6 +30,7 @@ mod store;
 mod takeout;
 mod text;
 mod upload;
+mod upload_db;
 mod xml;
 mod zip;
 
@@ -221,7 +222,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// An `AbortSignal`: raised once, awaited by many.
 #[derive(Default)]
 struct Flag {
-	raised: AtomicBool,
+	/// Shared with what reads it off the request's task (an uploaded database's progress handler).
+	raised: Arc<AtomicBool>,
 	notify: Notify,
 }
 
@@ -1237,7 +1239,7 @@ fn upload_kind(
 		Kind::File => {
 			let bytes = std::fs::read(path)?;
 			let parsed = ParsedUpload {
-				export: formats::parse_export(&bytes, now_ms())?,
+				export: formats::parse_export(&bytes, now_ms(), &abort.raised)?,
 				errors: Vec::new(),
 			};
 			drop(bytes);

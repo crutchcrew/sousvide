@@ -2,6 +2,7 @@
 //! JSON the import routes answer with, key for key in the TS's order.
 
 use std::fs::File;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
@@ -110,7 +111,7 @@ pub fn parse_takeout(
 pub fn parse_upload(
 	file: &File,
 	path: &std::path::Path,
-	cancel: &AtomicBool,
+	cancel: &Arc<AtomicBool>,
 	now: f64,
 ) -> Result<ParsedUpload, ImportError> {
 	let bytes = || -> Result<Vec<u8>, ImportError> { Ok(std::fs::read(path)?) };
@@ -131,7 +132,7 @@ pub fn parse_upload(
 
 		check(cancel)?;
 
-		return match parse_export(&bytes()?, now) {
+		return match parse_export(&bytes()?, now, cancel) {
 			Ok(export) => Ok(ParsedUpload {
 				export,
 				errors: Vec::new(),
@@ -147,7 +148,7 @@ pub fn parse_upload(
 	check(cancel)?;
 
 	Ok(ParsedUpload {
-		export: parse_export(&bytes()?, now)?,
+		export: parse_export(&bytes()?, now, cancel)?,
 		errors: Vec::new(),
 	})
 }

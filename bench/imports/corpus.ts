@@ -150,7 +150,8 @@ function isSeed([name]: Case): boolean {
 		!name.includes('large') &&
 		!name.includes('bomb') &&
 		!name.includes('batch') &&
-		!name.includes('too-big')
+		!name.includes('too-big') &&
+		!name.includes('newpipe-wal')
 	)
 }
 
