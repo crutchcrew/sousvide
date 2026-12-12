@@ -330,6 +330,74 @@ fn ratings_keep_liked_in_step_and_the_pool_is_reset() {
 	assert_eq!(built, 0);
 }
 
+/// A row error from `INSERT … RETURNING` (a trigger's `RAISE`, a constraint) is an error, not a row:
+/// the write's transaction rolls back instead of committing half of it.
+#[test]
+fn an_insert_that_fails_fails_the_write() {
+	let mut db = database();
+	let alice = viewer(&db, ALICE);
+	ok(db.execute_batch(&format!(
+		"CREATE TRIGGER boom BEFORE INSERT ON playlist_videos WHEN NEW.videoId = '{}' BEGIN SELECT RAISE(ABORT, 'boom'); END",
+		video(5)
+	)));
+
+	assert!(store::add_to_playlist(&db, &format!("WL{ALICE}"), &video(5), 100).is_err());
+	assert!(store::record_watch(&db, &alice, &video(5), 100).is_err());
+
+	// The rating and its Liked row are one write: neither is left behind
+	{
+		let transaction = ok(db.transaction());
+		assert!(store::rate_video(&transaction, &alice, &video(5), 1, 100).is_err());
+	}
+	assert_eq!(ok(store::rating(&db, ALICE, &video(5))), 0);
+	assert_eq!(count(&db, &format!("LL{ALICE}")), 0);
+	assert_eq!(count(&db, &format!("WL{ALICE}")), 0);
+	assert_eq!(count(&db, &format!("HL{ALICE}")), 0);
+
+	// Other videos still go in
+	assert!(ok(store::add_to_playlist(
+		&db,
+		&format!("WL{ALICE}"),
+		&video(6),
+		100
+	)));
+}
+
+/// The writes read the preferences they obey inside their own transaction: a change another
+/// request committed after the handler looked at the video still counts.
+#[test]
+fn writes_obey_the_preferences_stored_when_they_write() {
+	let db = database();
+	let history = format!("HL{ALICE}");
+	assert!(viewer(&db, ALICE).watch_history);
+	set_preferences(&db, ALICE, r#"{"watchHistory":false}"#);
+
+	let refused = add_entry(&db, ALICE, "HL", &video(4), 100).map(|_| ());
+	assert_eq!(code(refused), (409, "WATCH_HISTORY_OFF".to_owned()));
+
+	let patch = body::ViewerPatch {
+		played: true,
+		progress: Some(5.0),
+		..body::ViewerPatch::default()
+	};
+	let Ok(Patched::Done { result, .. }) = apply_patch(&db, ALICE, &video(4), patch, 100) else {
+		panic!("the patch is written");
+	};
+	assert_eq!(result.skipped, ["played", "progress"]);
+	assert_eq!(count(&db, &history), 0);
+
+	set_preferences(&db, ALICE, r#"{"watchHistory":true}"#);
+	let Ok(Patched::Done { result, .. }) = apply_patch(&db, ALICE, &video(4), patch, 200) else {
+		panic!("the patch is written");
+	};
+	assert_eq!(result.skipped, Vec::<&str>::new());
+	assert!(matches!(
+		add_entry(&db, ALICE, "HL", &video(5), 300),
+		Ok(Added::Done { added: true, .. })
+	));
+	assert_eq!(count(&db, &history), 2);
+}
+
 #[test]
 fn moves_take_keys_between_the_neighbours() {
 	let db = database();

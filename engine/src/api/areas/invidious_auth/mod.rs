@@ -34,10 +34,12 @@
 //! # Limits and caches
 //!
 //! `POST history/<id>` spends `progress` (the user's bucket) after the scope check and before
-//! anything else, as `invidiousAuthRoute`'s `limit` does, with upstream's 429. It is spent before
-//! the video is looked at, so a request then handed to Bun is counted by the engine (which owns the
-//! bucket once `api:library` is on too) and once more by Bun's copy, which only ever sees a subset
-//! of the requests and so never refuses one the engine let through. No other route spends a limit.
+//! anything else, as `invidiousAuthRoute`'s `limit` does, with upstream's 429. When the engine owns
+//! the bucket (`api:library` is on too), a request then handed to Bun is spent here, before the
+//! video is looked at, and again by Bun's own copy of the bucket, which can only refuse, never add
+//! budget (see `api:library`'s docs). When Bun owns it, a request Bun will take (a stub or an
+//! unknown video) goes to Bun before anything is spent, and Bun's route spends it once. No other
+//! route spends a limit.
 //!
 //! A write to `LL`'s videos (`POST playlists/LL…/videos`, `DELETE playlists/LL…/videos/<indexId>`)
 //! resets the recommendation pool in its transaction and sends `recommendation-pool`, as
@@ -430,6 +432,11 @@ enum Added<T> {
 
 /// `POST /api/v1/auth/history/<id>`: a watch (`addVideo` to `HL`), one `progress` token.
 async fn watch(call: Call) -> Result<Reply, HttpError> {
+	// Bun's own route spends a Bun-owned bucket: a request it takes isn't spent here first
+	if !call.engine_owns(&library::PROGRESS) && bun_fetches(&call).await? {
+		return Ok(call.forward());
+	}
+
 	match call.spend(library::PROGRESS).await {
 		Ok(None) => {}
 		Ok(Some(retry_after)) => return Ok(too_many_requests(retry_after)),
@@ -481,6 +488,21 @@ async fn watch(call: Call) -> Result<Reply, HttpError> {
 	}
 }
 
+/// Whether a watch is one Bun fetches the video for (a valid id with no row, or a stub), which
+/// `watch` hands to Bun. An invalid id is the engine's 400, after the limit, as in Bun.
+fn bun_fetches(call: &Call) -> impl Future<Output = Result<bool, HttpError>> + Send + 'static {
+	let row = history_video_id(call).ok().map(|video_id| {
+		call.read(move |connection| library_store::video_row(connection, &video_id))
+	});
+
+	async move {
+		match row {
+			Some(row) => Ok(row.await? != Some(false)),
+			None => Ok(false),
+		}
+	}
+}
+
 /// `DELETE /api/v1/auth/history/<id>`: `removeVideo` from `HL`.
 async fn unwatch(call: Call) -> Result<Reply, HttpError> {
 	let video_id = history_video_id(&call)?;
@@ -529,15 +551,37 @@ async fn list_playlists(call: Call) -> Result<Reply, HttpError> {
 	invidious_json(StatusCode::OK, &playlists)
 }
 
+/// `bodySchema` of `POST playlists`: `title` and `privacy`, checked in that order (arktype's
+/// declaration order).
+fn create_fields(input: &body::Js) -> Result<(Option<String>, Option<String>), HttpError> {
+	body::object(input)?;
+	let title = body::optional_string(input, "title")?;
+	let privacy = body::optional_string(input, "privacy")?;
+
+	Ok((title, privacy))
+}
+
+/// The fields of `PATCH playlists/<plid>`'s `patchSchema`, in its declaration order.
+type PatchFields = (Option<String>, Option<String>, Option<String>);
+
+/// `patchSchema` of `PATCH playlists/<plid>`: `title`, `description` and `privacy`, checked in
+/// that order.
+fn patch_fields(input: &body::Js) -> Result<PatchFields, HttpError> {
+	body::object(input)?;
+	let title = body::optional_string(input, "title")?;
+	let description = body::optional_string(input, "description")?;
+	let privacy = body::optional_string(input, "privacy")?;
+
+	Ok((title, description, privacy))
+}
+
 /// `POST /api/v1/auth/playlists` `{ title, privacy }`: a new, empty playlist (201 and its
 /// `Location`).
 async fn create_playlist(mut call: Call) -> Result<Reply, HttpError> {
 	let user_id = user_id(&call)?;
 	let bytes = call.body_bytes(CREATE_MAX).await?;
 	let input = body::decode(&bytes)?;
-	body::object(&input)?;
-	let privacy = body::optional_string(&input, "privacy")?;
-	let title = body::optional_string(&input, "title")?;
+	let (title, privacy) = create_fields(&input)?;
 
 	let title = checked_title(title.as_deref().unwrap_or_default())?;
 	let privacy = docs::parse_privacy(privacy.as_deref()).ok_or_else(invalid_privacy)?;
@@ -613,10 +657,7 @@ async fn update_playlist(mut call: Call) -> Result<Reply, HttpError> {
 
 	let bytes = call.body_bytes(PATCH_MAX).await?;
 	let input = body::decode(&bytes)?;
-	body::object(&input)?;
-	let description = body::optional_string(&input, "description")?;
-	let privacy = body::optional_string(&input, "privacy")?;
-	let title = body::optional_string(&input, "title")?;
+	let (title, description, privacy) = patch_fields(&input)?;
 
 	let title = title.as_deref().map(checked_title).transpose()?;
 	let description = description.map(|text| text.replace('\r', ""));
