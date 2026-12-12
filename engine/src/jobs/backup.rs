@@ -5,10 +5,14 @@
 //! 1. **The directory.** `SOUSVIDE_BACKUP_DIR` (default: `backups/` beside the database). A missing
 //!    one is created `0700`, its missing parents too (audit 27); an existing one keeps the
 //!    permissions its operator gave it.
-//! 2. **Leftovers.** Staging files of an earlier run that never finished (a crash, a kill) are
-//!    removed.
-//! 3. **The copy, with the online backup API** (`sqlite3_backup_*`), into a staging file
-//!    `.sousvide-<timestamp>.db.partial` created `0600` before SQLite writes a byte (audit 27). The
+//! 2. **Leftovers.** The engine's staging files of an earlier run that never finished (a crash, a
+//!    kill) are removed. So are the app job's (`sousvide-<timestamp>.db.partial`, main's 3675fa4)
+//!    once the timestamp in their name is more than [`STALE_APP_STAGING`] old, as `backup.ts` does at
+//!    the start of each run, so an instance moved from Bun's job to the engine's keeps nothing behind;
+//!    a recent one may still be written by a Bun process that holds the old lease, and any other name
+//!    (`manual-sousvide-….db.partial`) is the operator's.
+//! 3. **The copy, with the online backup API** (`sqlite3_backup_*`), into a private file
+//!    `.sousvide-<timestamp>.db.copy.partial` created `0600` before SQLite writes a byte (audit 27). The
 //!    source is one of the engine's read-only connections, so it never creates a database that
 //!    isn't there (audit 03), and it holds **one read transaction** for the whole copy: WAL lets
 //!    Bun read and write meanwhile, and the copy is the snapshot at its start (without the
@@ -18,12 +22,18 @@
 //!    TS job's `VACUUM INTO` ran on Bun's only thread and stalled every request for its duration
 //!    (audit 22's spike). The copy is switched to `journal_mode = DELETE`, so it is one
 //!    self-contained file.
-//! 4. **Verification, on the private staging copy opened read-write** (a read-only handle misses a
+//! 4. **Compaction.** The private copy is the database page for page, free pages included. It is
+//!    `VACUUM INTO` the staging file `.sousvide-<timestamp>.db.partial` (also created `0600` first) and
+//!    then deleted, so the published backup is as compact as the app's `VACUUM INTO` made it. Both
+//!    files are private to this run: compaction reads nothing of the live database and holds none of
+//!    its locks, and it runs on the same blocking thread. A shutdown interrupts it (a progress
+//!    handler) and removes both files.
+//! 5. **Verification, on the private staging copy opened read-write** (a read-only handle misses a
 //!    violated `CHECK` constraint, audit 21): `PRAGMA integrity_check` must answer exactly `ok`,
 //!    `PRAGMA foreign_key_check` must find nothing (the app refuses to start on a database that
 //!    fails it, audit 04), and `__drizzle_migrations` must have rows (an empty database is no
 //!    backup, audit 03).
-//! 5. **Publish, then prune.** Only a verified copy is synced and renamed to its final name
+//! 6. **Publish, then prune.** Only a verified copy is synced and renamed to its final name
 //!    `sousvide-<timestamp>.db`. A copy that fails is deleted and the run fails, before retention
 //!    looks at anything: a bad copy never takes a retention slot or displaces a good one (audit 02).
 //!    Retention keeps the 7 newest backups and the 4 newest taken on a Sunday (UTC), and only
@@ -48,6 +58,9 @@ use crate::db::{Database, DbError};
 /// for a shutdown.
 pub const PAGES_PER_STEP: i32 = 1024;
 
+/// SQLite instructions between two checks for a shutdown while the copy is compacted.
+const PROGRESS_OPS: i32 = 10_000;
+
 /// The startup floor of the first backup (`MINUTE` in `backup.ts`).
 pub const FIRST_DELAY_FLOOR: Duration = Duration::from_secs(60);
 
@@ -57,8 +70,16 @@ pub const KEEP_DAILY: usize = 7;
 /// Sunday backups kept beyond those.
 pub const KEEP_WEEKLY: usize = 4;
 
+/// How old the app job's staging copy must be, by the timestamp in its name, before a run deletes it
+/// as abandoned (`STALE_STAGING_MS` in `backup.ts`): `VACUUM INTO` blocks Bun's event loop, so a long
+/// copy can outlast the job lease while its process still writes or checks it.
+pub const STALE_APP_STAGING: Duration = Duration::from_hours(6);
+
 const STAGING_PREFIX: &str = ".sousvide-";
-const STAGING_SUFFIX: &str = ".db.partial";
+const STAGING_SUFFIX: &str = ".partial";
+
+/// What SQLite may leave beside a database file.
+const SIDECARS: [&str; 4] = ["", "-journal", "-wal", "-shm"];
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -252,13 +273,28 @@ pub fn first_delay(dir: &Path, interval: Duration, now_ms: u64) -> Result<Durati
 	))
 }
 
+/// Whether `name` is one of the engine's own staging files (`.sousvide-….partial`) or a file SQLite
+/// left beside one.
 fn is_staging(name: &str) -> bool {
-	let base = ["", "-journal", "-wal", "-shm"].iter().find_map(|suffix| {
+	let base = SIDECARS.iter().find_map(|suffix| {
 		name.strip_suffix(suffix)
 			.filter(|base| base.ends_with(STAGING_SUFFIX))
 	});
 
 	base.is_some_and(|base| base.starts_with(STAGING_PREFIX))
+}
+
+/// Whether `name` is the app job's staging copy (`sousvide-<timestamp>.db.partial`, the timestamp
+/// exactly as [`parse_backup_date`] accepts it) or a file SQLite left beside one, started more than
+/// [`STALE_APP_STAGING`] before `now_ms`.
+fn is_abandoned_app_staging(name: &str, now_ms: u64) -> bool {
+	let started = SIDECARS.iter().find_map(|suffix| {
+		parse_backup_date(name.strip_suffix(suffix)?.strip_suffix(STAGING_SUFFIX)?)
+	});
+	let stale = i64::try_from(STALE_APP_STAGING.as_millis()).unwrap_or(i64::MAX);
+	let now = i64::try_from(now_ms).unwrap_or(i64::MAX);
+
+	started.is_some_and(|started| now.saturating_sub(started) > stale)
 }
 
 /// Removes a file, ignoring one that is already gone.
@@ -271,7 +307,7 @@ fn remove(path: &Path) -> io::Result<()> {
 
 /// Removes the staging file and anything SQLite left beside it.
 fn discard(staging: &Path) {
-	for suffix in ["", "-journal", "-wal", "-shm"] {
+	for suffix in SIDECARS {
 		let mut path = staging.as_os_str().to_owned();
 		path.push(suffix);
 		let _ = remove(Path::new(&path));
@@ -393,54 +429,103 @@ fn copy(db: &Database, staging: &Path, stopping: &Stopping) -> Result<(), JobErr
 	Ok(())
 }
 
+/// `VACUUM INTO` from the private copy `raw` into `staging` (an empty file): the same database without
+/// its free pages, rebuilt page by page as the app's `VACUUM INTO` writes it. Stops when the shutdown
+/// starts.
+fn compact(raw: &Path, staging: &Path, stopping: &Stopping) -> Result<(), JobError> {
+	let target = staging.to_str().ok_or_else(|| {
+		JobError::Failed(format!(
+			"the backup path {} is not UTF-8",
+			staging.display()
+		))
+	})?;
+	let mut source = Connection::open_with_flags(
+		raw,
+		OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+	)?;
+	let watching = stopping.clone();
+	source.progress_handler(PROGRESS_OPS, Some(move || watching.is_stopping()))?;
+
+	match source.execute("VACUUM INTO ?1", [target]) {
+		Ok(_) => Ok(()),
+		Err(_) if stopping.is_stopping() => Err(JobError::Stopped),
+		Err(error) => Err(error.into()),
+	}
+}
+
+/// Creates `path` empty and owner-only, before SQLite writes a page into it (audit 27).
+fn create_private(path: &Path) -> Result<(), JobError> {
+	fs::OpenOptions::new()
+		.write(true)
+		.create_new(true)
+		.mode(0o600)
+		.open(path)
+		.map(drop)
+		.map_err(|error| JobError::io(format!("create {}", path.display()), error))
+}
+
 /// Runs one backup into `dir`, named for `now_ms`. Blocking: call it from a blocking thread (the
 /// `db-maintenance` job does, through `spawn_blocking`).
 ///
 /// # Errors
 ///
 /// When the directory can't be prepared, the copy fails or is stopped, or the copy fails
-/// verification. Nothing is published or pruned then, and the staging file is gone.
+/// verification. Nothing is published or pruned then, and the staging files are gone.
 pub fn run_blocking(
 	db: &Database,
 	dir: &Path,
 	now_ms: u64,
 	stopping: &Stopping,
 ) -> Result<BackupOutcome, JobError> {
+	run_checked(db, dir, now_ms, stopping, &|_| Ok(()))
+}
+
+/// [`run_blocking`], with `before_verify` called on the staging copy between compaction and
+/// verification (the tests damage it there, as `backup.verify.spec.ts` damages Bun's).
+fn run_checked(
+	db: &Database,
+	dir: &Path,
+	now_ms: u64,
+	stopping: &Stopping,
+	before_verify: &dyn Fn(&Path) -> Result<(), JobError>,
+) -> Result<BackupOutcome, JobError> {
 	ensure_dir(dir)?;
 
 	for name in
 		filenames(dir).map_err(|error| JobError::io(format!("read {}", dir.display()), error))?
 	{
-		if is_staging(&name) {
+		if is_staging(&name) || is_abandoned_app_staging(&name, now_ms) {
 			let _ = remove(&dir.join(&name));
 		}
 	}
 
 	let name = backup_filename(now_ms);
-	let staging = dir.join(format!(".{name}.partial"));
+	let raw = dir.join(format!(".{name}.copy{STAGING_SUFFIX}"));
+	let staging = dir.join(format!(".{name}{STAGING_SUFFIX}"));
 	let path = dir.join(&name);
 
-	// The file exists, owner-only, before SQLite writes a page into it
-	fs::OpenOptions::new()
-		.write(true)
-		.create_new(true)
-		.mode(0o600)
-		.open(&staging)
-		.map_err(|error| JobError::io(format!("create {}", staging.display()), error))?;
-
-	let checked = copy(db, &staging, stopping).and_then(|()| {
-		verify(&staging)
-			.map_err(JobError::from)
-			.and_then(|problem| match problem {
-				Some(problem) => {
-					eprintln!("[backup] {problem} for {}", staging.display());
-					Err(JobError::Failed(format!("backup rejected: {problem}")))
-				}
-				None => Ok(()),
-			})
-	});
+	let checked = create_private(&raw)
+		.and_then(|()| create_private(&staging))
+		.and_then(|()| copy(db, &raw, stopping))
+		.and_then(|()| compact(&raw, &staging, stopping))
+		.and_then(|()| {
+			discard(&raw);
+			before_verify(&staging)
+		})
+		.and_then(|()| {
+			verify(&staging)
+				.map_err(JobError::from)
+				.and_then(|problem| match problem {
+					Some(problem) => {
+						eprintln!("[backup] {problem} for {}", staging.display());
+						Err(JobError::Failed(format!("backup rejected: {problem}")))
+					}
+					None => Ok(()),
+				})
+		});
 
 	if let Err(error) = checked {
+		discard(&raw);
 		discard(&staging);
 		return Err(error);
 	}
