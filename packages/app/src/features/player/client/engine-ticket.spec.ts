@@ -10,6 +10,7 @@ import {
 	checkMintAfterDispose,
 	checkRateLimitedMint,
 	checkStaleRenewal,
+	checkTransientRecovery,
 	jumpPastExpiry,
 	NEW_TICKET,
 	OLD_TICKET,
@@ -279,6 +280,8 @@ describe('player engine playback ticket', () => {
 	})
 
 	it('ignores a renewal response from before a newer load', checkStaleRenewal)
+
+	it('keeps retrying a 401 after a transient renewal failure', checkTransientRecovery)
 
 	it('does not keep a ticket minted after dispose', checkMintAfterDispose)
 
