@@ -1292,7 +1292,12 @@ describe('feed', () => {
 		it('returns the subscription pool immediately even when fetchRelated never resolves', async () => {
 			const start = performance.now()
 
-			const videos = await fetchFeed(testUser, db, async () => neverResolve)
+			const videos = await fetchFeed(
+				testUser,
+				db,
+				// oxlint-disable-next-line typescript/promise-function-async
+				() => neverResolve,
+			)
 
 			const elapsed = performance.now() - start
 			invariant.log(`[feed.spec] cold fetchFeed (never-resolving fetch): ${elapsed.toFixed(2)}ms`)

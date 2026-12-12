@@ -244,7 +244,8 @@ export function startJobs(): void {
 	})
 }
 
-export async function stopJobs(): Promise<void> {
+// oxlint-disable-next-line typescript/promise-function-async
+export function stopJobs(): Promise<void> {
 	if (stopping) {
 		return stopping
 	}

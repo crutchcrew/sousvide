@@ -1246,8 +1246,8 @@ export class Player {
 	 * Reloads the video over `protocol` where the viewer is. Live positions are relative to the edge
 	 * (a negative start time), which means the same on the other protocol's window.
 	 */
-	// oxlint-disable-next-line typescript/explicit-module-boundary-types
-	public async switchProtocol(protocol: Protocol) {
+	// oxlint-disable-next-line typescript/explicit-module-boundary-types, typescript/promise-function-async
+	public switchProtocol(protocol: Protocol) {
 		this.#sabrEnforcementRecoveryAttempted = false
 		this.#sabrRecoveryAttempted = false
 		this.#sabrProbeAttempted = false
@@ -1259,7 +1259,8 @@ export class Player {
 	 * A fresh playback over `protocol`, where the viewer is; the quality choice and a pause stay.
 	 * `paused` is the viewer's choice when the video is unloaded (it always reads as paused then).
 	 */
-	async #reload(protocol: Protocol, paused = this.#video.paused, sabrProbe = false) {
+	// oxlint-disable-next-line typescript/promise-function-async
+	#reload(protocol: Protocol, paused = this.#video.paused, sabrProbe = false) {
 		this.#diagnostics?.record('recovery', { action: 'reload' })
 		const { currentTime } = this.#video
 		const behind = currentTime - this.seekRange().end
@@ -1269,8 +1270,8 @@ export class Player {
 		return this.#load(this.#videoId, start, protocol, { paused, sabrProbe })
 	}
 
-	// oxlint-disable-next-line typescript/explicit-module-boundary-types
-	public async load(videoId: string, startTime?: number, protocol?: Protocol) {
+	// oxlint-disable-next-line typescript/explicit-module-boundary-types, typescript/promise-function-async
+	public load(videoId: string, startTime?: number, protocol?: Protocol) {
 		return this.#load(videoId, startTime, protocol)
 	}
 

@@ -127,7 +127,8 @@ export function createClientHolder(options: InnertubeOptions) {
 		}
 	}
 
-	async function get(): Promise<Innertube> {
+	// oxlint-disable-next-line typescript/promise-function-async
+	function get(): Promise<Innertube> {
 		const now = Date.now()
 
 		if (client && now - createdAt > CLIENT_MAX_AGE_MS) {
@@ -167,7 +168,8 @@ const metadataClient = createClientHolder({
 })
 
 /** Shared anonymous InnerTube client for metadata calls (no player script, so no deciphering). */
-export async function youtube(): Promise<Innertube> {
+// oxlint-disable-next-line typescript/promise-function-async
+export function youtube(): Promise<Innertube> {
 	return metadataClient.get()
 }
 

@@ -232,7 +232,8 @@ async function run(): Promise<CanaryReport> {
 	return canaryStatus()
 }
 
-export async function runCanary(): Promise<CanaryReport> {
+// oxlint-disable-next-line typescript/promise-function-async
+export function runCanary(): Promise<CanaryReport> {
 	pending ??= run().finally(() => {
 		pending = null
 	})
