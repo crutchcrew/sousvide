@@ -16,6 +16,7 @@
 pub mod auth;
 pub mod limits;
 pub mod net;
+pub mod upstream;
 
 mod js;
 
