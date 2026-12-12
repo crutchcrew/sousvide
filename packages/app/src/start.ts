@@ -22,6 +22,10 @@ import { invariant } from '@crutchcrew/invariant'
 
 import { config } from './server/config'
 import { adapterPort, startHttpRedirect } from './server/http-redirect'
+import { installUpstreamOverride } from './server/upstream-override'
+
+// Benchmarks only: a no-op unless SOUSVIDE_BENCH=1 and SOUSVIDE_UPSTREAM_OVERRIDE are set.
+installUpstreamOverride()
 
 // Process entry (`bun src/start.ts`).
 // The Node adapter reads SERVER_CERT_PATH/SERVER_KEY_PATH when dist/server/entry.mjs is first evaluated.

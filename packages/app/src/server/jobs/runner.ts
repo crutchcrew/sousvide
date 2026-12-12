@@ -212,6 +212,21 @@ async function run(name: string): Promise<void> {
 	}
 }
 
+/** Runs a job now, off its schedule; its stats once it finishes, or null. `/api/bench/jobs` only. */
+export async function runJobNow(name: string): Promise<JobStats | null> {
+	if (!jobs.has(name) || stopped) {
+		return null
+	}
+
+	const task = run(name)
+	running.add(task)
+	await task.finally(() => {
+		running.delete(task)
+	})
+
+	return { ...stats[name] }
+}
+
 const instance: Runner = {
 	stop: stopJobs,
 	finished: async () => {
