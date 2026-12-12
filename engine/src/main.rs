@@ -28,7 +28,10 @@ use tokio::sync::watch;
 use url::Url;
 
 use crate::config::{Config, WebCommand, invalid_message};
-use crate::metrics::Metrics;
+use sousvide_engine::media::config::MediaConfig;
+use sousvide_engine::media::{ChildLink, Media, RequestObserver};
+
+use crate::metrics::{HTTP_DURATION, HTTP_REQUESTS, Metrics};
 use crate::proxy::Upstream;
 use crate::routes::App;
 use crate::server::Finish;
@@ -213,6 +216,47 @@ async fn run(config: Config) -> ExitCode {
 	let (shutdown_tx, shutdown_rx) = watch::channel(false);
 	let proto = if tls.is_some() { "https" } else { "http" };
 
+	let media = if config.features.iter().any(|feature| feature == "proxy") {
+		let https = tls.is_some()
+			|| config
+				.public_origin
+				.as_ref()
+				.is_some_and(|origin| origin.scheme() == "https");
+		let built = MediaConfig::from_env(|name| std::env::var(name).ok(), &dir, https).and_then(
+			|media_config| {
+				let observer_metrics = Arc::clone(&metrics);
+				let observer: RequestObserver = Box::new(move |route, method, status, seconds| {
+					let status = status.to_string();
+					observer_metrics.inc(
+						HTTP_REQUESTS,
+						&[("route", route), ("method", method), ("status", &status)],
+						1.0,
+					);
+					observer_metrics.observe(HTTP_DURATION, &[("route", route)], seconds);
+				});
+
+				Media::new(
+					media_config,
+					ChildLink {
+						port: config.web_port,
+						secret: secret.clone(),
+					},
+					Some(observer),
+				)
+			},
+		);
+
+		match built {
+			Ok(media) => Some(media),
+			Err(error) => {
+				eprintln!("[engine] cannot serve the media routes: {error}");
+				return ExitCode::FAILURE;
+			}
+		}
+	} else {
+		None
+	};
+
 	let supervisor = Supervisor {
 		command: config.web_command.clone(),
 		env: child_environment(
@@ -238,6 +282,7 @@ async fn run(config: Config) -> ExitCode {
 		status: status_rx,
 		version: app_version(&dir),
 		proto,
+		media,
 	});
 
 	let hsts = config
