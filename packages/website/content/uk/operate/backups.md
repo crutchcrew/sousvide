@@ -22,15 +22,22 @@ SQLite працює в режимі WAL. Не копіюйте лише робо
 `SOUSVIDE_DATA_DIR/auth-secret`, якщо ключ згенеровано там.
 
 Для робочого екземпляра, встановленого з вихідного коду, встановіть на хості команду `sqlite3` і
-скористайтеся `.backup`. Виконуйте в `packages/app`, замінивши шляхи, якщо налаштували інші:
+скористайтеся `.backup`. Виконуйте в `packages/app`, вказавши в `db` свій
+`SOUSVIDE_DATABASE_PATH` (`.data/sousvide.db` за
+[посібником зі встановлення з вихідного коду](../install/source.md)), і замініть шлях до резервної
+копії, якщо потрібен інший. З `mode=rw` `sqlite3` завершується з помилкою, якщо цього файлу немає,
+замість того щоб створити порожню базу даних:
 
 ```sh
+db=.data/sousvide.db
 mkdir -p /srv/backups/sousvide
-sqlite3 sousvide.db ".backup '/srv/backups/sousvide/sousvide.db'"
-sqlite3 /srv/backups/sousvide/sousvide.db 'PRAGMA integrity_check;'
+sqlite3 "file:$db?mode=rw" ".backup '/srv/backups/sousvide/sousvide.db'"
+sqlite3 'file:/srv/backups/sousvide/sousvide.db?mode=rw' 'PRAGMA integrity_check; SELECT count(*) FROM users;'
 ```
 
-Перевірка цілісності має вивести `ok`. Також скопіюйте `SOUSVIDE_DATA_DIR/auth-secret`, якщо його
+Перевірка має вивести `ok`, а потім кількість облікових записів. Помилка на кшталт
+`no such table: users` означає, що копія порожня або зроблена не з того файлу: перевірте `db` і
+зробіть копію знову. Також скопіюйте `SOUSVIDE_DATA_DIR/auth-secret`, якщо його
 згенеровано, і надійно збережіть файл середовища, налаштовані `SOUSVIDE_AUTH_SECRETS`, конфігурацію
 Compose й усі файли TLS. Образ Docker не містить CLI `sqlite3`. Для офлайн-копії з контейнера
 додаткові інструменти не потрібні:

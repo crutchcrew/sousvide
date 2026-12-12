@@ -44,8 +44,12 @@ SQLite runs in WAL mode: **copying only a live `sousvide.db` can miss committed 
    a live copy is not possible): run `scripts/backup-compose.sh <dest-dir>` after the user agrees. It stops
    the service, `docker cp`s `/data` (WAL and SHM included) and starts it again. For plain Docker:
    `docker stop sousvide`, `docker cp sousvide:/data <dest>/data`, `docker start sousvide`.
-3. **Source installs with `sqlite3`:** `sqlite3 sousvide.db ".backup '/srv/backups/sousvide/sousvide.db'"`
-   then `sqlite3 <copy> 'PRAGMA integrity_check;'` (should print `ok`).
+3. **Source installs with `sqlite3`:** from `packages/app`, with `db` set to the instance's
+   `SOUSVIDE_DATABASE_PATH` (`.data/sousvide.db` in the source guide):
+   `sqlite3 "file:$db?mode=rw" ".backup '/srv/backups/sousvide/sousvide.db'"` (`mode=rw` fails on a
+   missing file instead of creating an empty database), then
+   `sqlite3 'file:<copy>?mode=rw' 'PRAGMA integrity_check; SELECT count(*) FROM users;'`. It should
+   print `ok` and the number of accounts; `no such table: users` means an empty or wrong copy.
 
 Also keep: the generated `auth-secret` (or the configured `SOUSVIDE_AUTH_SECRETS`), the env file, the Compose
 file and any TLS files. If `SOUSVIDE_DATA_DIR` or `SOUSVIDE_BACKUP_DIR` is outside `/data`, back that up too.

@@ -9,15 +9,16 @@ SQLite 以 WAL 模式运行。不要只复制正在运行的 `sousvide.db`：最
 
 如果还没有任何备份，或者最新的备份已满 24 小时（且距启动至少一分钟），备份任务会在服务器启动一分钟后首次运行。之后它大约每 24 小时运行一次，带有 ±10% 的随机抖动。它使用 `VACUUM INTO` 制作一致的数据库副本，检查其完整性，并保留最近七份每日副本以及四份周日副本（这两组可能重叠）。副本写入 `SOUSVIDE_BACKUP_DIR`，默认是数据库旁边的 `backups` 目录。请检查日志中的备份失败信息，并在另一块磁盘或另一台主机上保留副本；放在同一个卷里的备份无法防止该卷丢失。这些数据库副本不包含签名密钥或配置。请同时备份数据库和完整的数据目录；当密钥在数据目录中生成时，其中包含 `SOUSVIDE_DATA_DIR/auth-secret`。
 
-对于正在运行的源代码实例，请在主机上安装 `sqlite3` 命令并使用 `.backup`。在 `packages/app` 中运行；如果你配置了不同的路径，请相应替换：
+对于正在运行的源代码实例，请在主机上安装 `sqlite3` 命令并使用 `.backup`。在 `packages/app` 中运行，并把 `db` 设为你的 `SOUSVIDE_DATABASE_PATH`（[源代码指南](../install/source.md)中是 `.data/sousvide.db`）；如果想换一个备份路径，也请相应替换。加上 `mode=rw` 后，如果该文件不存在，`sqlite3` 会报错退出，而不是创建一个空数据库：
 
 ```sh
+db=.data/sousvide.db
 mkdir -p /srv/backups/sousvide
-sqlite3 sousvide.db ".backup '/srv/backups/sousvide/sousvide.db'"
-sqlite3 /srv/backups/sousvide/sousvide.db 'PRAGMA integrity_check;'
+sqlite3 "file:$db?mode=rw" ".backup '/srv/backups/sousvide/sousvide.db'"
+sqlite3 'file:/srv/backups/sousvide/sousvide.db?mode=rw' 'PRAGMA integrity_check; SELECT count(*) FROM users;'
 ```
 
-完整性检查应该输出 `ok`。如果 `SOUSVIDE_DATA_DIR/auth-secret` 是自动生成的，也请一并复制，并安全保存你的环境文件、已配置的 `SOUSVIDE_AUTH_SECRETS`、Compose 配置以及所有 TLS 文件。Docker 镜像不包含 `sqlite3` CLI。离线复制容器数据不需要额外工具：
+检查应该先输出 `ok`，再输出账户数量。如果出现 `no such table: users` 之类的错误，说明副本是空的或来自错误的文件：请检查 `db` 并重新备份。如果 `SOUSVIDE_DATA_DIR/auth-secret` 是自动生成的，也请一并复制，并安全保存你的环境文件、已配置的 `SOUSVIDE_AUTH_SECRETS`、Compose 配置以及所有 TLS 文件。Docker 镜像不包含 `sqlite3` CLI。离线复制容器数据不需要额外工具：
 
 ```sh
 backup_dir="./sousvide-backup-$(date -u +%Y%m%dT%H%M%SZ)"

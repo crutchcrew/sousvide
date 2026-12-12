@@ -22,16 +22,21 @@ Signaturschlüssel noch die Konfiguration. Sichere sowohl die Datenbank als auch
 Datenverzeichnis, das `SOUSVIDE_DATA_DIR/auth-secret` enthält, wenn der Schlüssel dort erzeugt wird.
 
 Für eine laufende Instanz aus dem Quellcode installierst du den Befehl `sqlite3` auf dem Host und
-nutzt `.backup`. Führe das in `packages/app` aus und ersetze die Pfade, wenn du andere konfiguriert
-hast:
+nutzt `.backup`. Führe das in `packages/app` aus, setze `db` auf deinen `SOUSVIDE_DATABASE_PATH`
+(`.data/sousvide.db` in der [Quellcode-Anleitung](../install/source.md)) und ersetze den
+Sicherungspfad, wenn du einen anderen willst. Mit `mode=rw` bricht `sqlite3` mit einem Fehler ab,
+wenn die Datei fehlt, statt eine leere Datenbank anzulegen:
 
 ```sh
+db=.data/sousvide.db
 mkdir -p /srv/backups/sousvide
-sqlite3 sousvide.db ".backup '/srv/backups/sousvide/sousvide.db'"
-sqlite3 /srv/backups/sousvide/sousvide.db 'PRAGMA integrity_check;'
+sqlite3 "file:$db?mode=rw" ".backup '/srv/backups/sousvide/sousvide.db'"
+sqlite3 'file:/srv/backups/sousvide/sousvide.db?mode=rw' 'PRAGMA integrity_check; SELECT count(*) FROM users;'
 ```
 
-Die Integritätsprüfung sollte `ok` ausgeben. Kopiere außerdem `SOUSVIDE_DATA_DIR/auth-secret`, falls
+Die Prüfung sollte `ok` und danach die Anzahl der Konten ausgeben. Ein Fehler wie
+`no such table: users` bedeutet, dass die Kopie leer ist oder aus der falschen Datei stammt: Prüfe
+`db` und sichere erneut. Kopiere außerdem `SOUSVIDE_DATA_DIR/auth-secret`, falls
 erzeugt, und sichere deine Umgebungsdatei, konfigurierte `SOUSVIDE_AUTH_SECRETS`, die
 Compose-Konfiguration und alle TLS-Dateien an einem sicheren Ort. Das Docker-Image enthält die
 `sqlite3`-CLI nicht. Eine Offline-Kopie des Containers braucht keine zusätzlichen Werkzeuge:

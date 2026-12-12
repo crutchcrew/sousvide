@@ -23,16 +23,22 @@ ni la configuration. Sauvegardez à la fois la base de données et le répertoir
 qui contient `SOUSVIDE_DATA_DIR/auth-secret` lorsque la clé y est générée.
 
 Pour une instance installée depuis les sources et en cours d'exécution, installez la commande
-`sqlite3` sur l'hôte et utilisez `.backup`. Lancez-la depuis `packages/app`, en remplaçant les
-chemins si vous en avez configuré d'autres :
+`sqlite3` sur l'hôte et utilisez `.backup`. Lancez-la depuis `packages/app`, avec `db` réglé sur
+votre `SOUSVIDE_DATABASE_PATH` (`.data/sousvide.db` dans le
+[guide d'installation depuis les sources](../install/source.md)), et remplacez le chemin de la
+sauvegarde si vous en voulez un autre. Avec `mode=rw`, `sqlite3` s'arrête sur une erreur si ce
+fichier n'existe pas, au lieu de créer une base de données vide :
 
 ```sh
+db=.data/sousvide.db
 mkdir -p /srv/backups/sousvide
-sqlite3 sousvide.db ".backup '/srv/backups/sousvide/sousvide.db'"
-sqlite3 /srv/backups/sousvide/sousvide.db 'PRAGMA integrity_check;'
+sqlite3 "file:$db?mode=rw" ".backup '/srv/backups/sousvide/sousvide.db'"
+sqlite3 'file:/srv/backups/sousvide/sousvide.db?mode=rw' 'PRAGMA integrity_check; SELECT count(*) FROM users;'
 ```
 
-La vérification d'intégrité doit afficher `ok`. Copiez aussi `SOUSVIDE_DATA_DIR/auth-secret` s'il a
+La vérification doit afficher `ok`, puis le nombre de comptes. Une erreur comme
+`no such table: users` signifie que la copie est vide ou provient du mauvais fichier : vérifiez `db`
+et refaites la sauvegarde. Copiez aussi `SOUSVIDE_DATA_DIR/auth-secret` s'il a
 été généré, et conservez en lieu sûr votre fichier d'environnement, les `SOUSVIDE_AUTH_SECRETS`
 configurés, la configuration Compose et les éventuels fichiers TLS. L'image Docker n'inclut pas la
 CLI `sqlite3`. Une copie à froid du conteneur ne nécessite aucun outil supplémentaire :

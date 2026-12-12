@@ -20,15 +20,21 @@ configuration. Back up both the database and the full data directory, which cont
 `SOUSVIDE_DATA_DIR/auth-secret` when the key is generated there.
 
 For a live source instance, install the `sqlite3` command on the host and use `.backup`. Run from
-`packages/app`, replacing paths if you configured different ones:
+`packages/app` with `db` set to your `SOUSVIDE_DATABASE_PATH` (`.data/sousvide.db` in the
+[source guide](../install/source.md)), and replace the backup path if you want another one. With
+`mode=rw`, `sqlite3` stops with an error when that file is missing instead of creating an empty
+database:
 
 ```sh
+db=.data/sousvide.db
 mkdir -p /srv/backups/sousvide
-sqlite3 sousvide.db ".backup '/srv/backups/sousvide/sousvide.db'"
-sqlite3 /srv/backups/sousvide/sousvide.db 'PRAGMA integrity_check;'
+sqlite3 "file:$db?mode=rw" ".backup '/srv/backups/sousvide/sousvide.db'"
+sqlite3 'file:/srv/backups/sousvide/sousvide.db?mode=rw' 'PRAGMA integrity_check; SELECT count(*) FROM users;'
 ```
 
-The integrity check should print `ok`. Also copy `SOUSVIDE_DATA_DIR/auth-secret` if generated, and securely
+The check should print `ok` and then the number of accounts. An error such as
+`no such table: users` means the copy is empty or came from the wrong file: check `db` and back up
+again. Also copy `SOUSVIDE_DATA_DIR/auth-secret` if generated, and securely
 save your environment file, configured `SOUSVIDE_AUTH_SECRETS`, Compose configuration and any TLS files. The
 Docker image does not include the `sqlite3` CLI. An offline container copy needs no extra tools:
 
