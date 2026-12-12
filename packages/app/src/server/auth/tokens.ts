@@ -635,6 +635,14 @@ export function createTokenService({
 		)
 	}
 
+	/**
+	 * Refuses the session's access tokens from now on, for a revocation another process (the engine)
+	 * already wrote to the database.
+	 */
+	function rememberRevoked(sessionId: string, at: number): void {
+		revoked.add(sessionId, at)
+	}
+
 	return {
 		signAccess,
 		verifyAccess,
@@ -644,6 +652,7 @@ export function createTokenService({
 		revokeOwnSession,
 		revokeAllSessions,
 		listSessions,
+		rememberRevoked,
 	}
 }
 

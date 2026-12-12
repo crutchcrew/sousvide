@@ -73,16 +73,16 @@ and `SOUSVIDE_DATA_DIR` the same way (relative paths against `SOUSVIDE_WEB_DIR`)
 
 ### The engine's own
 
-| Variable                            | Default                  | Meaning                                                                                                                                                                              |
-| ----------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                       |
-| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                       |
-| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                  |
-| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                           |
-| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                   |
-| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                             |
-| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                     |
-| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`), or `none` |
+| Variable                            | Default                  | Meaning                                                                                                                                                                                            |
+| ----------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                                     |
+| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                                     |
+| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                                |
+| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                                         |
+| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                                 |
+| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                                           |
+| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                                   |
+| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`, `api:hidden`), or `none` |
 
 ### What the child gets
 
@@ -434,6 +434,140 @@ a writer saves a position every 2 ms, on connections of their own, as Bun would
 In the app, the job also stalls every request on Bun's event loop: 700–737 ms for the requests
 overlapping it (`bench/results/m2c-ts.json`, `m2c-ts-immediate.json`). The engine's job takes longer
 because it leaves the lock free half the time, which costs nothing anyone waits for.
+
+## The API routes (features `api:<area>`)
+
+M3 moves the JSON APIs that only read and write SQLite into the engine, one area at a time, each
+behind its own `api:<area>` feature. Bun's route files stay as they are: Bun answers whatever the
+engine hands it, so turning an area off (`SOUSVIDE_ENGINE_FEATURES` without it) gives the route back
+to Bun at the next boot. The code is in `src/api/`; `src/api/mod.rs` documents the flow.
+
+| Feature      | Routes                                                                                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api:hidden` | `GET /api/hidden`, `PUT`/`DELETE /api/hidden/{videos,channels}/<id>`, `DELETE /api/hidden/videos`, `GET /api/feed/feedback`, `PUT`/`DELETE /api/feed/feedback/{videos,channels}/<id>` |
+
+### A request
+
+The route table matches the method and the exact path; anything else (another method, `HEAD`,
+`OPTIONS`, a trailing slash, a `%` in the path) goes to Bun untouched. A matched request runs the
+middleware's steps in `middleware.ts`'s order, and every step the engine can't decide as Bun would
+hands the request to Bun:
+
+1. A cross-site navigation with `?next=` (`foreignPairCodeRedirect`): Bun.
+2. **CSRF** (`checkCsrf`, with `invidiousCsrfExempt` and `bearerCsrfExempt`): the 403
+   `{"error":{"code":"CSRF",…}}`, answered without the security headers, as Bun answers it.
+3. **Identity** (`initializeIdentity`): the access cookie, an `Authorization: Bearer` access token
+   on a bearer path, or an Invidious API token on a compatibility path, read **fresh from SQLite on
+   every request** (`Lookup::fresh`). Bun answers a revocation or a role change from memory the moment
+   it commits; reading the rows each time gives the engine the same view without a cache to keep in
+   step. A refresh cookie next to a missing or refused access cookie (Bun rotates and sets cookies),
+   Basic credentials, the legacy `session` cookie, no auth secrets yet or an unreadable database:
+   Bun.
+4. **The anonymous gate** (`anonymousGate`): a private instance's 401 `UNAUTHENTICATED` with
+   `WWW-Authenticate` and `no-store`, or the Invidious 403s, answered here. An anonymous request that
+   would spend the public instance's anonymous page budget (`/api/watch/`, `/api/channels/`,
+   `/api/playlists/`): Bun, which owns that budget.
+5. **Access** (`route.authorized`): 401 `UNAUTHENTICATED` "Sign in to continue", 403 `FORBIDDEN`.
+6. **The route's limit** (`RouteOptions.limit`), see below: 429 `RATE_LIMITED` with `Retry-After`.
+7. **The handler**, with a `Call` (the parsed request, the user, the database, the URL signer). An
+   `HttpError` is the app's JSON error envelope; a database error is the 500 `INTERNAL_ERROR`, logged
+   as `[route] …`.
+8. **Invalidations** the reply carries go to Bun (below) before the response leaves.
+9. `no-store` for a `noStore` route (errors included), then the middleware's headers: the bearer
+   challenge on a 401, the security headers, and gzip exactly as `compressResponse` decides (a JSON
+   body has no `Content-Length` in Bun, so it is always compressed when the client accepts gzip).
+
+The request metrics count the engine's answers under the Astro route (`/api/hidden/videos/[id]`), as
+the middleware does, so dashboards don't change when an area moves.
+
+### Rate limits: one owner per bucket
+
+Bun's limiter is in memory; a bucket (`user:<id>:progress`) may be spent by several routes, some of
+which move to the engine and some of which stay in Bun (`progress` is spent by `PATCH /api/watch/<id>`,
+which reaches YouTube, and by two library routes). Two copies of a bucket would double its budget.
+`src/api/limits.rs` lists every bucket an API route spends with every spender (`SPENDERS`):
+
+- a bucket whose spenders are all areas the engine serves is **the engine's**: counted in the
+  engine's own limiter (the port of `createRateLimiter`), and Bun never sees a request that spends it;
+- every other bucket is **Bun's**: the engine asks Bun to spend it, `POST /api/engine/limits` on the
+  loopback (`{"checks":[[key, limit, group], …]}` → `{"retryAfter": n | null}`), so the one bucket in
+  Bun's memory counts both processes. When Bun can't answer, the engine forwards the request to Bun,
+  which answers it with its own route.
+
+The one split left is bounded: a request the engine forwards before its limit (a refresh cookie, see
+above) spends Bun's copy of an engine-owned bucket, once per access-token lifetime (ten minutes) per
+browser. Owners change only at boot, and both processes' buckets reset on a restart, as before. The
+pilot declares no limit; the first area with one exercises the loopback call.
+
+### Bun's caches
+
+Bun keeps SQLite-derived state in memory. When the engine writes rows one of these derives from, it
+names the entry in the reply (`Reply::invalidate`), and after the commit, before the response
+leaves, posts `POST /api/engine/invalidate` (`{"events":[{"kind":…}]}`) to Bun on the loopback, with
+the per-boot secret and `X-Sousvide-Probe`; Bun answers 204 (`src/server/engine-calls.ts`). Waiting
+keeps read-your-writes: the client's next request, whichever process answers it, sees the change. A
+failed call is logged (`[engine] cannot tell the web process to drop its caches: …`) and the response
+still goes out; the entries then expire on their own TTLs.
+
+| Bun's state (file)                                                      | TTL                 | Derived from                                 | Event (`kind`)                                                          |
+| ----------------------------------------------------------------------- | ------------------- | -------------------------------------------- | ----------------------------------------------------------------------- |
+| `userCache` (`server/auth/user-cache.ts`)                               | 5 min               | `users` (role, preferences, …)               | `user` {userId}                                                         |
+| Revoked sessions (`server/auth/tokens.ts`, loaded at boot)              | until tokens expire | `sessions.revokedAt`                         | `session-revoked` {sessionId, revokedAt}                                |
+| `tokenCache` (`server/auth/invidious/token-cache.ts`)                   | 5 min               | `api_tokens`                                 | `api-token` {hash}, `api-tokens-of-user` {userId}                       |
+| `basicAuth` (`server/auth/invidious/basic-cache.ts`)                    | 5 min               | `users.passwordHash`                         | `basic-auth-of-user` {userId}                                           |
+| Approved pairings (`server/auth/pairings.ts`)                           | minutes             | (in memory only; dropped on password change) | `pairings-of-user` {userId}                                             |
+| Subscription pools (`features/feed/server/feed.ts`)                     | until rebuilt       | `subscriptions`, `videos`                    | `subscription-pool` {userId}                                            |
+| Recommendation pools (`feed.ts`, memory part)                           | 1 h                 | ratings, history, preferences                | `recommendation-pool` {userId} (the engine writes `builtAt = 0` itself) |
+| `cached()` entries (`server/cache.ts`), e.g. `feed:live-count:<userId>` | per entry           | various                                      | `cached` {key}                                                          |
+
+Not invalidated, as in Bun today: the feed signals and the live count in `cached()` age out on their
+own TTLs (10 min, 60 s) even after Bun's own writes; the AiSList set, `video:info` and Invidious
+popular come from YouTube, not from user writes. The hidden ids and feed feedback are read per
+request, so `api:hidden` sends no event. A new kind is one variant in `src/api/invalidate.rs` and one
+case in `engine-calls.ts`.
+
+**The other direction.** The engine keeps no cache an API route reads: identity is read fresh (see
+above), and handlers read SQLite. The media and image routes keep their two-second identity cache
+(Known gaps).
+
+### Adding an area
+
+1. **Handlers:** `src/api/areas/<area>.rs` with `pub fn routes() -> Vec<Route>`, one `Route::new(method,
+   "/api/…/{id}", "<Astro route>", handler)` per TS export, with `.user()`/`.admin()`, `.no_store()`
+   and `.limit(RouteLimit::new(…))` as the TS route's options say. A handler is
+   `async fn(Call) -> Result<Reply, HttpError>`: `call.user()?`, `call.param("id")` through
+   `api::params` (`video_id_param`, `channel_id_param`, `playlist_id_param`, `query_int`, …, with the
+   app's codes and messages), `call.json_body(max)`, then `call.read`, `call.write` or
+   `call.transaction` with drizzle's SQL copied from the query log (`BEGIN IMMEDIATE` where the app's
+   transaction is). Answer `Reply::json(&value)` (serde structs in the TS object's key order; `IsoDate`
+   for a `Date`, `JsNumber` for a JS number), `Reply::no_content()`, or an `HttpError`. A limit the
+   TS checks inside the handler (`checkLimits` rather than the route's `limit`) is
+   `call.spend(RouteLimit::new(…)).await?`, which spends it wherever its bucket lives. A branch the
+   engine doesn't port (one that calls YouTube, say) returns `Ok(call.forward())`: Bun answers the
+   request as if the engine had never seen it, body included. Bun runs its own middleware again, so
+   a forwarded request spends the route's limit a second time; keep such branches rare, or move the
+   limit into the handler after the branch.
+2. **Register** it: one line in `areas::AREAS`, and its `api:<area>` in `ENGINE_FEATURES`
+   (`src/config.rs`). Bun needs no change unless something in Bun stands down for the area
+   (`engineOwns('api:<area>')`).
+3. **Limits:** add the area to its buckets' rows in `limits::SPENDERS` (a bucket a Bun route also
+   spends must list `BUN`).
+4. **Invalidation:** for every write, check the table above; add `.invalidate(…)` to the reply.
+5. **Differential script:** `bench/contract/scripts/<area>.ts` (see `hidden.ts`), listed in
+   `scripts/index.ts`: reads, writes,
+   errors, auth and CSRF failures, limit hits (`repeat`), a Bun-served read of what the engine wrote,
+   and `contract(schema)` on Invidious routes. Run `bun bench/contract/run.ts --area <area>` until it
+   reports 0 mismatches in both profiles.
+6. **Bench:** a read and a write case in `bench/lib/api-areas.ts` (the `api-areas` scenario).
+7. **Unit tests** for the SQL against an in-memory schema, as `areas/hidden.rs` does. The pipeline
+   itself (limits in Bun, invalidation, forwarding, CSRF) is covered by `tests/api.rs`, which mounts
+   test routes with `Api::with_routes` against a fake Bun.
+
+Shared files an area appends to and otherwise leaves alone: `src/config.rs` (`ENGINE_FEATURES`),
+`src/api/areas/mod.rs` (`AREAS`), `src/api/limits.rs` (`SPENDERS` rows), `src/api/invalidate.rs` and
+`packages/app/src/server/engine-calls.ts` (a new kind), `bench/lib/api-areas.ts`,
+`bench/contract/scripts/index.ts` and this section's feature table. The rest of `src/api/` and `bench/contract/` is the foundation: change it
+in its own commit, with every area's script rerun.
 
 ## Supervision and shutdown
 
