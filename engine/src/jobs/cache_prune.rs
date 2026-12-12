@@ -33,6 +33,8 @@
 //!   holds the lock for about [`WRITE_BUDGET`]: deleting a video costs a foreign-key check of
 //!   `playlist_videos` per row, so the batch size adapts to what the last batch cost (at most 497
 //!   videos, as the app's chunks).
+//! - Between two transactions the lock stays free for at least as long as the last one held it, so a
+//!   Bun write waiting for it gets in instead of being starved ([`WriteLocks`]).
 //!
 //! The run's report includes `longestWriteMs`, the longest the job held the write lock at once.
 
@@ -69,7 +71,10 @@ const CHANNEL_PAGE: usize = 100;
 const MAX_VIDEO_BATCH: usize = BATCH_SIZE - 3;
 
 /// The first video batch of a channel, before the run has measured what a video costs.
-const FIRST_VIDEO_BATCH: usize = 32;
+const FIRST_VIDEO_BATCH: usize = 2;
+
+/// The least time the job leaves the write lock free after a transaction (see [`WriteLocks`]).
+const MIN_GAP: Duration = Duration::from_millis(10);
 
 /// About how long one video batch may hold the write lock. A batch whose fixed cost (the reference
 /// check) alone exceeds half of this holds it for at most twice that check.
@@ -148,7 +153,16 @@ impl Pruned {
 	}
 }
 
-/// How long the job's write transactions held SQLite's write lock. Shared with `feed-events-prune`.
+/// The job's write transactions, one after the other, and how long each held SQLite's write lock.
+/// Shared with `feed-events-prune`.
+///
+/// Short transactions alone don't let Bun in: a connection that finds the lock taken polls for it,
+/// sleeping 1, 2, 5, 10, 15, 20, 25 … up to 100 ms between tries (SQLite's busy handler under
+/// `busy_timeout`), so a job that takes the lock again right after each commit can keep it out for the
+/// whole run. Before each transaction this waits until the lock has been free for as long as the last
+/// one held it, and at least [`MIN_GAP`]: a writer that started waiting during that hold has slept
+/// less than that between tries, so it gets the lock in the gap. The job holds the lock at most about
+/// half the time.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct WriteLocks {
 	pub transactions: u64,
@@ -156,6 +170,8 @@ pub(crate) struct WriteLocks {
 	pub total: Duration,
 	/// The last transaction's hold.
 	pub last: Duration,
+	/// When the last transaction committed.
+	released: Option<Instant>,
 }
 
 impl WriteLocks {
@@ -169,6 +185,14 @@ impl WriteLocks {
 	where
 		T: Send + 'static,
 	{
+		if let Some(released) = self.released {
+			let gap = self.last.max(MIN_GAP);
+
+			if let Some(wait) = gap.checked_sub(released.elapsed()) {
+				tokio::time::sleep(wait).await;
+			}
+		}
+
 		let (value, held) = database
 			.write(move |connection: &mut Connection| {
 				let transaction =
@@ -180,6 +204,7 @@ impl WriteLocks {
 			})
 			.await?;
 
+		self.released = Some(Instant::now());
 		self.transactions += 1;
 		self.total += held;
 		self.longest = self.longest.max(held);
@@ -301,7 +326,10 @@ pub(crate) async fn prune(
 
 	let idle_cutoff = now - CHANNEL_IDLE_MS;
 	let protected = Arc::new(protected_ids(database).await?);
+	warm_foreign_keys(database).await?;
 	let mut cursor = String::new();
+	// What the last video batch taught about this database carries over to the next channel
+	let mut batch = FIRST_VIDEO_BATCH;
 
 	loop {
 		let after = cursor.clone();
@@ -323,8 +351,15 @@ pub(crate) async fn prune(
 				continue;
 			}
 
-			let (videos, channels) =
-				prune_channel(database, &mut locks, id, &protected, idle_cutoff).await?;
+			let (videos, channels) = prune_channel(
+				database,
+				&mut locks,
+				&mut batch,
+				id,
+				&protected,
+				idle_cutoff,
+			)
+			.await?;
 			pruned.videos += videos;
 			pruned.channels += channels;
 		}
@@ -465,6 +500,26 @@ async fn protected_ids(database: &Database) -> Result<HashSet<String>, DbError> 
 		.await
 }
 
+/// Reads, on a reader, the tables whose foreign keys to `videos` SQLite checks or cascades by a full
+/// scan for every video deleted (none of them has an index starting with `videoId`). Their pages are
+/// then in the OS cache when the first batch deletes under the lock, instead of being read from disk
+/// while Bun waits (40–70 ms on the benchmark database just after a restart, against ~1 ms warm).
+async fn warm_foreign_keys(database: &Database) -> Result<(), DbError> {
+	database
+		.read(|connection| {
+			for table in ["playlist_videos", "video_ratings", "feed_recommendations"] {
+				connection.query_row(
+					&format!("SELECT count(*) FROM {table} NOT INDEXED"),
+					[],
+					|row| row.get::<_, i64>(0),
+				)?;
+			}
+
+			Ok(())
+		})
+		.await
+}
+
 /// Which of `videos` may go (see [`PRUNABLE_VIDEOS`]), on any connection.
 fn prunable_videos(
 	connection: &Connection,
@@ -486,6 +541,7 @@ fn prunable_videos(
 async fn prune_channel(
 	database: &Database,
 	locks: &mut WriteLocks,
+	size: &mut usize,
 	channel: &str,
 	protected: &Arc<HashSet<String>>,
 	idle_cutoff: i64,
@@ -516,11 +572,10 @@ async fn prune_channel(
 	};
 
 	let mut videos = 0;
-	let mut size = FIRST_VIDEO_BATCH;
 	let mut rest = candidates.as_slice();
 
 	while !rest.is_empty() {
-		let (batch, after) = rest.split_at(size.min(rest.len()));
+		let (batch, after) = rest.split_at((*size).min(rest.len()));
 		rest = after;
 		let batch = batch.to_vec();
 		let owner = channel.to_owned();
@@ -531,7 +586,7 @@ async fn prune_channel(
 			})
 			.await?;
 		videos += deleted;
-		size = next_batch_size(size, deleted, checked, locks.last);
+		*size = next_batch_size(*size, deleted, checked, locks.last);
 	}
 
 	// Only when no subscription and no remaining video points at it. Both are also foreign keys, so
