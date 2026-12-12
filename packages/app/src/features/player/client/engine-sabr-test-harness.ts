@@ -20,6 +20,7 @@ const browserGlobals = {
 	location: page.location,
 	Event: page.Event,
 	EventTarget: page.EventTarget,
+	addEventListener: page.addEventListener.bind(page),
 	ManagedMediaSource: page.EventTarget,
 }
 
@@ -125,6 +126,7 @@ const playbackFactory = Factory.define<Playback>(() => ({
 async function sabrEngine(
 	diagnosticsEnabled = false,
 	playback = playbackFactory.build(),
+	ticket: string | null = null,
 ): Promise<{
 	engine: InstanceType<typeof Player>
 	player: InstanceType<typeof shaka.Player>
@@ -180,7 +182,7 @@ async function sabrEngine(
 		{ onError, onStatus },
 		undefined,
 		undefined,
-		null,
+		ticket,
 		diagnosticsEnabled,
 	)
 

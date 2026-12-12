@@ -49,7 +49,7 @@ const diagnosticEvent = type({
 	'rtt?': 'number',
 	'saveData?': 'boolean',
 	'action?':
-		"'retryStreaming' | 'reload' | 'sabr-context-reload' | 'sabr-enforcement-reload' | 'sabr-attestation-fallback'",
+		"'retryStreaming' | 'reload' | 'sabr-context-reload' | 'sabr-enforcement-reload' | 'sabr-attestation-fallback' | 'ticket-renew'",
 }).onUndeclaredKey('reject')
 
 export const diagnosticBatch = type({
