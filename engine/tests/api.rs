@@ -149,10 +149,23 @@ fn routes() -> Vec<Route> {
 			"/api/test/forward",
 			forward_after_reading,
 		),
+		Route::new(
+			Method::GET,
+			"/api/test/owners",
+			"/api/test/owners",
+			|call| async move {
+				Reply::json(&["progress", "search", "unlisted"].map(|name| call.owns_limit(name)))
+			},
+		),
 	]
 }
 
 fn api(port: u16) -> Api {
+	api_serving(port, &[])
+}
+
+/// The test routes, with limit owners as for an engine serving `features`.
+fn api_serving(port: u16, features: &[String]) -> Api {
 	let dir = std::env::temp_dir().join(format!("sousvide-api-test-{port}"));
 	let config = config(&dir);
 	let database = Database::new(config.database_path.clone());
@@ -166,7 +179,7 @@ fn api(port: u16) -> Api {
 				port,
 				secret: SECRET.to_owned(),
 			},
-			features: &[],
+			features,
 			observer: None,
 			deliveries: None,
 		},
@@ -365,4 +378,29 @@ async fn csrf_and_unknown_routes_are_settled_before_any_handler() {
 	}
 
 	assert_eq!(seen_lines(&seen), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_handler_can_ask_who_counts_a_bucket() {
+	// The handler asks the owners only: nothing is sent to Bun
+	let owners = |api: Api| async move {
+		let (_, _, body) = answer(
+			api.handle(
+				request(Method::GET, "/api/test/owners", ""),
+				"127.0.0.1",
+				"http",
+			)
+			.await,
+		)
+		.await;
+		body
+	};
+
+	assert_eq!(owners(api(18947)).await, "[false,false,false]");
+
+	let features = ["api:library", "api:invidious-auth"].map(str::to_owned);
+	assert_eq!(
+		owners(api_serving(18947, &features)).await,
+		"[true,false,false]"
+	);
 }

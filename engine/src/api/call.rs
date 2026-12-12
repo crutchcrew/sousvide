@@ -211,6 +211,15 @@ impl Call {
 		}
 	}
 
+	/// Whether the engine counts the bucket named `name` itself ([`super::limits::Owner::Engine`]);
+	/// `false` when Bun owns it, and for a bucket missing from [`super::limits::SPENDERS`]. A
+	/// handler that may hand a request to Bun after its limit uses it to spend exactly once: when
+	/// Bun owns the bucket, forward before spending and let Bun's route spend it.
+	#[must_use]
+	pub fn owns_limit(&self, name: &str) -> bool {
+		self.shared.owners.owner(name) == super::limits::Owner::Engine
+	}
+
 	/// `checkLimits(...checks)` with keys the handler builds itself ([`KeyedCheck`]), for buckets
 	/// whose keys a [`RouteLimit`] can't name (sign-in's per-username keys, the /48 variants, the
 	/// invitation short-code budget). `owner` is the bucket's [`super::limits::SPENDERS`] row, which
