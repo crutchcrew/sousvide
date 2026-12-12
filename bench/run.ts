@@ -1,8 +1,9 @@
 /*
- * Runs the benchmark scenarios against one stack and writes bench/results/<label>.json.
+ * Runs the benchmark scenarios against one stack and writes bench/results/<label>.json, plus
+ * bench/results/<label>.md comparing it with a reference result when given `--compare`.
  *
  *   bun bench/run.ts --stack ts|engine [--scenarios pages,api-json,media,images,maintenance]
- *                    [--label <name>] [--runs 3] [--quick] [--keep]
+ *                    [--label <name>] [--runs 3] [--compare <reference.json>] [--quick] [--keep]
  *
  * Builds nothing: bench/README.md lists the prerequisites.
  */
@@ -12,8 +13,9 @@ import { exit } from 'node:process'
 import { parseArgs } from 'node:util'
 
 import { type Context, MEDIA_BYTES } from './lib/case'
+import { compareResults } from './lib/compare'
 import { prepareDataDir } from './lib/database'
-import { APP_DIR, appEnv, BASE_URL, BENCH_DIR, PORTS, RESULTS_DIR } from './lib/env'
+import { APP_DIR, appEnv, BASE_URL, BENCH_DIR, PORTS, RESULTS_DIR, ROOT } from './lib/env'
 import { readOwnJson, responseJson } from './lib/json'
 import { log, warn } from './lib/log'
 import { type Measurement, measureCase, type Processes } from './lib/measure'
@@ -33,6 +35,7 @@ interface Options {
 	runs: number
 	quick: boolean
 	keep: boolean
+	compare: string | null
 }
 
 function parseOptions(): Options {
@@ -44,6 +47,7 @@ function parseOptions(): Options {
 			runs: { type: 'string', default: '3' },
 			quick: { type: 'boolean', default: false },
 			keep: { type: 'boolean', default: false },
+			compare: { type: 'string' },
 		},
 	})
 
@@ -75,6 +79,7 @@ function parseOptions(): Options {
 		runs,
 		quick: values.quick,
 		keep: values.keep,
+		compare: values.compare ?? null,
 	}
 }
 
@@ -150,15 +155,44 @@ async function runCases(
 	return cases
 }
 
+/** Fails fast: a missing build or binary, a busy port, or an unreadable `--compare` file. */
+async function checkInputs(options: Options): Promise<BenchResult | null> {
+	try {
+		await preflight(options.stack)
+
+		return options.compare === null ? null : await readOwnJson<BenchResult>(options.compare)
+	} catch (error) {
+		warn(`[bench] ${error instanceof Error ? error.message : String(error)}`)
+
+		return exit(1)
+	}
+}
+
+/** Writes `<label>.json`, and `<label>.md` against the reference if any; returns the JSON's path. */
+async function writeOutputs(result: BenchResult, reference: BenchResult | null): Promise<string> {
+	const out = join(RESULTS_DIR, `${result.label}.json`)
+	await write(out, `${JSON.stringify(result, null, '\t')}\n`)
+
+	const outputs = [out]
+
+	if (reference !== null) {
+		const diff = compareResults(reference, result)
+		const markdown = join(RESULTS_DIR, `${result.label}.md`)
+		await write(markdown, `${diff}\n`)
+		outputs.push(markdown)
+		log(diff)
+	}
+
+	// Format the outputs as the repository's check expects, so they can be committed as written.
+	await $`bun --bun ${join(ROOT, 'node_modules/.bin/vp')} fmt ${outputs}`.quiet()
+
+	return out
+}
+
 async function main(): Promise<void> {
 	const options = parseOptions()
 
-	try {
-		await preflight(options.stack)
-	} catch (error) {
-		warn(`[bench] ${error instanceof Error ? error.message : String(error)}`)
-		exit(1)
-	}
+	const reference = await checkInputs(options)
 
 	const startedAt = new Date()
 	const dataDir = await prepareDataDir(options.label)
@@ -201,8 +235,7 @@ async function main(): Promise<void> {
 		await mock.stop()
 	}
 
-	const out = join(RESULTS_DIR, `${options.label}.json`)
-	await write(out, `${JSON.stringify(result, null, '\t')}\n`)
+	const out = await writeOutputs(result, reference)
 
 	const seconds = Math.round((Date.now() - startedAt.getTime()) / 1000)
 	log(`[bench] wrote ${out} in ${seconds} s; logs in ${dataDir}`)
