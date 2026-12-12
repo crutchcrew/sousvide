@@ -7,7 +7,8 @@
  *
  * It replays the areas' scripts (`scripts/<area>.ts`, listed in `scripts/index.ts`) against both, compares every response
  * (status, headers, decoded body), then stops both and compares the databases table by table.
- * Timestamps written during the run are normalised (`lib/text.ts`); nothing else is.
+ * Timestamps written during the run, and the scripts' `volatile` values, are normalised
+ * (`lib/text.ts`); nothing else is.
  *
  * `bun bench/contract/run.ts [--area hidden] [--profile private|public] [--engine <binary>]`
  */
@@ -81,7 +82,13 @@ async function runProfile({
 	engine,
 }: ProfileRun): Promise<ProfileReport> {
 	const { dirs, credentials } = await prepare(profile, scripts)
-	const window: Window = { from: Date.now(), to: Number.POSITIVE_INFINITY }
+
+	const window: Window = {
+		from: Date.now(),
+		to: Number.POSITIVE_INFINITY,
+		volatile: scripts.flatMap((script) => script.volatile ?? []),
+	}
+
 	const tsFeatures = features.filter((feature) => !feature.startsWith('api:')).join(',') || 'none'
 
 	const stacks = await Promise.all([
