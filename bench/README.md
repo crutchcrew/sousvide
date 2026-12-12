@@ -45,7 +45,8 @@ signed-in cookie, for poking at routes by hand; Ctrl-C stops both.
 
 - 18100: the public listener (`SOUSVIDE_PORT`). 18101: the engine's internal Astro port
   (`SOUSVIDE_WEB_PORT`), unused by `--stack ts`. 18150: the mock upstream. `BENCH_PORT_BASE=<port>`
-  moves all three (base, base + 1, base + 50), so two harnesses can run on one machine.
+  moves all three (base, base + 1, base + 50), so two harnesses can run on one machine;
+  `BENCH_MOCK_PORT=<port>` puts the mock elsewhere, to keep all three in a range narrower than 51.
 - `bench/.data/` (gitignored): the seeded template database, and per label in `runs/<label>/` the
   run's database, `server.log` and `mock.log`. Server logs keep every request.
 - `bench/.cache/` (gitignored): generated image fixtures.

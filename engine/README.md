@@ -73,16 +73,16 @@ and `SOUSVIDE_DATA_DIR` the same way (relative paths against `SOUSVIDE_WEB_DIR`)
 
 ### The engine's own
 
-| Variable                            | Default                  | Meaning                                                                                                                                                                                                           |
-| ----------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                                                    |
-| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                                                    |
-| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                                               |
-| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                                                        |
-| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                                                |
-| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                                                          |
-| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                                                  |
-| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`, `api:hidden`, `api:library`), or `none` |
+| Variable                            | Default                  | Meaning                                                                                                                                                                                                                                               |
+| ----------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                                                                                        |
+| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                                                                                        |
+| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                                                                                   |
+| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                                                                                            |
+| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                                                                                    |
+| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                                                                                              |
+| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                                                                                      |
+| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`, `api:hidden`, `api:subscriptions`, `api:library`, `api:account`), or `none` |
 
 ### What the child gets
 
@@ -447,6 +447,7 @@ to Bun at the next boot. The code is in `src/api/`; `src/api/mod.rs` documents t
 | `api:hidden`        | `GET /api/hidden`, `PUT`/`DELETE /api/hidden/{videos,channels}/<id>`, `DELETE /api/hidden/videos`, `GET /api/feed/feedback`, `PUT`/`DELETE /api/feed/feedback/{videos,channels}/<id>`                                                                                                                                                                                                          |
 | `api:subscriptions` | `GET /api/subscriptions`, `DELETE /api/subscriptions/<channelId>`, `POST /api/feed/click`; `PUT /api/subscriptions/<channelId>` is checked (CSRF, identity, the id) and handed to Bun, which needs YouTube for it                                                                                                                                                                              |
 | `api:library`       | `GET`/`POST /api/playlists`, `GET`/`PATCH`/`DELETE /api/playlists/<id>`, `DELETE /api/playlists/<id>/videos`, `PUT`/`PATCH`/`DELETE /api/playlists/<id>/videos/<videoId>`, `PATCH /api/watch/<id>`. To Bun: a copy of a YouTube playlist (`POST` with `source`), a YouTube playlist (`GET` of an id that is no library playlist), and a write that fetches the video first (no row, or a stub) |
+| `api:account`       | `GET`/`PATCH`/`DELETE /api/account`, `PUT /api/account/password`, `PATCH /api/account/preferences`, `GET`/`PUT`/`DELETE /api/account/avatar`, `GET /api/account/tokens`, `DELETE /api/account/tokens/<id>`, `POST /api/auth/register`, `POST /api/auth/refresh`, `GET`/`POST /api/auth/sessions`, `DELETE /api/auth/sessions/<id>`, `GET /api/instance`                                        |
 
 ### A request
 
@@ -575,6 +576,45 @@ Shared files an area appends to and otherwise leaves alone: `src/config.rs` (`EN
 `packages/app/src/server/engine-calls.ts` (a new kind), `bench/lib/api-areas.ts`,
 `bench/contract/scripts/index.ts` and this section's feature table. The rest of `src/api/` and `bench/contract/` is the foundation: change it
 in its own commit, with every area's script rerun.
+
+### `api:account`
+
+The account, its sessions and the app sign-in (`src/api/areas/account/`, whose module docs list
+every branch). What it shares with Bun:
+
+- **Passwords.** argon2id with Bun's exact PHC string (`$argon2id$v=19$m=65536,t=2,p=1$…`, 32-byte
+  salts from the OS, a constant-time check), so either process verifies the other's hashes. The
+  work runs off the async threads behind a queue like `server/password-work.ts`:
+  `SOUSVIDE_PASSWORD_CONCURRENCY` at once (default 2), 32 waiting, then the 503 `SERVER_BUSY`. The
+  queue is per process, as Bun's is, so with both answering password routes the peak is twice one
+  process's (2 × 2 × 64 MiB by default). An unknown user is checked against a dummy hash, so it
+  costs the same as a wrong password. Another hash format (bcrypt) goes to Bun.
+- **Limits.** `refresh` is the engine's own bucket; `register`, `invitation` and the sign-in
+  buckets are Bun's, spent over `POST /api/engine/limits`. The sign-in backoff (per username and
+  address, `server/signin-backoff.ts`) stays in Bun's memory too: after checking a password the
+  engine reports `POST /api/engine/signin-attempt` (`{"username", "ip", "outcome": "ok" | "failed" |
+  "busy"}` → `{"retryAfter": n | null}`), and Bun reserves, settles and logs the failure line
+  fail2ban reads in one step.
+- **Caches.** Every identity, session, token, role or preference write sends its events before the
+  response: `user`, `session-revoked`, `api-token`, `api-tokens-of-user`, `basic-auth-of-user`,
+  `pairings-of-user`, `recommendation-pool`. `bench/contract/scripts/account.ts` checks that Bun
+  refuses a revoked session, a deleted account and a revoked API token at once, and reads a changed
+  preference.
+- **To Bun, before anything is spent or written:** a body the engine can't read as `JSON.parse`
+  and arktype would; non-ASCII names, passwords, display names or emails (Unicode rules); a
+  registration with an email and any Gravatar import (network); AVIF avatars; stored preferences
+  that aren't a JSON object; missing auth secrets.
+
+Where it differs from Bun:
+
+- The engine checks the password before it asks the backoff whether the pair is locked, so a locked
+  pair still costs an argon2 run (the answer is the same 429).
+- Avatars are decoded and encoded by the `image` crate and libwebp, not sharp: the same sizes (256
+  and 64 px, WebP quality 82, EXIF orientation applied) but other bytes, so another etag for the
+  same upload. A damaged image either decoder might still read is a 200 in one and a 400 in the
+  other.
+- `src/api/areas/account/common-passwords.txt` is a copy of the app's list, so the engine builds
+  from `engine/` alone; a unit test fails when they differ.
 
 ## Supervision and shutdown
 

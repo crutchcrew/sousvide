@@ -3,7 +3,7 @@ import { gunzipSync } from 'bun'
 
 import type { As, Step } from './script'
 import { ORIGIN, type Running } from './stacks'
-import { byCodeUnits, normalise, type Window } from './text'
+import { byCodeUnits, type Captured, substitute } from './text'
 import type { Credentials } from './users'
 
 /** Headers that differ by transport, not by what answered. */
@@ -19,7 +19,7 @@ export interface Answer {
 	status: number
 	/** Sorted `[name, value]` pairs, transport headers left out. */
 	headers: [string, string][]
-	/** The body, decoded and normalised. */
+	/** The body, decoded (and normalised, once `send` returns it). */
 	body: string
 }
 
@@ -39,7 +39,7 @@ function authorize(headers: Headers, step: Step, credentials: Credentials): void
 	}
 }
 
-function requestHeaders(step: Step, credentials: Credentials): Headers {
+function requestHeaders(step: Step, credentials: Credentials, captured: Captured): Headers {
 	const headers = new Headers({ 'accept-encoding': 'gzip', host: 'sousvide.test' })
 
 	if (!['GET', 'HEAD', 'OPTIONS'].includes(step.method ?? 'GET')) {
@@ -56,7 +56,7 @@ function requestHeaders(step: Step, credentials: Credentials): Headers {
 		if (value === null) {
 			headers.delete(name)
 		} else {
-			headers.set(name, value)
+			headers.set(name, substitute(value, captured))
 		}
 	}
 
@@ -71,15 +71,47 @@ export interface Exchange {
 	stack: Running
 	step: Step
 	credentials: Credentials
-	window: Window
+	/** What the stack captured so far; this step's captures are added to it. */
+	captured: Captured
+	/** The stack's `normaliser` (`lib/text.ts`). */
+	normalise: (text: string) => string
+}
+
+function requestBody(step: Step, captured: Captured): string | Uint8Array | undefined {
+	if (step.text instanceof Uint8Array) {
+		return step.text
+	}
+
+	const body = step.json === undefined ? step.text : JSON.stringify(step.json)
+
+	return body === undefined ? undefined : substitute(body, captured)
+}
+
+/** Reads `step.capture` out of the answer as it came. */
+function capture(step: Step, answer: Answer, captured: Captured): void {
+	for (const [name, read] of Object.entries(step.capture ?? {})) {
+		const value = read(answer)
+
+		if (value === undefined || value === '') {
+			throw new Error(`${step.name}: nothing to capture as ${name} in ${answer.body}`)
+		}
+
+		captured.set(name, value)
+	}
 }
 
 /** One request, one answer. */
-export async function send({ stack, step, credentials, window }: Exchange): Promise<Answer> {
-	const response = await fetch(`${stack.url}${step.path}`, {
+export async function send({
+	stack,
+	step,
+	credentials,
+	captured,
+	normalise,
+}: Exchange): Promise<Answer> {
+	const response = await fetch(`${stack.url}${substitute(step.path, captured)}`, {
 		method: step.method ?? 'GET',
-		headers: requestHeaders(step, credentials),
-		body: step.json === undefined ? step.text : JSON.stringify(step.json),
+		headers: requestHeaders(step, credentials, captured),
+		body: requestBody(step, captured),
 		redirect: 'manual',
 		// Bun extension: the bytes as sent, so the encoding is compared too
 		decompress: false,
@@ -93,17 +125,23 @@ export async function send({ stack, step, credentials, window }: Exchange): Prom
 
 	response.headers.forEach((value, name) => {
 		if (!IGNORED_HEADERS.has(name) && name !== 'set-cookie') {
-			headers.push([name, normalise(value, window)])
+			headers.push([name, value])
 		}
 	})
 
 	for (const cookie of response.headers.getSetCookie()) {
-		headers.push(['set-cookie', normalise(cookie, window)])
+		headers.push(['set-cookie', cookie])
 	}
 
+	const answer = { status: response.status, headers, body: new TextDecoder().decode(decoded) }
+
+	capture(step, answer, captured)
+
 	return {
-		status: response.status,
-		headers: headers.toSorted(compareHeaders),
-		body: normalise(new TextDecoder().decode(decoded), window),
+		status: answer.status,
+		headers: headers
+			.map(([name, value]): [string, string] => [name, normalise(value)])
+			.toSorted(compareHeaders),
+		body: normalise(answer.body),
 	}
 }

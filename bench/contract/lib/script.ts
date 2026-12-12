@@ -1,5 +1,6 @@
 /* What an area's differential script is made of. See bench/README.md, "Contract runs". */
 import type { Contract } from './contract'
+import type { Answer } from './requests'
 import type { Credentials } from './users'
 
 /** The instance's access mode, `SOUSVIDE_ACCESS`. A run boots both stacks once per profile. */
@@ -37,8 +38,8 @@ export interface Step {
 	 * instance). `null` removes a default, e.g. `{ origin: null }` for a CSRF failure.
 	 */
 	headers?: Record<string, string | null>
-	/** A body sent as is. */
-	text?: string
+	/** A body sent as is: text (with `{{name}}` substituted) or bytes (an image upload). */
+	text?: string | Uint8Array
 	/** A body sent as JSON, with `Content-Type: application/json`. */
 	json?: Json
 	/** Sends the same request this many times (limit hits), comparing every answer. */
@@ -50,6 +51,13 @@ export interface Step {
 	 * `server/invidious/contracts/`): the engine's JSON body must satisfy it, on top of matching Bun's.
 	 */
 	contract?: Contract
+	/**
+	 * Values each stack's answer holds that differ by stack (a new user's id, a session's tokens),
+	 * by name, read from the answer before it is normalised. A later step sends this stack's value
+	 * where its path, body or headers say `{{name}}`, and every answer and database row of the stack
+	 * shows the value, and its SHA-256 in hex, as `<name>` and `<sha256:name>`.
+	 */
+	capture?: Record<string, (answer: Answer) => string | undefined>
 }
 
 export interface Script {
@@ -63,4 +71,10 @@ export interface Script {
 	 */
 	volatile?: RegExp[]
 	steps: Step[]
+	/**
+	 * Rewrites what can't be equal between the stacks but can be checked for its shape (a salted
+	 * hash, an encoded image), in every answer and database row of both stacks, before the captured
+	 * values and timestamps are. It must leave other areas' text alone.
+	 */
+	normalise?: (text: string) => string
 }

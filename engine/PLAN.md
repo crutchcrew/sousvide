@@ -327,6 +327,34 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
   `invitation`, `refresh`, sign-in): add those buckets to `SPENDERS`, with `BUN` where the pages
   spend them too (the sign-in form). Most writes here need invalidations (`user`, `session-revoked`,
   `api-token`, `api-tokens-of-user`, `basic-auth-of-user`, `pairings-of-user`).
+  - **Result (2026-12-12):** the sixteen routes of `account/`, `auth/{register,refresh,sessions}`
+    and `instance.ts` in `src/api/areas/account/` (README, "`api:account`"). argon2id with Bun's
+    PHC parameters both ways (Bun verifies engine hashes, the engine Bun's), the same bounded
+    password queue, refresh rotation with successor tokens and reuse detection, and Bun's sign-in
+    backoff kept in Bun through `POST /api/engine/signin-attempt` (new). `register`, `invitation`
+    and the sign-in buckets are Bun's; `refresh` is the engine's. Forwarded before any side effect:
+    unparsable or arktype-invalid bodies, non-ASCII text, bcrypt hashes, Gravatar imports
+    (registration with an email, JSON or `?source=gravatar` avatars), AVIF uploads.
+  - **Parity:** `bun bench/contract/run.ts` (hidden and account, release engine): 247 requests per
+    profile, 0 mismatches in status, headers, body or rows; the account script alone sends 146
+    (Bun answered 39 of its `/api` requests in the engine stack: forwards and the Bun-served
+    proofs). Bun refuses a session the engine revoked (deleted, reused after the grace period,
+    signed out by a password change), a deleted account and a revoked API token at once, and reads
+    a preference the engine wrote. The normaliser keeps the argon2id format and the 30/90/365-day
+    expiries.
+  - **Bench (`bench/results/m3d-engine.md`, 3 runs each, back to back, load average 6–9 from the
+    other agents):** `account-read` (`GET /api/account` and `/api/instance`) p50 0.77 → 0.26 ms,
+    p99 2.50 → 0.70 ms, 8833 → 27192 req/s; `account-write` (preferences `PATCH`) p50 1.78 → 0.93
+    ms, p99 17.3 → 3.26 ms, 2644 → 7479 req/s, CPU per request +13% (Bun's invalidation call);
+    `account-refresh` p50 0.68 → 0.16 ms, p99 3.08 → 0.40 ms, 9196 → 46381 req/s, nearly all the
+    per-address limit's 429 in both stacks, client-bound on the engine side.
+  - **e2e** behind the release engine: 36/36, no `SQLITE_` errors.
+  - **Deviations:** a locked sign-in pair still costs an argon2 run (the engine checks before it
+    asks the backoff); the password queue is per process (twice the peak with both answering);
+    avatar bytes and etags differ from sharp's; the common-password list is a tested copy.
+  - **Open:** a malformed refresh body is forwarded and spends Bun's copy of the refresh bucket;
+    invite-only registration (`SOUSVIDE_REGISTRATION=invite`) is checked by unit tests (code
+    parsing, Bun's code hash), not by the contract, whose stacks run with open registration.
 - **M3.e `api:invidious-auth`:** `/api/v1/auth/*`. Reuses M3.b's and M3.c's SQL, so it starts after
   they merge. Every answer checked with the route's arktype contract (`contract(schema)` steps).
 - **M3.f `api:imports`:** the import uploads, preview and status. Parsing Takeout zips, CSV, OPML,

@@ -1,6 +1,7 @@
 //! The API areas, one `api:<area>` feature each. An area is a module with a `routes()` function and
 //! a line in [`AREAS`]; nothing else in the API core changes when one is added.
 
+pub mod account;
 pub mod hidden;
 pub mod library;
 pub mod subscriptions;
@@ -27,6 +28,10 @@ pub const AREAS: &[Area] = &[
 	Area {
 		feature: "api:library",
 		routes: |_| library::routes(),
+	},
+	Area {
+		feature: "api:account",
+		routes: |_| account::routes(),
 	},
 ];
 
