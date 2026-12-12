@@ -24,6 +24,8 @@ pub const IN_FLIGHT: &str = "sousvide_engine_in_flight_requests";
 pub const PROXY_BYTES: &str = "sousvide_proxy_bytes_total";
 /// `proxy.ts`'s open media streams.
 pub const PROXY_STREAMS: &str = "sousvide_proxy_streams";
+pub const LIVENESS_FAILURES: &str = "sousvide_engine_child_liveness_failures_total";
+pub const CHILD_HANGS: &str = "sousvide_engine_child_hangs_total";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -159,6 +161,18 @@ impl Metrics {
 					PROXY_STREAMS,
 					"Concurrent videoplayback response streams",
 					Kind::Gauge,
+					&[],
+				),
+				family(
+					LIVENESS_FAILURES,
+					"Liveness checks of the Bun web process that got no answer in time",
+					Kind::Counter,
+					&[],
+				),
+				family(
+					CHILD_HANGS,
+					"Times the engine stopped the Bun web process because it stopped answering",
+					Kind::Counter,
 					&[],
 				),
 			]),

@@ -47,10 +47,18 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs && \
     rm -rf src
 
 COPY engine/src src
-RUN touch src/main.rs && cargo build --release --locked
+# COPY keeps the sources' modification times, which can be older than the placeholder's build
+RUN touch src/main.rs src/lib.rs && cargo build --release --locked
 
 # ---------- runtime stage ----------
 FROM oven/bun:${BUN_VERSION}-alpine AS runtime
+
+# tini runs the engine as PID 1 and reaps zombies. sousvide-start runs the front door
+# (engine/README.md), or the Bun server on its own as before the engine with SOUSVIDE_ENGINE=off.
+# Both come first, so a rebuild of the app or the engine reuses this layer.
+RUN apk add --no-cache tini && \
+    printf '#!/bin/sh\nif [ "$SOUSVIDE_ENGINE" = off ]; then exec bun run src/start.ts; fi\nexec sousvide-engine\n' > /usr/local/bin/sousvide-start && \
+    chmod +x /usr/local/bin/sousvide-start
 
 WORKDIR /app
 
@@ -77,14 +85,8 @@ COPY LICENSE THIRD_PARTY_NOTICES.md /app/
 COPY packages/app/src/db/migrations ./src/db/migrations
 # Start wrapper (bridges SOUSVIDE_TLS_*, SOUSVIDE_HOST and SOUSVIDE_PORT to the Node adapter), its config (and the engine settings it reads) and the HTTP redirect listener
 COPY packages/app/src/start.ts ./src/start.ts
-COPY packages/app/src/server/config.ts packages/app/src/server/config-renamed.ts packages/app/src/server/validation.ts packages/app/src/server/http-redirect.ts packages/app/src/server/engine.ts packages/app/src/server/constant-time.ts ./src/server/
-
-# The front door (engine/README.md), tini to run it as PID 1 and reap zombies, and the start wrapper:
-# SOUSVIDE_ENGINE=off runs the Bun server on its own, as before the engine.
-COPY --from=engine /engine/target/release/sousvide-engine /usr/local/bin/sousvide-engine
-RUN apk add --no-cache tini && \
-    printf '#!/bin/sh\nif [ "$SOUSVIDE_ENGINE" = off ]; then exec bun run src/start.ts; fi\nexec sousvide-engine\n' > /usr/local/bin/sousvide-start && \
-    chmod +x /usr/local/bin/sousvide-start
+# and the benchmark-only upstream override it installs (a no-op unless SOUSVIDE_BENCH=1)
+COPY packages/app/src/server/config.ts packages/app/src/server/config-renamed.ts packages/app/src/server/validation.ts packages/app/src/server/http-redirect.ts packages/app/src/server/engine.ts packages/app/src/server/constant-time.ts packages/app/src/server/upstream-override.ts ./src/server/
 
 # Non-root user for security; create /data before VOLUME so Docker sets the
 # right ownership on first mount (volumes inherit the directory's owner/mode).
@@ -92,6 +94,8 @@ RUN addgroup -S sousvide && adduser -S sousvide -G sousvide && \
     mkdir -p /data && chown sousvide:sousvide /data && \
     printf '#!/bin/sh\nexec bun /app/packages/app/dist/cli/admin.js "$@"\n' > /usr/local/bin/sousvide-admin && \
     chmod +x /usr/local/bin/sousvide-admin
+# The front door (engine/README.md), last: an engine change rebuilds only this layer
+COPY --from=engine /engine/target/release/sousvide-engine /usr/local/bin/sousvide-engine
 USER sousvide
 
 # /data holds the SQLite database and backups; mount a volume here for persistence

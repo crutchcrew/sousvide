@@ -33,6 +33,7 @@ import { queueWatchUrl } from '#/lib/queue'
 import { signInUrl } from '#/server/auth/next-path'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
 import { isStubRow } from '#/server/library'
+import { clientUrl } from '#/server/public-url'
 
 import PlaylistVideoRow from '#/components/playlist-video-row.astro'
 import TonalNotice from '#/components/tonal-notice.svelte'
@@ -110,7 +111,10 @@ const playHref = firstVideoId ? queueWatchUrl(firstVideoId, list) : undefined
 const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuffle=1` : undefined
 ---
 
-<Layout title={pageTitle} share={playlistShareMeta(page, { list, requestUrl: Astro.url })}>
+<Layout
+	title={pageTitle}
+	share={playlistShareMeta(page, { list, requestUrl: clientUrl(Astro.request) })}
+>
 	<Page size="narrow" padding="even" class="gap-6">
 		{failure && (
 			<TonalNotice tone="error" role="alert">

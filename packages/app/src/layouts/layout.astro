@@ -12,6 +12,7 @@ import { resolveAppearance } from '#/server/appearance'
 import { canaryStatus } from '#/server/canary'
 import { docsAccess } from '#/server/docs-access'
 import { needsSignIn } from '#/server/policy'
+import { clientUrl } from '#/server/public-url'
 import { shareMeta } from '#/server/share-meta'
 import { isYoutubeDegraded } from '#/server/upstream'
 
@@ -34,7 +35,7 @@ const { title, share = null } = Astro.props
 
 const pageTitle = title ? `${title} · sousvide` : 'sousvide'
 
-const socialMeta = shareMeta(share, { title: pageTitle, requestUrl: Astro.url })
+const socialMeta = shareMeta(share, { title: pageTitle, requestUrl: clientUrl(Astro.request) })
 
 const isAuthenticated = Boolean(Astro.locals.user)
 

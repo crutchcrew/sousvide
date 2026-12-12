@@ -1,0 +1,1581 @@
+{
+	"schema": 1,
+	"label": "m1c-engine-unix",
+	"stack": "engine",
+	"createdAt": "2026-12-12T02:55:20.149Z",
+	"quick": false,
+	"runs": 3,
+	"git": {
+		"sha": "d2f5b6a5447676fd78c34689d193799e65b022ac",
+		"branch": "ak/engine-hardening-container",
+		"dirty": true
+	},
+	"machine": {
+		"platform": "darwin",
+		"arch": "arm64",
+		"cpu": "Apple M1",
+		"cores": 8,
+		"memoryGiB": 16,
+		"bun": "1.4.5",
+		"loadAverage": [2.87, 3.05, 3.57]
+	},
+	"cases": {
+		"pages/home": {
+			"description": "GET / as the signed-in seeded user, one request at a time (render latency)",
+			"connections": 1,
+			"warmupMs": 2000,
+			"durationMs": 6000,
+			"runs": [
+				{
+					"requests": 3595,
+					"rps": 599.1,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 3595
+					},
+					"latencyP50": 1.55,
+					"latencyP90": 1.89,
+					"latencyP99": 3.36,
+					"latencyMax": 15.19,
+					"latencyMean": 1.67,
+					"ttfbP50": 1.27,
+					"ttfbP99": 3.08,
+					"mibPerSec": 23.38,
+					"serverRssPeakMiB": 356.8,
+					"serverCpuSec": 6.28,
+					"serverCpuPct": 104.7,
+					"serverCpuMsPerRequest": 1.747,
+					"mockCpuPct": 0,
+					"clientCpuPct": 10.4,
+					"extra": {}
+				},
+				{
+					"requests": 1357,
+					"rps": 226.1,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 1357
+					},
+					"latencyP50": 4.06,
+					"latencyP90": 6.71,
+					"latencyP99": 15.77,
+					"latencyMax": 36.16,
+					"latencyMean": 4.42,
+					"ttfbP50": 3.65,
+					"ttfbP99": 14.49,
+					"mibPerSec": 8.83,
+					"serverRssPeakMiB": 357.6,
+					"serverCpuSec": 5.56,
+					"serverCpuPct": 92.6,
+					"serverCpuMsPerRequest": 4.097,
+					"mockCpuPct": 0.2,
+					"clientCpuPct": 8.7,
+					"extra": {}
+				},
+				{
+					"requests": 946,
+					"rps": 157.6,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 946
+					},
+					"latencyP50": 5.58,
+					"latencyP90": 9.04,
+					"latencyP99": 18.83,
+					"latencyMax": 60.67,
+					"latencyMean": 6.34,
+					"ttfbP50": 4.96,
+					"ttfbP99": 17.7,
+					"mibPerSec": 6.15,
+					"serverRssPeakMiB": 358.2,
+					"serverCpuSec": 5.33,
+					"serverCpuPct": 88.8,
+					"serverCpuMsPerRequest": 5.634,
+					"mockCpuPct": 0,
+					"clientCpuPct": 7.8,
+					"extra": {}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 1357,
+					"min": 946,
+					"max": 3595
+				},
+				"rps": {
+					"median": 226.1,
+					"min": 157.6,
+					"max": 599.1
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 4.06,
+					"min": 1.55,
+					"max": 5.58
+				},
+				"latencyP90": {
+					"median": 6.71,
+					"min": 1.89,
+					"max": 9.04
+				},
+				"latencyP99": {
+					"median": 15.77,
+					"min": 3.36,
+					"max": 18.83
+				},
+				"latencyMax": {
+					"median": 36.16,
+					"min": 15.19,
+					"max": 60.67
+				},
+				"latencyMean": {
+					"median": 4.42,
+					"min": 1.67,
+					"max": 6.34
+				},
+				"ttfbP50": {
+					"median": 3.65,
+					"min": 1.27,
+					"max": 4.96
+				},
+				"ttfbP99": {
+					"median": 14.49,
+					"min": 3.08,
+					"max": 17.7
+				},
+				"mibPerSec": {
+					"median": 8.83,
+					"min": 6.15,
+					"max": 23.38
+				},
+				"serverRssPeakMiB": {
+					"median": 357.6,
+					"min": 356.8,
+					"max": 358.2
+				},
+				"serverCpuSec": {
+					"median": 5.56,
+					"min": 5.33,
+					"max": 6.28
+				},
+				"serverCpuPct": {
+					"median": 92.6,
+					"min": 88.8,
+					"max": 104.7
+				},
+				"serverCpuMsPerRequest": {
+					"median": 4.1,
+					"min": 1.75,
+					"max": 5.63
+				},
+				"mockCpuPct": {
+					"median": 0,
+					"min": 0,
+					"max": 0.2
+				},
+				"clientCpuPct": {
+					"median": 8.7,
+					"min": 7.8,
+					"max": 10.4
+				}
+			}
+		},
+		"pages/watch": {
+			"description": "GET /watch?v=perf0000000 as the signed-in seeded user, one request at a time (render latency)",
+			"connections": 1,
+			"warmupMs": 2000,
+			"durationMs": 6000,
+			"runs": [
+				{
+					"requests": 969,
+					"rps": 161.4,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 969
+					},
+					"latencyP50": 5.63,
+					"latencyP90": 8.85,
+					"latencyP99": 17.97,
+					"latencyMax": 46.22,
+					"latencyMean": 6.19,
+					"ttfbP50": 5.13,
+					"ttfbP99": 17.09,
+					"mibPerSec": 5.52,
+					"serverRssPeakMiB": 364,
+					"serverCpuSec": 6.41,
+					"serverCpuPct": 106.8,
+					"serverCpuMsPerRequest": 6.615,
+					"mockCpuPct": 7.8,
+					"clientCpuPct": 7.3,
+					"extra": {}
+				},
+				{
+					"requests": 864,
+					"rps": 143.7,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 864
+					},
+					"latencyP50": 6.18,
+					"latencyP90": 9.96,
+					"latencyP99": 18.48,
+					"latencyMax": 29.31,
+					"latencyMean": 6.95,
+					"ttfbP50": 5.63,
+					"ttfbP99": 16.41,
+					"mibPerSec": 4.91,
+					"serverRssPeakMiB": 390.2,
+					"serverCpuSec": 6.41,
+					"serverCpuPct": 106.6,
+					"serverCpuMsPerRequest": 7.419,
+					"mockCpuPct": 7.5,
+					"clientCpuPct": 6.8,
+					"extra": {}
+				},
+				{
+					"requests": 943,
+					"rps": 157.2,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 943
+					},
+					"latencyP50": 5.78,
+					"latencyP90": 9.16,
+					"latencyP99": 18.86,
+					"latencyMax": 26.26,
+					"latencyMean": 6.36,
+					"ttfbP50": 5.23,
+					"ttfbP99": 18.37,
+					"mibPerSec": 5.37,
+					"serverRssPeakMiB": 402.8,
+					"serverCpuSec": 6.33,
+					"serverCpuPct": 105.5,
+					"serverCpuMsPerRequest": 6.713,
+					"mockCpuPct": 7.7,
+					"clientCpuPct": 7.1,
+					"extra": {}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 943,
+					"min": 864,
+					"max": 969
+				},
+				"rps": {
+					"median": 157.2,
+					"min": 143.7,
+					"max": 161.4
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 5.78,
+					"min": 5.63,
+					"max": 6.18
+				},
+				"latencyP90": {
+					"median": 9.16,
+					"min": 8.85,
+					"max": 9.96
+				},
+				"latencyP99": {
+					"median": 18.48,
+					"min": 17.97,
+					"max": 18.86
+				},
+				"latencyMax": {
+					"median": 29.31,
+					"min": 26.26,
+					"max": 46.22
+				},
+				"latencyMean": {
+					"median": 6.36,
+					"min": 6.19,
+					"max": 6.95
+				},
+				"ttfbP50": {
+					"median": 5.23,
+					"min": 5.13,
+					"max": 5.63
+				},
+				"ttfbP99": {
+					"median": 17.09,
+					"min": 16.41,
+					"max": 18.37
+				},
+				"mibPerSec": {
+					"median": 5.37,
+					"min": 4.91,
+					"max": 5.52
+				},
+				"serverRssPeakMiB": {
+					"median": 390.2,
+					"min": 364,
+					"max": 402.8
+				},
+				"serverCpuSec": {
+					"median": 6.41,
+					"min": 6.33,
+					"max": 6.41
+				},
+				"serverCpuPct": {
+					"median": 106.6,
+					"min": 105.5,
+					"max": 106.8
+				},
+				"serverCpuMsPerRequest": {
+					"median": 6.71,
+					"min": 6.62,
+					"max": 7.42
+				},
+				"mockCpuPct": {
+					"median": 7.7,
+					"min": 7.5,
+					"max": 7.8
+				},
+				"clientCpuPct": {
+					"median": 7.1,
+					"min": 6.8,
+					"max": 7.3
+				}
+			}
+		},
+		"pages/history": {
+			"description": "GET /feed/history as the signed-in seeded user, one request at a time (render latency)",
+			"connections": 1,
+			"warmupMs": 2000,
+			"durationMs": 6000,
+			"runs": [
+				{
+					"requests": 258,
+					"rps": 43,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 258
+					},
+					"latencyP50": 22.17,
+					"latencyP90": 34.17,
+					"latencyP99": 49.53,
+					"latencyMax": 72.77,
+					"latencyMean": 23.25,
+					"ttfbP50": 17.93,
+					"ttfbP99": 47.79,
+					"mibPerSec": 12.85,
+					"serverRssPeakMiB": 435,
+					"serverCpuSec": 5.13,
+					"serverCpuPct": 85.5,
+					"serverCpuMsPerRequest": 19.884,
+					"mockCpuPct": 0,
+					"clientCpuPct": 4.3,
+					"extra": {}
+				},
+				{
+					"requests": 388,
+					"rps": 64.6,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 388
+					},
+					"latencyP50": 13.9,
+					"latencyP90": 21.67,
+					"latencyP99": 69.65,
+					"latencyMax": 89.17,
+					"latencyMean": 15.47,
+					"ttfbP50": 11.71,
+					"ttfbP99": 55,
+					"mibPerSec": 19.32,
+					"serverRssPeakMiB": 438.5,
+					"serverCpuSec": 5.34,
+					"serverCpuPct": 88.9,
+					"serverCpuMsPerRequest": 13.763,
+					"mockCpuPct": 0.2,
+					"clientCpuPct": 5.3,
+					"extra": {}
+				},
+				{
+					"requests": 628,
+					"rps": 104.6,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 628
+					},
+					"latencyP50": 7.53,
+					"latencyP90": 13.27,
+					"latencyP99": 16.85,
+					"latencyMax": 672.6,
+					"latencyMean": 9.55,
+					"ttfbP50": 5.82,
+					"ttfbP99": 14.29,
+					"mibPerSec": 31.29,
+					"serverRssPeakMiB": 515.9,
+					"serverCpuSec": 6.38,
+					"serverCpuPct": 106.3,
+					"serverCpuMsPerRequest": 10.159,
+					"mockCpuPct": 0,
+					"clientCpuPct": 6.6,
+					"extra": {}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 388,
+					"min": 258,
+					"max": 628
+				},
+				"rps": {
+					"median": 64.6,
+					"min": 43,
+					"max": 104.6
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 13.9,
+					"min": 7.53,
+					"max": 22.17
+				},
+				"latencyP90": {
+					"median": 21.67,
+					"min": 13.27,
+					"max": 34.17
+				},
+				"latencyP99": {
+					"median": 49.53,
+					"min": 16.85,
+					"max": 69.65
+				},
+				"latencyMax": {
+					"median": 89.17,
+					"min": 72.77,
+					"max": 672.6
+				},
+				"latencyMean": {
+					"median": 15.47,
+					"min": 9.55,
+					"max": 23.25
+				},
+				"ttfbP50": {
+					"median": 11.71,
+					"min": 5.82,
+					"max": 17.93
+				},
+				"ttfbP99": {
+					"median": 47.79,
+					"min": 14.29,
+					"max": 55
+				},
+				"mibPerSec": {
+					"median": 19.32,
+					"min": 12.85,
+					"max": 31.29
+				},
+				"serverRssPeakMiB": {
+					"median": 438.5,
+					"min": 435,
+					"max": 515.9
+				},
+				"serverCpuSec": {
+					"median": 5.34,
+					"min": 5.13,
+					"max": 6.38
+				},
+				"serverCpuPct": {
+					"median": 88.9,
+					"min": 85.5,
+					"max": 106.3
+				},
+				"serverCpuMsPerRequest": {
+					"median": 13.76,
+					"min": 10.16,
+					"max": 19.88
+				},
+				"mockCpuPct": {
+					"median": 0,
+					"min": 0,
+					"max": 0.2
+				},
+				"clientCpuPct": {
+					"median": 5.3,
+					"min": 4.3,
+					"max": 6.6
+				}
+			}
+		},
+		"pages/latest": {
+			"description": "GET /feed/subscriptions?tab=latest as the signed-in seeded user, one request at a time (render latency)",
+			"connections": 1,
+			"warmupMs": 2000,
+			"durationMs": 6000,
+			"runs": [
+				{
+					"requests": 333,
+					"rps": 55.4,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 333
+					},
+					"latencyP50": 17.33,
+					"latencyP90": 21,
+					"latencyP99": 28.9,
+					"latencyMax": 34.67,
+					"latencyMean": 18.03,
+					"ttfbP50": 14.64,
+					"ttfbP99": 24.81,
+					"mibPerSec": 29.58,
+					"serverRssPeakMiB": 474.6,
+					"serverCpuSec": 6.54,
+					"serverCpuPct": 108.9,
+					"serverCpuMsPerRequest": 19.64,
+					"mockCpuPct": 0,
+					"clientCpuPct": 4.1,
+					"extra": {}
+				},
+				{
+					"requests": 383,
+					"rps": 63.8,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 383
+					},
+					"latencyP50": 15.3,
+					"latencyP90": 17.22,
+					"latencyP99": 18.62,
+					"latencyMax": 23.82,
+					"latencyMean": 15.68,
+					"ttfbP50": 12.91,
+					"ttfbP99": 16.12,
+					"mibPerSec": 34.02,
+					"serverRssPeakMiB": 478.1,
+					"serverCpuSec": 6.3,
+					"serverCpuPct": 104.9,
+					"serverCpuMsPerRequest": 16.449,
+					"mockCpuPct": 0,
+					"clientCpuPct": 3.9,
+					"extra": {}
+				},
+				{
+					"requests": 379,
+					"rps": 63,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 379
+					},
+					"latencyP50": 15.47,
+					"latencyP90": 17.53,
+					"latencyP99": 22.11,
+					"latencyMax": 23.95,
+					"latencyMean": 15.87,
+					"ttfbP50": 13.04,
+					"ttfbP99": 16.61,
+					"mibPerSec": 33.62,
+					"serverRssPeakMiB": 478.4,
+					"serverCpuSec": 6.36,
+					"serverCpuPct": 105.7,
+					"serverCpuMsPerRequest": 16.781,
+					"mockCpuPct": 0,
+					"clientCpuPct": 3.9,
+					"extra": {}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 379,
+					"min": 333,
+					"max": 383
+				},
+				"rps": {
+					"median": 63,
+					"min": 55.4,
+					"max": 63.8
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 15.47,
+					"min": 15.3,
+					"max": 17.33
+				},
+				"latencyP90": {
+					"median": 17.53,
+					"min": 17.22,
+					"max": 21
+				},
+				"latencyP99": {
+					"median": 22.11,
+					"min": 18.62,
+					"max": 28.9
+				},
+				"latencyMax": {
+					"median": 23.95,
+					"min": 23.82,
+					"max": 34.67
+				},
+				"latencyMean": {
+					"median": 15.87,
+					"min": 15.68,
+					"max": 18.03
+				},
+				"ttfbP50": {
+					"median": 13.04,
+					"min": 12.91,
+					"max": 14.64
+				},
+				"ttfbP99": {
+					"median": 16.61,
+					"min": 16.12,
+					"max": 24.81
+				},
+				"mibPerSec": {
+					"median": 33.62,
+					"min": 29.58,
+					"max": 34.02
+				},
+				"serverRssPeakMiB": {
+					"median": 478.1,
+					"min": 474.6,
+					"max": 478.4
+				},
+				"serverCpuSec": {
+					"median": 6.36,
+					"min": 6.3,
+					"max": 6.54
+				},
+				"serverCpuPct": {
+					"median": 105.7,
+					"min": 104.9,
+					"max": 108.9
+				},
+				"serverCpuMsPerRequest": {
+					"median": 16.78,
+					"min": 16.45,
+					"max": 19.64
+				},
+				"mockCpuPct": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"clientCpuPct": {
+					"median": 3.9,
+					"min": 3.9,
+					"max": 4.1
+				}
+			}
+		},
+		"api-json/playlists": {
+			"description": "GET /api/playlists as the signed-in seeded user, 8 connections",
+			"connections": 8,
+			"warmupMs": 2000,
+			"durationMs": 6000,
+			"runs": [
+				{
+					"requests": 28877,
+					"rps": 4810.7,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 28877
+					},
+					"latencyP50": 1.26,
+					"latencyP90": 2.44,
+					"latencyP99": 6.94,
+					"latencyMax": 31.52,
+					"latencyMean": 1.66,
+					"ttfbP50": 1.26,
+					"ttfbP99": 6.94,
+					"mibPerSec": 2.9,
+					"serverRssPeakMiB": 479.3,
+					"serverCpuSec": 9.4,
+					"serverCpuPct": 156.6,
+					"serverCpuMsPerRequest": 0.326,
+					"mockCpuPct": 0,
+					"clientCpuPct": 18.9,
+					"extra": {}
+				},
+				{
+					"requests": 21131,
+					"rps": 3519.1,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 21131
+					},
+					"latencyP50": 1.51,
+					"latencyP90": 4.73,
+					"latencyP99": 12.27,
+					"latencyMax": 38.96,
+					"latencyMean": 2.27,
+					"ttfbP50": 1.5,
+					"ttfbP99": 12.24,
+					"mibPerSec": 2.12,
+					"serverRssPeakMiB": 479.5,
+					"serverCpuSec": 8.34,
+					"serverCpuPct": 138.9,
+					"serverCpuMsPerRequest": 0.395,
+					"mockCpuPct": 0,
+					"clientCpuPct": 17.6,
+					"extra": {}
+				},
+				{
+					"requests": 16234,
+					"rps": 2704,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 16234
+					},
+					"latencyP50": 1.98,
+					"latencyP90": 5.9,
+					"latencyP99": 13.18,
+					"latencyMax": 42.04,
+					"latencyMean": 2.96,
+					"ttfbP50": 1.97,
+					"ttfbP99": 13.17,
+					"mibPerSec": 1.63,
+					"serverRssPeakMiB": 479.6,
+					"serverCpuSec": 8.17,
+					"serverCpuPct": 136.1,
+					"serverCpuMsPerRequest": 0.503,
+					"mockCpuPct": 0.2,
+					"clientCpuPct": 18.3,
+					"extra": {}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 21131,
+					"min": 16234,
+					"max": 28877
+				},
+				"rps": {
+					"median": 3519.1,
+					"min": 2704,
+					"max": 4810.7
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 1.51,
+					"min": 1.26,
+					"max": 1.98
+				},
+				"latencyP90": {
+					"median": 4.73,
+					"min": 2.44,
+					"max": 5.9
+				},
+				"latencyP99": {
+					"median": 12.27,
+					"min": 6.94,
+					"max": 13.18
+				},
+				"latencyMax": {
+					"median": 38.96,
+					"min": 31.52,
+					"max": 42.04
+				},
+				"latencyMean": {
+					"median": 2.27,
+					"min": 1.66,
+					"max": 2.96
+				},
+				"ttfbP50": {
+					"median": 1.5,
+					"min": 1.26,
+					"max": 1.97
+				},
+				"ttfbP99": {
+					"median": 12.24,
+					"min": 6.94,
+					"max": 13.17
+				},
+				"mibPerSec": {
+					"median": 2.12,
+					"min": 1.63,
+					"max": 2.9
+				},
+				"serverRssPeakMiB": {
+					"median": 479.5,
+					"min": 479.3,
+					"max": 479.6
+				},
+				"serverCpuSec": {
+					"median": 8.34,
+					"min": 8.17,
+					"max": 9.4
+				},
+				"serverCpuPct": {
+					"median": 138.9,
+					"min": 136.1,
+					"max": 156.6
+				},
+				"serverCpuMsPerRequest": {
+					"median": 0.4,
+					"min": 0.33,
+					"max": 0.5
+				},
+				"mockCpuPct": {
+					"median": 0,
+					"min": 0,
+					"max": 0.2
+				},
+				"clientCpuPct": {
+					"median": 18.3,
+					"min": 17.6,
+					"max": 18.9
+				}
+			}
+		},
+		"api-json/history": {
+			"description": "GET /api/playlists/HLperf000000000000 as the signed-in seeded user, 8 connections",
+			"connections": 8,
+			"warmupMs": 2000,
+			"durationMs": 6000,
+			"runs": [
+				{
+					"requests": 1889,
+					"rps": 313.9,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 1889
+					},
+					"latencyP50": 21.56,
+					"latencyP90": 38.62,
+					"latencyP99": 58.51,
+					"latencyMax": 83.26,
+					"latencyMean": 25.45,
+					"ttfbP50": 21.56,
+					"ttfbP99": 58.5,
+					"mibPerSec": 15.59,
+					"serverRssPeakMiB": 542.5,
+					"serverCpuSec": 6.41,
+					"serverCpuPct": 106.5,
+					"serverCpuMsPerRequest": 3.393,
+					"mockCpuPct": 0,
+					"clientCpuPct": 3.5,
+					"extra": {}
+				},
+				{
+					"requests": 2070,
+					"rps": 343.8,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 2070
+					},
+					"latencyP50": 20.33,
+					"latencyP90": 37.39,
+					"latencyP99": 50.36,
+					"latencyMax": 60.4,
+					"latencyMean": 23.23,
+					"ttfbP50": 20.32,
+					"ttfbP99": 50.35,
+					"mibPerSec": 17.07,
+					"serverRssPeakMiB": 546.9,
+					"serverCpuSec": 6.33,
+					"serverCpuPct": 105.1,
+					"serverCpuMsPerRequest": 3.058,
+					"mockCpuPct": 0,
+					"clientCpuPct": 3,
+					"extra": {}
+				},
+				{
+					"requests": 2193,
+					"rps": 364.3,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 2193
+					},
+					"latencyP50": 19.35,
+					"latencyP90": 36.17,
+					"latencyP99": 44.92,
+					"latencyMax": 56.23,
+					"latencyMean": 21.92,
+					"ttfbP50": 19.34,
+					"ttfbP99": 44.91,
+					"mibPerSec": 18.09,
+					"serverRssPeakMiB": 548.2,
+					"serverCpuSec": 6.38,
+					"serverCpuPct": 106,
+					"serverCpuMsPerRequest": 2.909,
+					"mockCpuPct": 0,
+					"clientCpuPct": 2.7,
+					"extra": {}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 2070,
+					"min": 1889,
+					"max": 2193
+				},
+				"rps": {
+					"median": 343.8,
+					"min": 313.9,
+					"max": 364.3
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 20.33,
+					"min": 19.35,
+					"max": 21.56
+				},
+				"latencyP90": {
+					"median": 37.39,
+					"min": 36.17,
+					"max": 38.62
+				},
+				"latencyP99": {
+					"median": 50.36,
+					"min": 44.92,
+					"max": 58.51
+				},
+				"latencyMax": {
+					"median": 60.4,
+					"min": 56.23,
+					"max": 83.26
+				},
+				"latencyMean": {
+					"median": 23.23,
+					"min": 21.92,
+					"max": 25.45
+				},
+				"ttfbP50": {
+					"median": 20.32,
+					"min": 19.34,
+					"max": 21.56
+				},
+				"ttfbP99": {
+					"median": 50.35,
+					"min": 44.91,
+					"max": 58.5
+				},
+				"mibPerSec": {
+					"median": 17.07,
+					"min": 15.59,
+					"max": 18.09
+				},
+				"serverRssPeakMiB": {
+					"median": 546.9,
+					"min": 542.5,
+					"max": 548.2
+				},
+				"serverCpuSec": {
+					"median": 6.38,
+					"min": 6.33,
+					"max": 6.41
+				},
+				"serverCpuPct": {
+					"median": 106,
+					"min": 105.1,
+					"max": 106.5
+				},
+				"serverCpuMsPerRequest": {
+					"median": 3.06,
+					"min": 2.91,
+					"max": 3.39
+				},
+				"mockCpuPct": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"clientCpuPct": {
+					"median": 3,
+					"min": 2.7,
+					"max": 3.5
+				}
+			}
+		},
+		"api-json/subscriptions": {
+			"description": "GET /api/subscriptions as the signed-in seeded user, 8 connections",
+			"connections": 8,
+			"warmupMs": 2000,
+			"durationMs": 6000,
+			"runs": [
+				{
+					"requests": 6405,
+					"rps": 1066.3,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 6405
+					},
+					"latencyP50": 6.42,
+					"latencyP90": 12.38,
+					"latencyP99": 14.54,
+					"latencyMax": 25.57,
+					"latencyMean": 7.5,
+					"ttfbP50": 6.42,
+					"ttfbP99": 14.54,
+					"mibPerSec": 45.85,
+					"serverRssPeakMiB": 571.1,
+					"serverCpuSec": 6.67,
+					"serverCpuPct": 111,
+					"serverCpuMsPerRequest": 1.041,
+					"mockCpuPct": 0,
+					"clientCpuPct": 4.7,
+					"extra": {}
+				},
+				{
+					"requests": 6475,
+					"rps": 1077.8,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 6475
+					},
+					"latencyP50": 6.31,
+					"latencyP90": 12.23,
+					"latencyP99": 14.43,
+					"latencyMax": 33.54,
+					"latencyMean": 7.42,
+					"ttfbP50": 6.3,
+					"ttfbP99": 14.43,
+					"mibPerSec": 46.35,
+					"serverRssPeakMiB": 571.4,
+					"serverCpuSec": 6.69,
+					"serverCpuPct": 111.4,
+					"serverCpuMsPerRequest": 1.033,
+					"mockCpuPct": 0,
+					"clientCpuPct": 4.7,
+					"extra": {}
+				},
+				{
+					"requests": 6262,
+					"rps": 1042.5,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 6262
+					},
+					"latencyP50": 6.56,
+					"latencyP90": 12.33,
+					"latencyP99": 16.61,
+					"latencyMax": 27.7,
+					"latencyMean": 7.67,
+					"ttfbP50": 6.56,
+					"ttfbP99": 16.6,
+					"mibPerSec": 44.83,
+					"serverRssPeakMiB": 571.7,
+					"serverCpuSec": 6.67,
+					"serverCpuPct": 111,
+					"serverCpuMsPerRequest": 1.065,
+					"mockCpuPct": 0,
+					"clientCpuPct": 5.2,
+					"extra": {}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 6405,
+					"min": 6262,
+					"max": 6475
+				},
+				"rps": {
+					"median": 1066.3,
+					"min": 1042.5,
+					"max": 1077.8
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 6.42,
+					"min": 6.31,
+					"max": 6.56
+				},
+				"latencyP90": {
+					"median": 12.33,
+					"min": 12.23,
+					"max": 12.38
+				},
+				"latencyP99": {
+					"median": 14.54,
+					"min": 14.43,
+					"max": 16.61
+				},
+				"latencyMax": {
+					"median": 27.7,
+					"min": 25.57,
+					"max": 33.54
+				},
+				"latencyMean": {
+					"median": 7.5,
+					"min": 7.42,
+					"max": 7.67
+				},
+				"ttfbP50": {
+					"median": 6.42,
+					"min": 6.3,
+					"max": 6.56
+				},
+				"ttfbP99": {
+					"median": 14.54,
+					"min": 14.43,
+					"max": 16.6
+				},
+				"mibPerSec": {
+					"median": 45.85,
+					"min": 44.83,
+					"max": 46.35
+				},
+				"serverRssPeakMiB": {
+					"median": 571.4,
+					"min": 571.1,
+					"max": 571.7
+				},
+				"serverCpuSec": {
+					"median": 6.67,
+					"min": 6.67,
+					"max": 6.69
+				},
+				"serverCpuPct": {
+					"median": 111,
+					"min": 111,
+					"max": 111.4
+				},
+				"serverCpuMsPerRequest": {
+					"median": 1.04,
+					"min": 1.03,
+					"max": 1.07
+				},
+				"mockCpuPct": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"clientCpuPct": {
+					"median": 4.7,
+					"min": 4.7,
+					"max": 5.2
+				}
+			}
+		},
+		"api-json/auth-feed": {
+			"description": "GET /api/v1/auth/feed as the signed-in seeded user, 8 connections",
+			"connections": 8,
+			"warmupMs": 2000,
+			"durationMs": 6000,
+			"runs": [
+				{
+					"requests": 875,
+					"rps": 145.1,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 875
+					},
+					"latencyP50": 53.83,
+					"latencyP90": 67.41,
+					"latencyP99": 97.92,
+					"latencyMax": 110.24,
+					"latencyMean": 55.05,
+					"ttfbP50": 39.97,
+					"ttfbP99": 60.54,
+					"mibPerSec": 10.36,
+					"serverRssPeakMiB": 572.3,
+					"serverCpuSec": 6.23,
+					"serverCpuPct": 103.3,
+					"serverCpuMsPerRequest": 7.12,
+					"mockCpuPct": 0,
+					"clientCpuPct": 2,
+					"extra": {}
+				},
+				{
+					"requests": 879,
+					"rps": 145.7,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 879
+					},
+					"latencyP50": 53.62,
+					"latencyP90": 60.33,
+					"latencyP99": 98.85,
+					"latencyMax": 104.84,
+					"latencyMean": 54.9,
+					"ttfbP50": 39.52,
+					"ttfbP99": 58.72,
+					"mibPerSec": 10.4,
+					"serverRssPeakMiB": 572.3,
+					"serverCpuSec": 6.22,
+					"serverCpuPct": 103.1,
+					"serverCpuMsPerRequest": 7.076,
+					"mockCpuPct": 0.2,
+					"clientCpuPct": 2,
+					"extra": {}
+				},
+				{
+					"requests": 885,
+					"rps": 146.6,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 885
+					},
+					"latencyP50": 53.48,
+					"latencyP90": 62.48,
+					"latencyP99": 100.62,
+					"latencyMax": 111.81,
+					"latencyMean": 54.43,
+					"ttfbP50": 39.35,
+					"ttfbP99": 57.16,
+					"mibPerSec": 10.47,
+					"serverRssPeakMiB": 572.4,
+					"serverCpuSec": 6.24,
+					"serverCpuPct": 103.4,
+					"serverCpuMsPerRequest": 7.051,
+					"mockCpuPct": 0,
+					"clientCpuPct": 1.9,
+					"extra": {}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 879,
+					"min": 875,
+					"max": 885
+				},
+				"rps": {
+					"median": 145.7,
+					"min": 145.1,
+					"max": 146.6
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 53.62,
+					"min": 53.48,
+					"max": 53.83
+				},
+				"latencyP90": {
+					"median": 62.48,
+					"min": 60.33,
+					"max": 67.41
+				},
+				"latencyP99": {
+					"median": 98.85,
+					"min": 97.92,
+					"max": 100.62
+				},
+				"latencyMax": {
+					"median": 110.24,
+					"min": 104.84,
+					"max": 111.81
+				},
+				"latencyMean": {
+					"median": 54.9,
+					"min": 54.43,
+					"max": 55.05
+				},
+				"ttfbP50": {
+					"median": 39.52,
+					"min": 39.35,
+					"max": 39.97
+				},
+				"ttfbP99": {
+					"median": 58.72,
+					"min": 57.16,
+					"max": 60.54
+				},
+				"mibPerSec": {
+					"median": 10.4,
+					"min": 10.36,
+					"max": 10.47
+				},
+				"serverRssPeakMiB": {
+					"median": 572.3,
+					"min": 572.3,
+					"max": 572.4
+				},
+				"serverCpuSec": {
+					"median": 6.23,
+					"min": 6.22,
+					"max": 6.24
+				},
+				"serverCpuPct": {
+					"median": 103.3,
+					"min": 103.1,
+					"max": 103.4
+				},
+				"serverCpuMsPerRequest": {
+					"median": 7.08,
+					"min": 7.05,
+					"max": 7.12
+				},
+				"mockCpuPct": {
+					"median": 0,
+					"min": 0,
+					"max": 0.2
+				},
+				"clientCpuPct": {
+					"median": 2,
+					"min": 1.9,
+					"max": 2
+				}
+			}
+		},
+		"api-json/feed": {
+			"description": "GET /api/feed as the signed-in seeded user, 8 connections",
+			"connections": 8,
+			"warmupMs": 2000,
+			"durationMs": 6000,
+			"runs": [
+				{
+					"requests": 552,
+					"rps": 90.6,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 552
+					},
+					"latencyP50": 82.9,
+					"latencyP90": 133.47,
+					"latencyP99": 175.94,
+					"latencyMax": 204.29,
+					"latencyMean": 87.65,
+					"ttfbP50": 82.89,
+					"ttfbP99": 175.93,
+					"mibPerSec": 3.25,
+					"serverRssPeakMiB": 572.8,
+					"serverCpuSec": 4.16,
+					"serverCpuPct": 68.3,
+					"serverCpuMsPerRequest": 7.536,
+					"mockCpuPct": 0,
+					"clientCpuPct": 1,
+					"extra": {}
+				},
+				{
+					"requests": 458,
+					"rps": 75,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 458
+					},
+					"latencyP50": 97.41,
+					"latencyP90": 165.38,
+					"latencyP99": 204.33,
+					"latencyMax": 217.3,
+					"latencyMean": 105.74,
+					"ttfbP50": 97.41,
+					"ttfbP99": 204.32,
+					"mibPerSec": 2.69,
+					"serverRssPeakMiB": 572.8,
+					"serverCpuSec": 3.98,
+					"serverCpuPct": 65.2,
+					"serverCpuMsPerRequest": 8.69,
+					"mockCpuPct": 0,
+					"clientCpuPct": 1,
+					"extra": {}
+				},
+				{
+					"requests": 445,
+					"rps": 72.9,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 445
+					},
+					"latencyP50": 100.95,
+					"latencyP90": 177.42,
+					"latencyP99": 210.3,
+					"latencyMax": 228.42,
+					"latencyMean": 108.9,
+					"ttfbP50": 100.95,
+					"ttfbP99": 210.3,
+					"mibPerSec": 2.61,
+					"serverRssPeakMiB": 572.8,
+					"serverCpuSec": 3.95,
+					"serverCpuPct": 64.7,
+					"serverCpuMsPerRequest": 8.876,
+					"mockCpuPct": 0,
+					"clientCpuPct": 1,
+					"extra": {}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 458,
+					"min": 445,
+					"max": 552
+				},
+				"rps": {
+					"median": 75,
+					"min": 72.9,
+					"max": 90.6
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 97.41,
+					"min": 82.9,
+					"max": 100.95
+				},
+				"latencyP90": {
+					"median": 165.38,
+					"min": 133.47,
+					"max": 177.42
+				},
+				"latencyP99": {
+					"median": 204.33,
+					"min": 175.94,
+					"max": 210.3
+				},
+				"latencyMax": {
+					"median": 217.3,
+					"min": 204.29,
+					"max": 228.42
+				},
+				"latencyMean": {
+					"median": 105.74,
+					"min": 87.65,
+					"max": 108.9
+				},
+				"ttfbP50": {
+					"median": 97.41,
+					"min": 82.89,
+					"max": 100.95
+				},
+				"ttfbP99": {
+					"median": 204.32,
+					"min": 175.93,
+					"max": 210.3
+				},
+				"mibPerSec": {
+					"median": 2.69,
+					"min": 2.61,
+					"max": 3.25
+				},
+				"serverRssPeakMiB": {
+					"median": 572.8,
+					"min": 572.8,
+					"max": 572.8
+				},
+				"serverCpuSec": {
+					"median": 3.98,
+					"min": 3.95,
+					"max": 4.16
+				},
+				"serverCpuPct": {
+					"median": 65.2,
+					"min": 64.7,
+					"max": 68.3
+				},
+				"serverCpuMsPerRequest": {
+					"median": 8.69,
+					"min": 7.54,
+					"max": 8.88
+				},
+				"mockCpuPct": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"clientCpuPct": {
+					"median": 1,
+					"min": 1,
+					"max": 1
+				}
+			}
+		}
+	},
+	"mockOther": {
+		"/votes": 1,
+		"/sw.js_data": 5032,
+		"/youtubei/vN/config": 5032,
+		"/": 1,
+		"/youtubei/vN/player": 6048,
+		"/youtubei/vN/next": 6048,
+		"/youtubei/vN/browse": 3015
+	}
+}
