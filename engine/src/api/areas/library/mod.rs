@@ -25,8 +25,9 @@
 //!
 //! # Limits and caches
 //!
-//! The History writes spend `progress` inside the handler (`call.spend`), as Bun's `checkLimits`
-//! does: one token for `PUT /api/playlists/HL/videos/<id>`, one for a watch patch that names
+//! The History writes spend `progress` inside the handler (`call.spend`; when Bun owns the bucket
+//! and can't be reached, the request goes to Bun, as a declared limit's would), as Bun's
+//! `checkLimits` does: one token for `PUT /api/playlists/HL/videos/<id>`, one for a watch patch that names
 //! `played`, `progress` or `watched`; a rating alone spends none. A write that changes a like
 //! (`LL`'s videos, a rating that changed) resets the recommendation pool: `builtAt = 0` in the same
 //! transaction, and the `recommendation-pool` event for Bun's memory, exactly where Bun calls
@@ -761,10 +762,13 @@ async fn add_video(call: Call) -> Result<Reply, HttpError> {
 		return Ok(call.forward());
 	}
 
-	if head.kind() == Some(Kind::History)
-		&& let Some(retry_after) = call.spend(PROGRESS).await?
-	{
-		return Err(HttpError::rate_limited(retry_after));
+	if head.kind() == Some(Kind::History) {
+		match call.spend(PROGRESS).await {
+			Ok(None) => {}
+			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
+			// Bun owns the bucket and didn't answer: nothing was spent, so Bun takes the request
+			Err(_) => return Ok(call.forward()),
+		}
 	}
 
 	let now = now_ms(&call);
@@ -948,10 +952,13 @@ async fn patch_viewer(mut call: Call) -> Result<Reply, HttpError> {
 		return Ok(call.forward());
 	}
 
-	if patch.writes_history()
-		&& let Some(retry_after) = call.spend(PROGRESS).await?
-	{
-		return Err(HttpError::rate_limited(retry_after));
+	if patch.writes_history() {
+		match call.spend(PROGRESS).await {
+			Ok(None) => {}
+			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
+			// As in `add_video`
+			Err(_) => return Ok(call.forward()),
+		}
 	}
 
 	let now = now_ms(&call);
