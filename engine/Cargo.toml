@@ -1,0 +1,40 @@
+[package]
+name = "sousvide-engine"
+version = "0.1.2"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-only"
+publish = false
+description = "Rust front door for sousvide: serves media, images, data and jobs; proxies pages to Astro"
+
+[[bin]]
+name = "sousvide-engine"
+path = "src/main.rs"
+
+[dependencies]
+
+[dev-dependencies]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# The Rust form of AGENTS.md's suppression rule: no bare `#[allow]`. Where a lint is genuinely wrong for
+# an item, scope `#[expect(<lint>, reason = "<why>")]` to that item.
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+todo = "deny"
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
