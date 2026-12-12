@@ -434,8 +434,9 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
     block's length complement, fflate doesn't (a damaged stored entry fails a step earlier).
   - **Open:** the warm-up hand-off costs a loopback round trip; the gates and the preview
     supersede are per engine process, as Bun's were per process.
-- **M3 review** (round 1: Sol 6.1 on the foundation, account and imports; Gemini 4 Neon on the
-  data areas after Sol's run on them was refused by its provider). Each fix set is a sub-bullet.
+- **M3 review** (three rounds. Round 1: Sol 6.1 on the foundation, account and imports, Gemini 4
+  Neon on the data areas after Sol's run on them was refused by its provider; each fix set is a
+  sub-bullet).
   - **Security findings S1–S4 (2026-12-12), each with a test that failed before:** (S1)
     invalidations go to Bun in bodies of at most 32 KiB (800 revoked sessions were one 72 KB body
     that Bun refused with a 413, applying none), and what Bun didn't take is retried in the
@@ -450,8 +451,8 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
     take `POST /api/auth/refresh` to Bun's route unspent (the legacy cookie, a `%`-encoded path), so
     an engine copy doubled the budget. `Call::owns_limit` is new, for handlers that forward after
     spending. Full contract run: 1051 requests per profile, 0 mismatches; e2e 36/36.
-  - **Open:** engine refreshes now pay a loopback round trip (M3.d's `account-refresh` numbers no
-    longer hold; not re-benched).
+  - Engine refreshes now pay a loopback round trip: M3.d's `account-refresh` numbers no longer
+    hold (see the gate result).
   - **`api:library` and `api:invidious-auth`:** (S1) `addToPlaylist` and `recordWatch` counted a
     row error from `INSERT … RETURNING` as a row (`query_map(…).count()`), so a trigger or
     constraint failure answered success and committed half a rating or watch; it now propagates
@@ -498,6 +499,37 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
       (`bench/results/m3-review-imports-engine.md`): Takeout 795 → 782 ms, CSV 47 → 41 ms, preview
       61 → 65 ms and OPML 37 → 44 ms, all with overlapping ranges. e2e behind the release engine
       passes 36/36.
+  - **Round 2** (Sol 6.1 on every slice; it ran on the data areas this time): 12 of 13 round-1
+    findings resolved. Still open: `progress` could still be spent in two buckets, because the
+    engine forwards at the identity step (`Cookie: session=x` next to valid credentials) before
+    any limit. New: a late or repeated `pairings-of-user` dropped TV approvals made after the
+    password change; FreeTube's line-delimited exports never checked the cancel (each line resets
+    the parser's count); NewPipe playlist rows sharing a `uid` each took all its streams (200 rows,
+    10,000 videos), past every query limit. Fixed: `progress` lists `BUN` like `refresh`, so no
+    bucket is the engine's now and `Call::owns_limit`/`engine_owns` went (f41d8f0, with a contract
+    step that fails on the old engine); the event carries `revokedAt` and Bun drops only approvals
+    decided by then (862fc2a); the lines check the cancel, and the playlists' videos count against
+    the row limit (52a2bd3).
+  - **Round 3** approved the three fixes with no new findings.
+- **Gate result (2026-12-12, `bench/results/m3-engine.md` at the gate, `m3-review-engine.md` after
+  the review fixes, each against `m3-ts.json`): passed.**
+  - Every API case but one beats the TS stack on p50, p99 and req/s, after the review:
+    `subscriptions-read` p50 37.0 → 3.43 ms (11×), `library-read` 14.4 → 2.40 ms, `invidious-read`
+    22.0 → 5.40 ms, `hidden-read` 3.30 → 0.56 ms; writes −20 to −67% p50 (`library-progress`, now
+    spent in Bun, −35%). Peak RSS about −40%.
+  - **The exception is `account-refresh`**: 12771 → 10232 req/s, p50 0.53 → 0.64 ms. The case is
+    the limited path (6 refreshes and 61,000 429s a run), and the review made `refresh` Bun's
+    bucket (a client can reach Bun's route unspent), so each one pays the loopback spend on top of
+    the engine's work; at the gate, before that fix, it was 51759 req/s. Kept: one budget is the
+    point, and a client refreshes once per access token (ten minutes).
+  - Imports: Takeout 2211 → about 795 ms; the `imports` mix p99 −52% (p90 was +17% at the gate,
+    from the Bun-served history page in the mix; −27% p50 after). Maintenance p99 during the jobs
+    6336 → 13.2 ms. Media and images keep M1's gains; pages stay about +0.1 ms p50.
+  - Contract harness: 1079 requests per profile with every area, 0 mismatches; e2e behind the
+    release engine 36/36. The image (`sousvide:0.1.2-rust.3`, 509 MB) is healthy under Podman,
+    answers `/api/instance` from Rust and drains in order on stop.
+- **Open after M3:** the JSON reader deviation above; `refresh` and `progress` cost a loopback per
+  request; audit 22's missing `videoId` indexes; `sousvide-admin` still migrates on its own.
 
 **Parallel split.** Wave 1 runs four agents at once: M3.b, M3.c, M3.d and M3.f. They share no
 route, no SQL module and no bucket row except `progress` (M3.b only). Wave 2 is M3.e, alone, after
