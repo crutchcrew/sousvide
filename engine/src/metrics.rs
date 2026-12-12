@@ -26,6 +26,10 @@ pub const PROXY_BYTES: &str = "sousvide_proxy_bytes_total";
 pub const PROXY_STREAMS: &str = "sousvide_proxy_streams";
 pub const LIVENESS_FAILURES: &str = "sousvide_engine_child_liveness_failures_total";
 pub const CHILD_HANGS: &str = "sousvide_engine_child_hangs_total";
+/// `db/index.ts`'s file size gauges. With the `migrations` feature the engine owns the database and
+/// reports them; Bun then leaves them unset, so the merged exposition has each sample once.
+pub const SQLITE_BYTES: &str = "sousvide_sqlite_bytes";
+pub const SQLITE_WAL_BYTES: &str = "sousvide_sqlite_wal_bytes";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -173,6 +177,18 @@ impl Metrics {
 					CHILD_HANGS,
 					"Times the engine stopped the Bun web process because it stopped answering",
 					Kind::Counter,
+					&[],
+				),
+				family(
+					SQLITE_BYTES,
+					"SQLite database file size in bytes",
+					Kind::Gauge,
+					&[],
+				),
+				family(
+					SQLITE_WAL_BYTES,
+					"SQLite WAL file size in bytes",
+					Kind::Gauge,
 					&[],
 				),
 			]),

@@ -14,6 +14,16 @@ use tokio::net::TcpStream;
 
 use crate::proxy::{ENGINE_HEADER, PROBE_HEADER};
 
+/// Aborts a spawned task when dropped: the probe's connection task must not outlive the probe, which
+/// a timeout drops mid-exchange.
+struct AbortOnDrop<T>(tokio::task::JoinHandle<T>);
+
+impl<T> Drop for AbortOnDrop<T> {
+	fn drop(&mut self) {
+		self.0.abort();
+	}
+}
+
 /// One check: `GET /healthz` on a new connection to `127.0.0.1:<port>`, marked as the engine's probe
 /// (left out of the child's request metrics). Any answer within `deadline` counts, a 503 for a
 /// database that is down included: the child is responsive, and the health routes report the rest.
@@ -27,7 +37,7 @@ pub async fn probe(port: u16, secret: &str, deadline: Duration) -> Result<Status
 		let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
 			.await
 			.map_err(|e| e.to_string())?;
-		let connection = tokio::spawn(connection);
+		let _connection = AbortOnDrop(tokio::spawn(connection));
 
 		let request = Request::get("/healthz")
 			.header(header::HOST, format!("127.0.0.1:{port}"))
@@ -37,16 +47,57 @@ pub async fn probe(port: u16, secret: &str, deadline: Duration) -> Result<Status
 			.body(Body::empty())
 			.map_err(|e| e.to_string())?;
 
-		let status = sender
+		sender
 			.send_request(request)
 			.await
 			.map(|response| response.status())
-			.map_err(|e| e.to_string());
-		connection.abort();
-		status
+			.map_err(|e| e.to_string())
 	};
 
 	tokio::time::timeout(deadline, exchange)
 		.await
 		.map_err(|_| format!("no answer in {} ms", deadline.as_millis()))?
+}
+
+#[cfg(test)]
+mod tests {
+	use tokio::io::AsyncReadExt as _;
+	use tokio::net::TcpListener;
+
+	use super::*;
+
+	#[tokio::test]
+	async fn a_probe_that_times_out_closes_its_connection() {
+		let listener = TcpListener::bind("127.0.0.1:0")
+			.await
+			.unwrap_or_else(|e| panic!("{e}"));
+		let port = listener
+			.local_addr()
+			.unwrap_or_else(|e| panic!("{e}"))
+			.port();
+
+		// A child that reads the request and never answers
+		let server = tokio::spawn(async move {
+			let (mut stream, _) = listener.accept().await.unwrap_or_else(|e| panic!("{e}"));
+			let mut buffer = [0_u8; 4096];
+			let mut total = 0;
+
+			loop {
+				match stream.read(&mut buffer).await {
+					Ok(0) | Err(_) => return total,
+					Ok(read) => total += read,
+				}
+			}
+		});
+
+		let result = probe(port, "secret", Duration::from_millis(100)).await;
+		assert!(result.is_err_and(|error| error.starts_with("no answer")));
+
+		// The probe gave up: the server must see the connection close, not wait forever
+		let read = tokio::time::timeout(Duration::from_secs(2), server)
+			.await
+			.unwrap_or_else(|_| panic!("the probe's connection outlived its timeout"))
+			.unwrap_or_else(|e| panic!("{e}"));
+		assert!(read > 0, "the request never arrived");
+	}
 }

@@ -308,6 +308,8 @@ impl Engine {
 			.env("SOUSVIDE_WEB_PORT", web_port.to_string())
 			.env("SOUSVIDE_WEB_COMMAND", command)
 			.env("SOUSVIDE_WEB_DIR", std::env::temp_dir())
+			// The tests' databases hold only the tables the media routes read, not a migrated schema
+			.env("SOUSVIDE_ENGINE_FEATURES", "proxy,images")
 			.env("SOUSVIDE_AUTH_SECRETS", SECRET)
 			.env("SOUSVIDE_BENCH", "1")
 			.env(
