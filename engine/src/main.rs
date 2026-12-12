@@ -126,9 +126,15 @@ fn serves(config: &Config, feature: &str) -> bool {
 /// The engine's one handle on the app's database, when a feature it serves reads or owns it. Paths
 /// resolve against the child's directory, as Bun resolves them.
 fn database(config: &Config, dir: &Path) -> Option<(Database, DbSettings)> {
-	if !["proxy", "images", "migrations"]
-		.iter()
-		.any(|feature| serves(config, feature))
+	if ![
+		"proxy",
+		"images",
+		"migrations",
+		"jobs:cache-prune",
+		"jobs:feed-events-prune",
+	]
+	.iter()
+	.any(|feature| serves(config, feature))
 	{
 		return None;
 	}
