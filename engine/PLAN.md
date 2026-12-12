@@ -629,6 +629,9 @@ only.
 8. The pairing store lives in Bun's memory.
 9. Reads the subscription pool Bun keeps in memory and refreshes from YouTube.
 
+The YouTube layer (youtubei.js, googlevideo, PO tokens) stays in Bun throughout. See section 5 of
+the research.
+
 ### M4: open items and main's changes (tag `v0.1.2-rust.4`)
 
 - **M4.c API parity** (`ak/m4-api-parity`).
@@ -651,11 +654,6 @@ only.
     invite`, the loopback trusted as a proxy so steps pick their address): valid, invalid, used and
     expired tokens and codes, and the `register`, `invitation`, `invitation48` and short-code
     buckets. Contract harness: private 1149, public 1149, invite 162 requests, 0 mismatches.
-
-The YouTube layer (youtubei.js, googlevideo, PO tokens) stays in Bun throughout. See section 5 of
-the research.
-
-### M4: open items and main's changes (tag `v0.1.2-rust.4`)
 
 - **M4.a database and backups.**
   - **Result (2026-12-12):**
