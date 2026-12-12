@@ -65,7 +65,7 @@ pub use self::reply::Reply;
 pub use self::router::{Access, Route};
 
 use self::gate::{Gate, Instance};
-use self::limits::{Owner, Owners, RouteLimit};
+use self::limits::{KeyedCheck, Owner, Owners, RouteLimit};
 use self::router::Router;
 use crate::auth::access::AccessVerifier;
 use crate::auth::identity::IdentityResolver;
@@ -415,6 +415,44 @@ impl Shared {
 	}
 }
 
+impl Shared {
+	/// Spends `checks` as one `checkLimits` call, in whichever process owns the bucket named
+	/// `owner` (its [`limits::SPENDERS`] row): the handler-built keys of sign-in and invitations.
+	pub(crate) async fn spend_keyed(&self, owner: &str, checks: &[KeyedCheck]) -> Spent {
+		let mut rules = Vec::with_capacity(checks.len());
+
+		for check in checks {
+			let Some(rule) = limits::rule_named(check.rule) else {
+				eprintln!("[engine] no limit rule named {}", check.rule);
+				return Spent::Unavailable;
+			};
+
+			rules.push((check.key.as_str(), rule, check.group.as_str()));
+		}
+
+		match self.owners.owner(owner) {
+			Owner::Engine => match self.limiter.check(&rules, crate::unix_ms()) {
+				None => Spent::Allowed,
+				Some(retry_after) => Spent::Limited(retry_after),
+			},
+			Owner::Bun => match self.bun.spend_body(limits::bun_request_keyed(checks)).await {
+				Some(None) => Spent::Allowed,
+				Some(Some(retry_after)) => Spent::Limited(retry_after),
+				None => Spent::Unavailable,
+			},
+		}
+	}
+
+	/// Posts JSON to one of Bun's internal endpoints (`/api/engine/*`), with the per-boot secret.
+	pub(crate) async fn bun_post(
+		&self,
+		path: &str,
+		body: String,
+	) -> Result<(StatusCode, Bytes), String> {
+		self.bun.post(path, body).await
+	}
+}
+
 pub(crate) enum Spent {
 	Allowed,
 	Limited(u64),
@@ -478,10 +516,12 @@ impl BunLink {
 	/// Spends a Bun-owned bucket: `Some(retry_after)` as Bun's `checkLimits` answered, or `None`
 	/// when Bun couldn't answer.
 	async fn spend(&self, limit: &RouteLimit, checks: &[(String, String)]) -> Option<Option<u64>> {
-		match self
-			.post("/api/engine/limits", limits::bun_request(limit, checks))
-			.await
-		{
+		self.spend_body(limits::bun_request(limit, checks)).await
+	}
+
+	/// Spends the checks `body` names (`{"checks":[…]}`) in Bun.
+	async fn spend_body(&self, body: String) -> Option<Option<u64>> {
+		match self.post("/api/engine/limits", body).await {
 			Ok((StatusCode::OK, body)) => limits::bun_answer(&body),
 			Ok((status, _)) => {
 				eprintln!("[engine] the web process refused a limit check: {status}");

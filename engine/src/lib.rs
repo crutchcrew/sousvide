@@ -32,6 +32,22 @@ pub mod upstream;
 
 mod js;
 
+static APP_VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Records the app's version (its `package.json`), which `GET /api/instance` reports; the binary
+/// sets it once at boot.
+pub fn set_app_version(version: &str) {
+	let _ = APP_VERSION.set(version.to_owned());
+}
+
+/// The app's version as [`set_app_version`] recorded it, else the engine's own.
+#[must_use]
+pub fn app_version() -> &'static str {
+	APP_VERSION
+		.get()
+		.map_or(env!("CARGO_PKG_VERSION"), String::as_str)
+}
+
 /// Milliseconds since the Unix epoch on the wall clock, which is what the TypeScript side's
 /// `Date.now()` reads. Limits, tickets and tokens all count time this way, so both processes agree.
 #[must_use]
