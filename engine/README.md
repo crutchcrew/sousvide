@@ -509,9 +509,10 @@ cookie, a refresh cookie without a valid access cookie and Basic credentials mak
 at the identity step, and a `%`-encoded path or a trailing slash isn't matched by the engine's router
 but is still routed by Astro. Bun then spends its copy of the bucket. A bucket whose routes a client
 can reach that way must list `BUN`, or the client gets its budget twice (spend it in the engine,
-then add `Cookie: session=x`): `refresh` is Bun's for that reason. A handler that hands a request to
-Bun after its limit checks `Call::owns_limit` so the request is counted once. Owners change only at
-boot, and both processes' buckets reset on a restart, as before.
+then add `Cookie: session=x`): `refresh` and `progress` are Bun's for that reason, which leaves no
+engine-owned bucket today. A handler that hands a request to Bun leaves the limit to Bun's route, so
+the request is counted once. Owners change only at boot, and both processes' buckets reset on a
+restart, as before.
 
 ### Bun's caches
 
@@ -669,12 +670,9 @@ commands under them are `api:library`'s and `api:subscriptions`'s, as Bun's rout
   throw, so it is the 500 `Internal server error` here too.
 - **Credentials.** An API token by `Authorization: Bearer` or the `SID` cookie, or the session
   cookie, all read fresh from SQLite. Basic credentials go to Bun (its password check and cache).
-- **Limits.** `POST history/<id>` spends `progress`, which is the engine's once `api:library` is on
-  too: spent after the scope check and before the video is looked at, as the TS route does. When
-  Bun owns it (`api:library` off), a watch Bun takes (a stub or an unknown video) is handed over
-  before anything is spent, so Bun's route spends it once. `api:library`'s History writes do the
-  same: the engine spends an engine-owned `progress` before it hands a stub or an unknown video to
-  Bun, and leaves a Bun-owned one to Bun's route.
+- **Limits.** `POST history/<id>` spends `progress` (Bun's bucket, on the loopback) after the scope
+  check, as the TS route does. A watch Bun takes (a stub or an unknown video) is handed over before
+  anything is spent, so Bun's route spends it once. `api:library`'s History writes do the same.
 - **Caches.** A write to Liked's videos writes `builtAt = 0` in its transaction and sends
   `recommendation-pool`, as `likedPlaylistChanged` does; nothing else these routes write is cached.
 - **To Bun:** subscribing (`subscribeToChannel` asks YouTube for the channel; the engine answers the
@@ -687,11 +685,6 @@ commands under them are `api:library`'s and `api:subscriptions`'s, as Bun's rout
 Where it differs from Bun:
 
 - A known video is added without Bun's best-effort `getVideoInfo` refresh, as in `api:library`.
-- A watch handed to Bun (a stub or an unknown video) has spent the engine's `progress` bucket and
-  then spends Bun's copy too. Bun can't stand down for it: a request the engine forwards before any
-  limit (Basic credentials, a refresh cookie) looks the same, and only Bun counts those. The second
-  spend adds no budget, since every request it counts passed the engine's bucket or never reached
-  it.
 - The 500 for a malformed stored scope logs `[invidious] a token scope without a path` instead of
   Bun's stack trace.
 

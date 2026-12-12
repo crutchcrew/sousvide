@@ -129,6 +129,16 @@ export const limited: Step[] = [
 		path: `/api/playlists/WL/videos/${seeded(19)}`,
 		as: 'bob',
 	},
+	// The legacy cookie makes the engine hand the request to Bun before any limit: one bucket
+	{
+		name: 'PATCH a position with a legacy session cookie too, limited',
+		method: 'PATCH',
+		path: `/api/watch/${seeded(18)}`,
+		as: 'bob',
+		bearer: true,
+		headers: { cookie: 'session=x' },
+		json: { progress: 4 },
+	},
 	{
 		name: 'PATCH a position as alice, her own bucket',
 		method: 'PATCH',
