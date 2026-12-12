@@ -46,6 +46,9 @@ hyper-util = { version = "0.1.22", features = [
 	"http2",
 	"service",
 ] }
+# `String.prototype.localeCompare` as Bun runs it (ICU, `en-US`, which collates as the root
+# locale): `GET /api/subscriptions` sorts by channel name with it (M3.c)
+icu_collator = "2"
 nix = { version = "0.31", default-features = false, features = ["signal", "process"] }
 percent-encoding = "2"
 # Upstream image fetches (M1.b) until the shared upstream client lands: rustls with aws-lc-rs, as the
