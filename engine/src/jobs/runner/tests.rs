@@ -337,6 +337,7 @@ async fn reported_counters_add_up() {
 					value: 0,
 				},
 			],
+			..JobReport::default()
 		})
 	}));
 

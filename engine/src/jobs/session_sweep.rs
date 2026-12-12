@@ -92,6 +92,6 @@ pub async fn run(db: &Database, now_ms: u64) -> Result<JobReport, JobError> {
 			("sessions", sessions.to_string()),
 			("apiTokens", tokens.to_string()),
 		],
-		counters: Vec::new(),
+		..JobReport::default()
 	})
 }

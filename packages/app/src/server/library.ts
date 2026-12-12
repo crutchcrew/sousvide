@@ -190,9 +190,12 @@ export function upsertVideoInTx(info: VideoInfo, tx: Db): void {
 
 /** Upsert a single video and its channel stub. */
 export function upsertVideo(info: VideoInfo, db: Db = defaultDb): void {
-	db.transaction((tx) => {
-		upsertVideoInTx(info, tx)
-	})
+	db.transaction(
+		(tx) => {
+			upsertVideoInTx(info, tx)
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /** Upsert multiple videos in one transaction. */
@@ -201,11 +204,14 @@ export function upsertVideos(infos: VideoInfo[], db: Db = defaultDb): void {
 		return
 	}
 
-	db.transaction((tx) => {
-		for (const info of infos) {
-			upsertVideoInTx(info, tx)
-		}
-	})
+	db.transaction(
+		(tx) => {
+			for (const info of infos) {
+				upsertVideoInTx(info, tx)
+			}
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /**

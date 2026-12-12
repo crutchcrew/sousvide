@@ -268,6 +268,8 @@ pub const ENGINE_FEATURES: &[&str] = &[
 	"migrations",
 	"jobs:db-maintenance",
 	"jobs:session-sweep",
+	"jobs:cache-prune",
+	"jobs:feed-events-prune",
 ];
 
 /// `SOUSVIDE_ENGINE_FEATURES`: unset means every feature in [`ENGINE_FEATURES`], `none` means none,

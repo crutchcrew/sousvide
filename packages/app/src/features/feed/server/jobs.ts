@@ -1,16 +1,17 @@
 // Side-effect module: importing it registers the feed jobs. `src/jobs.ts` imports it at startup.
 
 import { invariant } from '@crutchcrew/invariant'
-import { eq, lt } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 
 import { db } from '#/server/db'
-import { feedEventsTable } from '#/server/db/schema/feed'
 import { usersTable } from '#/server/db/schema/users'
+import { engineOwns } from '#/server/engine'
 import { resumeWarmups } from '#/server/import-warming'
 import { registerJob } from '#/server/jobs/runner'
 import { toUser } from '#/server/user'
 
 import { warmFeeds } from './feed'
+import { pruneFeedEvents } from './prune-events'
 
 const DAY = 24 * 60 * 60_000
 
@@ -33,20 +34,18 @@ if (!globalThis.sousvideWarmupsResumed) {
 	})
 }
 
-// Daily: prune feed_events older than 30 days (per-user impression rows; daily metrics are kept).
-registerJob({
-	name: 'feed-events-prune',
-	intervalMs: DAY,
-	run: async () => {
-		try {
-			const cutoff = new Date(Date.now() - 30 * DAY)
-			const result = db.delete(feedEventsTable).where(lt(feedEventsTable.shownAt, cutoff)).run()
-
-			if (result.changes > 0) {
-				invariant.log(`[jobs] feed-events-prune: removed ${result.changes} old feed events`)
+// Daily: prune feed_events older than 30 days (per-user impression rows; daily metrics are kept). The
+// engine runs it instead when it owns `jobs:feed-events-prune`.
+if (!engineOwns('jobs:feed-events-prune')) {
+	registerJob({
+		name: 'feed-events-prune',
+		intervalMs: DAY,
+		run: async () => {
+			try {
+				pruneFeedEvents()
+			} catch (error) {
+				invariant.error('[jobs] feed-events-prune failed:', error)
 			}
-		} catch (error) {
-			invariant.error('[jobs] feed-events-prune failed:', error)
-		}
-	},
-})
+		},
+	})
+}

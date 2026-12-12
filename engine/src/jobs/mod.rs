@@ -28,7 +28,9 @@
 //! by name through the [`Runner`], so neither needs more wiring.
 
 pub mod backup;
+pub mod cache_prune;
 pub mod db_maintenance;
+pub mod feed_events_prune;
 mod runner;
 pub mod session_sweep;
 
@@ -43,7 +45,7 @@ pub use self::runner::{
 };
 
 /// What a successful run did.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct JobReport {
 	/// Items the run handled (rows deleted, files pruned). Above zero, the runner logs
 	/// `[jobs] <name>: ms=<duration> count=<count>`, as `runner.ts` does.
@@ -54,6 +56,9 @@ pub struct JobReport {
 	/// `cache-prune`'s `sousvide_cache_pruned_rows_total{table}`). Zero increments still create the
 	/// series, as `counter.inc(0, …)` does in `metrics.ts`.
 	pub counters: Vec<CounterAdd>,
+	/// The run's own numbers, camelCase as the app names them (`videoDetails`, `longestWriteMs`, …),
+	/// for tests and tools; the runner doesn't log them.
+	pub stats: serde_json::Map<String, serde_json::Value>,
 }
 
 impl JobReport {
@@ -158,13 +163,29 @@ pub fn job(name: &str, context: &JobContext) -> Option<Job> {
 			context.backup_dir.clone(),
 			context.stopping.clone(),
 		)),
-		// The shape of a plain `run(db, now_ms)` job; M2.c's daily jobs register the same way
+		// The shape of a plain `run(db, now_ms)` job
 		session_sweep::NAME => Some(Job::new(
 			session_sweep::NAME,
 			session_sweep::INTERVAL,
 			move || {
 				let db = db.clone();
 				async move { session_sweep::run(&db, crate::unix_ms()).await }
+			},
+		)),
+		cache_prune::NAME => Some(Job::new(
+			cache_prune::NAME,
+			cache_prune::INTERVAL,
+			move || {
+				let db = db.clone();
+				async move { cache_prune::run(&db, crate::unix_ms()).await }
+			},
+		)),
+		feed_events_prune::NAME => Some(Job::new(
+			feed_events_prune::NAME,
+			feed_events_prune::INTERVAL,
+			move || {
+				let db = db.clone();
+				async move { feed_events_prune::run(&db, crate::unix_ms()).await }
 			},
 		)),
 		_ => None,

@@ -23,6 +23,7 @@ import {
 } from '#/server/db/schema/library'
 import { channelsTable, videoDetailsTable, videosTable } from '#/server/db/schema/youtube'
 import type { LibraryDb as Db } from '#/server/db/types'
+import { engineOwns } from '#/server/engine'
 import { registerJob, tick } from '#/server/jobs/runner'
 import { counter } from '#/server/metrics'
 
@@ -334,54 +335,57 @@ function pruneChannel(
 
 	// Reserve bindings for the video/channel ids and channel age cutoff in the live guards.
 	for (const chunk of chunks(ids, BATCH_SIZE - 3)) {
-		videos += database.transaction((tx) => {
-			if (isSubscribed(tx, channelId)) {
-				return 0
-			}
+		videos += database.transaction(
+			(tx) => {
+				if (isSubscribed(tx, channelId)) {
+					return 0
+				}
 
-			// A video on any user's playlist (watch later, likes, history, custom) is kept. Playlists
-			// are keyed by playlistId first, so this is one scan of playlist_videos per chunk.
-			const keep = new Set(
-				tx
-					.select({ id: playlistVideosTable.videoId })
-					.from(playlistVideosTable)
-					.where(inArray(playlistVideosTable.videoId, chunk))
-					.all()
-					.map((row) => row.id),
-			)
-
-			const doomed = chunk.filter((id) => !keep.has(id))
-
-			if (doomed.length === 0) {
-				return 0
-			}
-
-			const eligible = and(
-				inArray(videosTable.id, doomed),
-				videoPrunable(tx, channelId, idleCutoffMs),
-			)
-
-			// The ratings FK has no ON DELETE, so the zero-value rows must go first.
-			tx.delete(videoRatingsTable)
-				.where(
-					inArray(
-						videoRatingsTable.videoId,
-						tx.select({ id: videosTable.id }).from(videosTable).where(eligible),
-					),
+				// A video on any user's playlist (watch later, likes, history, custom) is kept. Playlists
+				// are keyed by playlistId first, so this is one scan of playlist_videos per chunk.
+				const keep = new Set(
+					tx
+						.select({ id: playlistVideosTable.videoId })
+						.from(playlistVideosTable)
+						.where(inArray(playlistVideosTable.videoId, chunk))
+						.all()
+						.map((row) => row.id),
 				)
-				.run()
 
-			tx.delete(videoDetailsTable)
-				.where(
-					inArray(
-						videoDetailsTable.videoId,
-						tx.select({ id: videosTable.id }).from(videosTable).where(eligible),
-					),
+				const doomed = chunk.filter((id) => !keep.has(id))
+
+				if (doomed.length === 0) {
+					return 0
+				}
+
+				const eligible = and(
+					inArray(videosTable.id, doomed),
+					videoPrunable(tx, channelId, idleCutoffMs),
 				)
-				.run()
 
-			return tx.delete(videosTable).where(eligible).run().changes
-		})
+				// The ratings FK has no ON DELETE, so the zero-value rows must go first.
+				tx.delete(videoRatingsTable)
+					.where(
+						inArray(
+							videoRatingsTable.videoId,
+							tx.select({ id: videosTable.id }).from(videosTable).where(eligible),
+						),
+					)
+					.run()
+
+				tx.delete(videoDetailsTable)
+					.where(
+						inArray(
+							videoDetailsTable.videoId,
+							tx.select({ id: videosTable.id }).from(videosTable).where(eligible),
+						),
+					)
+					.run()
+
+				return tx.delete(videosTable).where(eligible).run().changes
+			},
+			{ behavior: 'immediate' },
+		)
 	}
 
 	// Only when no subscription and no remaining video points at it. Both are also foreign keys, so
@@ -504,9 +508,12 @@ export async function pruneCache(opts: PruneCacheOpts = {}): Promise<PruneCacheR
 	return { count, videoDetails, commentLists, comments, videos, channels }
 }
 
-registerJob({
-	name: 'cache-prune',
-	intervalMs: DAY,
-	// oxlint-disable-next-line typescript/promise-function-async
-	run: tick('cache-prune', () => pruneCache()),
-})
+// The engine runs it instead when it owns `jobs:cache-prune` (`engine/src/jobs/cache_prune.rs`)
+if (!engineOwns('jobs:cache-prune')) {
+	registerJob({
+		name: 'cache-prune',
+		intervalMs: DAY,
+		// oxlint-disable-next-line typescript/promise-function-async
+		run: tick('cache-prune', () => pruneCache()),
+	})
+}

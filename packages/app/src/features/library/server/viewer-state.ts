@@ -59,23 +59,26 @@ function apply(user: User, videoId: string, patch: ViewerStatePatch): Field[] {
 	/* `recordWatch` doesn't say whether it wrote: it writes exactly when watch history is on. */
 	const skipped: Field[] = patch.played === true && !user.preferences.watchHistory ? ['played'] : []
 
-	db.transaction((tx) => {
-		if (patch.rating !== undefined) {
-			rateVideo(user.id, videoId, patch.rating, tx)
-		}
+	db.transaction(
+		(tx) => {
+			if (patch.rating !== undefined) {
+				rateVideo(user.id, videoId, patch.rating, tx)
+			}
 
-		if (patch.played === true) {
-			recordWatch(user, videoId, tx)
-		}
+			if (patch.played === true) {
+				recordWatch(user, videoId, tx)
+			}
 
-		if (patch.progress !== undefined && !saveProgress(user, videoId, patch.progress, tx)) {
-			skipped.push('progress')
-		}
+			if (patch.progress !== undefined && !saveProgress(user, videoId, patch.progress, tx)) {
+				skipped.push('progress')
+			}
 
-		if (patch.watched === true && !markWatched(user, videoId, tx)) {
-			skipped.push('watched')
-		}
-	})
+			if (patch.watched === true && !markWatched(user, videoId, tx)) {
+				skipped.push('watched')
+			}
+		},
+		{ behavior: 'immediate' },
+	)
 
 	return skipped
 }
