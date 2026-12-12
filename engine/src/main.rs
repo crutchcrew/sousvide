@@ -3,8 +3,10 @@
 //! It is the public listener (TLS included), runs the Bun/Astro server as a supervised child on a
 //! loopback port and forwards every request it doesn't answer itself to that child.
 
+mod child_link;
 mod config;
 mod forwarding;
+mod log;
 mod metrics;
 mod proxy;
 mod redirect;
@@ -223,8 +225,8 @@ async fn run(config: Config) -> ExitCode {
 			&config.features,
 		),
 		dir: dir.clone(),
-		port: config.web_port,
 		upstream: upstream.clone(),
+		liveness: config.liveness,
 		metrics: Arc::clone(&metrics),
 		status: status_tx,
 	};
@@ -246,13 +248,13 @@ async fn run(config: Config) -> ExitCode {
 		.and_then(|value| HeaderValue::from_str(value).ok());
 	let mut servers = Vec::new();
 
-	eprintln!(
-		"[engine] listening on {proto}://{} (web process on 127.0.0.1:{})",
+	log::info(format_args!(
+		"listening on {proto}://{} (web process on 127.0.0.1:{})",
 		main_listener
 			.local_addr()
 			.map_or_else(|_| config.port.to_string(), |address| address.to_string()),
 		config.web_port
-	);
+	));
 
 	servers.push(tokio::spawn(server::serve(
 		main_listener,
@@ -283,7 +285,7 @@ async fn run(config: Config) -> ExitCode {
 	// Run until a signal, or until the child fails before it ever answered
 	let failed_at_boot = tokio::select! {
 		name = signalled(&mut terminate, &mut interrupt) => {
-			eprintln!("[engine] {name} received — draining requests, then stopping the web process");
+			log::info(format_args!("{name} received — draining requests, then stopping the web process"));
 			None
 		}
 		outcome = &mut supervised => match outcome {
