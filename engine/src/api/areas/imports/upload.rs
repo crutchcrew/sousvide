@@ -199,6 +199,7 @@ pub fn sections_found(parsed: &ParsedUpload) -> Vec<Section> {
 
 /// A section's counts. `playlists` comes first when the playlists were imported, after `existing`
 /// when they weren't (`{ ...none, playlists: 0 }`), as the TS spreads them.
+/// A cancelled save adds `unsaved` last (the engine only: Bun's save always ends).
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum SectionCounts {
@@ -206,12 +207,16 @@ pub enum SectionCounts {
 		added: i64,
 		existing: i64,
 		skipped: i64,
+		#[serde(skip_serializing_if = "Option::is_none")]
+		unsaved: Option<i64>,
 	},
 	Playlists {
 		playlists: i64,
 		added: i64,
 		existing: i64,
 		skipped: i64,
+		#[serde(skip_serializing_if = "Option::is_none")]
+		unsaved: Option<i64>,
 	},
 	PlaylistsNone {
 		added: i64,
@@ -219,6 +224,31 @@ pub enum SectionCounts {
 		playlists: i64,
 		skipped: i64,
 	},
+}
+
+/// What a cancel left unsaved, said only when it left something: the result then ends with
+/// `"cancelled": true, "unsaved": n`. Bun has no such result: its save always ends.
+#[derive(Serialize, Default, Clone, Copy)]
+pub struct Stopped {
+	#[serde(skip_serializing_if = "std::ops::Not::not")]
+	pub cancelled: bool,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub unsaved: Option<i64>,
+}
+
+impl Stopped {
+	/// `unsaved` rows never written.
+	#[must_use]
+	pub fn of(unsaved: i64) -> Self {
+		if unsaved > 0 {
+			Self {
+				cancelled: true,
+				unsaved: Some(unsaved),
+			}
+		} else {
+			Self::default()
+		}
+	}
 }
 
 #[derive(Serialize)]
@@ -238,6 +268,8 @@ pub struct ImportResult {
 	existing: i64,
 	skipped: i64,
 	errors: Vec<String>,
+	#[serde(flatten)]
+	stopped: Stopped,
 }
 
 impl ImportResult {
@@ -285,11 +317,13 @@ pub fn import_parsed(
 				added: counts.added,
 				existing: counts.existing,
 				skipped: int(export.playlists.skipped),
+				unsaved: Stopped::of(counts.unsaved).unsaved,
 			},
 			counts.playlists,
 			counts.added,
 			counts.existing,
 			int(export.playlists.skipped),
+			counts.unsaved,
 		)
 	} else {
 		(
@@ -299,6 +333,7 @@ pub fn import_parsed(
 				playlists: 0,
 				skipped: 0,
 			},
+			0,
 			0,
 			0,
 			0,
@@ -318,7 +353,15 @@ pub fn import_parsed(
 		(super::store::HistoryCounts::default(), 0)
 	};
 
-	let (_, playlist_count, playlists_added, playlists_existing, playlists_skipped) = playlists;
+	let (
+		_,
+		playlist_count,
+		playlists_added,
+		playlists_existing,
+		playlists_skipped,
+		playlists_unsaved,
+	) = playlists;
+	let unsaved = subscriptions.unsaved + playlists_unsaved + history.unsaved;
 	let added = subscriptions.added + playlists_added + history.added;
 	let existing = subscriptions.existing + playlists_existing + history.existing;
 	let skipped = subscriptions_skipped + playlists_skipped + history_skipped;
@@ -330,12 +373,14 @@ pub fn import_parsed(
 				added: subscriptions.added,
 				existing: subscriptions.existing,
 				skipped: subscriptions_skipped,
+				unsaved: Stopped::of(subscriptions.unsaved).unsaved,
 			},
 			playlists: playlists.0,
 			history: SectionCounts::Plain {
 				added: history.added,
 				existing: history.existing,
 				skipped: history_skipped,
+				unsaved: Stopped::of(history.unsaved).unsaved,
 			},
 		},
 		playlists: playlist_count,
@@ -343,6 +388,7 @@ pub fn import_parsed(
 		existing,
 		skipped,
 		errors,
+		stopped: Stopped::of(unsaved),
 	})
 }
 
@@ -354,6 +400,8 @@ pub struct KindResult {
 	pub existing: i64,
 	pub skipped: i64,
 	pub errors: Vec<String>,
+	#[serde(flatten)]
+	pub stopped: Stopped,
 }
 
 /// The answer of `POST /api/imports/playlists`.
@@ -364,6 +412,8 @@ pub struct PlaylistsResult {
 	pub existing: i64,
 	pub skipped: i64,
 	pub errors: Vec<String>,
+	#[serde(flatten)]
+	pub stopped: Stopped,
 }
 
 #[cfg(test)]
@@ -382,6 +432,25 @@ mod tests {
 		assert_eq!(
 			none,
 			r#"{"added":0,"existing":0,"playlists":0,"skipped":0}"#
+		);
+
+		let result = |stopped| {
+			serde_json::to_string(&KindResult {
+				added: 1,
+				existing: 2,
+				skipped: 3,
+				errors: Vec::new(),
+				stopped,
+			})
+			.unwrap_or_default()
+		};
+		assert_eq!(
+			result(Stopped::of(0)),
+			r#"{"added":1,"existing":2,"skipped":3,"errors":[]}"#
+		);
+		assert_eq!(
+			result(Stopped::of(4)),
+			r#"{"added":1,"existing":2,"skipped":3,"errors":[],"cancelled":true,"unsaved":4}"#
 		);
 	}
 }

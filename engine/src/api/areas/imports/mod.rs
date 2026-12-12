@@ -55,7 +55,7 @@ use url::Url;
 
 use self::error::{FormatKind, ImportError};
 use self::store::{Holds, MergeMode, Store};
-use self::upload::{KindResult, ParsedUpload, PlaylistsResult, Section};
+use self::upload::{KindResult, ParsedUpload, PlaylistsResult, Section, Stopped};
 use crate::api::invalidate::bun_request;
 use crate::api::{Call, HttpError, Invalidation, Reply, Route, Shared};
 
@@ -722,10 +722,12 @@ impl Job {
 						existing: counts.existing,
 						skipped: i64::try_from(parsed.skipped).unwrap_or(i64::MAX),
 						errors: Vec::new(),
+						stopped: Stopped::of(counts.unsaved),
 					};
+					// No warm-up once the user cancelled: Bun starts it cancelled.
 					Outcome::Warm {
 						result: serde_json::to_vec(&result).map_err(ImportError::internal)?,
-						warm: !abort.is_raised(),
+						warm: !abort.is_raised() && !cancel.is_raised(),
 					}
 				} else {
 					playlists_upload(&mut store, &user_id, &files, &abort)?
@@ -1213,6 +1215,7 @@ fn playlists_upload(
 		existing: counts.existing,
 		skipped: i64::try_from(skipped).unwrap_or(i64::MAX),
 		errors,
+		stopped: Stopped::of(counts.unsaved),
 	})
 }
 
@@ -1226,10 +1229,11 @@ fn upload_kind(
 	abort: &Flag,
 ) -> Result<Outcome, ImportError> {
 	let file = File::open(path)?;
-	let warm = |result: &upload::ImportResult| -> Result<Outcome, ImportError> {
+	// No warm-up once the user cancelled: Bun starts it cancelled.
+	let warm = |result: &upload::ImportResult, cancelled: bool| -> Result<Outcome, ImportError> {
 		Ok(Outcome::Warm {
 			result: serde_json::to_vec(result).map_err(ImportError::internal)?,
-			warm: !abort.is_raised() && result.subscriptions_saved() > 0,
+			warm: !abort.is_raised() && !cancelled && result.subscriptions_saved() > 0,
 		})
 	};
 
@@ -1250,7 +1254,7 @@ fn upload_kind(
 			check(&abort.raised)?;
 			let errors = parsed.errors.clone();
 			let result = upload::import_parsed(store, user_id, &parsed, selected, errors)?;
-			warm(&result)
+			warm(&result, store.cancel.load(Ordering::SeqCst))
 		}
 		Kind::File => {
 			let bytes = std::fs::read(path)?;
@@ -1261,14 +1265,14 @@ fn upload_kind(
 			drop(bytes);
 			check(&abort.raised)?;
 			let result = upload::import_parsed(store, user_id, &parsed, &Section::ALL, Vec::new())?;
-			warm(&result)
+			warm(&result, store.cancel.load(Ordering::SeqCst))
 		}
 		Kind::Takeout => {
 			let parsed = upload::parse_takeout(&file, &abort.raised, now_ms())?;
 			check(&abort.raised)?;
 			let errors = parsed.errors.clone();
 			let result = upload::import_parsed(store, user_id, &parsed, &Section::ALL, errors)?;
-			warm(&result)
+			warm(&result, store.cancel.load(Ordering::SeqCst))
 		}
 		_ => {
 			let mut chunks = zip::FileChunks {
@@ -1284,6 +1288,7 @@ fn upload_kind(
 				existing: counts.existing,
 				skipped: i64::try_from(parsed.skipped).unwrap_or(i64::MAX) + counts.capped,
 				errors: Vec::new(),
+				stopped: Stopped::of(counts.unsaved),
 			})
 		}
 	}
