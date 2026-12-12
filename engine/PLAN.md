@@ -386,13 +386,22 @@ only.
 3. Adding a video the database doesn't have yet fetches it (`addVideo` → `getVideoInfo`): forward
    when the row is missing. The History playlist spends `progress` inside the handler
    (`call.spend`).
-4. Subscribing starts `refreshChannelNow` in Bun without waiting: a Bun event after the write.
+4. Subscribing calls `getChannelInfo` first (YouTube, or Bun's in-memory channel cache) even for a
+   channel the database knows, so `PUT /api/subscriptions/<id>` is forwarded whole after the
+   engine's CSRF, identity and id checks (M3.c); Bun's route then starts `refreshChannelNow` itself.
+   The Invidious `POST /api/v1/auth/subscriptions/<ucid>` has the same call: forward it too (M3.e).
 5. `PUT ?source=gravatar` (and a JSON `email` body) fetches Gravatar under the `gravatarImport`
    limit: forward, or port the fetch.
 6. Optional: aggregate reads (counts, the popular list from the cache table); port if cheap.
 7. Parsing and the import job are SQLite only; warming feeds afterwards reaches YouTube (a Bun event).
 8. The pairing store lives in Bun's memory.
 9. Reads the subscription pool Bun keeps in memory and refreshes from YouTube.
+
+**Known deviation (all areas):** `Call::json_body` parses with `serde_json`, which refuses three
+things `JSON.parse` accepts: numbers past `f64` (`1e400`), lone surrogate escapes and nesting past
+128 levels. Such a body gets 400 `INVALID_JSON` from the engine where Bun may accept it. No client
+sends them; the click beacon (M3.c) parses like `JSON.parse` because its 256-byte body is
+public-facing and cheap to read exactly.
 
 The YouTube layer (youtubei.js, googlevideo, PO tokens) stays in Bun throughout. See section 5 of
 the research.
