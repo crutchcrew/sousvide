@@ -24,6 +24,11 @@
 //!    Bun's body cap; what Bun didn't take is retried in the background ([`delivery`]).
 //! 9. `no-store` for a `noStore` route, then the middleware's headers and gzip ([`finish`]).
 //!
+//! Steps 1–8 run in a task of their own, which [`Api::handle`] awaits: a client that leaves (an
+//! HTTP/2 reset drops the request's future) can't stop a handler between its commit and its
+//! invalidations, nor halfway through a limit spend. The engine answers or forwards as before; only
+//! the work no longer depends on someone waiting for it.
+//!
 //! The request metrics (`sousvide_http_requests_total`, `…_duration_seconds`) use the Astro route
 //! pattern as the `route` label, as the middleware does.
 //!
@@ -214,9 +219,32 @@ impl Api {
 		let route = route.clone();
 		let started = Instant::now();
 		let method = request.method().clone();
-		let outcome = Arc::clone(&self.shared)
-			.serve(&route, params, request, peer, proto)
-			.await;
+		let path = request.uri().path().to_owned();
+		let shared = Arc::clone(&self.shared);
+		let (peer, proto) = (peer.to_owned(), proto.to_owned());
+		let serving = route.clone();
+
+		// The request's work is the task's, not the connection's: see the module docs
+		let outcome =
+			tokio::spawn(
+				async move { shared.serve(&serving, params, request, &peer, &proto).await },
+			)
+			.await
+			.unwrap_or_else(|failure| {
+				// A handler that panicked: the 500, as Bun answers a route that throws
+				let reply = Reply::from(HttpError::internal(format!("{} {failure}", route.astro)));
+
+				Outcome::Response(finish::route_response(
+					reply,
+					&finish::Request {
+						method: &method,
+						path: &path,
+						headers: &HeaderMap::new(),
+						signed_in: false,
+						invidious_api: self.shared.config.invidious_api,
+					},
+				))
+			});
 
 		if let (Outcome::Response(response), Some(observer)) = (&outcome, &self.shared.observer) {
 			observer(

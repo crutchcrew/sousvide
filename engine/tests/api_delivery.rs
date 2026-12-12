@@ -1,7 +1,7 @@
 //! Delivering a write's invalidations to Bun (`sousvide_engine::api::delivery`): in chunks under
 //! Bun's body cap, retried after a failed first attempt, one refused event not holding back the
-//! rest. Against a fake Bun on an ephemeral loopback port that refuses as Bun does (413 past
-//! 64 KiB) or as a test scripts it.
+//! rest, and delivered even when the client leaves mid-handler. Against a fake Bun on an ephemeral
+//! loopback port that refuses as Bun does (413 past 64 KiB) or as a test scripts it.
 
 use std::convert::Infallible;
 use std::path::Path;
@@ -20,6 +20,7 @@ use sousvide_engine::auth::session_store::SqliteSessionStore;
 use sousvide_engine::db::Database;
 use sousvide_engine::media::ChildLink;
 use sousvide_engine::media::config::MediaConfig;
+use tokio::sync::Notify;
 
 const SECRET: &str = "api-delivery-test-engine-secret";
 
@@ -334,4 +335,43 @@ async fn an_event_that_asks_bun_to_act_is_not_sent_twice() {
 		*counted.lock().unwrap_or_else(PoisonError::into_inner),
 		[(Undelivered::Abandoned, 1)]
 	);
+}
+
+#[tokio::test]
+async fn a_client_that_leaves_mid_handler_does_not_stop_the_invalidation() {
+	let (port, bun) = fake_bun().await;
+	let started = Arc::new(Notify::new());
+	let go = Arc::new(Notify::new());
+	let route = {
+		let (started, go) = (Arc::clone(&started), Arc::clone(&go));
+		Route::new(
+			Method::POST,
+			"/api/test/slow",
+			"/api/test/slow",
+			move |_call| {
+				let (started, go) = (Arc::clone(&started), Arc::clone(&go));
+				async move {
+					started.notify_one();
+					// The commit would be here; the client leaves before the handler returns
+					go.notified().await;
+					Ok(Reply::no_content().invalidate(revoked("s-left".to_owned())))
+				}
+			},
+		)
+	};
+	let (api, _) = api(port, vec![route]);
+
+	let mut answering = Box::pin(api.handle(request("/api/test/slow"), "127.0.0.1", "http"));
+	tokio::select! {
+		_ = &mut answering => panic!("answered before the handler finished"),
+		() = started.notified() => {}
+	}
+	// An HTTP/2 reset: the connection drops the request's future
+	drop(answering);
+	go.notify_one();
+
+	eventually("the invalidation of the abandoned request", || {
+		bun.has("sessionId", "s-left")
+	})
+	.await;
 }
