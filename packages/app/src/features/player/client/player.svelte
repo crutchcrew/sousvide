@@ -401,11 +401,12 @@
 			type="button"
 			tabindex="-1"
 			aria-label="Play or pause"
+			data-controls-hidden={player.controlsHidden}
 			data-fullscreen={player.fullscreen}
 			{@attach holdSpeed(player)}
 			{@attach swipeDown(player)}
 			{@attach tapSeek(player)}
-			class="absolute inset-x-0 top-0 bottom-(--strip) cursor-default touch-pan-y select-none [-webkit-touch-callout:none] data-[fullscreen=true]:touch-none"
+			class="absolute inset-x-0 top-0 bottom-(--strip) cursor-default touch-pan-y select-none [-webkit-touch-callout:none] data-[controls-hidden=true]:cursor-none data-[fullscreen=true]:touch-none"
 		></button>
 
 		<Captions />
