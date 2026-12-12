@@ -8,7 +8,6 @@
 
 use std::fmt::Write as _;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicI64, Ordering};
 
 /// The default histogram buckets of `metrics.ts`.
 pub const DURATION_BUCKETS: [f64; 11] = [
@@ -91,8 +90,6 @@ impl Family {
 #[derive(Debug)]
 pub struct Metrics {
 	families: Mutex<Vec<Family>>,
-	/// [`IN_FLIGHT`], counted on every request without the lock and copied into the gauge on render.
-	in_flight: AtomicI64,
 }
 
 impl Default for Metrics {
@@ -163,7 +160,6 @@ impl Metrics {
 					&[],
 				),
 			]),
-			in_flight: AtomicI64::new(0),
 		}
 	}
 
@@ -223,21 +219,9 @@ impl Metrics {
 		});
 	}
 
-	/// Counts a request starting (`1`) or finishing (`-1`) for [`IN_FLIGHT`].
-	pub fn track_in_flight(&self, delta: i64) {
-		self.in_flight.fetch_add(delta, Ordering::Relaxed);
-	}
-
 	/// Prometheus text exposition format 0.0.4, line for line as `render()` in `metrics.ts` writes it.
 	#[must_use]
 	pub fn render(&self) -> String {
-		#[expect(
-			clippy::cast_precision_loss,
-			reason = "a request count stays far below 2^52"
-		)]
-		let in_flight = self.in_flight.load(Ordering::Relaxed) as f64;
-		self.set(IN_FLIGHT, &[], in_flight);
-
 		let families = self
 			.families
 			.lock()
