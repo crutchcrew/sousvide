@@ -1,0 +1,31 @@
+//! sousvide-engine's library: the building blocks the engine's routes share with the TypeScript app.
+//!
+//! Every module here ports a piece of `packages/app` and must decide exactly what the TypeScript
+//! decides, because during the migration both processes judge the same requests: a ticket minted by
+//! Bun is verified by the engine, a client key computed by the engine is signed into a ticket that Bun
+//! checks, and so on. The tests under `engine/tests/` load fixtures that the TypeScript code itself
+//! generated (`engine/tests/fixtures/generate.ts`) and check the ports against every case.
+//!
+//! - [`auth`]: access tokens, playback tickets, signed URLs and how a request names its user.
+//! - [`net`]: the client address behind trusted proxies, and the keys limits are counted by.
+//! - [`limits`]: the token-bucket limiter, the anonymous budget, the proxy quota and stream slots.
+//!
+//! The modules take plain inputs (`&http::HeaderMap`, `&str` addresses, a clock in milliseconds) and
+//! return plain decisions, so the axum layer can call them without this crate knowing about axum.
+
+pub mod auth;
+pub mod limits;
+pub mod net;
+
+mod js;
+
+/// Milliseconds since the Unix epoch on the wall clock, which is what the TypeScript side's
+/// `Date.now()` reads. Limits, tickets and tokens all count time this way, so both processes agree.
+#[must_use]
+pub fn unix_ms() -> u64 {
+	std::time::SystemTime::now()
+		.duration_since(std::time::UNIX_EPOCH)
+		.map_or(0, |elapsed| {
+			u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+		})
+}
