@@ -49,8 +49,8 @@ percent-encoding = "2"
 # Upstream image fetches (M1.b) until the shared upstream client lands: rustls with aws-lc-rs, as the
 # listener uses, and the platform's roots.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"] }
-# Read-only SQLite (M1.b): avatars and the session reads identity needs.
-rusqlite = { version = "0.44", features = ["bundled"] }
+# The app's SQLite database (M2.a); `backup` for the db-maintenance job's online backup (M2.b).
+rusqlite = { version = "0.44", features = ["bundled", "backup"] }
 rustls = { version = "0.23", default-features = false, features = [
 	"aws-lc-rs",
 	"prefer-post-quantum",
@@ -87,6 +87,8 @@ webpki-roots = "1"
 futures-core = "0.3"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs", "pem"] }
 serde = { version = "1", features = ["derive"] }
+# Paused clocks for the job runner's schedule tests
+tokio = { version = "1", features = ["test-util"] }
 
 [profile.release]
 lto = "thin"

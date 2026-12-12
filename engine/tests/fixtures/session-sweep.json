@@ -1,0 +1,224 @@
+{
+	"generatedBy": "engine/tests/fixtures/generate.ts (run it to regenerate; never edit by hand)",
+	"now": 1780272000000,
+	"sessions": [
+		{
+			"id": "live-web",
+			"client": "web",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": null,
+			"revokedAt": null
+		},
+		{
+			"id": "expired",
+			"client": "web",
+			"expiresAt": 1780271999999,
+			"createdAt": 1780185600000,
+			"lastUsedAt": null,
+			"revokedAt": null
+		},
+		{
+			"id": "expires-now",
+			"client": "web",
+			"expiresAt": 1780272000000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": null,
+			"revokedAt": null
+		},
+		{
+			"id": "web-idle",
+			"client": "web",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": 1777679999999,
+			"revokedAt": null
+		},
+		{
+			"id": "web-idle-edge",
+			"client": "web",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": 1777680000000,
+			"revokedAt": null
+		},
+		{
+			"id": "web-never-used-old",
+			"client": "web",
+			"expiresAt": 1780358400000,
+			"createdAt": 1777593600000,
+			"lastUsedAt": null,
+			"revokedAt": null
+		},
+		{
+			"id": "web-never-used-edge",
+			"client": "web",
+			"expiresAt": 1780358400000,
+			"createdAt": 1777680000000,
+			"lastUsedAt": null,
+			"revokedAt": null
+		},
+		{
+			"id": "web-used-recently-created-long-ago",
+			"client": "web",
+			"expiresAt": 1780358400000,
+			"createdAt": 1775088000000,
+			"lastUsedAt": 1780185600000,
+			"revokedAt": null
+		},
+		{
+			"id": "ios-idle-31-days",
+			"client": "ios",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": 1777593600000,
+			"revokedAt": null
+		},
+		{
+			"id": "ios-idle",
+			"client": "ios",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": 1772495999999,
+			"revokedAt": null
+		},
+		{
+			"id": "ios-idle-edge",
+			"client": "ios",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": 1772496000000,
+			"revokedAt": null
+		},
+		{
+			"id": "tvos-idle",
+			"client": "tvos",
+			"expiresAt": 1780358400000,
+			"createdAt": 1772409600000,
+			"lastUsedAt": null,
+			"revokedAt": null
+		},
+		{
+			"id": "tvos-idle-31-days",
+			"client": "tvos",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": 1777593600000,
+			"revokedAt": null
+		},
+		{
+			"id": "other-client-idle",
+			"client": "watchos",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": 1745712000000,
+			"revokedAt": null
+		},
+		{
+			"id": "revoked-long-ago",
+			"client": "web",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": null,
+			"revokedAt": 1780271369999
+		},
+		{
+			"id": "revoked-edge",
+			"client": "web",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": null,
+			"revokedAt": 1780271370000
+		},
+		{
+			"id": "revoked-just-now",
+			"client": "web",
+			"expiresAt": 1780358400000,
+			"createdAt": 1780185600000,
+			"lastUsedAt": null,
+			"revokedAt": 1780271999000
+		}
+	],
+	"apiTokens": [
+		{
+			"id": "token-live",
+			"createdAt": 1780185600000,
+			"lastUsedAt": 1780272000000,
+			"expiresAt": null,
+			"revokedAt": null
+		},
+		{
+			"id": "token-idle",
+			"createdAt": 1745712000000,
+			"lastUsedAt": 1764719999999,
+			"expiresAt": null,
+			"revokedAt": null
+		},
+		{
+			"id": "token-idle-edge",
+			"createdAt": 1745712000000,
+			"lastUsedAt": 1764720000000,
+			"expiresAt": null,
+			"revokedAt": null
+		},
+		{
+			"id": "token-expired",
+			"createdAt": 1780272000000,
+			"lastUsedAt": 1780272000000,
+			"expiresAt": 1780271999999,
+			"revokedAt": null
+		},
+		{
+			"id": "token-expires-now",
+			"createdAt": 1780272000000,
+			"lastUsedAt": 1780272000000,
+			"expiresAt": 1780272000000,
+			"revokedAt": null
+		},
+		{
+			"id": "token-revoked",
+			"createdAt": 1780272000000,
+			"lastUsedAt": 1780272000000,
+			"expiresAt": 1780358400000,
+			"revokedAt": 1780185599999
+		},
+		{
+			"id": "token-revoked-edge",
+			"createdAt": 1780272000000,
+			"lastUsedAt": 1780272000000,
+			"expiresAt": null,
+			"revokedAt": 1780185600000
+		}
+	],
+	"expected": {
+		"sessionsRemoved": 6,
+		"apiTokensRemoved": 3,
+		"sessions": [
+			"expires-now",
+			"ios-idle-31-days",
+			"ios-idle-edge",
+			"live-web",
+			"other-client-idle",
+			"revoked-edge",
+			"revoked-just-now",
+			"tvos-idle-31-days",
+			"web-idle-edge",
+			"web-never-used-edge",
+			"web-used-recently-created-long-ago"
+		],
+		"refreshTokens": [
+			"refresh-expires-now",
+			"refresh-ios-idle-31-days",
+			"refresh-ios-idle-edge",
+			"refresh-live-web",
+			"refresh-other-client-idle",
+			"refresh-revoked-edge",
+			"refresh-revoked-just-now",
+			"refresh-tvos-idle-31-days",
+			"refresh-web-idle-edge",
+			"refresh-web-never-used-edge",
+			"refresh-web-used-recently-created-long-ago"
+		],
+		"apiTokens": ["token-expires-now", "token-idle-edge", "token-live", "token-revoked-edge"]
+	}
+}
