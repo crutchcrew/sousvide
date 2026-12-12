@@ -555,8 +555,11 @@ which reaches YouTube, and by two library routes). Two copies of a bucket would 
   for a spend, and the engine keeps idle connections and runs the exchange on the request's own task.
   Both module copies of `limits.ts` (the source the socket loads, Astro's bundle) take the one limiter
   from `globalThis`. Without the socket, the same body goes to `POST /api/engine/limits` (→
-  `{"retryAfter": n | null}`). When Bun can't answer, the engine forwards the request to Bun, which
-  answers it with its own route.
+  `{"retryAfter": n | null}`). When Bun never took the checks (not listening, a connection refused,
+  a write that failed), the engine forwards the request to Bun, which answers it with its own route.
+  When the checks went out but no answer came back (the 2 s deadline, a connection lost after the
+  write), Bun may have spent them, so the request is neither sent again nor handed to Bun: it gets
+  a 503 `UNAVAILABLE` with `Retry-After: 5`.
 
 A client can choose to reach Bun's route before the engine spends anything: the legacy `session`
 cookie, a refresh cookie without a valid access cookie and Basic credentials make the engine forward

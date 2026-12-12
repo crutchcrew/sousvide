@@ -239,6 +239,7 @@ impl Call {
 					Ok(None)
 				}
 				super::Spent::Limited(retry_after) => Ok(Some(retry_after)),
+				super::Spent::Indeterminate => Err(HttpError::busy()),
 				super::Spent::Unavailable => Err(HttpError::internal(format!(
 					"cannot spend the {} limit",
 					limit.name()
@@ -267,6 +268,7 @@ impl Call {
 					Ok(None)
 				}
 				super::Spent::Limited(retry_after) => Ok(Some(retry_after)),
+				super::Spent::Indeterminate => Err(HttpError::busy()),
 				super::Spent::Unavailable => Err(HttpError::internal(format!(
 					"cannot spend the {owner} limit"
 				))),

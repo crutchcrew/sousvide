@@ -93,6 +93,27 @@ impl HttpError {
 		}
 	}
 
+	/// The 503 when Bun may have spent a request's limit without answering: neither the engine nor
+	/// Bun may answer it, as either would count it again.
+	#[must_use]
+	pub fn busy() -> Self {
+		Self {
+			retry_after: Some(5),
+			..Self::new(
+				StatusCode::SERVICE_UNAVAILABLE,
+				"UNAVAILABLE",
+				"The server is busy. Try again later",
+			)
+		}
+	}
+
+	/// Whether this is [`busy`](Self::busy): a handler that hands the request to Bun when a spend
+	/// fails must answer this one instead.
+	#[must_use]
+	pub fn is_busy(&self) -> bool {
+		self.status == StatusCode::SERVICE_UNAVAILABLE && self.code == "UNAVAILABLE"
+	}
+
 	/// The 500 for anything a route didn't throw on purpose. Logs `error` (the client never sees it).
 	#[must_use]
 	pub fn internal(error: impl fmt::Display) -> Self {

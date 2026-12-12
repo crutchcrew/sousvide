@@ -590,3 +590,50 @@ async fn a_socket_answer_that_is_no_answer_hands_the_request_to_bun() {
 
 	assert!(matches!(outcome, Outcome::Forward(_)));
 }
+
+#[tokio::test]
+async fn a_spend_bun_took_without_answering_is_a_503_never_a_forward() {
+	use tokio::io::AsyncBufReadExt as _;
+
+	let http = fake_bun(19494, r#"{"retryAfter":null}"#).await;
+	let dir = SocketDir::create(&std::env::temp_dir()).unwrap_or_else(|e| panic!("{e}"));
+	let listener = tokio::net::UnixListener::bind(dir.socket()).unwrap_or_else(|e| panic!("{e}"));
+	let read: Seen = Arc::default();
+	let record = Arc::clone(&read);
+
+	// Bun reads the checks (it may spend them) and never answers before the deadline
+	tokio::spawn(async move {
+		while let Ok((stream, _)) = listener.accept().await {
+			let record = Arc::clone(&record);
+			tokio::spawn(async move {
+				let mut lines = tokio::io::BufReader::new(stream).lines();
+				while let Ok(Some(line)) = lines.next_line().await {
+					record
+						.lock()
+						.unwrap_or_else(PoisonError::into_inner)
+						.push(line);
+				}
+			});
+		}
+	});
+	let api = api_with_socket(19494, &[], Some(&dir.socket()));
+
+	let outcome = api
+		.handle(
+			request(Method::GET, "/api/test/limited", ""),
+			"203.0.113.5",
+			"http",
+		)
+		.await;
+	assert!(!matches!(outcome, Outcome::Forward(_)));
+	let (status, headers, _) = answer(outcome).await;
+
+	assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+	assert_eq!(
+		headers.get("retry-after").map(http::HeaderValue::as_bytes),
+		Some(&b"5"[..])
+	);
+	// The secret and the checks, once: not sent again on a new connection, nor over HTTP
+	assert_eq!(seen_lines(&read).len(), 2);
+	assert_eq!(seen_lines(&http), Vec::<String>::new());
+}

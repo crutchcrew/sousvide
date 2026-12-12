@@ -95,6 +95,18 @@ use crate::upstream::client::UpstreamClient;
 /// How long the engine waits for Bun's internal endpoints (limits, invalidation).
 const BUN_DEADLINE: Duration = Duration::from_secs(2);
 
+/// [`BunLink::post`]'s error when [`BUN_DEADLINE`] passed.
+const TIMED_OUT: &str = "timed out";
+
+/// Why Bun gave no answer to a spend.
+enum Unanswered {
+	/// Bun never took the checks (not listening, refused them): nothing was spent.
+	Nothing,
+	/// The checks reached Bun, which may have spent them (a timeout, a connection lost after the
+	/// write).
+	Maybe,
+}
+
 /// What an API request comes to.
 pub enum Outcome {
 	/// The engine's answer.
@@ -443,6 +455,7 @@ impl Shared {
 				Some((Some(HttpError::rate_limited(retry_after)), Vec::new()))
 			}
 			Spent::Unavailable => None,
+			Spent::Indeterminate => Some((Some(HttpError::busy()), Vec::new())),
 		}
 	}
 
@@ -473,9 +486,10 @@ impl Shared {
 				}
 			}
 			Owner::Bun => match self.bun.spend(limit, &checks).await {
-				Some(None) => Spent::Allowed(checks.into_iter().map(|(key, _)| key).collect()),
-				Some(Some(retry_after)) => Spent::Limited(retry_after),
-				None => Spent::Unavailable,
+				Ok(None) => Spent::Allowed(checks.into_iter().map(|(key, _)| key).collect()),
+				Ok(Some(retry_after)) => Spent::Limited(retry_after),
+				Err(Unanswered::Nothing) => Spent::Unavailable,
+				Err(Unanswered::Maybe) => Spent::Indeterminate,
 			},
 		}
 	}
@@ -502,11 +516,10 @@ impl Shared {
 				Some(retry_after) => Spent::Limited(retry_after),
 			},
 			Owner::Bun => match self.bun.spend_body(limits::bun_request_keyed(checks)).await {
-				Some(None) => {
-					Spent::Allowed(checks.iter().map(|check| check.key.clone()).collect())
-				}
-				Some(Some(retry_after)) => Spent::Limited(retry_after),
-				None => Spent::Unavailable,
+				Ok(None) => Spent::Allowed(checks.iter().map(|check| check.key.clone()).collect()),
+				Ok(Some(retry_after)) => Spent::Limited(retry_after),
+				Err(Unanswered::Nothing) => Spent::Unavailable,
+				Err(Unanswered::Maybe) => Spent::Indeterminate,
 			},
 		}
 	}
@@ -528,6 +541,9 @@ pub(crate) enum Spent {
 	Limited(u64),
 	/// Bun owns the bucket and can't answer: Bun answers the request itself.
 	Unavailable,
+	/// Bun may have spent the bucket without answering: the request gets a 503, since handing it
+	/// to Bun would count it again.
+	Indeterminate,
 }
 
 /// The engine's calls to Bun's internal endpoints (`/api/engine/*`), which answer only requests
@@ -586,50 +602,57 @@ impl BunLink {
 
 		tokio::time::timeout(BUN_DEADLINE, exchange)
 			.await
-			.map_err(|_| String::from("timed out"))?
+			.map_err(|_| String::from(TIMED_OUT))?
 	}
 
-	/// Spends a Bun-owned bucket: `Some(retry_after)` as Bun's `checkLimits` answered, or `None`
-	/// when Bun couldn't answer.
-	async fn spend(&self, limit: &RouteLimit, checks: &[(String, String)]) -> Option<Option<u64>> {
+	/// Spends a Bun-owned bucket: `Ok(retry_after)` as Bun's `checkLimits` answered, or why Bun
+	/// didn't answer.
+	async fn spend(
+		&self,
+		limit: &RouteLimit,
+		checks: &[(String, String)],
+	) -> Result<Option<u64>, Unanswered> {
 		self.spend_body(limits::bun_request(limit, checks)).await
 	}
 
 	/// Spends the checks `body` names (`{"checks":[…]}`) in Bun: on its limits socket, or over HTTP
 	/// when there is none.
-	async fn spend_body(&self, body: String) -> Option<Option<u64>> {
+	async fn spend_body(&self, body: String) -> Result<Option<u64>, Unanswered> {
 		if let Some(socket) = &self.socket {
-			let failure = match tokio::time::timeout(BUN_DEADLINE, socket.ask(&body)).await {
+			let error = match tokio::time::timeout(BUN_DEADLINE, socket.ask(&body)).await {
 				Ok(Ok(answer)) => {
-					let answer = limits::socket_answer(&answer);
-
-					if answer.is_none() {
+					return limits::socket_answer(&answer).ok_or_else(|| {
 						eprintln!("[engine] the web process refused a limit check");
-					}
-
-					return answer;
+						Unanswered::Nothing
+					});
 				}
 				// Not listening (starting, or no socket at all): HTTP decides
 				Ok(Err(SocketError::Unreachable(_))) => None,
-				Ok(Err(SocketError::Failed(error))) => Some(error),
+				Ok(Err(SocketError::Indeterminate(error))) => Some(error),
+				// The checks may be written, and Bun may still spend them
 				Err(_) => Some(String::from("timed out")),
 			};
 
-			if let Some(error) = failure {
-				eprintln!("[engine] cannot check a limit with the web process: {error}");
-				return None;
+			if let Some(error) = error {
+				eprintln!("[engine] no answer to a limit check from the web process: {error}");
+				return Err(Unanswered::Maybe);
 			}
 		}
 
 		match self.post("/api/engine/limits", body).await {
-			Ok((StatusCode::OK, body)) => limits::bun_answer(&body),
+			Ok((StatusCode::OK, body)) => limits::bun_answer(&body).ok_or(Unanswered::Nothing),
 			Ok((status, _)) => {
 				eprintln!("[engine] the web process refused a limit check: {status}");
-				None
+				Err(Unanswered::Nothing)
 			}
 			Err(error) => {
 				eprintln!("[engine] cannot check a limit with the web process: {error}");
-				None
+				// A timeout may come after Bun read the request; a refused connection never does
+				Err(if error == TIMED_OUT {
+					Unanswered::Maybe
+				} else {
+					Unanswered::Nothing
+				})
 			}
 		}
 	}

@@ -12,9 +12,12 @@
 //!   one); then each line is `{"checks":[[key, limit, group], …]}`, the body the HTTP route takes,
 //!   and each answer one line: `ok`, the `Retry-After` seconds, or `bad`.
 //! - **Connections.** One exchange at a time per connection, on the request's own task (no hand-off
-//!   to a connection task as hyper's pool makes). Idle ones are kept ([`MAX_IDLE`]); one that fails
-//!   (from before a Bun restart) is dropped and the exchange tried once on a new one. A cancelled
-//!   exchange drops its connection, so no answer is ever read by the wrong request.
+//!   to a connection task as hyper's pool makes). Idle ones are kept ([`MAX_IDLE`]); one that Bun
+//!   closed (a restart) fails the write, so nothing went out, and the exchange is tried once on a
+//!   new one. Once the checks are written, a missing answer is
+//!   [`Indeterminate`](SocketError::Indeterminate): Bun may have spent them, so they are never sent
+//!   again. A cancelled exchange drops its connection, so no answer is ever read by the wrong
+//!   request.
 //! - **No socket** (the directory couldn't be made, Bun can't listen, a web command that isn't
 //!   `start.ts`): [`Unreachable`](SocketError::Unreachable), and the caller spends over HTTP.
 
@@ -38,10 +41,18 @@ const MAX_PATH_BYTES: usize = 100;
 /// Why the socket gave no answer.
 #[derive(Debug)]
 pub enum SocketError {
-	/// No connection could be opened: Bun isn't listening there.
+	/// Nothing reached Bun: no connection could be opened, or the checks couldn't be written.
 	Unreachable(String),
-	/// A connection opened, but the exchange failed.
-	Failed(String),
+	/// The checks went out but no answer came back: Bun may have spent them.
+	Indeterminate(String),
+}
+
+/// How an exchange failed.
+enum Exchange {
+	/// The checks couldn't be written: Bun never saw them.
+	NotSent(String),
+	/// Written, then no answer.
+	Unanswered(String),
 }
 
 /// A pool of connections to Bun's limits socket.
@@ -71,20 +82,28 @@ impl LimitSocket {
 
 	/// Sends one line of checks (no newline in it) and returns Bun's answer line.
 	pub async fn ask(&self, line: &str) -> Result<String, SocketError> {
-		if let Some(mut connection) = self.take()
-			&& let Ok(answer) = exchange(&mut connection, line).await
-		{
-			self.keep(connection);
-			return Ok(answer);
+		if let Some(mut connection) = self.take() {
+			match exchange(&mut connection, line).await {
+				Ok(answer) => {
+					self.keep(connection);
+					return Ok(answer);
+				}
+				// Bun closed it (a restart): the checks never went out, so a new one may carry them
+				Err(Exchange::NotSent(_)) => {}
+				Err(Exchange::Unanswered(error)) => return Err(SocketError::Indeterminate(error)),
+			}
 		}
 
 		let mut connection = self.connect().await.map_err(SocketError::Unreachable)?;
-		let answer = exchange(&mut connection, line)
-			.await
-			.map_err(SocketError::Failed)?;
 
-		self.keep(connection);
-		Ok(answer)
+		match exchange(&mut connection, line).await {
+			Ok(answer) => {
+				self.keep(connection);
+				Ok(answer)
+			}
+			Err(Exchange::NotSent(error)) => Err(SocketError::Unreachable(error)),
+			Err(Exchange::Unanswered(error)) => Err(SocketError::Indeterminate(error)),
+		}
 	}
 
 	fn take(&self) -> Option<BufReader<UnixStream>> {
@@ -117,7 +136,7 @@ impl LimitSocket {
 	}
 }
 
-async fn exchange(connection: &mut BufReader<UnixStream>, line: &str) -> Result<String, String> {
+async fn exchange(connection: &mut BufReader<UnixStream>, line: &str) -> Result<String, Exchange> {
 	let mut message = String::with_capacity(line.len() + 1);
 	message.push_str(line);
 	message.push('\n');
@@ -126,18 +145,18 @@ async fn exchange(connection: &mut BufReader<UnixStream>, line: &str) -> Result<
 		.get_mut()
 		.write_all(message.as_bytes())
 		.await
-		.map_err(|error| error.to_string())?;
+		.map_err(|error| Exchange::NotSent(error.to_string()))?;
 
 	let mut answer = String::new();
 	(&mut *connection)
 		.take(MAX_ANSWER_BYTES)
 		.read_line(&mut answer)
 		.await
-		.map_err(|error| error.to_string())?;
+		.map_err(|error| Exchange::Unanswered(error.to_string()))?;
 
 	// Bun closed the connection (a wrong secret, a restart), or sent more than an answer
 	if answer.pop() != Some('\n') {
-		return Err(String::from("no answer"));
+		return Err(Exchange::Unanswered(String::from("no answer")));
 	}
 
 	Ok(answer)
@@ -264,7 +283,35 @@ mod tests {
 
 		for _ in 0..3 {
 			assert_eq!(socket.ask("{}").await.ok().as_deref(), Some("7"));
+			// The close lands before the next spend, as a restart's does
+			tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 		}
+	}
+
+	#[tokio::test]
+	async fn checks_written_without_an_answer_are_never_sent_again() {
+		let dir = SocketDir::create(&std::env::temp_dir()).unwrap_or_else(|e| panic!("{e}"));
+		let listener = UnixListener::bind(dir.socket()).unwrap_or_else(|e| panic!("{e}"));
+		let seen = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+		let counted = std::sync::Arc::clone(&seen);
+
+		// Bun reads the checks (and may spend them), then drops the connection without answering
+		tokio::spawn(async move {
+			while let Ok((stream, _)) = listener.accept().await {
+				let mut lines = BufReader::new(stream).lines();
+				let _ = lines.next_line().await;
+				if let Ok(Some(_)) = lines.next_line().await {
+					counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+				}
+			}
+		});
+
+		let socket = LimitSocket::new(dir.socket(), "s3cret".to_owned());
+		assert!(matches!(
+			socket.ask("{}").await,
+			Err(SocketError::Indeterminate(_))
+		));
+		assert_eq!(seen.load(std::sync::atomic::Ordering::SeqCst), 1);
 	}
 
 	#[tokio::test]
@@ -278,7 +325,8 @@ mod tests {
 
 		fake_bun(&dir.socket(), "ok", 1000);
 		let wrong = LimitSocket::new(dir.socket(), "guess".to_owned());
-		assert!(matches!(wrong.ask("{}").await, Err(SocketError::Failed(_))));
+		// Bun closes it: the write may beat the close, so either failure
+		assert!(wrong.ask("{}").await.is_err());
 	}
 
 	#[test]

@@ -453,6 +453,8 @@ async fn watch(call: Call) -> Result<Reply, HttpError> {
 	match spent {
 		Ok(None) => {}
 		Ok(Some(retry_after)) => return Ok(too_many_requests(retry_after)),
+		// Bun may have spent it: handing the request over would count it again
+		Err(error) if error.is_busy() => return Err(error),
 		// Bun owns the bucket and didn't answer: nothing was spent, so Bun takes the request
 		Err(_) => return Ok(call.forward()),
 	}

@@ -463,6 +463,8 @@ pub async fn refresh(mut call: Call) -> Result<Reply, HttpError> {
 		Ok(Some(retry_after)) => {
 			return Ok(no_store(Reply::from(HttpError::rate_limited(retry_after))));
 		}
+		// Bun may have spent it: handing the request over would count it again
+		Err(error) if error.is_busy() => return Ok(no_store(Reply::from(error))),
 		// Bun owns the bucket and didn't answer: nothing was spent, so Bun takes the request
 		Err(_) => return Ok(call.forward()),
 	}

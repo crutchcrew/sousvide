@@ -724,6 +724,4 @@ the research.
     8380 → 8780 against M3's engine. The run's other cases are slower than M3's engine run, at
     twice the load; an A/B against the M3 binary at the same load (`account-write`, `hidden-write`)
     is even. Contract, every area: 1079 requests per profile, 0 mismatches; e2e 36/36.
-  - **Open:** a pooled socket connection that fails mid-exchange is retried once on a new one, so a
-    spend Bun took but couldn't answer would count twice (only when Bun drops a live connection);
-    the invalidation and sign-in report calls still go over HTTP (not per request).
+  - **Open:** the invalidation and sign-in report calls still go over HTTP (not per request).

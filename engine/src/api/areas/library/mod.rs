@@ -804,6 +804,8 @@ async fn add_video(call: Call) -> Result<Reply, HttpError> {
 		match call.spend(PROGRESS).await {
 			Ok(None) => {}
 			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
+			// Bun may have spent it: handing the request over would count it again
+			Err(error) if error.is_busy() => return Err(error),
 			// Bun owns the bucket and didn't answer: nothing was spent, so Bun takes the request
 			Err(_) => return Ok(call.forward()),
 		}
@@ -1039,6 +1041,8 @@ async fn patch_viewer(mut call: Call) -> Result<Reply, HttpError> {
 		match spent {
 			Ok(None) => {}
 			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
+			// Bun may have spent it: handing the request over would count it again
+			Err(error) if error.is_busy() => return Err(error),
 			// As in `add_video`
 			Err(_) => return Ok(call.forward()),
 		}

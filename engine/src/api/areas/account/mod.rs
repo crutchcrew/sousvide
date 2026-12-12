@@ -277,6 +277,7 @@ impl Ctx {
 				Ok(None)
 			}
 			crate::api::Spent::Limited(retry_after) => Ok(Some(retry_after)),
+			crate::api::Spent::Indeterminate => Err(HttpError::busy()),
 			crate::api::Spent::Unavailable => Err(HttpError::internal(format!(
 				"cannot spend the {owner} limit"
 			))),
