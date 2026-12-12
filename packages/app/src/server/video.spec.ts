@@ -31,6 +31,7 @@ import {
 import { onVideoFetched } from './video-fetched'
 import * as youtubeModule from './youtube'
 import { YoutubeBlockedError } from './youtube'
+import * as rotation from './youtube-proxy-rotation'
 
 function stubBasicInfo(info: YT.VideoInfo) {
 	/* Only getBasicInfo is exercised; the shared client never reaches the network. */
@@ -43,6 +44,26 @@ function stubBasicInfo(info: YT.VideoInfo) {
 	const client = stub as unknown as Innertube
 
 	return spyOn(youtubeModule, 'youtube').mockResolvedValue(client)
+}
+
+function stubSequence(...infos: ReturnType<typeof youtubePlayerInfoFactory.build>[]) {
+	const getBasicInfo = mock(async () => infos.shift())
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions, anti-slop/require-safety-comment-for-type-assertion -- The stub implements the only client method used by this path.
+	const client = { getBasicInfo } as unknown as Innertube
+	const spy = spyOn(youtubeModule, 'youtube').mockResolvedValue(client)
+
+	return { getBasicInfo, spy }
+}
+
+function botCheck() {
+	const info = youtubePlayerInfoFactory.build({
+		playability_status: { status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm' },
+	})
+
+	info.basic_info.id = undefined
+	info.basic_info.channel = null
+
+	return info
 }
 
 function stubBasicInfoFailure(error: Error) {
@@ -512,6 +533,62 @@ describe('video', () => {
 			} finally {
 				spy.mockRestore()
 			}
+		})
+
+		describe('when a bot check follows a proxy rotation', () => {
+			it('retries the fetch once on the new address', async () => {
+				const videoId = 'rotatedVid1'
+				const request = spyOn(rotation, 'requestProxyRotation').mockResolvedValue(true)
+
+				const { getBasicInfo, spy } = stubSequence(
+					botCheck(),
+					youtubePlayerInfoFactory.transient({ videoId, title: 'After rotation' }).build({
+						basic_info: { channel: { id: 'UCgvitest', name: 'GVI Test Channel' } },
+					}),
+				)
+
+				try {
+					expect(await getVideoInfo(videoId, { db: testDb })).toMatchObject({
+						title: 'After rotation',
+					})
+					expect(getBasicInfo).toHaveBeenCalledTimes(2)
+					expect(request).toHaveBeenCalledTimes(1)
+				} finally {
+					spy.mockRestore()
+					request.mockRestore()
+				}
+			})
+
+			it('retries only once, then reports the bot check', async () => {
+				const request = spyOn(rotation, 'requestProxyRotation').mockResolvedValue(true)
+				const { getBasicInfo, spy } = stubSequence(botCheck(), botCheck(), botCheck())
+
+				try {
+					expect(
+						await getVideoInfo('rotatedVid2', { db: testDb }).catch((error) => error),
+					).toBeInstanceOf(YoutubeBlockedError)
+					expect(getBasicInfo).toHaveBeenCalledTimes(2)
+					expect(request).toHaveBeenCalledTimes(1)
+				} finally {
+					spy.mockRestore()
+					request.mockRestore()
+				}
+			})
+
+			it('does not retry when the rotation did not happen', async () => {
+				const request = spyOn(rotation, 'requestProxyRotation').mockResolvedValue(false)
+				const { getBasicInfo, spy } = stubSequence(botCheck())
+
+				try {
+					expect(
+						await getVideoInfo('rotatedVid3', { db: testDb }).catch((error) => error),
+					).toBeInstanceOf(YoutubeBlockedError)
+					expect(getBasicInfo).toHaveBeenCalledTimes(1)
+				} finally {
+					spy.mockRestore()
+					request.mockRestore()
+				}
+			})
 		})
 
 		it('an age gate with video details still returns and persists metadata', async () => {

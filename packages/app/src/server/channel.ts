@@ -24,6 +24,8 @@ import {
 	YOUTUBE_DEFAULT_TIMEOUT_MS,
 } from '#/server/youtube'
 
+import { youtubeFetch } from './youtube-proxy'
+
 /** The player fetch behind `getVideoInfo`, which tests replace. */
 type FetchVideo = NonNullable<Parameters<typeof getVideoInfo>[1]>['fetchFromYoutube']
 
@@ -757,12 +759,15 @@ export async function fetchRss(id: string): Promise<Upload[]> {
 		async () => {
 			recordYoutubeRequest()
 
-			const response = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, {
-				credentials: 'omit',
-				referrerPolicy: 'no-referrer',
-				redirect: 'error',
-				signal: AbortSignal.timeout(5000),
-			})
+			const response = await youtubeFetch(
+				`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`,
+				{
+					credentials: 'omit',
+					referrerPolicy: 'no-referrer',
+					redirect: 'error',
+					signal: AbortSignal.timeout(5000),
+				},
+			)
 
 			await captureResponse(response)
 

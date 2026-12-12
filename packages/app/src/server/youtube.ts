@@ -4,10 +4,22 @@ import { Innertube, type Helpers } from 'youtubei.js'
 
 import { captureResponse } from './canary-response'
 import type { VideoType } from './db/schema/youtube'
+import { youtubeFetch } from './youtube-proxy'
+import { registerYoutubeClientReset } from './youtube-proxy-rotation'
 
-/** YouTube's bot check — the server's IP is flagged. */
+/**
+ * YouTube's bot check — the server's IP is flagged. `botCheck` is false for an age gate, which a
+ * new address would not fix.
+ */
 export class YoutubeBlockedError extends Error {
 	public name = 'YoutubeBlockedError'
+
+	public readonly botCheck: boolean
+
+	public constructor(reason?: string, botCheck = true) {
+		super(reason)
+		this.botCheck = botCheck
+	}
 }
 
 /** Age gates carry video details; bot checks do not. */
@@ -108,6 +120,8 @@ export function createClientHolder(options: InnertubeOptions) {
 		consecutive4xx = 0
 	}
 
+	registerYoutubeClientReset(reset)
+
 	function withFailureTracking(fetchImpl: FetchLike): FetchLike {
 		return async (input, init) => {
 			const response = await fetchImpl(input, init)
@@ -143,7 +157,7 @@ export function createClientHolder(options: InnertubeOptions) {
 				// FetchFunction is `typeof fetch`, which includes Bun's `preconnect` static; our wrapper
 				// only needs the call signature, which is all Innertube ever uses.
 				// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-				fetch: withFailureTracking(withRequestTimeout(fetch)) as typeof fetch,
+				fetch: withFailureTracking(withRequestTimeout(youtubeFetch)) as typeof fetch,
 			}).catch((error) => {
 				reset()
 				throw error

@@ -78,6 +78,25 @@ const serviceBaseUrl = type('string.url').narrow((value, ctx) => {
 	)
 })
 
+const httpUrl = type('string.url').narrow((value, ctx) => {
+	const url = new URL(value)
+
+	return (
+		(['http:', 'https:'].includes(url.protocol) &&
+			value.startsWith(`${url.protocol}//`) &&
+			url.hostname !== '' &&
+			url.username === '' &&
+			url.password === '' &&
+			url.hash === '') ||
+		ctx.mustBe('an absolute http(s) URL without credentials or a fragment')
+	)
+})
+
+const youtubeProxyUrl = httpUrl.narrow(
+	(value, ctx) =>
+		new URL(value).protocol === 'http:' || ctx.mustBe('an absolute http:// proxy URL'),
+)
+
 const commaSeparatedType = type('string').pipe(commaSeparated)
 
 const authSecrets = commaSeparatedType.to(type('string >= 32').array()).default('')
@@ -119,6 +138,8 @@ export const configSchema = type({
 		.default('on'),
 	SOUSVIDE_AISLIST_URL: type('string.url').default(AISLIST_CSV_URL),
 	SOUSVIDE_TRUST_PROXY: trustedProxies,
+	SOUSVIDE_YOUTUBE_PROXY: youtubeProxyUrl.optional(),
+	SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL: httpUrl.optional(),
 	SOUSVIDE_PROXY_DAILY_BYTES: type('string.integer.parse')
 		.to('number.integer > 0')
 		.default('53687091200'),
@@ -195,6 +216,15 @@ export const configSchema = type({
 			ctx.reject({
 				expected: 'SOUSVIDE_HTTP_REDIRECT_PORT to differ from SOUSVIDE_PORT',
 				path: ['SOUSVIDE_HTTP_REDIRECT_PORT'],
+			}),
+	)
+	.narrow(
+		(value, ctx) =>
+			value.SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL === undefined ||
+			value.SOUSVIDE_YOUTUBE_PROXY !== undefined ||
+			ctx.reject({
+				expected: 'SOUSVIDE_YOUTUBE_PROXY to be set',
+				path: ['SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL'],
 			}),
 	)
 	.onUndeclaredKey('delete')
@@ -308,6 +338,8 @@ export const config = Object.freeze({
 	publicDocs: values.SOUSVIDE_PUBLIC_DOCS === 'true',
 	trustProxy: Object.freeze(values.SOUSVIDE_TRUST_PROXY),
 	proxyDailyBytes: values.SOUSVIDE_PROXY_DAILY_BYTES,
+	youtubeProxy: values.SOUSVIDE_YOUTUBE_PROXY,
+	youtubeProxyRotateUrl: values.SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL,
 	passwordConcurrency: values.SOUSVIDE_PASSWORD_CONCURRENCY,
 	metricsToken: values.SOUSVIDE_METRICS_TOKEN,
 	canaryWebhookUrl: values.SOUSVIDE_CANARY_WEBHOOK_URL,
