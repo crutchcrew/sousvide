@@ -17,6 +17,7 @@ import { compressResponse } from './server/compression'
 import { config } from './server/config'
 import { checkCsrf, csrfExempt, siteOrigin } from './server/csrf'
 import { docsCachePolicy, requestDenial } from './server/docs-access'
+import { engine } from './server/engine'
 import { INVIDIOUS_JSON } from './server/invidious/http'
 import './bootstrap'
 import './jobs'
@@ -249,7 +250,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
 		return response
 	} finally {
-		if (!context.isPrerendered && context.routePattern !== '/metrics') {
+		// The engine counts its own health checks; its probes of this server would count them twice
+		if (
+			!context.isPrerendered &&
+			context.routePattern !== '/metrics' &&
+			!engine.isEngineProbe(context.request)
+		) {
 			const route = context.routePattern || 'unmatched'
 			requests.inc(1, { route, method: context.request.method, status: String(status) })
 			duration.observe((performance.now() - startedAt) / 1000, { route })
