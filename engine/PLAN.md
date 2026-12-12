@@ -69,7 +69,7 @@ Each milestone ends with a merge into `rust-experiment`, the benchmark gate in `
 against the engine stack, on the same machine, back to back), a local image build, and a pushed tag
 `v0.1.2-rust.<N>`. A milestone that loses on its target metrics isn't tagged until it's fixed.
 
-### M0: foundation (tag `v0.1.2-rust.1`)
+### M0: foundation (no tag of its own; ships with M1)
 
 - **M0.a Front door.**
   - Engine config parity.
@@ -93,8 +93,12 @@ against the engine stack, on the same machine, back to back), a local image buil
   - the per-user and per-IP limits and proxy quota primitives.
 - **Gate:** pass-through adds no more than 5% p50 and 10% p99 to page latency, the e2e suite is
   green behind the engine, and the image builds.
+- **Result (2026-12-11, `bench/results/m0-engine.md`):** p99 within budget everywhere. p50 is
+  +0.09 ms on home and +0.16 ms on watch (+6–8%), the cost of one loopback hop. Media and images
+  lose 7–18% while their bytes are copied twice. A foundation can't show a gain on its own, so M0
+  ships together with M1 under the first tag.
 
-### M1: bytes in Rust (tag `v0.1.2-rust.2`)
+### M1: bytes in Rust (tag `v0.1.2-rust.1`, together with M0)
 
 - **M1.a Media proxy.**
   - Routes: `/player/proxy/*`, `/videoplayback`, `/sb/*`, `/player/:id/live/:itag/:sq`, and
@@ -109,7 +113,7 @@ against the engine stack, on the same machine, back to back), a local image buil
 - **Gate:** media throughput and time to first byte, and image p50/p99, better than the TS baseline;
   lower RSS under the media load; e2e green.
 
-### M2: SQLite and jobs in Rust (tag `v0.1.2-rust.3`)
+### M2: SQLite and jobs in Rust (tag `v0.1.2-rust.2`)
 
 - **M2.a Database layer.**
   - rusqlite with one writer and a reader pool behind `spawn_blocking`, using the same PRAGMAs.
@@ -121,7 +125,7 @@ against the engine stack, on the same machine, back to back), a local image buil
 - **Gate:** no p99 page-latency spike while `cache-prune` and backup run (the TS baseline shows one,
   audit 22); backups restore.
 
-### M3: data APIs in Rust (tag `v0.1.2-rust.4`)
+### M3: data APIs in Rust (tag `v0.1.2-rust.3`)
 
 - **The JSON APIs that read and write SQLite only**, behind `api:<area>` flags: library, playlists,
   history, hidden, subscriptions, ratings, preferences, sessions and tokens, and the matching
