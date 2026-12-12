@@ -14,7 +14,7 @@ import { createTestDb } from '#tests/setup/db'
 import { sessionsTable } from '../db/schema/users'
 import { render } from '../metrics'
 import { maintainDatabase, sweepExpiredSessions } from './maintenance'
-import { type Job, jobStats, releaseLease, runJob } from './runner'
+import { acquireLease, type Job, jobStats, releaseLease, runJob } from './runner'
 
 /** A database whose pragmas fail, as a locked or read-only database would fail them. */
 class FailingPragmas extends Database {
@@ -64,6 +64,14 @@ describe('maintenance jobs', () => {
 	const unavailable = join(blocker, 'backups')
 
 	beforeAll(() => {
+		// `runJob` skips a run while another process holds the runner's lease, which would only show up
+		// as a missing metric. Take it up front so that case fails here, saying why.
+		if (!acquireLease('jobs', globalThis.sousvideJobOwner ?? '', 60_000)) {
+			throw new Error(
+				'Another process holds the job runner lease in sousvide.db; rerun when it is done',
+			)
+		}
+
 		writeFileSync(blocker, '')
 	})
 
@@ -94,7 +102,6 @@ describe('maintenance jobs', () => {
 		expect(metric('job_runs_total', 'db-maintenance')).toBe(3)
 		expect(metric('job_failures_total', 'db-maintenance')).toBe(3)
 		// The shipped SousvideJobFailing alert: sousvide_job_consecutive_failures >= 3.
-		expect(metric('job_consecutive_failures', 'db-maintenance')).toBeGreaterThanOrEqual(3)
 		expect(metric('job_consecutive_failures', 'db-maintenance')).toBe(3)
 		expect(jobStats()['db-maintenance'].lastError).toStartWith('backup failed: ')
 

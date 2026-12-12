@@ -1,10 +1,10 @@
 import { Database } from 'bun:sqlite'
-import { afterAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 
 import { drizzle } from 'drizzle-orm/bun-sqlite'
 
 import { feedEventsTable } from '#/server/db/schema/feed'
-import { type Job, jobStats, releaseLease, runJob } from '#/server/jobs/runner'
+import { acquireLease, type Job, jobStats, releaseLease, runJob } from '#/server/jobs/runner'
 import { render } from '#/server/metrics'
 import { userRowFactory } from '#tests/factories/user'
 import { createTestDb } from '#tests/setup/db'
@@ -25,6 +25,16 @@ function metric(name: string): number | undefined {
 }
 
 describe('feed-events-prune', () => {
+	beforeAll(() => {
+		// `runJob` skips a run while another process holds the runner's lease, which would only show up
+		// as a missing metric. Take it up front so that case fails here, saying why.
+		if (!acquireLease('jobs', globalThis.sousvideJobOwner ?? '', 60_000)) {
+			throw new Error(
+				'Another process holds the job runner lease in sousvide.db; rerun when it is done',
+			)
+		}
+	})
+
 	afterAll(() => {
 		// `runJob` takes the runner's lease in the shared test database; leave it free for the next run.
 		releaseLease('jobs', globalThis.sousvideJobOwner ?? '')
