@@ -1,6 +1,8 @@
 import { Agent, request } from 'node:https'
 import { Readable } from 'node:stream'
 
+import { youtubeProxyFor } from './youtube-proxy'
+
 /**
  * `googlevideo` stream URLs are locked to the IP that asked for them (`ip=` in the URL), and every
  * request the player makes goes out from this server. Bun's `fetch` picks IPv4 or IPv6 per
@@ -23,11 +25,44 @@ export interface UpstreamInit {
 }
 
 /**
+ * The same contract over Bun's `fetch`, which can tunnel through a proxy: no redirects, no body
+ * decoding and the body as it streams. Bun adds a `User-Agent` and `Accept` of its own, so they are
+ * sent empty unless the caller names them, as the direct path sends only what it is given. The
+ * proxy picks the address family, so the IPv4 pinning below does not apply.
+ */
+// oxlint-disable-next-line typescript/promise-function-async
+function fetchThroughProxy(url: URL, init: UpstreamInit, proxy: string): Promise<Response> {
+	const headers = new Headers(init.headers)
+
+	for (const name of ['user-agent', 'accept']) {
+		if (!headers.has(name)) {
+			headers.set(name, '')
+		}
+	}
+
+	return fetch(url, {
+		method: init.method,
+		headers,
+		body: init.body === undefined ? undefined : new Uint8Array(init.body),
+		signal: init.signal,
+		proxy,
+		redirect: 'manual',
+		decompress: false,
+	})
+}
+
+/**
  * Minimal `fetch` over `node:https`: never follows redirects and never decodes the body (no
  * `accept-encoding` is sent unless the caller sets one).
  */
 // oxlint-disable-next-line typescript/promise-function-async
 export function upstreamFetch(url: URL, init: UpstreamInit): Promise<Response> {
+	const proxy = youtubeProxyFor(url)
+
+	if (proxy !== undefined) {
+		return fetchThroughProxy(url, init, proxy)
+	}
+
 	return new Promise((resolve, reject) => {
 		const { signal } = init
 

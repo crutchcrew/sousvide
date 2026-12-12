@@ -34,6 +34,19 @@ describe('player route helpers', () => {
 			}
 		})
 
+		it('keeps an age gate a blocked error that does not ask for a new address', () => {
+			const gate = toUnplayable(
+				{ status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm your age' },
+				true,
+			)
+
+			expect(gate).toBeInstanceOf(YoutubeBlockedError)
+			expect(gate).toMatchObject({ botCheck: false })
+			expect(toUnplayable({ status: 'LOGIN_REQUIRED', reason: 'Sign in' })).toMatchObject({
+				botCheck: true,
+			})
+		})
+
 		it.each([
 			['Video unavailable', 404],
 			['Not available in your country', 451],

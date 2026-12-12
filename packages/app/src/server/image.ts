@@ -1,3 +1,5 @@
+import { youtubeFetch } from './youtube-proxy'
+
 const RASTER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'])
 
 /**
@@ -8,7 +10,7 @@ export async function proxyImage(upstream: URL): Promise<Response> {
 	let response: Response
 
 	try {
-		response = await fetch(upstream, {
+		response = await youtubeFetch(upstream, {
 			credentials: 'omit',
 			referrerPolicy: 'no-referrer',
 			redirect: 'error',

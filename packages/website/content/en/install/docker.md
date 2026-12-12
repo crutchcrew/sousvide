@@ -125,3 +125,37 @@ Use HTTPS before sending credentials over the internet. If you add a reverse pro
 `SOUSVIDE_TRUST_PROXY` with only its connecting IPs or CIDRs and forward `Host`, `X-Forwarded-Proto` and
 `X-Forwarded-For`. The [reverse proxy and HTTPS guide](reverse-proxy.md)
 contains the deployment details.
+
+## Optional WARP sidecar
+
+Only a server on a cloud address that receives YouTube's bot check needs this. Read
+[running on a cloud address](../troubleshooting/connectivity.md#running-on-a-cloud-address) first.
+The override adds a second container that runs Cloudflare WARP, and points sousvide at it.
+Cloudflare sees the YouTube traffic that goes through it, and its
+[terms](https://www.cloudflare.com/application/terms/) apply. The container does not start until you
+accept them.
+
+1. Download the override of the same release beside `compose.yaml`:
+
+   ```sh
+   curl -fsSLO "https://raw.githubusercontent.com/crutchcrew/sousvide/v<version>/compose.warp.yaml"
+   ```
+
+2. Add this line to `.env` to accept Cloudflare's terms:
+
+   ```dotenv
+   WARP_ACCEPT_TOS=yes
+   ```
+
+3. Start both containers, naming both files in every Compose command:
+
+   ```sh
+   docker compose -f compose.yaml -f compose.warp.yaml config
+   docker compose -f compose.yaml -f compose.warp.yaml up -d --wait
+   docker compose -f compose.yaml -f compose.warp.yaml logs warp
+   ```
+
+The `warp` service uses `ghcr.io/crutchcrew/sousvide-warp` at the same version as sousvide and
+publishes no ports: only sousvide reaches it, on the Compose network. A named volume keeps its WARP
+registration across restarts. sousvide starts once the sidecar reports that WARP is on, and the
+override sets `SOUSVIDE_YOUTUBE_PROXY` and `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` for it.

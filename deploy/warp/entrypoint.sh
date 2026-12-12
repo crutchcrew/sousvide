@@ -1,0 +1,75 @@
+#!/bin/sh
+# Starts WARP in proxy mode and the HTTP front for it (control.py), and stays up while both run.
+set -eu
+
+if [ "${WARP_ACCEPT_TOS:-}" != yes ]; then
+    cat >&2 << 'MESSAGE'
+Cloudflare's terms apply to WARP: https://www.cloudflare.com/application/terms/
+This image does not accept them for you. Read them, and set WARP_ACCEPT_TOS=yes to accept.
+MESSAGE
+    exit 1
+fi
+
+# shellcheck source=deploy/warp/common.sh
+. /usr/local/lib/warp/common.sh
+
+service_pid=''
+control_pid=''
+
+stop() {
+    trap - EXIT
+    for pid in $control_pid $service_pid; do
+        kill "$pid" 2> /dev/null || true
+    done
+    wait || true
+}
+trap stop EXIT
+trap 'exit 0' INT TERM
+
+warp-svc &
+service_pid=$!
+
+attempt=0
+until warp-cli --accept-tos status > /dev/null 2>&1; do
+    kill -0 "$service_pid" 2> /dev/null || { echo 'warp-svc exited' >&2; exit 1; }
+    attempt=$((attempt + 1))
+    if [ "$attempt" -ge 30 ]; then
+        echo 'warp-svc did not start' >&2
+        exit 1
+    fi
+    sleep 1
+done
+
+# The registration lives in the volume, so a restart keeps its identity.
+if ! registration=$(warp-cli --accept-tos registration show 2>&1) || printf '%s\n' "$registration" | grep -qi missing; then
+    register_warp
+fi
+connect_warp
+wait_for_warp
+
+python3 /usr/local/lib/warp/control.py &
+control_pid=$!
+
+# Leave when either process dies, or when WARP has been off for two minutes (a rotation that was cut
+# short can leave it disconnected or unregistered), so the container's restart policy starts over.
+ticks=0
+failures=0
+while kill -0 "$service_pid" 2> /dev/null && kill -0 "$control_pid" 2> /dev/null; do
+    sleep 2 &
+    wait $! || true
+    ticks=$((ticks + 1))
+    if [ "$ticks" -ge 15 ]; then
+        ticks=0
+        if warp_on; then
+            failures=0
+        else
+            failures=$((failures + 1))
+        fi
+        if [ "$failures" -ge 4 ]; then
+            echo 'WARP stayed off for two minutes' >&2
+            exit 1
+        fi
+    fi
+done
+echo 'warp-svc or the control process exited' >&2
+exit 1
