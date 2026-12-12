@@ -337,7 +337,12 @@ impl Shared {
 			return forward(parts);
 		};
 
-		let Some(url) = Url::parse(&format!("http://engine{}", parts.uri)).ok() else {
+		// HTTP/2 (and absolute-form) request URIs carry a scheme and authority: sign over the path alone
+		let path = parts
+			.uri
+			.path_and_query()
+			.map_or("/", http::uri::PathAndQuery::as_str);
+		let Some(url) = Url::parse(&format!("http://engine{path}")).ok() else {
 			return forward(parts);
 		};
 
