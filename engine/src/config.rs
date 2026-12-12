@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use url::Url;
 
-use crate::forwarding::{TrustList, parse_trusted_proxy};
+use sousvide_engine::net::client_addr::{TrustedProxies, env_entries};
 
 /// The environment as `config.ts` sees it: name to value, empty values already removed.
 pub type Env = HashMap<String, String>;
@@ -143,7 +143,7 @@ pub struct Config {
 	/// The public port: `SOUSVIDE_PORT`, else `PORT`, else 7676 (`adapterPort`).
 	pub port: u16,
 	pub public_origin: Option<Url>,
-	pub trust_proxy: TrustList,
+	pub trust_proxy: TrustedProxies,
 	pub metrics_token: Option<String>,
 	pub tls: Option<Tls>,
 	pub http_redirect_port: Option<u16>,
@@ -247,7 +247,7 @@ struct Fields {
 	public_origin: Option<Url>,
 	host: Option<String>,
 	port: Option<u16>,
-	trust_proxy: TrustList,
+	trust_proxy: TrustedProxies,
 	metrics_token: Option<String>,
 	hsts: bool,
 	hsts_max_age: u64,
@@ -262,7 +262,7 @@ struct Fields {
 /// Validates and derives the configuration, warning on stderr where `config.ts` would warn.
 /// Every feature the engine can take over from the Bun app, in `engine/PLAN.md`'s names. A milestone
 /// that moves a feature appends its name here; `SOUSVIDE_ENGINE_FEATURES` picks a subset.
-pub const ENGINE_FEATURES: &[&str] = &["proxy", "images"];
+pub const ENGINE_FEATURES: &[&str] = &["proxy", "images", "migrations"];
 
 /// `SOUSVIDE_ENGINE_FEATURES`: unset means every feature in [`ENGINE_FEATURES`], `none` means none,
 /// otherwise a comma list of known names (for A/B benchmarks and as an escape hatch).
@@ -445,24 +445,21 @@ fn validate(env: &Env) -> Result<Fields, Vec<Issue>> {
 	fields.port = port_field(&mut issues, "SOUSVIDE_PORT", get("SOUSVIDE_PORT"));
 
 	if let Some(value) = get("SOUSVIDE_TRUST_PROXY") {
-		let entries: Vec<&str> = value
-			.split(',')
-			.map(str::trim)
-			.filter(|entry| !entry.is_empty())
-			.collect();
-		let mut list = TrustList::default();
+		let entries = env_entries(value);
+		let mut valid = Vec::with_capacity(entries.len());
 
 		for (index, entry) in entries.iter().enumerate() {
-			match parse_trusted_proxy(entry) {
-				Some(range) => list.push(range),
-				None => issues.push(Issue::new(
+			if TrustedProxies::from_entries(&[entry]).is_ok() {
+				valid.push(*entry);
+			} else {
+				issues.push(Issue::new(
 					format!("SOUSVIDE_TRUST_PROXY.{index}"),
 					"Invalid input",
-				)),
+				));
 			}
 		}
 
-		fields.trust_proxy = list;
+		fields.trust_proxy = TrustedProxies::from_entries(&valid).unwrap_or_default();
 	}
 
 	if let Some(value) = get("SOUSVIDE_METRICS_TOKEN") {

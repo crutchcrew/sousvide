@@ -42,7 +42,7 @@ use tokio::sync::Semaphore;
 use url::Url;
 
 use super::cache::{ImageCache, etag_of};
-use super::db::{AvatarSize, Database, SessionCache, SessionReads};
+use super::db::{AvatarSize, Database, SessionCache, SessionReads, avatar};
 use super::fetch::{ImageUpstream, UpstreamResponse, read_body};
 use super::params::{Decision, ImageQuery, RemoteTransform, is_remote_allowed};
 use super::paths::{self, ImageRoute};
@@ -164,7 +164,7 @@ pub struct ImageService {
 	upstream: Arc<dyn ImageUpstream>,
 	flights: SingleFlight<Transformed>,
 	cpu: Arc<Semaphore>,
-	database: Arc<Database>,
+	database: Database,
 	sessions: SessionCache,
 	auth: Mutex<AuthState>,
 	limiter: RateLimiter,
@@ -252,9 +252,22 @@ fn query_has(query: Option<&str>, name: &str) -> bool {
 }
 
 impl ImageService {
-	/// The service over `settings`, fetching with `upstream`.
+	/// The service over `settings`, fetching with `upstream`, with a database handle of its own on
+	/// `settings.database_path`.
 	#[must_use]
 	pub fn new(settings: ImageSettings, upstream: Arc<dyn ImageUpstream>) -> Self {
+		let database = Database::new(settings.database_path.clone());
+		Self::with_database(settings, upstream, database)
+	}
+
+	/// The service over `settings`, reading the database through `database` (the engine's shared
+	/// handle).
+	#[must_use]
+	pub fn with_database(
+		settings: ImageSettings,
+		upstream: Arc<dyn ImageUpstream>,
+		database: Database,
+	) -> Self {
 		let workers = std::thread::available_parallelism().map_or(2, std::num::NonZero::get);
 
 		Self {
@@ -262,7 +275,7 @@ impl ImageService {
 				settings.cache_dir.clone(),
 				settings.cache_bytes,
 			)),
-			database: Arc::new(Database::new(settings.database_path.clone())),
+			database,
 			settings,
 			upstream,
 			flights: SingleFlight::new(),
@@ -696,7 +709,7 @@ impl ImageService {
 			AvatarSize::Large
 		};
 
-		let image = match self.database.avatar(user_id, etag, size).await {
+		let image = match avatar(&self.database, user_id, etag, size).await {
 			Ok(Some(image)) => image,
 			Ok(None) => {
 				return Some(json(

@@ -1,9 +1,9 @@
 //! A [`SessionStore`] over the app's SQLite database (`SOUSVIDE_DATABASE_PATH`), for the routes the
 //! engine serves itself.
 //!
-//! - **Read-only.** Bun owns the database (migrations, writes, WAL checkpoints). The engine opens it
-//!   read-only, so a bug here can't write; the one write identity resolution needs (bumping an API
-//!   token's `lastUsedAt` once an hour) opens a separate short-lived read-write connection.
+//! - **Through the shared layer.** Reads use the read-only connections of the engine's [`Database`],
+//!   so a bug here can't write; the one write identity resolution needs (bumping an API token's
+//!   `lastUsedAt` once an hour) goes through its single writer.
 //! - **Fresh enough.** The app answers revocations from memory the moment they happen and caches
 //!   users for five minutes. The engine caches each answer for [`CACHE_TTL`] (two seconds), so a
 //!   sign-out or a deleted user takes effect here at most two seconds after Bun committed it.
@@ -16,21 +16,19 @@
 
 use std::cell::Cell;
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use rusqlite::{Connection, OpenFlags, OptionalExtension as _};
+use rusqlite::OptionalExtension as _;
 
 use crate::auth::store::{ApiTokenRecord, Role, SessionStore, UserRecord};
+use crate::db::{Database, DbError};
 
 /// How long an answer read from the database is reused.
 pub const CACHE_TTL: Duration = Duration::from_secs(2);
 
 /// Entries kept per cache before it is cleared, so a flood of random ids can't grow it forever.
 const CACHE_LIMIT: usize = 10_000;
-
-const CONNECTIONS: usize = 4;
 
 struct Cache<V> {
 	entries: Mutex<HashMap<String, (V, Instant)>>,
@@ -66,10 +64,9 @@ impl<V: Clone> Cache<V> {
 	}
 }
 
-/// The app's database, read-only, with short-lived caches of what identity resolution reads.
+/// The app's database, with short-lived caches of what identity resolution reads.
 pub struct SqliteSessionStore {
-	path: PathBuf,
-	idle: Mutex<Vec<Connection>>,
+	database: Database,
 	users: Cache<Option<UserRecord>>,
 	revoked: Cache<bool>,
 	tokens: Cache<Option<ApiTokenRecord>>,
@@ -78,56 +75,25 @@ pub struct SqliteSessionStore {
 impl std::fmt::Debug for SqliteSessionStore {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		f.debug_struct("SqliteSessionStore")
-			.field("path", &self.path)
+			.field("path", &self.database.path())
 			.finish_non_exhaustive()
 	}
 }
 
 impl SqliteSessionStore {
 	#[must_use]
-	pub fn new(path: PathBuf) -> Self {
+	pub fn new(database: Database) -> Self {
 		Self {
-			path,
-			idle: Mutex::new(Vec::new()),
+			database,
 			users: Cache::new(),
 			revoked: Cache::new(),
 			tokens: Cache::new(),
 		}
 	}
 
-	fn open(&self, flags: OpenFlags) -> rusqlite::Result<Connection> {
-		let connection =
-			Connection::open_with_flags(&self.path, flags | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
-		connection.busy_timeout(Duration::from_secs(5))?;
-		Ok(connection)
-	}
-
-	fn with_connection<T>(
-		&self,
-		read: impl FnOnce(&Connection) -> rusqlite::Result<T>,
-	) -> rusqlite::Result<T> {
-		let pooled = self
-			.idle
-			.lock()
-			.unwrap_or_else(PoisonError::into_inner)
-			.pop();
-		let connection = match pooled {
-			Some(connection) => connection,
-			None => self.open(OpenFlags::SQLITE_OPEN_READ_ONLY)?,
-		};
-		let result = read(&connection);
-		let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
-
-		if idle.len() < CONNECTIONS {
-			idle.push(connection);
-		}
-
-		result
-	}
-
-	fn read_user(&self, user_id: &str) -> rusqlite::Result<Option<UserRecord>> {
-		self.with_connection(|connection| {
-			connection
+	fn read_user(&self, user_id: &str) -> Result<Option<UserRecord>, DbError> {
+		self.database.read_blocking(|connection| {
+			Ok(connection
 				.prepare_cached("SELECT id, role FROM users WHERE id = ?1")?
 				.query_row([user_id], |row| {
 					let role: String = row.get(1)?;
@@ -140,12 +106,12 @@ impl SqliteSessionStore {
 						},
 					})
 				})
-				.optional()
+				.optional()?)
 		})
 	}
 
-	fn read_revoked(&self, session_id: &str) -> rusqlite::Result<bool> {
-		self.with_connection(|connection| {
+	fn read_revoked(&self, session_id: &str) -> Result<bool, DbError> {
+		self.database.read_blocking(|connection| {
 			Ok(connection
 				.prepare_cached("SELECT revokedAt IS NOT NULL FROM sessions WHERE id = ?1")?
 				.query_row([session_id], |row| row.get::<_, bool>(0))
@@ -154,9 +120,9 @@ impl SqliteSessionStore {
 		})
 	}
 
-	fn read_token(&self, hash: &str) -> rusqlite::Result<Option<ApiTokenRecord>> {
-		self.with_connection(|connection| {
-			connection
+	fn read_token(&self, hash: &str) -> Result<Option<ApiTokenRecord>, DbError> {
+		self.database.read_blocking(|connection| {
+			Ok(connection
 				.prepare_cached(
 					"SELECT id, userId, scopes, lastUsedAt, expiresAt, revokedAt IS NOT NULL FROM api_tokens WHERE hash = ?1",
 				)?
@@ -171,17 +137,18 @@ impl SqliteSessionStore {
 						revoked: row.get(5)?,
 					})
 				})
-				.optional()
+				.optional()?)
 		})
 	}
 
-	fn write_touch(&self, token_id: &str, now_ms: i64) -> rusqlite::Result<()> {
-		let connection = self.open(OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-		connection.execute(
-			"UPDATE api_tokens SET lastUsedAt = ?1 WHERE id = ?2",
-			rusqlite::params![now_ms, token_id],
-		)?;
-		Ok(())
+	fn write_touch(&self, token_id: &str, now_ms: i64) -> Result<(), DbError> {
+		self.database.write_blocking(|connection| {
+			connection.execute(
+				"UPDATE api_tokens SET lastUsedAt = ?1 WHERE id = ?2",
+				rusqlite::params![now_ms, token_id],
+			)?;
+			Ok(())
+		})
 	}
 }
 
@@ -230,7 +197,7 @@ impl<'a> Lookup<'a> {
 		&self,
 		cache: &Cache<V>,
 		key: &str,
-		read: impl FnOnce() -> rusqlite::Result<V>,
+		read: impl FnOnce() -> Result<V, DbError>,
 	) -> V {
 		if let Some(value) = cache.get(key) {
 			return value;
@@ -294,6 +261,10 @@ impl SessionStore for Lookup<'_> {
 mod tests {
 	use super::*;
 
+	use std::path::PathBuf;
+
+	use rusqlite::Connection;
+
 	fn database() -> (PathBuf, SqliteSessionStore) {
 		static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 		let path = std::env::temp_dir().join(format!(
@@ -314,7 +285,7 @@ mod tests {
 				INSERT INTO api_tokens VALUES ('t1', 'u1', 'h1', '[\"read\"]', 7, NULL, NULL);",
 			)
 			.unwrap_or_else(|e| panic!("{e}"));
-		let store = SqliteSessionStore::new(path.clone());
+		let store = SqliteSessionStore::new(Database::new(path.clone()));
 		(path, store)
 	}
 
@@ -359,8 +330,9 @@ mod tests {
 
 	#[test]
 	fn a_missing_database_fails_the_lookup() {
-		let store =
-			SqliteSessionStore::new(std::env::temp_dir().join("sousvide-engine-no-such.db"));
+		let store = SqliteSessionStore::new(Database::new(
+			std::env::temp_dir().join("sousvide-engine-no-such.db"),
+		));
 		let lookup = Lookup::database(&store);
 		assert_eq!(lookup.load_user("u1"), None);
 		assert!(lookup.failed());
