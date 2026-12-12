@@ -432,6 +432,24 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
     block's length complement, fflate doesn't (a damaged stored entry fails a step earlier).
   - **Open:** the warm-up hand-off costs a loopback round trip; the gates and the preview
     supersede are per engine process, as Bun's were per process.
+- **M3 review** (Sol 6.1, after the M3 gate).
+  - **Security findings S1–S4 (2026-12-12), each with a test that failed before:** (S1)
+    invalidations go to Bun in bodies of at most 32 KiB (800 revoked sessions were one 72 KB body
+    that Bun refused with a 413, applying none), and what Bun didn't take is retried in the
+    background for ten minutes, an access token's lifetime (`src/api/delivery.rs`). A body Bun
+    refuses with a 4xx is resent one event at a time; `warm-feeds` and `cancel-warming` are never
+    resent; `sousvide_engine_invalidations_undelivered_total{outcome}` counts the misses. Bun's
+    revoked set keeps the later window, so a resent event is harmless. (S2) Each API request runs
+    in a task of its own, so a client that leaves can't cut a handler between its commit and its
+    invalidations. A password change writes the hash and revokes the other sessions and the API
+    tokens in one transaction, and so does an account deletion with its sessions. (S3) A password
+    waiter that is dropped gives its queue place back. (S4) `refresh` is Bun's bucket: a client can
+    take `POST /api/auth/refresh` to Bun's route unspent (the legacy cookie, a `%`-encoded path), so
+    an engine copy doubled the budget. `Call::owns_limit` is new, for handlers that forward after
+    spending. Full contract run: 1051 requests per profile, 0 mismatches; e2e 36/36.
+  - **Open:** `progress` has the same forward-before-spend exposure as `refresh` (the legacy
+    cookie, a `%`-encoded path); its row is left to the library fix. Engine refreshes now pay a
+    loopback round trip (M3.d's `account-refresh` numbers no longer hold; not re-benched).
 
 **Parallel split.** Wave 1 runs four agents at once: M3.b, M3.c, M3.d and M3.f. They share no
 route, no SQL module and no bucket row except `progress` (M3.b only). Wave 2 is M3.e, alone, after
