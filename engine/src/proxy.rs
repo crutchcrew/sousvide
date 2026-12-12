@@ -99,6 +99,7 @@ pub fn forward_headers(
 ) -> Result<(), http::Error> {
 	strip_hop_by_hop(headers);
 	headers.remove(PROBE_HEADER);
+	join_cookies(headers)?;
 
 	if !headers.contains_key(header::HOST)
 		&& let Some(authority) = uri.authority()
@@ -120,6 +121,24 @@ pub fn forward_headers(
 		None => headers.remove("x-forwarded-host"),
 	};
 
+	Ok(())
+}
+
+/// HTTP/2 clients may split `Cookie` into one field per cookie; HTTP/1.1 allows one line, so they
+/// are joined with `; ` before the request goes on (RFC 9113 section 8.2.3).
+fn join_cookies(headers: &mut HeaderMap) -> Result<(), http::Error> {
+	if headers.get_all(header::COOKIE).iter().count() < 2 {
+		return Ok(());
+	}
+
+	let joined = headers
+		.get_all(header::COOKIE)
+		.iter()
+		.map(HeaderValue::as_bytes)
+		.collect::<Vec<_>>()
+		.join(&b"; "[..]);
+
+	headers.insert(header::COOKIE, HeaderValue::from_bytes(&joined)?);
 	Ok(())
 }
 
@@ -405,6 +424,29 @@ mod tests {
 
 		assert_eq!(value(&map, "host"), Some("svid.example.com"));
 		assert_eq!(value(&map, "x-forwarded-host"), Some("svid.example.com"));
+	}
+
+	#[test]
+	fn joins_http2_cookie_crumbs_into_one_line() {
+		let mut map = headers(&[
+			("cookie", "at=1"),
+			("cookie", "rt=2"),
+			("cookie", "theme=dark"),
+		]);
+		let uri: Uri = "/".parse().unwrap_or_else(|e| panic!("{e}"));
+		forward_headers(
+			&mut map,
+			&uri,
+			Forwarding {
+				secret: "s",
+				client: "1.2.3.4",
+				proto: "https",
+			},
+		)
+		.unwrap_or_else(|e| panic!("{e}"));
+
+		assert_eq!(map.get_all("cookie").iter().count(), 1);
+		assert_eq!(value(&map, "cookie"), Some("at=1; rt=2; theme=dark"));
 	}
 
 	#[test]

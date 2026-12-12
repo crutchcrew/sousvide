@@ -757,6 +757,10 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 #[tokio::test]
+#[expect(
+	clippy::too_many_lines,
+	reason = "one engine walks through TLS, the redirect and HTTP/2 in order"
+)]
 async fn terminates_tls_sends_hsts_and_redirects_plain_http() {
 	let certified = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()])
 		.unwrap_or_else(|e| panic!("{e}"));
@@ -824,6 +828,8 @@ async fn terminates_tls_sends_hsts_and_redirects_plain_http() {
 	.unwrap_or_else(|e| panic!("{e}"))
 	.with_root_certificates(roots)
 	.with_no_client_auth();
+	let mut h2_config = tls_config.clone();
+	h2_config.alpn_protocols = vec![b"h2".to_vec()];
 	let connector = tokio_rustls::TlsConnector::from(Arc::new(tls_config));
 
 	let started = Instant::now();
@@ -866,5 +872,47 @@ async fn terminates_tls_sends_hsts_and_redirects_plain_http() {
 	};
 
 	assert!(body.contains("x-forwarded-proto: https\n"), "{body}");
+
+	// HTTP/2: Host comes from :authority, cookie crumbs reach the child as one line
+	let tcp = tokio::net::TcpStream::connect(("127.0.0.1", 18070))
+		.await
+		.unwrap_or_else(|e| panic!("{e}"));
+	let name =
+		rustls::pki_types::ServerName::try_from("localhost").unwrap_or_else(|e| panic!("{e}"));
+	let tls = tokio_rustls::TlsConnector::from(Arc::new(h2_config))
+		.connect(name, tcp)
+		.await
+		.unwrap_or_else(|e| panic!("{e}"));
+	assert_eq!(tls.get_ref().1.alpn_protocol(), Some(&b"h2"[..]));
+	let (mut sender, connection) =
+		hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(tls))
+			.await
+			.unwrap_or_else(|e| panic!("{e}"));
+	tokio::spawn(connection);
+	let response = sender
+		.send_request(
+			Request::get("https://localhost:18070/echo")
+				.header("cookie", "at=1")
+				.header("cookie", "rt=2")
+				.body(Full::<Bytes>::default())
+				.unwrap_or_else(|e| panic!("{e}")),
+		)
+		.await
+		.unwrap_or_else(|e| panic!("{e}"));
+	assert_eq!(response.status(), StatusCode::OK);
+	assert_eq!(
+		header(response.headers(), "strict-transport-security"),
+		Some("max-age=31536000")
+	);
+	let body = response
+		.into_body()
+		.collect()
+		.await
+		.unwrap_or_else(|e| panic!("{e}"))
+		.to_bytes();
+	let body = String::from_utf8_lossy(&body);
+	assert!(body.contains("host: localhost:18070\n"), "{body}");
+	assert!(body.contains("cookie: at=1; rt=2\n"), "{body}");
+
 	let _ = std::fs::remove_dir_all(dir);
 }
