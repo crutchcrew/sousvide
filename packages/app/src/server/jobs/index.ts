@@ -35,13 +35,7 @@ registerJob({
 
 		try {
 			const result = await runBackup()
-			invariant.log(
-				`[jobs] backup: path=${result.path} integrity=${result.integrityOk} pruned=${result.pruned}`,
-			)
-
-			if (!result.integrityOk) {
-				invariant.error('[jobs] backup: integrity_check failed — see above')
-			}
+			invariant.log(`[jobs] backup: path=${result.path} pruned=${result.pruned}`)
 		} catch (error) {
 			invariant.error('[jobs] backup failed:', error)
 		}
