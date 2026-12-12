@@ -9,6 +9,8 @@
 //! - [`auth`]: access tokens, playback tickets, signed URLs and how a request names its user.
 //! - [`net`]: the client address behind trusted proxies, and the keys limits are counted by.
 //! - [`limits`]: the token-bucket limiter, the anonymous budget, the proxy quota and stream slots.
+//! - [`db`]: the app's SQLite database (a writer, a pool of readers) and the drizzle-compatible
+//!   migrator.
 //! - [`images`]: the image routes (`/_image`, `/vi`, `/ggpht`, `/img`, `/avatars`), their transform
 //!   and their disk cache.
 //!
@@ -16,6 +18,7 @@
 //! return plain decisions, so the axum layer can call them without this crate knowing about axum.
 
 pub mod auth;
+pub mod db;
 pub mod images;
 pub mod limits;
 pub mod media;

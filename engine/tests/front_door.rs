@@ -174,6 +174,24 @@ fn fake_child() {
 		.unwrap_or_else(|| panic!("PORT"));
 	let runtime = tokio::runtime::Runtime::new().unwrap_or_else(|e| panic!("{e}"));
 
+	// What the database looked like when this process started: the engine migrates before it
+	if let Ok(path) = std::env::var("SOUSVIDE_DATABASE_PATH") {
+		let recorded = rusqlite::Connection::open_with_flags(
+			&path,
+			rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+		)
+		.and_then(|connection| {
+			connection.query_row("SELECT count(*) FROM __drizzle_migrations", [], |row| {
+				row.get::<_, i64>(0)
+			})
+		});
+		eprintln!(
+			"fake-child: owns {:?}, migrations recorded at start: {}",
+			std::env::var("SOUSVIDE_ENGINE_OWNS").unwrap_or_default(),
+			recorded.map_or_else(|error| error.to_string(), |count| count.to_string())
+		);
+	}
+
 	runtime.block_on(async move {
 		let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
 			.await
@@ -222,6 +240,14 @@ fn fake_child() {
 struct Engine {
 	process: Child,
 	port: u16,
+	/// The engine's own database directory: with the `migrations` feature it migrates
+	/// `sousvide.db` there from the app's migrations before it starts the child.
+	data: PathBuf,
+}
+
+/// The app's migrations, which the engine applies at boot.
+fn migrations() -> PathBuf {
+	PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../packages/app/src/db/migrations")
 }
 
 impl Engine {
@@ -233,6 +259,7 @@ impl Engine {
 				exe.display()
 			)
 		});
+		let data = scratch(&format!("data-{port}"));
 		let mut process = Command::new(env!("CARGO_BIN_EXE_sousvide-engine"));
 		process
 			.env_clear()
@@ -243,6 +270,8 @@ impl Engine {
 			.env("SOUSVIDE_WEB_PORT", web_port.to_string())
 			.env("SOUSVIDE_WEB_COMMAND", command)
 			.env("SOUSVIDE_WEB_DIR", std::env::temp_dir())
+			.env("SOUSVIDE_DATABASE_PATH", data.join("sousvide.db"))
+			.env("SOUSVIDE_MIGRATIONS_PATH", migrations())
 			.stdout(Stdio::piped())
 			.stderr(Stdio::piped());
 
@@ -253,6 +282,7 @@ impl Engine {
 		Self {
 			process: process.spawn().unwrap_or_else(|e| panic!("{e}")),
 			port,
+			data,
 		}
 	}
 
@@ -296,10 +326,8 @@ impl Engine {
 	}
 }
 
-impl Drop for Engine {
-	/// SIGTERM first, so the engine stops its child; the child runs in its own process group and would
-	/// outlive a killed engine.
-	fn drop(&mut self) {
+impl Engine {
+	fn stop(&mut self) {
 		if let Ok(None) = self.process.try_wait() {
 			let _ = Command::new("kill")
 				.arg("-TERM")
@@ -317,6 +345,16 @@ impl Drop for Engine {
 		}
 
 		let _ = self.process.kill();
+		let _ = self.process.wait();
+	}
+}
+
+impl Drop for Engine {
+	/// SIGTERM first, so the engine stops its child; the child runs in its own process group and would
+	/// outlive a killed engine.
+	fn drop(&mut self) {
+		self.stop();
+		let _ = std::fs::remove_dir_all(&self.data);
 	}
 }
 
@@ -717,6 +755,85 @@ async fn drains_in_flight_requests_before_stopping_the_child() {
 		.find("fake-child: SIGTERM")
 		.unwrap_or_else(|| panic!("{output}"));
 	assert!(drained < stopped, "{output}");
+}
+
+#[tokio::test]
+async fn migrates_before_the_child_starts_and_checkpoints_after_it_exits() {
+	let dir = scratch("migrations");
+	let database = dir.join("app.db");
+	let database_text = database.display().to_string();
+	let folders = std::fs::read_dir(migrations())
+		.unwrap_or_else(|e| panic!("{e}"))
+		.filter(|entry| {
+			entry
+				.as_ref()
+				.is_ok_and(|entry| entry.path().join("migration.sql").exists())
+		})
+		.count();
+
+	for boot in 0..2 {
+		let engine = Engine::start(
+			18710,
+			18711,
+			&[("SOUSVIDE_DATABASE_PATH", &database_text)],
+			None,
+		);
+		until_ready(&client(), &engine).await;
+		engine.signal("TERM");
+		let (code, output) = engine.wait(Duration::from_secs(20));
+
+		assert_eq!(code, Some(0), "{output}");
+		let migrated = if boot == 0 {
+			format!("migrated the database: applied {folders} (")
+		} else {
+			format!("database is up to date ({folders} migrations)")
+		};
+		// stdout (the engine's lines) comes before stderr (the child's) in `output`: order is checked
+		// within each. The child saw a migrated database and was told the engine owns it; the engine
+		// checkpointed after the child exited.
+		assert!(output.contains(&migrated), "{output}");
+		assert!(
+			output.contains(&format!(
+				"fake-child: owns \"proxy,images,migrations\", migrations recorded at start: {folders}"
+			)),
+			"{output}"
+		);
+		let child_exited = output
+			.find("[engine] web process exited with code 0")
+			.unwrap_or_else(|| panic!("{output}"));
+		let checkpointed = output
+			.find("[engine] checkpointing WAL and closing SQLite")
+			.unwrap_or_else(|| panic!("{output}"));
+		assert!(child_exited < checkpointed, "{output}");
+		assert!(!dir.join("app.db-wal").exists(), "{output}");
+	}
+
+	let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_migration_that_fails_stops_the_engine_before_the_child_starts() {
+	let dir = scratch("bad-migrations");
+	let broken = dir.join("migrations/20260101000000_broken");
+	std::fs::create_dir_all(&broken).unwrap_or_else(|e| panic!("{e}"));
+	std::fs::write(broken.join("migration.sql"), "NOT SQL;").unwrap_or_else(|e| panic!("{e}"));
+	let migrations = dir.join("migrations").display().to_string();
+	let engine = Engine::start(
+		18712,
+		18713,
+		&[("SOUSVIDE_MIGRATIONS_PATH", &migrations)],
+		None,
+	);
+	let (code, output) = engine.wait(Duration::from_secs(10));
+
+	assert_eq!(code, Some(1), "{output}");
+	assert!(
+		output.contains("[engine] cannot migrate the database")
+			&& output.contains("migration 20260101000000_broken: statement 1 failed"),
+		"{output}"
+	);
+	assert!(!output.contains("fake-child"), "{output}");
+	let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

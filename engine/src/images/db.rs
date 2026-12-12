@@ -1,14 +1,10 @@
-//! The database reads the image routes make, on read-only connections to `SOUSVIDE_DATABASE_PATH`.
+//! The database reads the image routes make, through the engine's shared [`Database`] (read-only
+//! connections from its pool, on the blocking pool).
 //!
 //! - **Avatars** live in `user_avatars` (`large` and `small` WebP blobs, keyed by `userId` and
 //!   checked against `etag`), written by Bun when a user uploads or imports one (`server/avatar.ts`).
 //! - **Identity** on a private instance needs the session reads in [`crate::auth::store`]: whether a
 //!   session was revoked and whether its user still exists.
-//!
-//! Connections are opened read-only (`SQLITE_OPEN_READ_ONLY`, `PRAGMA query_only`), with the app's
-//! `busy_timeout`, and every query runs on the blocking pool (`spawn_blocking`) so a slow disk never
-//! stalls the async threads. Bun stays the only writer; it runs the database in WAL mode, so these
-//! readers never block it. Up to [`POOL_SIZE`] idle connections are kept.
 //!
 //! Session answers are cached for [`SESSION_TTL`], inside the "a few seconds" of lag that
 //! `auth/store.rs` allows for a revocation, so a signed-in request costs no database read most of
@@ -18,48 +14,20 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use rusqlite::{Connection, OpenFlags, OptionalExtension as _};
+use rusqlite::OptionalExtension as _;
 
 use crate::auth::store::{ApiTokenRecord, Role, SessionStore, UserRecord};
-
-/// Idle connections kept open.
-pub const POOL_SIZE: usize = 4;
+pub use crate::db::{Database, DbError};
 
 /// How long a session or user answer is reused.
 pub const SESSION_TTL: Duration = Duration::from_secs(2);
 
 /// Cached answers kept before the cache starts over.
 const SESSION_CACHE_CAP: usize = 10_000;
-
-/// Read-only access to the app's database.
-#[derive(Debug)]
-pub struct Database {
-	path: PathBuf,
-	idle: Mutex<Vec<Connection>>,
-}
-
-/// A failed read: the database is missing, locked past the timeout, or not migrated yet.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DbError(pub String);
-
-impl std::fmt::Display for DbError {
-	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-		f.write_str(&self.0)
-	}
-}
-
-impl std::error::Error for DbError {}
-
-impl From<rusqlite::Error> for DbError {
-	fn from(error: rusqlite::Error) -> Self {
-		Self(error.to_string())
-	}
-}
 
 /// Which stored avatar size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,77 +38,25 @@ pub enum AvatarSize {
 	Small,
 }
 
-impl Database {
-	#[must_use]
-	pub fn new(path: PathBuf) -> Self {
-		Self {
-			path,
-			idle: Mutex::new(Vec::new()),
-		}
-	}
+/// `getAvatarImage`: the stored WebP, or `None` when the user has no avatar with that etag.
+///
+/// # Errors
+///
+/// When the database can't be read.
+pub async fn avatar(
+	database: &Database,
+	user_id: &str,
+	etag: &str,
+	size: AvatarSize,
+) -> Result<Option<Bytes>, DbError> {
+	let (user_id, etag) = (user_id.to_owned(), etag.to_owned());
+	let sql = match size {
+		AvatarSize::Large => "SELECT large FROM user_avatars WHERE userId = ?1 AND etag = ?2",
+		AvatarSize::Small => "SELECT small FROM user_avatars WHERE userId = ?1 AND etag = ?2",
+	};
 
-	fn open(&self) -> Result<Connection, DbError> {
-		let connection = Connection::open_with_flags(
-			&self.path,
-			OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-		)?;
-		connection.busy_timeout(Duration::from_secs(5))?;
-		connection.pragma_update(None, "query_only", true)?;
-		Ok(connection)
-	}
-
-	/// Runs `read` on a pooled connection, on the calling (blocking) thread.
-	fn with<T>(&self, read: impl FnOnce(&Connection) -> Result<T, DbError>) -> Result<T, DbError> {
-		let pooled = self
-			.idle
-			.lock()
-			.unwrap_or_else(PoisonError::into_inner)
-			.pop();
-		let connection = match pooled {
-			Some(connection) => connection,
-			None => self.open()?,
-		};
-		let result = read(&connection);
-
-		let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
-
-		if idle.len() < POOL_SIZE {
-			idle.push(connection);
-		}
-
-		result
-	}
-
-	/// Runs `read` on the blocking pool.
-	async fn read<T: Send + 'static>(
-		self: &Arc<Self>,
-		read: impl FnOnce(&Connection) -> Result<T, DbError> + Send + 'static,
-	) -> Result<T, DbError> {
-		let database = Arc::clone(self);
-
-		tokio::task::spawn_blocking(move || database.with(read))
-			.await
-			.map_err(|error| DbError(error.to_string()))?
-	}
-
-	/// `getAvatarImage`: the stored WebP, or `None` when the user has no avatar with that etag.
-	///
-	/// # Errors
-	///
-	/// When the database can't be read.
-	pub async fn avatar(
-		self: &Arc<Self>,
-		user_id: &str,
-		etag: &str,
-		size: AvatarSize,
-	) -> Result<Option<Bytes>, DbError> {
-		let (user_id, etag) = (user_id.to_owned(), etag.to_owned());
-		let sql = match size {
-			AvatarSize::Large => "SELECT large FROM user_avatars WHERE userId = ?1 AND etag = ?2",
-			AvatarSize::Small => "SELECT small FROM user_avatars WHERE userId = ?1 AND etag = ?2",
-		};
-
-		self.read(move |connection| {
+	database
+		.read(move |connection| {
 			let image = connection
 				.prepare_cached(sql)?
 				.query_row((&user_id, &etag), |row| row.get::<_, Vec<u8>>(0))
@@ -148,11 +64,12 @@ impl Database {
 			Ok(image.map(Bytes::from))
 		})
 		.await
-	}
+}
 
-	/// Answers what `needs` asks for.
-	async fn sessions(self: &Arc<Self>, needs: Vec<Need>) -> Result<Vec<Answer>, DbError> {
-		self.read(move |connection| {
+/// Answers what `needs` asks for.
+async fn sessions(database: &Database, needs: Vec<Need>) -> Result<Vec<Answer>, DbError> {
+	database
+		.read(move |connection| {
 			let mut answers = Vec::with_capacity(needs.len());
 
 			for need in needs {
@@ -189,7 +106,6 @@ impl Database {
 			Ok(answers)
 		})
 		.await
-	}
 }
 
 /// A read identity resolution needed and the cache didn't have.
@@ -251,13 +167,9 @@ impl SessionCache {
 	/// # Errors
 	///
 	/// When the database can't be read.
-	pub async fn fill(
-		&self,
-		database: &Arc<Database>,
-		reads: SessionReads<'_>,
-	) -> Result<(), DbError> {
+	pub async fn fill(&self, database: &Database, reads: SessionReads<'_>) -> Result<(), DbError> {
 		let needs = reads.needs.into_inner();
-		let answers = database.sessions(needs).await?;
+		let answers = sessions(database, needs).await?;
 		self.store(answers, Instant::now());
 		Ok(())
 	}
@@ -350,10 +262,12 @@ impl SessionStore for SessionReads<'_> {
 
 #[cfg(test)]
 mod tests {
+	use rusqlite::Connection;
+
 	use super::*;
 	use crate::images::test_support::TempDir;
 
-	fn database(dir: &TempDir) -> Arc<Database> {
+	fn database(dir: &TempDir) -> Database {
 		let path = dir.0.join("sousvide.db");
 		let writer = Connection::open(&path).unwrap_or_else(|e| panic!("{e}"));
 		writer
@@ -369,7 +283,7 @@ mod tests {
 			)
 			.unwrap_or_else(|e| panic!("{e}"));
 
-		Arc::new(Database::new(path))
+		Database::new(path)
 	}
 
 	#[tokio::test]
@@ -377,20 +291,17 @@ mod tests {
 		let dir = TempDir::new("db-avatars");
 		let database = database(&dir);
 
-		let large = database
-			.avatar("u1", "0123456789abcdef", AvatarSize::Large)
+		let large = avatar(&database, "u1", "0123456789abcdef", AvatarSize::Large)
 			.await
 			.unwrap_or_else(|e| panic!("{e}"));
 		assert_eq!(large.as_deref(), Some(&b"LARGE"[..]));
 
-		let small = database
-			.avatar("u1", "0123456789abcdef", AvatarSize::Small)
+		let small = avatar(&database, "u1", "0123456789abcdef", AvatarSize::Small)
 			.await
 			.unwrap_or_else(|e| panic!("{e}"));
 		assert_eq!(small.as_deref(), Some(&b"SMALL"[..]));
 
-		let stale = database
-			.avatar("u1", "fedcba9876543210", AvatarSize::Large)
+		let stale = avatar(&database, "u1", "fedcba9876543210", AvatarSize::Large)
 			.await
 			.unwrap_or_else(|e| panic!("{e}"));
 		assert_eq!(stale, None);
@@ -403,7 +314,7 @@ mod tests {
 		let written = database
 			.read(|connection| {
 				connection.execute("DELETE FROM users", [])?;
-				Ok(())
+				Ok::<_, DbError>(())
 			})
 			.await;
 
@@ -413,11 +324,10 @@ mod tests {
 	#[tokio::test]
 	async fn a_missing_database_is_an_error() {
 		let dir = TempDir::new("db-missing");
-		let database = Arc::new(Database::new(dir.0.join("absent.db")));
+		let database = Database::new(dir.0.join("absent.db"));
 
 		assert!(
-			database
-				.avatar("u1", "0123456789abcdef", AvatarSize::Large)
+			avatar(&database, "u1", "0123456789abcdef", AvatarSize::Large)
 				.await
 				.is_err()
 		);

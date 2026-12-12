@@ -14,13 +14,15 @@ use http::header::{self, HeaderMap, HeaderName, HeaderValue};
 use http::{Response, StatusCode};
 use tokio::sync::watch;
 
+use sousvide_engine::db::Database;
 use sousvide_engine::images::{Handled, ImageRequest, ImageService};
 use sousvide_engine::media::{Media, Outcome};
 
 use crate::config::Config;
 use crate::forwarding::{client_ip, constant_time_eq, is_loopback_peer};
 use crate::metrics::{
-	CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, Metrics, PROXY_BYTES, PROXY_STREAMS, merge,
+	CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, Metrics, PROXY_BYTES, PROXY_STREAMS, SQLITE_BYTES,
+	SQLITE_WAL_BYTES, merge,
 };
 use crate::proxy::{Upstream, forwarded_for, secure, strip_hop_by_hop, unavailable_response};
 use crate::supervisor::ChildStatus;
@@ -44,6 +46,8 @@ pub struct App {
 	pub images: Option<Arc<ImageService>>,
 	/// The media routes, with the `proxy` feature.
 	pub media: Option<Media>,
+	/// The database, when the engine owns it (the `migrations` feature): `/metrics` reports its size.
+	pub owned_database: Option<Database>,
 }
 
 impl App {
@@ -220,6 +224,17 @@ async fn metrics(State(app): State<Arc<App>>, request: Request) -> Response<Body
 		);
 		app.metrics.set(PROXY_BYTES, &[], bytes);
 		app.metrics.set(PROXY_STREAMS, &[], streams);
+	}
+
+	if let Some(database) = &app.owned_database {
+		let sizes = database.file_sizes().await;
+		#[expect(
+			clippy::cast_precision_loss,
+			reason = "Prometheus samples are doubles, as in metrics.ts"
+		)]
+		let (database, wal) = (sizes.database as f64, sizes.wal as f64);
+		app.metrics.set(SQLITE_BYTES, &[], database);
+		app.metrics.set(SQLITE_WAL_BYTES, &[], wal);
 	}
 
 	let mut response = Response::new(Body::from(merge(&child, &app.metrics.render())));
