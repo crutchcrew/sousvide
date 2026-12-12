@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 
+import { userRowFactory } from '#tests/factories/user'
+
 import { cached } from './cache'
+import { db } from './db'
 import { engineTrust } from './engine'
 import { engineInvalidate, engineLimits, type FeedPools } from './engine-calls'
 import { HttpError } from './http-error'
+import { trackWarming, warmingProgress } from './import-warming'
 
 const SECRET = 'e'.repeat(64)
 
@@ -14,7 +18,7 @@ type EngineHeaders = Partial<Record<'x-sousvide-engine' | 'x-sousvide-probe', st
 
 /** A body the engine might post: invalidation events, or limit checks (malformed ones too). */
 interface CallBody {
-	events?: { kind: string; key?: string; userId?: string }[]
+	events?: { kind: string; key?: string; userId?: string; since?: number }[]
 	checks?: string[][] | string
 }
 
@@ -77,6 +81,11 @@ async function invalidate(
 	return status(engineInvalidate(request, recorded, options))
 }
 
+/** The answer to the engine's invalidation of `events`. */
+async function reply(events: CallBody['events'], recorded: FeedPools): Promise<Response> {
+	return engineInvalidate(post('invalidate', JSON.stringify({ events })), recorded, owned)
+}
+
 /** The status of a limit check with `body`. */
 async function limits(body: CallBody, headers = fromEngine): Promise<number> {
 	const request = post('limits', JSON.stringify(body), headers)
@@ -128,6 +137,109 @@ describe('the engine’s calls', () => {
 				answered: 204,
 				after: 2,
 				forgotten: ['recommendation:u1', 'subscription:u1'],
+			})
+		})
+
+		it('answers a warm-feeds event with the warm-up’s progress, then ready', async () => {
+			const recorded = pools()
+			const warmed: string[] = []
+
+			recorded.warmAfterImport = async (userId, onProgress) => {
+				warmed.push(userId)
+				onProgress({ phase: 'channels', done: 1, total: 2 })
+				await Promise.resolve()
+				onProgress({ phase: 'feed' })
+			}
+
+			const events = [
+				{ kind: 'subscription-pool', userId: 'u1' },
+				{ kind: 'warm-feeds', userId: 'u1', since: Date.now() },
+			]
+
+			const response = await reply(events, recorded)
+			const text = await response.text()
+
+			expect({
+				status: response.status,
+				type: response.headers.get('content-type'),
+				lines: text
+					.trim()
+					.split('\n')
+					.map((line) => JSON.parse(line)),
+				warmed,
+				forgotten: recorded.forgotten,
+			}).toEqual({
+				status: 200,
+				type: 'application/x-ndjson',
+				lines: [
+					// Sent as the warm-up reports it, before its first await
+					{ type: 'progress', progress: { phase: 'channels', done: 1, total: 2 } },
+					{ type: 'started' },
+					{ type: 'progress', progress: { phase: 'feed' } },
+					{ type: 'ready' },
+				],
+				warmed: ['u1'],
+				forgotten: ['subscription:u1'],
+			})
+		})
+
+		it('ends a warm-up that fails or has no warm function with ready', async () => {
+			const failing = pools()
+
+			failing.warmAfterImport = async () => {
+				await Promise.resolve()
+				throw new Error('YouTube is down')
+			}
+
+			const events = [{ kind: 'warm-feeds', userId: 'u1', since: 0 }]
+
+			const texts = await Promise.all(
+				[failing, pools()].map(async (recorded) => {
+					const response = await reply(events, recorded)
+
+					return response.text()
+				}),
+			)
+
+			const lines = '{"type":"started"}\n{"type":"ready"}\n'
+
+			expect(texts).toEqual([lines, lines])
+		})
+
+		it('cancels a warm-up, and keeps a cancel sent during the import for its warm-up only', async () => {
+			const user = await userRowFactory
+				.transient({ db })
+				.create({ id: crypto.randomUUID(), username: crypto.randomUUID() })
+
+			const recorded = pools()
+			const signals: boolean[] = []
+
+			recorded.warmAfterImport = async (userId) => {
+				await trackWarming(userId, async (_, signal) => {
+					await Promise.resolve()
+					signals.push(signal.aborted)
+				})
+			}
+
+			async function warm(since: number): Promise<void> {
+				const response = await reply([{ kind: 'warm-feeds', userId: user.id, since }], recorded)
+
+				await response.text()
+			}
+
+			const started = Date.now()
+			const cancelled = await invalidate({ events: [{ kind: 'cancel-warming', userId: user.id }] })
+
+			// Sent while the import was saving: its warm-up starts cancelled.
+			await warm(started)
+			// Held from before the next import: dropped.
+			await invalidate({ events: [{ kind: 'cancel-warming', userId: user.id }] })
+			await warm(Date.now() + 1)
+
+			expect({ cancelled, signals, progress: warmingProgress(user.id) }).toEqual({
+				cancelled: 204,
+				signals: [true, false],
+				progress: null,
 			})
 		})
 
