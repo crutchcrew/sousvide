@@ -16,7 +16,7 @@
  */
 
 import { env, file } from 'bun'
-import { exit } from 'node:process'
+import process, { exit } from 'node:process'
 
 import { invariant } from '@crutchcrew/invariant'
 
@@ -76,6 +76,24 @@ if (config.tls) {
 			publicOrigin,
 		})
 	}
+}
+
+/*
+ * Behind sousvide-engine (engine/README.md) this process runs in its own process group, so a terminal's
+ * Ctrl-C reaches only the engine, which stops it after draining. An engine killed outright can't do
+ * that: when this process is orphaned it stops itself the usual way, once.
+ */
+if (env.SOUSVIDE_ENGINE_SECRET !== undefined && env.SOUSVIDE_ENGINE_SECRET !== '') {
+	const engine = process.ppid
+
+	const watchdog = setInterval(() => {
+		if (process.ppid !== engine) {
+			clearInterval(watchdog)
+			process.kill(process.pid, 'SIGTERM')
+		}
+	}, 1000)
+
+	watchdog.unref()
 }
 
 // The Node adapter reads HOST and PORT itself when its entry is evaluated

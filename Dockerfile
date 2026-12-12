@@ -30,6 +30,25 @@ RUN bun --bun astro build
 # The admin CLI (invites, promote, reset-password), bundled because the runtime has no app sources
 RUN bun build scripts/admin.ts --target=bun --outdir=dist/cli
 
+# ---------- engine build stage ----------
+# sousvide-engine (engine/README.md): a static musl binary, built natively for each target platform, so a
+# multi-arch build (`docker buildx build --platform linux/amd64,linux/arm64`) needs no cross toolchain.
+FROM rust:1.100.1-alpine AS engine
+
+# A C toolchain for aws-lc-sys (rustls' crypto)
+RUN apk add --no-cache build-base cmake perl
+
+WORKDIR /engine
+
+# Dependencies first, in their own layer, so a source change doesn't rebuild them
+COPY engine/Cargo.toml engine/Cargo.lock ./
+RUN mkdir src && echo 'fn main() {}' > src/main.rs && \
+    cargo build --release --locked && \
+    rm -rf src
+
+COPY engine/src src
+RUN touch src/main.rs && cargo build --release --locked
+
 # ---------- runtime stage ----------
 FROM oven/bun:${BUN_VERSION}-alpine AS runtime
 
@@ -56,9 +75,16 @@ COPY --from=build /app/packages/app/dist ./dist
 # The license and the notices of the bundled third-party code ship with the image
 COPY LICENSE THIRD_PARTY_NOTICES.md /app/
 COPY packages/app/src/db/migrations ./src/db/migrations
-# Start wrapper (bridges SOUSVIDE_TLS_*, SOUSVIDE_HOST and SOUSVIDE_PORT to the Node adapter), its config and the HTTP redirect listener
+# Start wrapper (bridges SOUSVIDE_TLS_*, SOUSVIDE_HOST and SOUSVIDE_PORT to the Node adapter), its config (and the engine settings it reads) and the HTTP redirect listener
 COPY packages/app/src/start.ts ./src/start.ts
-COPY packages/app/src/server/config.ts packages/app/src/server/config-renamed.ts packages/app/src/server/validation.ts packages/app/src/server/http-redirect.ts ./src/server/
+COPY packages/app/src/server/config.ts packages/app/src/server/config-renamed.ts packages/app/src/server/validation.ts packages/app/src/server/http-redirect.ts packages/app/src/server/engine.ts packages/app/src/server/constant-time.ts ./src/server/
+
+# The front door (engine/README.md), tini to run it as PID 1 and reap zombies, and the start wrapper:
+# SOUSVIDE_ENGINE=off runs the Bun server on its own, as before the engine.
+COPY --from=engine /engine/target/release/sousvide-engine /usr/local/bin/sousvide-engine
+RUN apk add --no-cache tini && \
+    printf '#!/bin/sh\nif [ "$SOUSVIDE_ENGINE" = off ]; then exec bun run src/start.ts; fi\nexec sousvide-engine\n' > /usr/local/bin/sousvide-start && \
+    chmod +x /usr/local/bin/sousvide-start
 
 # Non-root user for security; create /data before VOLUME so Docker sets the
 # right ownership on first mount (volumes inherit the directory's owner/mode).
@@ -75,6 +101,8 @@ ENV NODE_ENV=production
 ENV SOUSVIDE_DATABASE_PATH=/data/sousvide.db
 ENV SOUSVIDE_MIGRATIONS_PATH=/app/packages/app/src/db/migrations
 ENV SOUSVIDE_HOST=0.0.0.0
+# Where the engine runs `bun src/start.ts`, on 127.0.0.1:SOUSVIDE_WEB_PORT (default 7677)
+ENV SOUSVIDE_WEB_DIR=/app/packages/app
 # No SOUSVIDE_PORT: the server listens on 7676 unless it is set, or a platform such as Cloud Run sets PORT
 
 EXPOSE 7676
@@ -87,4 +115,5 @@ LABEL org.opencontainers.image.source="https://github.com/crutchcrew/sousvide"
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
 LABEL org.opencontainers.image.description="sousvide — self-hosted YouTube history and feed"
 
-CMD ["bun", "run", "src/start.ts"]
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["sousvide-start"]

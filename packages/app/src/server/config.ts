@@ -8,6 +8,7 @@ import { AISLIST_CSV_URL } from '@sousvide/aislist/constants'
 import { type } from 'arktype'
 
 import { renamedSettingsMessage } from './config-renamed'
+import { engine, engineTerminatesTls } from './engine'
 import { reportedIssues, validationMessage } from './validation'
 
 // oxlint-disable-next-line eslint/func-style
@@ -279,9 +280,14 @@ const tls =
 			})
 		: undefined
 
-// The site is HTTPS when this process serves TLS, or when the public origin (behind a proxy) is https.
+/*
+ * The site is HTTPS when this process serves TLS, or when the public origin (behind a proxy) is https.
+ * Behind sousvide-engine (engine/README.md) this server listens on plain HTTP on loopback, and the
+ * engine may terminate TLS in front of it.
+ */
 const https =
 	tls !== undefined ||
+	engineTerminatesTls ||
 	(values.SOUSVIDE_PUBLIC_ORIGIN !== undefined &&
 		new URL(values.SOUSVIDE_PUBLIC_ORIGIN).protocol === 'https:')
 
@@ -323,9 +329,10 @@ export const config = Object.freeze({
 	host: values.SOUSVIDE_HOST,
 	port: values.SOUSVIDE_PORT,
 	https,
-	// Strict-Transport-Security value, or undefined off HTTPS or when a proxy already sends it.
+	// Strict-Transport-Security value, or undefined off HTTPS, when a proxy already sends it, or behind
+	// the engine, which sends it for every response.
 	hsts:
-		https && values.SOUSVIDE_HSTS === 'on'
+		https && !engine.behind && values.SOUSVIDE_HSTS === 'on'
 			? `max-age=${values.SOUSVIDE_HSTS_MAX_AGE}${values.SOUSVIDE_HSTS_INCLUDE_SUBDOMAINS === 'true' ? '; includeSubDomains' : ''}`
 			: undefined,
 })

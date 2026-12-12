@@ -1,5 +1,3 @@
-import { CryptoHasher } from 'bun'
-
 import { invariant } from '@crutchcrew/invariant'
 import { type, type Type } from 'arktype'
 
@@ -18,6 +16,9 @@ import { firstValidationMessage } from './validation'
  */
 export { HttpError, type ErrorBody } from './http-error'
 
+// A leaf too: `engine.ts` needs it, and `limits.ts` imports `engine.ts`
+export { constantTimeEqual } from './constant-time'
+
 export {
 	channelIdParam,
 	playlistIdParam,
@@ -26,20 +27,6 @@ export {
 	queryString,
 	videoIdParam,
 } from './http-params'
-
-/** Compare secrets without exposing their content or length through timing. */
-export function constantTimeEqual(a: string, b: string): boolean {
-	const left = new CryptoHasher('sha256').update(a).digest()
-	const right = new CryptoHasher('sha256').update(b).digest()
-	let difference = 0
-
-	for (const [index, byte] of left.entries()) {
-		// oxlint-disable-next-line eslint/no-bitwise -- XOR/OR over every byte keeps the comparison constant-time
-		difference |= byte ^ (right[index] ?? 0)
-	}
-
-	return difference === 0
-}
 
 /** 204 for a write that has nothing to return: every `DELETE`, a password change, a pairing decision. */
 export function noContent(): Response {

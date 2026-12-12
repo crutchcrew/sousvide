@@ -1,0 +1,359 @@
+//! The routes the engine answers itself (`/metrics`, `/healthz`, `/readyz`), and the catch-all that
+//! forwards everything else to the child.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use axum::Router;
+use axum::body::Body;
+use axum::extract::{Request, State};
+use axum::routing::get;
+use bytes::Bytes;
+use http::header::{self, HeaderMap, HeaderName, HeaderValue};
+use http::{Response, StatusCode};
+use tokio::sync::watch;
+
+use crate::config::Config;
+use crate::metrics::{CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, Metrics, merge};
+use crate::net::{constant_time_eq, is_loopback_peer};
+use crate::proxy::{Upstream, secure, strip_hop_by_hop, unavailable_response};
+use crate::supervisor::ChildStatus;
+
+const CHILD_DEADLINE: Duration = Duration::from_secs(5);
+
+/// The socket peer of a request, as Node would print it.
+#[derive(Debug, Clone)]
+pub struct Peer(pub String);
+
+pub struct App {
+	pub config: Arc<Config>,
+	pub upstream: Upstream,
+	pub metrics: Arc<Metrics>,
+	pub status: watch::Receiver<ChildStatus>,
+	/// The app's version, for `/healthz` when the child can't answer.
+	pub version: String,
+	/// `https` when the engine terminates TLS.
+	pub proto: &'static str,
+}
+
+impl App {
+	fn ready(&self) -> bool {
+		*self.status.borrow() == ChildStatus::Ready
+	}
+}
+
+pub fn router(app: Arc<App>) -> Router {
+	Router::new()
+		.route("/metrics", get(metrics).fallback(proxy))
+		.route("/healthz", get(healthz).fallback(proxy))
+		.route("/readyz", get(readyz).fallback(proxy))
+		.fallback(proxy)
+		.with_state(app)
+}
+
+fn peer(request: &Request) -> String {
+	request
+		.extensions()
+		.get::<Peer>()
+		.map_or_else(String::new, |peer| peer.0.clone())
+}
+
+async fn proxy(State(app): State<Arc<App>>, request: Request) -> Response<Body> {
+	if !app.ready() {
+		return unavailable_response(&app.metrics);
+	}
+
+	let peer = peer(&request);
+	app.upstream
+		.forward(
+			request,
+			&peer,
+			&app.config.trust_proxy,
+			app.proto,
+			&app.metrics,
+		)
+		.await
+}
+
+fn bearer_matches(token: Option<&str>, headers: &HeaderMap) -> bool {
+	token.is_some_and(|token| {
+		let authorization = headers
+			.get(header::AUTHORIZATION)
+			.map_or(&b""[..], HeaderValue::as_bytes);
+
+		constant_time_eq(format!("Bearer {token}").as_bytes(), authorization)
+	})
+}
+
+/// Who may scrape, exactly as `src/pages/metrics.ts` decides it.
+fn metrics_allowed(config: &Config, headers: &HeaderMap, peer: &str) -> bool {
+	if config.metrics_token.is_some() {
+		return bearer_matches(config.metrics_token.as_deref(), headers);
+	}
+
+	if config.production {
+		// Production never trusts the connection's address: SOUSVIDE_METRICS_TOKEN is required.
+		return false;
+	}
+
+	// A reverse proxy on the same host also connects from loopback; requests it forwards carry
+	// forwarding headers, so only direct local scrapes get in without a token.
+	let forwarded = ["forwarded", "x-forwarded-for", "x-real-ip"]
+		.iter()
+		.any(|name| headers.contains_key(*name));
+
+	!forwarded && is_loopback_peer(peer)
+}
+
+/// `GET /metrics`: the child's series with the engine's merged in. Like the TS route it skips the
+/// request metrics and the security headers.
+async fn metrics(State(app): State<Arc<App>>, request: Request) -> Response<Body> {
+	if !metrics_allowed(&app.config, request.headers(), &peer(&request)) {
+		let mut response = Response::new(Body::empty());
+		*response.status_mut() = StatusCode::NOT_FOUND;
+		response
+			.headers_mut()
+			.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+		return response;
+	}
+
+	let mut child = String::new();
+
+	if app.ready() {
+		// The child applies the same rule: the token when one is set, else a direct loopback scrape
+		let authorization: Vec<(HeaderName, HeaderValue)> = app
+			.config
+			.metrics_token
+			.as_ref()
+			.and_then(|token| HeaderValue::from_str(&format!("Bearer {token}")).ok())
+			.map(|value| (header::AUTHORIZATION, value))
+			.into_iter()
+			.collect();
+
+		match app
+			.upstream
+			.get("/metrics", &authorization, false, CHILD_DEADLINE)
+			.await
+		{
+			Ok((StatusCode::OK, _, body)) => child = String::from_utf8_lossy(&body).into_owned(),
+			Ok((status, _, _)) => {
+				eprintln!("[engine] the web process refused the metrics scrape: {status}");
+			}
+			Err(error) => eprintln!("[engine] cannot scrape the web process's metrics: {error}"),
+		}
+	}
+
+	app.metrics
+		.set(CHILD_UP, &[], if app.ready() { 1.0 } else { 0.0 });
+
+	let mut response = Response::new(Body::from(merge(&child, &app.metrics.render())));
+	let headers = response.headers_mut();
+	headers.insert(
+		header::CONTENT_TYPE,
+		HeaderValue::from_static("text/plain; version=0.0.4"),
+	);
+	headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+	response
+}
+
+/// The child's answer to a probe, sent on as it came.
+fn probed(status: StatusCode, mut headers: HeaderMap, body: Bytes) -> Response<Body> {
+	strip_hop_by_hop(&mut headers);
+	headers.remove(header::CONTENT_LENGTH);
+	let mut response = Response::new(Body::from(body));
+	*response.status_mut() = status;
+	*response.headers_mut() = headers;
+	response
+}
+
+fn text(status: StatusCode, content_type: &'static str, body: String) -> Response<Body> {
+	let mut response = Response::new(Body::from(body));
+	*response.status_mut() = status;
+	response
+		.headers_mut()
+		.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+	response
+}
+
+fn record(app: &App, route: &str, method: &str, started: Instant, response: &Response<Body>) {
+	let status = response.status().as_u16().to_string();
+	app.metrics.inc(
+		HTTP_REQUESTS,
+		&[("route", route), ("method", method), ("status", &status)],
+		1.0,
+	);
+	app.metrics.observe(
+		HTTP_DURATION,
+		&[("route", route)],
+		started.elapsed().as_secs_f64(),
+	);
+}
+
+/// `GET /healthz`: the child's liveness answer (`ok v…` when its database is reachable), or
+/// `error v…` with 503 when the child itself isn't answering.
+async fn healthz(State(app): State<Arc<App>>, request: Request) -> Response<Body> {
+	let started = Instant::now();
+	let down = || {
+		text(
+			StatusCode::SERVICE_UNAVAILABLE,
+			"text/plain; charset=utf-8",
+			format!("error v{}\n", app.version),
+		)
+	};
+
+	let mut response = if app.ready() {
+		match app
+			.upstream
+			.get("/healthz", &[], true, CHILD_DEADLINE)
+			.await
+		{
+			Ok((status, headers, body)) => probed(status, headers, body),
+			Err(error) => {
+				eprintln!("[engine] /healthz: the web process did not answer: {error}");
+				down()
+			}
+		}
+	} else {
+		down()
+	};
+
+	secure(&mut response);
+	record(
+		&app,
+		"/healthz",
+		request.method().as_str(),
+		started,
+		&response,
+	);
+	response
+}
+
+/// `GET /readyz`: the child's readiness answer, with its details for a metrics-token holder; when
+/// the child isn't answering, `degraded` with 503 and a `web: false` check.
+async fn readyz(State(app): State<Arc<App>>, request: Request) -> Response<Body> {
+	let started = Instant::now();
+	// The child decides on details itself from the same token
+	let authorization: Vec<(HeaderName, HeaderValue)> = request
+		.headers()
+		.get(header::AUTHORIZATION)
+		.map(|value| (header::AUTHORIZATION, value.clone()))
+		.into_iter()
+		.collect();
+
+	let answer = if app.ready() {
+		app.upstream
+			.get("/readyz", &authorization, true, CHILD_DEADLINE)
+			.await
+			.inspect_err(|error| {
+				eprintln!("[engine] /readyz: the web process did not answer: {error}");
+			})
+			.ok()
+	} else {
+		None
+	};
+
+	let mut response = answer.map_or_else(
+		|| {
+			let details = bearer_matches(app.config.metrics_token.as_deref(), request.headers());
+			let mut response = if details {
+				text(
+					StatusCode::SERVICE_UNAVAILABLE,
+					"application/json; charset=utf-8",
+					r#"{"status":"degraded","checks":{"web":false}}"#.to_owned(),
+				)
+			} else {
+				text(
+					StatusCode::SERVICE_UNAVAILABLE,
+					"text/plain; charset=utf-8",
+					"degraded\n".to_owned(),
+				)
+			};
+			response
+				.headers_mut()
+				.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+			response
+		},
+		|(status, headers, body)| probed(status, headers, body),
+	);
+
+	secure(&mut response);
+	record(
+		&app,
+		"/readyz",
+		request.method().as_str(),
+		started,
+		&response,
+	);
+	response
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::config::{Env, parse_with_warnings};
+
+	fn config(pairs: &[(&str, &str)]) -> Config {
+		let env: Env = pairs
+			.iter()
+			.map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+			.collect();
+		parse_with_warnings(&env).map_or_else(|e| panic!("{e}"), |(config, _)| config)
+	}
+
+	fn headers(pairs: &[(&str, &str)]) -> HeaderMap {
+		pairs
+			.iter()
+			.map(|(name, value)| {
+				(
+					HeaderName::from_bytes(name.as_bytes()).unwrap_or_else(|e| panic!("{e}")),
+					HeaderValue::from_str(value).unwrap_or_else(|e| panic!("{e}")),
+				)
+			})
+			.collect()
+	}
+
+	const TOKEN: &str = "0123456789abcdef0123456789abcdef";
+
+	#[test]
+	fn metrics_need_the_token_when_one_is_set() {
+		let config = config(&[("SOUSVIDE_METRICS_TOKEN", TOKEN)]);
+		let bearer = format!("Bearer {TOKEN}");
+
+		assert!(metrics_allowed(
+			&config,
+			&headers(&[("authorization", &bearer)]),
+			"9.9.9.9"
+		));
+		assert!(!metrics_allowed(&config, &headers(&[]), "127.0.0.1"));
+		assert!(!metrics_allowed(
+			&config,
+			&headers(&[("authorization", "Bearer nope")]),
+			"127.0.0.1"
+		));
+	}
+
+	#[test]
+	fn production_metrics_without_a_token_are_closed() {
+		let config = config(&[("NODE_ENV", "production")]);
+
+		assert!(!metrics_allowed(&config, &headers(&[]), "127.0.0.1"));
+	}
+
+	#[test]
+	fn development_metrics_admit_only_direct_loopback_scrapes() {
+		let config = config(&[]);
+
+		assert!(metrics_allowed(&config, &headers(&[]), "127.0.0.1"));
+		assert!(metrics_allowed(&config, &headers(&[]), "::1"));
+		assert!(metrics_allowed(&config, &headers(&[]), "::ffff:127.0.0.1"));
+		assert!(!metrics_allowed(&config, &headers(&[]), "10.0.0.1"));
+
+		for forwarded in ["forwarded", "x-forwarded-for", "x-real-ip"] {
+			assert!(!metrics_allowed(
+				&config,
+				&headers(&[(forwarded, "1.2.3.4")]),
+				"127.0.0.1"
+			));
+		}
+	}
+}

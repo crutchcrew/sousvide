@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { checkCsrf, siteOrigin } from './csrf'
+import { engineTrust } from './engine'
 
 const SITE = 'https://app.example.com'
 
@@ -22,6 +23,28 @@ describe('CSRF', () => {
 			})
 
 			expect(siteOrigin(request, null)).toBe('http://127.0.0.1:7676')
+		})
+
+		it('takes the scheme the engine forwards, and only from the engine', () => {
+			const secret = 'f'.repeat(64)
+
+			const behindTls = new Request('http://localhost:7677/signup', {
+				headers: {
+					host: 'svid.example.com',
+					'x-forwarded-proto': 'https',
+					'x-sousvide-engine': secret,
+				},
+			})
+
+			expect(siteOrigin(behindTls, null, engineTrust(secret))).toBe('https://svid.example.com')
+
+			const forged = new Request('http://localhost:7677/signup', {
+				headers: { host: 'svid.example.com', 'x-forwarded-proto': 'https' },
+			})
+
+			expect(siteOrigin(forged, null, engineTrust(secret))).toBe('http://svid.example.com')
+			// Without the engine the header means nothing, as before
+			expect(siteOrigin(forged, null)).toBe('http://svid.example.com')
 		})
 
 		it('falls back to the request URL host when the Host header is absent', () => {
