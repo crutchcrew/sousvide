@@ -44,10 +44,35 @@ export async function fetchWatchParts(
 		query.set('protocol', protocol)
 	}
 
-	const response = await fetch(`/api/watch/${encodeURIComponent(videoId)}?${query}`, {
+	return fetchWatchDocument(`/api/watch/${encodeURIComponent(videoId)}?${query}`, {
 		headers,
 		signal,
 	})
+}
+
+/** Only the whole watch document mints a ticket. Ask for it once a renewal is refused. */
+export async function fetchWatchTicket(
+	videoId: string,
+	signal: AbortSignal,
+): Promise<{ ticket: string } | { limited: boolean }> {
+	const document = await fetchWatchDocument(`/api/watch/${encodeURIComponent(videoId)}`, {
+		headers: {},
+		signal,
+	})
+
+	if (document.ticket !== undefined && document.ticket !== null) {
+		return { ticket: document.ticket }
+	}
+
+	return {
+		limited:
+			document.errors.ticket?.code === 'RATE_LIMITED' ||
+			document.errors.playback?.code === 'RATE_LIMITED',
+	}
+}
+
+async function fetchWatchDocument(url: string, options: RequestInit): Promise<WatchDocument> {
+	const response = await fetch(url, options)
 
 	if (!response.ok) {
 		throw new WatchPartsError(response.status)
