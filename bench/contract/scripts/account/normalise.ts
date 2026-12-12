@@ -1,4 +1,6 @@
 /* What can't be equal between the stacks but must keep its shape: hashes, expiries, avatars. */
+import { Buffer } from 'node:buffer'
+
 const DAY_MS = 86_400_000
 
 /** Bun's argon2id parameters; the salt and hash differ by stack, the format must not. */
@@ -45,9 +47,26 @@ function webpSize(hex: string): string {
 
 const AVATAR_ROW = /<blob (?<large>[0-9a-f]*)>,<blob (?<small>[0-9a-f]*)>/u
 
+/**
+ * An access token as the user and session it names. It is a JWT signed over `iat` in whole seconds,
+ * so two issued for one session within the same second are the same string; how many land in one
+ * second depends on each stack's speed, which would make the captured names they mask as differ.
+ */
+function accessClaims(jwt: string): string {
+	const payload = Buffer.from(jwt.split('.')[1] ?? '', 'base64url').toString('utf8')
+	const sub = /"sub":"(?<value>[^"]*)"/u.exec(payload)?.groups?.value
+	const sid = /"sid":"(?<value>[^"]*)"/u.exec(payload)?.groups?.value
+
+	return sub === undefined || sid === undefined ? jwt : `<access sub=${sub} sid=${sid}>`
+}
+
 export function normalise(text: string): string {
 	return (
 		text
+			.replaceAll(
+				/"accessToken":"(?<jwt>[\w-]+\.[\w-]+\.[\w-]+)"/gu,
+				(_match, jwt: string) => `"accessToken":"${accessClaims(jwt)}"`,
+			)
 			.replaceAll(ARGON2, '$argon2id$v=19$m=65536,t=2,p=1$<salt>$<hash>')
 			.replaceAll(
 				/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/gu,

@@ -50,8 +50,11 @@ export function channel(index: number): string {
 	return `UC${String(index).padStart(22, '0')}`
 }
 
-/** Not in the database: Bun fetches it (and fails, the upstream is unreachable). */
-export const UNKNOWN_VIDEO = 'dQw4w9WgXcQ'
+/**
+ * Not in the database: Bun fetches it (and fails, the upstream is unreachable). No other script
+ * uses it, so Bun's memory of an earlier failed fetch can't differ between the stacks.
+ */
+export const UNKNOWN_VIDEO = 'jNQXAC9IVRw'
 
 /** A row the refresh job never filled (`updatedAt` null): Bun fetches it first, then adds it. */
 export const STUB_VIDEO = 'ivstubvid0A'
