@@ -12,6 +12,8 @@ name = "sousvide-engine"
 path = "src/main.rs"
 
 [dependencies]
+# Account passwords (api:account): argon2id, as Bun.password hashes and verifies them
+argon2 = { version = "0.5", default-features = false, features = ["alloc", "password-hash"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio"] }
 base64 = "0.22"
 bytes = "1"

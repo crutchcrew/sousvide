@@ -252,18 +252,48 @@ fn resize_and_crop(
 
 /// Encodes packed RGB or RGBA as lossy WebP with sharp's defaults.
 fn encode_webp(pixels: &[u8], size: (u32, u32), channels: u32) -> Option<Bytes> {
+	encode_webp_at(pixels, size, channels, WEBP_QUALITY)
+}
+
+/// Encodes packed RGB or RGBA as lossy WebP with sharp's defaults but the quality.
+fn encode_webp_at(pixels: &[u8], size: (u32, u32), channels: u32, quality: f32) -> Option<Bytes> {
 	let encoder = if channels == 4 {
 		webp::Encoder::from_rgba(pixels, size.0, size.1)
 	} else {
 		webp::Encoder::from_rgb(pixels, size.0, size.1)
 	};
 	let mut config = webp::WebPConfig::new().ok()?;
-	config.quality = WEBP_QUALITY;
+	config.quality = quality;
 	config.method = WEBP_EFFORT;
 	config.alpha_quality = 100;
 	let memory = encoder.encode_advanced(&config).ok()?;
 
 	Some(Bytes::copy_from_slice(&memory))
+}
+
+/// `sharp(image).resize(side, side, { fit: 'cover' }).webp({ quality })`, as the avatars take it
+/// (`server/avatar.ts`): scaled so the shorter side is `side`, enlarging a smaller image, then
+/// cropped to the centre square. `None` when the resize or the encoder fails.
+pub(crate) fn square_webp(image: &DynamicImage, side: u32, quality: f32) -> Option<Bytes> {
+	let source = (image.width(), image.height());
+	let shrink = (f64::from(source.0) / f64::from(side)).min(f64::from(source.1) / f64::from(side));
+
+	#[expect(
+		clippy::cast_possible_truncation,
+		clippy::cast_sign_loss,
+		reason = "the scaled size is positive and bounded by the input's pixel limit"
+	)]
+	let scaled = |length: u32| ((f64::from(length) / shrink).round() as u32).max(side);
+
+	let resized = (scaled(source.0), scaled(source.1));
+	let (pixels, channels) = if image.color().has_alpha() {
+		(image.to_rgba8().into_raw(), 4)
+	} else {
+		(image.to_rgb8().into_raw(), 3)
+	};
+	let pixels = resize_and_crop(pixels, source, channels, resized, (side, side))?;
+
+	encode_webp_at(&pixels, (side, side), channels, quality)
 }
 
 /// Decodes, resizes and encodes; `None` when sharp would have thrown from `toBuffer`.

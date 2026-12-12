@@ -7,8 +7,9 @@
  *
  * It replays the areas' scripts (`scripts/<area>.ts`, listed in `scripts/index.ts`) against both, compares every response
  * (status, headers, decoded body), then stops both and compares the databases table by table.
- * Timestamps written during the run, and the scripts' `volatile` values, are normalised
- * (`lib/text.ts`); nothing else is.
+ * Timestamps written during the run are normalised (`lib/text.ts`), and so are the scripts'
+ * `volatile` values, the values a script captures per stack (`Step.capture`) and what its own
+ * `normalise` rewrites; nothing else is.
  *
  * `bun bench/contract/run.ts [--area hidden] [--profile private|public] [--engine <binary>]`
  */
@@ -31,7 +32,7 @@ import {
 	type StackName,
 	stopStack,
 } from './lib/stacks'
-import type { Window } from './lib/text'
+import { type Captured, normaliser, type Window } from './lib/text'
 import { SCRIPTS } from './scripts'
 
 const { values: options } = parseArgs({
@@ -97,6 +98,18 @@ async function runProfile({
 	])
 
 	const [ts, engineStack] = stacks
+
+	const rewrites = scripts.flatMap((script) =>
+		script.normalise === undefined ? [] : [script.normalise],
+	)
+
+	const captured: Record<StackName, Captured> = { ts: new Map(), engine: new Map() }
+
+	const normalisers = {
+		ts: normaliser(rewrites, captured.ts, window),
+		engine: normaliser(rewrites, captured.engine, window),
+	}
+
 	const mismatches: Mismatch[] = []
 	const statuses: Record<string, number> = {}
 	const bunAnswered = { ts: 0, engine: 0 }
@@ -111,9 +124,22 @@ async function runProfile({
 			for (let round = 0; round < (step.repeat ?? 1); round += 1) {
 				// One request at a time, Bun's first: both see the same sequence of writes
 				// oxlint-disable-next-line eslint/no-await-in-loop -- Requests are ordered
-				const left = await send({ stack: ts, step, credentials, window })
+				const left = await send({
+					stack: ts,
+					step,
+					credentials,
+					captured: captured.ts,
+					normalise: normalisers.ts,
+				})
+
 				// oxlint-disable-next-line eslint/no-await-in-loop -- As above
-				const right = await send({ stack: engineStack, step, credentials, window })
+				const right = await send({
+					stack: engineStack,
+					step,
+					credentials,
+					captured: captured.engine,
+					normalise: normalisers.engine,
+				})
 
 				requests += 1
 				statuses[left.status] = (statuses[left.status] ?? 0) + 1
@@ -131,7 +157,7 @@ async function runProfile({
 	}
 
 	window.to = Date.now()
-	mismatches.push(...compareDatabases(profile, dirs, window))
+	mismatches.push(...compareDatabases(profile, dirs, normalisers))
 
 	// A stack that forwarded everything would match trivially
 	if (bunAnswered.engine >= bunAnswered.ts) {

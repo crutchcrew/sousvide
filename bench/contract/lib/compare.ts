@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { Answer } from './requests'
 import type { Profile, Step } from './script'
 import type { StackName } from './stacks'
-import { byCodeUnits, normalise, type Window } from './text'
+import { byCodeUnits } from './text'
 
 export interface Mismatch {
 	profile: Profile
@@ -67,7 +67,7 @@ function cellText(cell: Cell): string {
 }
 
 /** Every table's rows, normalised and sorted. */
-function dump(path: string, window: Window): Map<string, string[]> {
+function dump(path: string, normalise: (text: string) => string): Map<string, string[]> {
 	const sqlite = new Database(path)
 	const tables = new Map<string, string[]>()
 
@@ -83,7 +83,7 @@ function dump(path: string, window: Window): Map<string, string[]> {
 			const rows = sqlite
 				.query<Cell[], []>(`SELECT * FROM "${name}"`)
 				.values()
-				.map((row) => normalise(row.map((cell) => cellText(cell)).join(','), window))
+				.map((row) => normalise(row.map((cell) => cellText(cell)).join(',')))
 
 			tables.set(name, rows.toSorted(byCodeUnits))
 		}
@@ -98,10 +98,10 @@ function dump(path: string, window: Window): Map<string, string[]> {
 export function compareDatabases(
 	profile: Profile,
 	dirs: Record<StackName, string>,
-	window: Window,
+	normalisers: Record<StackName, (text: string) => string>,
 ): Mismatch[] {
-	const ts = dump(join(dirs.ts, 'sousvide.db'), window)
-	const engine = dump(join(dirs.engine, 'sousvide.db'), window)
+	const ts = dump(join(dirs.ts, 'sousvide.db'), normalisers.ts)
+	const engine = dump(join(dirs.engine, 'sousvide.db'), normalisers.engine)
 	const found: Mismatch[] = []
 
 	for (const name of new Set([...ts.keys(), ...engine.keys()])) {

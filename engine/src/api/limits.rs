@@ -63,6 +63,16 @@ pub const SPENDERS: &[(&str, &[&str])] = &[
 	("search", &[BUN]),
 	("comments", &[BUN]),
 	("search-suggestions", &[BUN]),
+	// `POST /api/auth/refresh` only (the cookie refresh in Bun's middleware spends nothing)
+	("refresh", &["api:account"]),
+	// `POST /api/auth/register`; the sign-up form registers too
+	("register", &[BUN, "api:account"]),
+	// The invitation buckets of a registration (`ip:<ip>:invitation`, its /48 and the instance's
+	// short-code budget); the sign-up form and its invitation gate spend them too
+	("invitation", &[BUN, "api:account"]),
+	// The sign-in buckets (`signInIp`, `signInAccount` and their /48 variants) of `POST
+	// /api/auth/sessions` and the password re-checks; the sign-in form and Basic auth spend them too
+	("signin", &[BUN, "api:account"]),
 ];
 
 /// Who a declared limit counts against (`RouteLimit.subject`).
@@ -114,10 +124,7 @@ impl RouteLimit {
 	/// The rule `LIMITS[bucket]`.
 	#[must_use]
 	pub fn rule(&self) -> Option<Rule> {
-		rules::ALL
-			.iter()
-			.find(|(name, _)| *name == self.bucket)
-			.map(|(_, rule)| *rule)
+		rule_named(self.bucket)
 	}
 
 	/// `limitChecks`: the `(key, group)` pairs to spend, coarsest first, for `user_id` (signed in or
@@ -142,6 +149,48 @@ impl RouteLimit {
 
 fn user_check(user_id: &str, name: &str) -> (String, String) {
 	(format!("user:{user_id}:{name}"), format!("user:{user_id}"))
+}
+
+/// One `[key, rule, group]` tuple of a `checkLimits` call that a handler builds itself, for the
+/// keys a [`RouteLimit`] can't express (`signInAccountChecks`' `ip:<ip>:signin:<username>`, the
+/// /48 variants, `instance:invitation-short-codes`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyedCheck {
+	pub key: String,
+	/// The `LIMITS` rule's name (`signInIp48`), which sizes the bucket.
+	pub rule: &'static str,
+	pub group: String,
+}
+
+impl KeyedCheck {
+	#[must_use]
+	pub fn new(key: impl Into<String>, rule: &'static str, group: impl Into<String>) -> Self {
+		Self {
+			key: key.into(),
+			rule,
+			group: group.into(),
+		}
+	}
+}
+
+/// The rule `LIMITS[name]`.
+#[must_use]
+pub fn rule_named(name: &str) -> Option<Rule> {
+	rules::ALL
+		.iter()
+		.find(|(rule, _)| *rule == name)
+		.map(|(_, rule)| *rule)
+}
+
+/// [`bun_request`] for [`KeyedCheck`]s.
+#[must_use]
+pub fn bun_request_keyed(checks: &[KeyedCheck]) -> String {
+	let checks: Vec<[&str; 3]> = checks
+		.iter()
+		.map(|check| [check.key.as_str(), check.rule, check.group.as_str()])
+		.collect();
+
+	serde_json::json!({ "checks": checks }).to_string()
 }
 
 /// Which process counts a bucket.
@@ -270,6 +319,20 @@ mod tests {
 			bun_request(&pairing, &pairing.checks(Some("u1"), "1.2.3.4")),
 			r#"{"checks":[["ip:1.2.3.4:pairing-code","pairingCode","ip:1.2.3.4"],["user:u1:pairing-code","pairingCode","user:u1"]]}"#
 		);
+	}
+
+	#[test]
+	fn keyed_checks_carry_their_own_keys() {
+		let checks = [
+			KeyedCheck::new("ip:1.2.3.4:signin", "signInIp", "ip:1.2.3.4"),
+			KeyedCheck::new("ip:1.2.3.4:signin:alice", "signInAccount", "ip:1.2.3.4"),
+		];
+		assert!(checks.iter().all(|check| rule_named(check.rule).is_some()));
+		assert_eq!(
+			bun_request_keyed(&checks),
+			r#"{"checks":[["ip:1.2.3.4:signin","signInIp","ip:1.2.3.4"],["ip:1.2.3.4:signin:alice","signInAccount","ip:1.2.3.4"]]}"#
+		);
+		assert_eq!(rule_named("nope"), None);
 	}
 
 	#[test]

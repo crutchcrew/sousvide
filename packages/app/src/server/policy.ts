@@ -50,6 +50,7 @@ const OPEN_PATHS = new Set([
 	'/api/engine/po-token-ignored',
 	'/api/engine/invalidate',
 	'/api/engine/limits',
+	'/api/engine/signin-attempt',
 	// The not-found page is what a rewrite renders for an address nobody serves; it holds nothing private.
 	'/404',
 	'/healthz',

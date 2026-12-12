@@ -313,6 +313,8 @@ async fn run(config: Config) -> ExitCode {
 		}
 	};
 
+	sousvide_engine::set_app_version(&app_version(&dir));
+
 	let database = database(&config, &dir);
 	let owned_database = if serves(&config, "migrations") {
 		database.as_ref().map(|(database, _)| database.clone())
@@ -464,7 +466,7 @@ async fn run(config: Config) -> ExitCode {
 		upstream,
 		metrics: Arc::clone(&metrics),
 		status: status_rx,
-		version: app_version(&dir),
+		version: sousvide_engine::app_version().to_owned(),
 		proto,
 		images,
 		media,
