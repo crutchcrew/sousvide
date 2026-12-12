@@ -1,0 +1,135 @@
+# sousvide-engine: milestone plan (experimental, branch `rust-experiment`)
+
+The background and the reasons for this design are in `research/rust-hybrid-backend.md`. This file
+is the working contract for everyone (people and agents) building on `rust-experiment`.
+
+## Ground rules
+
+- **Stealth work.** Never open a pull request, issue, discussion or comment for this work, and never
+  push. The coordinator merges your branch into `rust-experiment` locally and pushes it.
+- **Commit on your own branch, then report.** Commit there with Conventional Commit messages
+  (`feat(engine): …`, `perf(bench): …`), and report the branch name and final SHA. Don't rewrite
+  `rust-experiment`.
+- **Lint policy.** Rust follows the policy in `engine/Cargo.toml` (`[lints]`):
+  - Never use a bare `#[allow]`. Where a lint is wrong for an item, use
+    `#[expect(<lint>, reason = "…")]`.
+  - TS still follows AGENTS.md: fix the code, and where a suppression is unavoidable, scope it to
+    one line and give the reason.
+- **Checks before you report:**
+  - Rust: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and
+    `cargo test --locked` in `engine/`.
+  - Any TS you touched: `bun run check` and `bun run test` from the repo root.
+- **The TS app must keep working on its own.** `bun run dev` and `bun src/start.ts` without the
+  engine still serve every feature. The engine takes over a feature only when it runs in front.
+- **Toolchain.** Rust is pinned by `engine/rust-toolchain.toml`. Run `source ~/.cargo/env` in each
+  shell.
+- **Shared machine.** 8 cores and 16 GB. Build with `cargo build -j4`, and use only the ports
+  assigned to you in your task. Don't run long benchmarks unless your task says to; the coordinator
+  runs the official benchmarks at each milestone gate.
+
+## Architecture (fixed decisions)
+
+- **Topology.** `sousvide-engine` (Rust: axum 0.8, tokio, hyper 1, reqwest, rusqlite) is the
+  process the container starts and the only public listener.
+  - It spawns the Bun/Astro server (`bun src/start.ts` in `packages/app`) as a child on a loopback
+    port, supervises it, and reverse-proxies every route it doesn't own to it.
+  - Pages, `/_astro/*`, `/_server-islands/*` and docs always go to Astro.
+- **Configuration.** The engine reads the same `SOUSVIDE_*` variables as `src/server/config.ts` and
+  must reject invalid values the same way. It derives the child's environment:
+  - `HOST=127.0.0.1` and an internal `PORT` (`SOUSVIDE_WEB_PORT`, default `7677`);
+  - no TLS, because the engine terminates it;
+  - trust for the engine as its proxy;
+  - `SOUSVIDE_ENGINE_SECRET`, a random value per boot;
+  - `SOUSVIDE_ENGINE_OWNS`, a comma list of the features the engine has taken over.
+- **Internal trust.**
+  - Every forwarded request carries `X-Sousvide-Engine: <secret>`, `X-Forwarded-For: <client ip>`
+    (derived with the same `SOUSVIDE_TRUST_PROXY` rules as `src/server/client-address.ts`) and
+    `X-Forwarded-Proto`.
+  - Under the engine, the Bun side trusts those headers only when the secret matches.
+- **Feature flags on the Bun side.** `engineOwns('<feature>')` reads `SOUSVIDE_ENGINE_OWNS`. Code
+  that the engine replaced (a job, a migration run) checks it and stands down. Feature names:
+  - `proxy`: media byte routes
+  - `images`
+  - `migrations`
+  - `jobs:<job-name>`
+  - `api:<area>`
+- **Metrics.** `/metrics` on the engine serves the engine's own series plus the child's series, which
+  the engine scrapes internally. Names that exist today stay **identical**, because
+  `deploy/grafana-dashboard.json` and `deploy/prometheus-alerts.yml` use them. `/healthz` and
+  `/readyz` keep their current meaning.
+- **Upstream override, for benchmarks and tests only.** `SOUSVIDE_UPSTREAM_OVERRIDE` maps upstream
+  hosts to a local base URL, so benchmarks run without YouTube. Both stacks must honour it, and only
+  when `SOUSVIDE_BENCH=1`; it is ignored otherwise.
+- **Process model in Docker.** The image runs `tini -- sousvide-engine`. `SOUSVIDE_ENGINE=off` runs
+  the old `bun src/start.ts` directly, as an escape hatch.
+
+## Milestones
+
+Each milestone ends with a merge into `rust-experiment`, the benchmark gate in `bench/` (TS baseline
+against the engine stack, on the same machine, back to back), a local image build, and a pushed tag
+`v0.1.2-rust.<N>`. A milestone that loses on its target metrics isn't tagged until it's fixed.
+
+### M0: foundation (tag `v0.1.2-rust.1`)
+
+- **M0.a Front door.**
+  - Engine config parity.
+  - Supervision of the Bun child: spawn, readiness wait, restart with backoff, ordered SIGTERM drain.
+  - A streaming reverse proxy for everything.
+  - TLS (rustls) and `SOUSVIDE_HTTP_REDIRECT_PORT`.
+  - HSTS and the security headers the TS side adds for non-HTML.
+  - Merged `/metrics`; `/healthz` and `/readyz`.
+  - Dockerfile: a Rust build stage plus tini.
+- **M0.b Benchmark harness.**
+  - `bench/` with a mock upstream (googlevideo bytes, ytimg images).
+  - `SOUSVIDE_UPSTREAM_OVERRIDE` on the TS side.
+  - Scenarios: page latency (reuse `perf/`), media proxy throughput and time to first byte, image
+    transform latency, request latency while DB maintenance jobs run, RSS and CPU.
+  - One command compares stacks and writes `bench/results/<label>.json` plus a markdown diff.
+- **M0.c Shared primitives (Rust library modules with parity fixtures generated by the TS code):**
+  - HS256 access-token verification, matching `src/server/auth/tokens.ts`: keys from
+    `SOUSVIDE_AUTH_SECRETS` / the `auth-secret` file, and `kid`;
+  - the playback ticket and signed media URLs;
+  - client-address and trust-proxy rules;
+  - the per-user and per-IP limits and proxy quota primitives.
+- **Gate:** pass-through adds no more than 5% p50 and 10% p99 to page latency, the e2e suite is
+  green behind the engine, and the image builds.
+
+### M1: bytes in Rust (tag `v0.1.2-rust.2`)
+
+- **M1.a Media proxy.**
+  - Routes: `/player/proxy/*`, `/videoplayback`, `/sb/*`, `/player/:id/live/:itag/:sq`, and
+    storyboard and AirPlay byte routes where they are pure relays.
+  - Port exactly: the allow-list, Range handling, ticket gate, quotas and logging.
+  - Feature `proxy`.
+- **M1.b Images.**
+  - Routes: `/_image` (Astro's query format and `remotePatterns`), `/vi/*`, `/ggpht/*`, `/img/*`,
+    `/avatars/*`.
+  - Port the disk cache with its ownership rules; libvips or image + fast_image_resize + lossy WebP.
+  - Feature `images`.
+- **Gate:** media throughput and time to first byte, and image p50/p99, better than the TS baseline;
+  lower RSS under the media load; e2e green.
+
+### M2: SQLite and jobs in Rust (tag `v0.1.2-rust.3`)
+
+- **M2.a Database layer.**
+  - rusqlite with one writer and a reader pool behind `spawn_blocking`, using the same PRAGMAs.
+  - A migrator that reads the drizzle folders and `__drizzle_migrations` without changes, plus the
+    foreign-key check. The engine runs migrations before it spawns Bun (feature `migrations`).
+- **M2.b Jobs.** Port to Rust: `db-maintenance` (optimize, checkpoint, backup via the online backup
+  API, verification and rotation), `session-sweep`, `cache-prune` and `feed-events-prune`, with the
+  same metrics.
+- **Gate:** no p99 page-latency spike while `cache-prune` and backup run (the TS baseline shows one,
+  audit 22); backups restore.
+
+### M3: data APIs in Rust (tag `v0.1.2-rust.4`)
+
+- **The JSON APIs that read and write SQLite only**, behind `api:<area>` flags: library, playlists,
+  history, hidden, subscriptions, ratings, preferences, sessions and tokens, and the matching
+  `/api/v1/auth/*` Invidious routes.
+- **Imports:** Takeout zip, CSV, OPML, FreeTube, Invidious and NewPipe.
+- **Out of scope for now:** routes that need YouTube data. They stay in Bun.
+- **Gate:** API p50/p99 and import throughput better than TS; contract tests (arktype → JSON Schema)
+  and e2e green.
+
+The YouTube layer (youtubei.js, googlevideo, PO tokens) stays in Bun throughout. See section 5 of the
+research.

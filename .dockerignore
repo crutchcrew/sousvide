@@ -21,3 +21,6 @@ packages/app/image-cache
 packages/app/canary
 packages/app/playwright-report
 packages/app/test-results
+
+# Rust engine build output
+engine/target
