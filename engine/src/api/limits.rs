@@ -24,10 +24,10 @@
 //!   spends Bun's copy of the bucket. If the engine counted the same bucket on its own, a client
 //!   could spend its budget in the engine, then add `Cookie: session=x` and spend it again in Bun.
 //!   So a bucket whose routes can be reached that way must list [`BUN`]: one count, in Bun, for
-//!   requests either process answers. `refresh` is one (`POST /api/auth/refresh`).
+//!   requests either process answers. Every route of a user-keyed bucket can be reached so (the
+//!   identity forward comes first), so today every row lists [`BUN`].
 //! - **Engine-owned buckets** are for routes no request can reach unspent; such a bucket is spent
-//!   in the engine for every request the engine answers. A handler that hands a request to Bun
-//!   after spending asks [`crate::api::Call::owns_limit`] first, so the request is counted once.
+//!   in the engine for every request the engine answers. None is, today.
 //! - **Bun-owned buckets cost a loopback round trip** (~0.1 ms) per limited request. When Bun can't
 //!   answer (restarting), the engine forwards the request to Bun instead, which then answers it
 //!   with its own route and bucket, or the front door's 503.
@@ -59,9 +59,10 @@ pub const BUN: &str = "bun";
 /// Keep a row complete: a bucket that a Bun-only route also spends must list [`BUN`], or the engine
 /// would count it on its own and the budget would double.
 pub const SPENDERS: &[(&str, &[&str])] = &[
-	// `PATCH /api/watch/<id>`, `PUT /api/playlists/HL…/videos/<id>` (the engine spends it in the
-	// handler, Bun when it takes a request that fetches from YouTube), `POST /api/v1/auth/history/<id>`
-	("progress", &["api:library", "api:invidious-auth"]),
+	// `PATCH /api/watch/<id>`, `PUT /api/playlists/HL…/videos/<id>`, `POST /api/v1/auth/history/<id>`
+	// (the engine spends it in the handler, Bun when it takes a request that fetches from YouTube).
+	// Bun's too: a client reaches Bun's routes unspent with the legacy cookie
+	("progress", &[BUN, "api:library", "api:invidious-auth"]),
 	// `GET`/`PATCH /api/auth/pairings/<code>`; the pairing store lives in Bun's memory
 	("pairing-code", &[BUN]),
 	// Search, comments and suggestions reach YouTube
@@ -267,17 +268,13 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn a_bucket_is_the_engine_s_only_when_every_spender_is() {
+	fn a_bucket_is_bun_s_unless_the_engine_serves_every_spender() {
 		let all: Vec<String> = ["api:library", "api:invidious-auth", "api:hidden"]
 			.iter()
 			.map(|s| (*s).to_owned())
 			.collect();
 		let owners = Owners::new(&all);
 
-		// `progress` is the engine's once both of its spenders are
-		assert_eq!(owners.owner("progress"), Owner::Engine);
-		let library: Vec<String> = vec!["api:library".to_owned()];
-		assert_eq!(Owners::new(&library).owner("progress"), Owner::Bun);
 		assert_eq!(owners.owner("search"), Owner::Bun);
 		assert_eq!(owners.owner("unlisted"), Owner::Bun);
 	}
@@ -289,8 +286,10 @@ mod tests {
 			.map(|area| area.feature.to_owned())
 			.collect();
 
-		// `POST /api/auth/refresh` with `Cookie: session=x` is Bun's whatever the engine serves
+		// `POST /api/auth/refresh` or a History write with `Cookie: session=x` is Bun's whatever the
+		// engine serves
 		assert_eq!(Owners::new(&every_area).owner("refresh"), Owner::Bun);
+		assert_eq!(Owners::new(&every_area).owner("progress"), Owner::Bun);
 	}
 
 	#[test]

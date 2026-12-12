@@ -11,7 +11,7 @@ use http_body_util::{BodyExt as _, Limited};
 use rusqlite::{Connection, Transaction};
 
 use super::error::HttpError;
-use super::limits::{KeyedCheck, Owner, RouteLimit};
+use super::limits::{KeyedCheck, RouteLimit};
 use super::reply::Reply;
 use super::{Keys, Shared};
 use crate::auth::identity::Identity;
@@ -209,22 +209,6 @@ impl Call {
 				))),
 			}
 		}
-	}
-
-	/// Whether the engine counts the bucket named `name` itself ([`Owner::Engine`]); `false` when
-	/// Bun owns it, and for a bucket missing from [`super::limits::SPENDERS`].
-	#[must_use]
-	pub fn owns_limit(&self, name: &str) -> bool {
-		self.shared.owners.owner(name) == Owner::Engine
-	}
-
-	/// [`owns_limit`](Self::owns_limit) for a route's declared limit. A handler that hands some
-	/// requests to Bun after deciding on their input needs it to spend exactly once: an
-	/// engine-owned bucket before the hand-off (Bun's copy never sees the rest of the requests), a
-	/// Bun-owned one only after it (Bun's route spends it).
-	#[must_use]
-	pub fn engine_owns(&self, limit: &RouteLimit) -> bool {
-		self.owns_limit(limit.name())
 	}
 
 	/// `checkLimits(...checks)` with keys the handler builds itself ([`KeyedCheck`]), for buckets

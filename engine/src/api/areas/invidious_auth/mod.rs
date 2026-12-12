@@ -432,8 +432,8 @@ enum Added<T> {
 
 /// `POST /api/v1/auth/history/<id>`: a watch (`addVideo` to `HL`), one `progress` token.
 async fn watch(call: Call) -> Result<Reply, HttpError> {
-	// Bun's own route spends a Bun-owned bucket: a request it takes isn't spent here first
-	if !call.engine_owns(&library::PROGRESS) && bun_fetches(&call).await? {
+	// Bun's route spends `progress` (Bun's bucket): a request it takes isn't spent here first
+	if bun_fetches(&call).await? {
 		return Ok(call.forward());
 	}
 

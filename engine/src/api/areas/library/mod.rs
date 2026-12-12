@@ -26,18 +26,10 @@
 //! The History writes spend `progress` inside the handler (`call.spend`; when Bun owns the bucket
 //! and can't be reached, the request goes to Bun, as a declared limit's would), as Bun's
 //! `checkLimits` does: one token for `PUT /api/playlists/HL/videos/<id>`, one for a watch patch that names
-//! `played`, `progress` or `watched`; a rating alone spends none. Bun spends it before it fetches
-//! the video, so where a request Bun takes is spent depends on the bucket's owner
-//! ([`spends_here`]):
-//!
-//! - **The engine's** (`api:invidious-auth` is on too, the default): spent here before the
-//!   hand-off, so a user out of tokens gets the 429 for a stub or an unknown video as well. Bun's
-//!   route then spends its own copy of the bucket too. It can't stand down: a request the engine
-//!   forwarded before any limit (a refresh cookie, Basic credentials) looks the same to it, and
-//!   only Bun counts those. The second spend adds no budget: every request it counts already
-//!   passed the engine's bucket or never reached it.
-//! - **Bun's:** not spent here for a request Bun takes; Bun's route spends it once. Only a prune
-//!   race (the row went between the check and the write) spends it twice.
+//! `played`, `progress` or `watched`; a rating alone spends none. The bucket is Bun's (a client can
+//! reach these routes unspent, see [`crate::api::limits`]), so a request Bun takes (a stub or an
+//! unknown video, which Bun fetches) isn't spent here: Bun's route spends it once. Only a prune
+//! race (the row went between the check and the write) spends it twice.
 //!
 //! The preferences a write obeys are read inside its `BEGIN IMMEDIATE` transaction. A write that
 //! changes a like (`LL`'s videos, a rating that changed) resets the recommendation pool:
@@ -742,14 +734,6 @@ fn target(call: &Call) -> Result<(String, String), HttpError> {
 	))
 }
 
-/// Whether a History write spends `progress` in the engine, given whether it then `forwards` the
-/// request to Bun. An engine-owned bucket is spent before the hand-off, where Bun's route spends it
-/// (before its fetch), so the forwarded requests draw on the same budget as the rest. A Bun-owned
-/// bucket is left to Bun's route for a request Bun takes, which spends it once.
-pub(crate) fn spends_here(call: &Call, forwards: bool) -> bool {
-	!forwards || call.engine_owns(&PROGRESS)
-}
-
 /// What an add's transaction came to.
 enum Added {
 	Done {
@@ -820,8 +804,9 @@ async fn add_video(call: Call) -> Result<Reply, HttpError> {
 	// Bun fetches the video before it writes: a video without a row, or a stub, is its to add
 	let forwards = row != Some(false);
 
-	// Bun's route spends `progress` for a watch before `addVideo` fetches anything
-	if head.kind() == Some(Kind::History) && spends_here(&call, forwards) {
+	// Bun's route spends `progress` for a watch before `addVideo` fetches anything; a request Bun
+	// takes is left to it
+	if head.kind() == Some(Kind::History) && !forwards {
 		match call.spend(PROGRESS).await {
 			Ok(None) => {}
 			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
@@ -1058,8 +1043,8 @@ async fn patch_viewer(mut call: Call) -> Result<Reply, HttpError> {
 	// A rating, a watch or "watched" fetches the video first in Bun (see the module docs)
 	let forwards = patch.fetches_video() && row != Some(false);
 
-	// `updateViewerState` spends `progress` before it fetches the video
-	if patch.writes_history() && spends_here(&call, forwards) {
+	// `updateViewerState` spends `progress` before it fetches the video; as in `add_video`
+	if patch.writes_history() && !forwards {
 		match call.spend(PROGRESS).await {
 			Ok(None) => {}
 			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
