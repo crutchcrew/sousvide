@@ -8,6 +8,8 @@
 
 	import type { WatchVideo } from '../api'
 	import { ambient as ambientGlow } from './ambient'
+	import { isCaptionTarget } from './caption-drag'
+	import { pictureBox } from './captions'
 	import ControlBar from './controls/control-bar.svelte'
 	import SeekBar from './controls/seek-bar.svelte'
 	import { holdSpeed } from './hold-speed'
@@ -135,6 +137,8 @@
 	let sponsorblockMarkers = $state.raw<SeekBarMarker[]>([])
 
 	const glowWidth = $derived(Math.min(areaWidth, areaHeight * ratio))
+
+	const picture = $derived(pictureBox(areaWidth, areaHeight, ratio))
 
 	$effect(() => (player.inPageFullscreen ? lockPageScroll() : undefined))
 
@@ -298,8 +302,15 @@
 		data-fullscreen={player.fullscreen}
 		data-inpage={player.inPageFullscreen}
 		data-idle={player.idle}
-		onpointermove={() => player.wake()}
+		onpointermove={(event) => {
+			// Only mouse hover on captions wakes the controls, since showing them can lift the block.
+			if ((event.pointerType !== 'mouse' || event.buttons !== 0) && isCaptionTarget(event.target))
+				return
+			player.wake()
+		}}
 		onpointerdown={(event) => {
+			// Mouse hover already wakes the controls. A touch on captions would lift them under the finger.
+			if (isCaptionTarget(event.target)) return
 			// A touch on the picture while the controls are hidden is a tap or the first half of a double
 			// tap: the tap gesture decides, so a seek doesn't reveal them. Everything else wakes them.
 			if (event.pointerType !== 'mouse' && event.target === surface && player.controlsHidden) {
@@ -409,7 +420,7 @@
 			class="absolute inset-x-0 top-0 bottom-(--strip) cursor-default touch-pan-y select-none [-webkit-touch-callout:none] data-[controls-hidden=true]:cursor-none data-[fullscreen=true]:touch-none"
 		></button>
 
-		<Captions />
+		<Captions {picture} />
 
 		<SeekIndicator />
 		<PlayPauseIndicator />
