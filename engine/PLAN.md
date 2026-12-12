@@ -168,6 +168,16 @@ against the engine stack, on the same machine, back to back), a local image buil
     p99 14–16 ms and max 14–17 ms, the same as outside the jobs (p99 13–16 ms). `db-maintenance`
     takes 581–587 ms in TS and 592–625 ms in the engine (it also runs the foreign-key check and syncs
     the file). The 700 ms spike that remains is Bun's `cache-prune` (M2.c).
+- **M2.c Prune jobs (split from M2.b).** `cache-prune` and `feed-events-prune` in `src/jobs/`, and
+  Bun's transactions made `BEGIN IMMEDIATE`.
+  - **Result (2026-12-12):** both jobs delete what the app's delete: `tests/prune_jobs.rs` compares every
+    table after the app's jobs and the engine's run on copies of one seeded database. On the
+    benchmark database the engine's `cache-prune` holds the write lock for at most ~21 ms at a time,
+    and leaves it free between transactions. A Bun-like writer waits at most 27 ms while it runs,
+    against 795–806 ms behind the app's job, and readers are unaffected
+    (`bench/results/m2c-prune-latency.md`). The app's job still stalls requests on Bun's event loop
+    for 700–737 ms (`m2c-ts-immediate.json`). All 35 of Bun's transactions start `IMMEDIATE`
+    (`transactions.spec.ts`). The engine's runner schedules them (wired at merge).
 - **Gate:** no p99 page-latency spike while `cache-prune` and backup run (the TS baseline shows one,
   audit 22); backups restore.
 

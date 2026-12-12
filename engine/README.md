@@ -73,16 +73,16 @@ and `SOUSVIDE_DATA_DIR` the same way (relative paths against `SOUSVIDE_WEB_DIR`)
 
 ### The engine's own
 
-| Variable                            | Default                  | Meaning                                                                                                                                |
-| ----------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                         |
-| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                         |
-| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                    |
-| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                             |
-| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                     |
-| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                               |
-| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                       |
-| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`), or `none` |
+| Variable                            | Default                  | Meaning                                                                                                                                                                              |
+| ----------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                                                                       |
+| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                                                                       |
+| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                                                                  |
+| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                                                                           |
+| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                                                                   |
+| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                                                                             |
+| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                                                                     |
+| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`, `jobs:cache-prune`, `jobs:feed-events-prune`), or `none` |
 
 ### What the child gets
 
@@ -321,7 +321,7 @@ down, so the merged `/metrics` has each sample once.
 ## Background jobs (features `jobs:<name>`)
 
 `src/jobs/` runs the jobs the engine took over from Bun's runner (`src/server/jobs/runner.ts`):
-`db-maintenance` and `session-sweep` today. For each `jobs:<name>` it serves, the engine schedules the
+`db-maintenance`, `session-sweep`, `cache-prune` and `feed-events-prune`. For each `jobs:<name>` it serves, the engine schedules the
 job itself and Bun's `registerJob` stands down (`engineOwns('jobs:<name>')`), so a job runs in exactly
 one process. Bun keeps every other job.
 
@@ -370,12 +370,66 @@ runs is answered by the engine: the middleware's CSRF check, a signed-in user (t
 routes' identity resolver, so it needs the `proxy` feature), then the run and the same JSON stats
 (`runs`, `failures`, `consecutiveFailures`, `running`, `lastStartedAt`, `lastDurationMs`,
 `lastError`), `no-store`. Anything else (another job, an anonymous visitor, a failed CSRF check, an
-identity only Bun can settle) goes to Bun, which answers as before. M2.c's jobs plug into the same
+identity only Bun can settle) goes to Bun, which answers as before. A new job plugs into the same
 dispatch: an arm in `jobs::job` and a `jobs:<name>` feature.
 
 **Shutdown.** On SIGTERM the runner stops scheduling at once and tells running jobs; it waits up to
 10 s for them alongside the request drain, releases its lease when they finished, and the database is
 closed after that.
+
+### The prune jobs (`jobs:cache-prune`, `jobs:feed-events-prune`)
+
+Daily, scheduled by the runner above, and reachable through the bench trigger like the others.
+
+- **`cache-prune`** (`cache_prune.rs`, the app's `features/library/server/prune-cache.ts`). It deletes
+  `video_details` older than 7 days, `comment_lists` older than 14 days with their items, the
+  comments no list references, and the videos and channel rows of channels nobody subscribes to that
+  haven't been refreshed for 30 days, with the same guards: playlists, feedback, hidden videos and
+  channels, feed events, non-zero ratings. It logs the app's two lines (`[jobs] cache-prune:
+  video_details=… comment_lists=… comments=… videos=… channels=…` and `… count=… requests=0 ms=…`) and
+  reports `sousvide_cache_pruned_rows_total{table}`.
+- **`feed-events-prune`** (`feed_events_prune.rs`, the app's `features/feed/server/prune-events.ts`).
+  It deletes `feed_events` shown more than 30 days ago, and logs `[jobs] feed-events-prune: removed
+  N old feed events`. A failure is returned to the runner, which counts it; the app's job caught it
+  and logged the same line.
+
+`tests/prune_jobs.rs` runs the app's own jobs (`tests/fixtures/prune-ts.ts`, under Bun) on one copy of a
+seeded database and the engine's on another, and compares every table and count.
+
+**Staying out of Bun's way.** In the app, `cache-prune` blocks the event loop for as long as each
+channel takes, and holds the write lock while it rechecks each video. On the benchmark database
+(audit 22) every request that overlaps it waits ~700 ms, the whole job. The engine's port runs every
+query on the blocking pool, and:
+
+- It decides which videos may go on a reader, without the lock. It then rechecks each batch under
+  the lock with one set-based query (`PRUNABLE_VIDEOS`: one scan of each referencing table per batch).
+  The app's form skip-scans `playlist_videos` and `feed_events` once per video, because neither has
+  an index starting with `videoId`. A reference added between the two checks still keeps its video.
+- Writes are `BEGIN IMMEDIATE` transactions sized to hold the lock for about 20 ms. Deleting a video
+  costs a full scan of `playlist_videos`, `video_ratings` and `feed_recommendations` for its foreign
+  keys, so the batch size adapts to what the last batch cost. A reader reads those tables before the
+  first batch, so cold pages aren't read from disk under the lock.
+- Between two transactions the job leaves the lock free for as long as the last one held it, and at
+  least 10 ms. Short transactions alone aren't enough: a writer that finds the lock taken polls with
+  growing sleeps (SQLite's busy handler: 1, 2, 5 … 100 ms). A job that takes the lock again right
+  after each commit keeps such a writer out for the whole run: 576 ms behind holds of at most 72 ms,
+  before this rule.
+
+`examples/prune_latency.rs` measures this against a copy of the benchmark's seeded database with
+3 idle channels × 100 videos (the maintenance scenario's setup). Two readers load history pages and
+a writer saves a position every 2 ms, on connections of their own, as Bun would
+(`bench/results/m2c-prune-latency.md`):
+
+|                                 | engine (3 runs) | app's job, separate process (3 runs) |
+| ------------------------------- | --------------- | ------------------------------------ |
+| job                             | 1354–1374 ms    | 788–792 ms                           |
+| longest write-lock hold         | 20.8–20.9 ms    | the whole job                        |
+| writer, max wait during the job | 27 ms           | 795–806 ms                           |
+| readers, max during the job     | 0.4–14 ms       | 0.3–0.5 ms                           |
+
+In the app, the job also stalls every request on Bun's event loop: 700–737 ms for the requests
+overlapping it (`bench/results/m2c-ts.json`, `m2c-ts-immediate.json`). The engine's job takes longer
+because it leaves the lock free half the time, which costs nothing anyone waits for.
 
 ## Supervision and shutdown
 
@@ -539,6 +593,19 @@ tini (PID 1) forwards `docker stop`'s SIGTERM to the engine, its only child, whi
   doesn't meet this.
 - `PRAGMA optimize` runs on the engine's writer with `0x10002` (all tables) rather than on Bun's
   connection; Bun's own connection still never runs `optimize` itself.
+
+- Fixed in M2.c: Bun's `db.transaction(...)` calls were deferred (`BEGIN`); one that read, then wrote
+  after an engine commit, failed with `SQLITE_BUSY_SNAPSHOT` instead of waiting. Every one now passes
+  `{ behavior: 'immediate' }`. `src/server/db/transactions.spec.ts` reproduces the failure with a
+  second process, and scans the source so a new transaction can't leave the option out.
+- Two request paths check that a video exists, then insert a row that references it in a separate
+  statement: `updateViewerState` (`PATCH /api/watch/<id>`) and `addVideo` (adding to a playlist). If
+  `cache-prune` deletes that video in between, the insert fails its foreign key and the request
+  answers 500. The video must be prunable (an unsubscribed channel idle for 30 days, no references),
+  and the window is between two synchronous statements, once a day. The silent form already existed
+  with the app's own job: during the `await` for YouTube, the video is deleted and the request answers 404. Moving the check into the write's transaction would close both.
+- With `jobs:*` on (the default), nothing runs `cache-prune` or `feed-events-prune` until M2.b's
+  runner schedules them (`src/jobs/mod.rs` is a placeholder).
 - `sousvide-admin` (the app's CLI) runs drizzle's `migrate()` itself, as before: it doesn't know the
   engine is running. On an up-to-date database that is a no-op; it only matters if it ran while the
   engine was applying a new migration at boot.

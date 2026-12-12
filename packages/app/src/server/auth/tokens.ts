@@ -366,23 +366,26 @@ export function createTokenService({
 		const refreshToken = randomToken(32)
 		const at = new Date(now())
 		const expiresAt = new Date(at.getTime() + LIFETIMES[client].absoluteMs)
-		db.transaction((tx) => {
-			tx.insert(sessionsTable)
-				.values({
-					id: sessionId,
-					userId,
-					createdAt: at,
-					expiresAt,
-					userAgent: summarizeUserAgent(userAgent),
-					client,
-					deviceName: meta?.deviceName ?? null,
-					appVersion: meta?.appVersion ?? null,
-				})
-				.run()
-			tx.insert(refreshTokensTable)
-				.values({ hash: sha256Hex(refreshToken), sessionId, createdAt: at })
-				.run()
-		})
+		db.transaction(
+			(tx) => {
+				tx.insert(sessionsTable)
+					.values({
+						id: sessionId,
+						userId,
+						createdAt: at,
+						expiresAt,
+						userAgent: summarizeUserAgent(userAgent),
+						client,
+						deviceName: meta?.deviceName ?? null,
+						appVersion: meta?.appVersion ?? null,
+					})
+					.run()
+				tx.insert(refreshTokensTable)
+					.values({ hash: sha256Hex(refreshToken), sessionId, createdAt: at })
+					.run()
+			},
+			{ behavior: 'immediate' },
+		)
 
 		return { sessionId, refreshToken, expiresAt }
 	}
@@ -539,9 +542,12 @@ export function createTokenService({
 	}
 
 	function revokeSession(sessionId: string): void {
-		db.transaction((tx) => {
-			revokeFamily(tx, sessionId, now())
-		})
+		db.transaction(
+			(tx) => {
+				revokeFamily(tx, sessionId, now())
+			},
+			{ behavior: 'immediate' },
+		)
 	}
 
 	/** Live sessions of the user, most recently used first. */
@@ -577,50 +583,56 @@ export function createTokenService({
 
 	/** Revokes the session only when it belongs to the user; returns whether it did. */
 	function revokeOwnSession(userId: string, sessionId: string): boolean {
-		return db.transaction((tx) => {
-			const row = tx
-				.select({ id: sessionsTable.id })
-				.from(sessionsTable)
-				.where(
-					and(
-						eq(sessionsTable.id, sessionId),
-						eq(sessionsTable.userId, userId),
-						isNull(sessionsTable.revokedAt),
-					),
-				)
-				.get()
+		return db.transaction(
+			(tx) => {
+				const row = tx
+					.select({ id: sessionsTable.id })
+					.from(sessionsTable)
+					.where(
+						and(
+							eq(sessionsTable.id, sessionId),
+							eq(sessionsTable.userId, userId),
+							isNull(sessionsTable.revokedAt),
+						),
+					)
+					.get()
 
-			if (!row) {
-				return false
-			}
+				if (!row) {
+					return false
+				}
 
-			revokeFamily(tx, sessionId, now())
+				revokeFamily(tx, sessionId, now())
 
-			return true
-		})
+				return true
+			},
+			{ behavior: 'immediate' },
+		)
 	}
 
 	function revokeAllSessions(userId: string, { except }: { except?: string } = {}): void {
-		db.transaction((tx) => {
-			const at = now()
+		db.transaction(
+			(tx) => {
+				const at = now()
 
-			const rows = tx
-				.select({ id: sessionsTable.id })
-				.from(sessionsTable)
-				.where(
-					and(
-						eq(sessionsTable.userId, userId),
-						isNull(sessionsTable.revokedAt),
-						// oxlint-disable-next-line typescript/strict-boolean-expressions
-						except ? ne(sessionsTable.id, except) : undefined,
-					),
-				)
-				.all()
+				const rows = tx
+					.select({ id: sessionsTable.id })
+					.from(sessionsTable)
+					.where(
+						and(
+							eq(sessionsTable.userId, userId),
+							isNull(sessionsTable.revokedAt),
+							// oxlint-disable-next-line typescript/strict-boolean-expressions
+							except ? ne(sessionsTable.id, except) : undefined,
+						),
+					)
+					.all()
 
-			for (const { id } of rows) {
-				revokeFamily(tx, id, at)
-			}
-		})
+				for (const { id } of rows) {
+					revokeFamily(tx, id, at)
+				}
+			},
+			{ behavior: 'immediate' },
+		)
 	}
 
 	return {

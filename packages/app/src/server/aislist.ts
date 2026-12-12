@@ -40,38 +40,41 @@ export function clearAislistCache(): void {
 function reconcile(db: Db, channels: AislistChannels): Omit<AislistSyncResult, 'source'> {
 	const syncedAt = new Date()
 
-	const result = db.transaction((tx) => {
-		const stored = new Set(
-			tx
-				.select({ channelId: aislistChannelsTable.channelId })
-				.from(aislistChannelsTable)
-				.all()
-				.map((row) => row.channelId),
-		)
+	const result = db.transaction(
+		(tx) => {
+			const stored = new Set(
+				tx
+					.select({ channelId: aislistChannelsTable.channelId })
+					.from(aislistChannelsTable)
+					.all()
+					.map((row) => row.channelId),
+			)
 
-		const removed = [...stored].filter((channelId) => !channels.has(channelId))
-		const rows = [...channels].map(([channelId, handle]) => ({ channelId, handle, syncedAt }))
+			const removed = [...stored].filter((channelId) => !channels.has(channelId))
+			const rows = [...channels].map(([channelId, handle]) => ({ channelId, handle, syncedAt }))
 
-		for (const chunk of chunks(rows, UPSERT_CHUNK)) {
-			tx.insert(aislistChannelsTable)
-				.values(chunk)
-				.onConflictDoUpdate({
-					target: aislistChannelsTable.channelId,
-					set: { handle: sql`excluded.handle`, syncedAt: sql`excluded.synced_at` },
-				})
-				.run()
-		}
+			for (const chunk of chunks(rows, UPSERT_CHUNK)) {
+				tx.insert(aislistChannelsTable)
+					.values(chunk)
+					.onConflictDoUpdate({
+						target: aislistChannelsTable.channelId,
+						set: { handle: sql`excluded.handle`, syncedAt: sql`excluded.synced_at` },
+					})
+					.run()
+			}
 
-		for (const chunk of chunks(removed, SQLITE_VAR_LIMIT)) {
-			tx.delete(aislistChannelsTable).where(inArray(aislistChannelsTable.channelId, chunk)).run()
-		}
+			for (const chunk of chunks(removed, SQLITE_VAR_LIMIT)) {
+				tx.delete(aislistChannelsTable).where(inArray(aislistChannelsTable.channelId, chunk)).run()
+			}
 
-		return {
-			total: channels.size,
-			inserted: rows.filter((row) => !stored.has(row.channelId)).length,
-			removed: removed.length,
-		}
-	})
+			return {
+				total: channels.size,
+				inserted: rows.filter((row) => !stored.has(row.channelId)).length,
+				removed: removed.length,
+			}
+		},
+		{ behavior: 'immediate' },
+	)
 
 	clearAislistCache()
 
