@@ -42,7 +42,7 @@ if (Astro.request.method === 'POST') {
 	Astro.response.headers.set('Cache-Control', 'no-store')
 
 	if (result.retryAfter !== undefined) {
-		Astro.response.headers.set('Retry-After', String(result.retryAfter))
+		Astro.response.headers.set('Retry-After', `${result.retryAfter}`)
 	}
 } else if (Astro.locals.user) {
 	// oxlint-disable-next-line unicorn/prefer-module

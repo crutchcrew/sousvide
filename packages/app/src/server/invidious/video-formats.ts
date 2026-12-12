@@ -17,13 +17,13 @@ function common(format: DocumentFormat, options: FormatOptions): typeof formatSt
 			userId: options.userId,
 			now: options.now,
 		}),
-		itag: String(format.itag),
+		itag: `${format.itag}`,
 		type: format.mimeType,
 		quality: format.quality ?? '',
 	}
 
 	if (format.bitrate !== undefined) {
-		value.bitrate = String(format.bitrate)
+		value.bitrate = `${format.bitrate}`
 	}
 
 	if (format.mimeType.startsWith('video/')) {

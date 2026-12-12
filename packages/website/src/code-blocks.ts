@@ -1,4 +1,4 @@
-import type { Element, ElementContent, Root as HastRoot } from 'hast'
+import type { Element, ElementContent, Root as HastRoot, Properties } from 'hast'
 import { CONTINUE, SKIP, visit } from 'unist-util-visit'
 import type { VFile } from 'vfile'
 
@@ -83,12 +83,17 @@ function isPre(node: Element): boolean {
 	return node.tagName === 'pre'
 }
 
+// An attribute's value as text: a list joins with commas, as String() would, and a missing one is empty
+function propertyText(value: Properties[string]): string {
+	return Array.isArray(value) ? value.join(',') : `${value ?? ''}`
+}
+
 function headingOf(
 	pre: Element,
 	locale: Locale,
 ): { title: string; icon: 'terminal' | 'file' } | undefined {
-	const language = String(pre.properties.dataLanguage ?? '')
-	const given = String(pre.properties.dataTitle ?? '')
+	const language = propertyText(pre.properties.dataLanguage)
+	const given = propertyText(pre.properties.dataTitle)
 
 	if (given !== '') {
 		return { title: given, icon: SHELL.has(language) ? 'terminal' : 'file' }

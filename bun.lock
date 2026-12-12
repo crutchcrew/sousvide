@@ -6,7 +6,7 @@
       "name": "sousvide",
       "devDependencies": {
         "@astrojs/compiler-rs": "^0.6.0",
-        "@configg/bases": "^0.1.19",
+        "@configg/bases": "^0.1.20",
         "@total-typescript/ts-reset": "^0.6.1",
         "@tsconfig/bases": "^1.0.31",
         "@types/bun": "^1.4.5",
@@ -258,9 +258,9 @@
 
     "@colors/colors": ["@colors/colors@1.5.0", "", {}, "sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ=="],
 
-    "@configg/bases": ["@configg/bases@0.1.19", "", { "dependencies": { "@configg/oxlint-plugin": "0.1.19", "@oxlint/plugins": "^1.83.0", "@tsconfig/bases": "^1.0.28" }, "peerDependencies": { "@ianvs/prettier-plugin-sort-imports": "^4", "eslint-plugin-testing-library": "^7.16", "oxfmt": ">=0.65.0", "oxlint": "^1.12.0", "oxlint-tsgolint": "^7", "prettier": "^3.5.0", "prettier-plugin-astro": ">=0.14", "prettier-plugin-svelte": "^3", "prettier-plugin-tailwindcss": ">=0.6", "typescript": "^7" }, "optionalPeers": ["@ianvs/prettier-plugin-sort-imports", "eslint-plugin-testing-library", "oxfmt", "oxlint", "oxlint-tsgolint", "prettier", "prettier-plugin-astro", "prettier-plugin-svelte", "prettier-plugin-tailwindcss"] }, "sha512-5ci/0bHpw2WBXO9+1W5ZdKeT77Vbb/6fAUbsQNe0Uf3Y0VZ3PnukhYJubHIbuPoD1cLUr52t4y9mj+ldwmwJBg=="],
+    "@configg/bases": ["@configg/bases@0.1.20", "", { "dependencies": { "@configg/oxlint-plugin": "0.1.20", "@oxlint/plugins": "^1.83.0", "@tsconfig/bases": "^1.0.28" }, "peerDependencies": { "@ianvs/prettier-plugin-sort-imports": "^4", "eslint-plugin-testing-library": "^7.16", "oxfmt": ">=0.65.0", "oxlint": "^1.12.0", "oxlint-tsgolint": "^7", "prettier": "^3.5.0", "prettier-plugin-astro": ">=0.14", "prettier-plugin-svelte": "^3", "prettier-plugin-tailwindcss": ">=0.6", "typescript": "^7" }, "optionalPeers": ["@ianvs/prettier-plugin-sort-imports", "eslint-plugin-testing-library", "oxfmt", "oxlint", "oxlint-tsgolint", "prettier", "prettier-plugin-astro", "prettier-plugin-svelte", "prettier-plugin-tailwindcss"] }, "sha512-jxZx8YvKm9I9uZoxna9bPHjQqrQMHm64Z4uJ1664kRqm1DeiD6SfKrsccEq8F+NfttckaoTNYONetJ2pcvLK8g=="],
 
-    "@configg/oxlint-plugin": ["@configg/oxlint-plugin@0.1.19", "", { "dependencies": { "@oxlint/plugins": "^1.83.0" } }, "sha512-bWS4uHR82aEHV7gHMH1gEnImz4+yJY/P7PM/gF3Y1X98zxur2/sJ05vUQXgGW0YJYylNjCtOkZ0V3TIMETxUnA=="],
+    "@configg/oxlint-plugin": ["@configg/oxlint-plugin@0.1.20", "", { "dependencies": { "@oxlint/plugins": "^1.83.0" } }, "sha512-oE3DGzFn0w9dzy43UR5T+UtHg0Fmjxsh6j0wG5t0aAL2MpoYj7jmUD/PEg/RWpm+BPobxgNLD+Hf+zF9/cFH3Q=="],
 
     "@crutchcrew/invariant": ["@crutchcrew/invariant@1.1.1", "", {}, "sha512-pprhHcLNZR9/sxvKjQmUt9RDs1Txq54ChzWu9nWSI7DvJ7GjkzGHHbYN49H2GeLTQ4zgas+D5a4uiRJBzKQyfA=="],
 

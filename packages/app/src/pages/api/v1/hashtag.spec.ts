@@ -23,7 +23,7 @@ function decodeToken(token: string): string {
 }
 
 function page() {
-	const ids = Array.from({ length: 60 }, (_, index) => `tag${String(index).padStart(8, '0')}`)
+	const ids = Array.from({ length: 60 }, (_, index) => `tag${`${index}`.padStart(8, '0')}`)
 
 	return Parser.parseResponse({
 		onResponseReceivedActions: [

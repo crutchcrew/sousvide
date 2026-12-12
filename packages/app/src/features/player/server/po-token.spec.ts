@@ -131,7 +131,7 @@ describe('createBotGuardWindow', () => {
 			minter.mint = () => {
 				serial += 1
 
-				return new TextEncoder().encode(String(serial))
+				return new TextEncoder().encode(`${serial}`)
 			}
 
 			await Promise.all(

@@ -6,11 +6,11 @@ export function evaluatePlayerScript(
 	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
 ): Record<string, unknown> {
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
-	const n = env.n ? String(env.n) : ''
+	const n = env.n ? `${env.n}` : ''
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
-	const sp = env.sp ? String(env.sp) : ''
+	const sp = env.sp ? `${env.sp}` : ''
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
-	const sig = env.sig ? String(env.sig) : ''
+	const sig = env.sig ? `${env.sig}` : ''
 	// Player.decipher appends a processor invocation containing raw URL values. Match that
 	// exact generated suffix as text and remove it before compiling any JavaScript.
 	const invocation = Utils.getNsigProcessorFn(n, sp, sig)

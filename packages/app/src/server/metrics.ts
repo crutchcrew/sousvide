@@ -165,7 +165,7 @@ export function render(): string {
 
 			metric.bounds.forEach((bound, i) => {
 				lines.push(
-					`${metric.name}_bucket${labelText({ ...series.labels, le: String(bound) })} ${series.buckets[i]}`,
+					`${metric.name}_bucket${labelText({ ...series.labels, le: `${bound}` })} ${series.buckets[i]}`,
 				)
 			})
 			lines.push(

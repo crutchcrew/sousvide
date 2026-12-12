@@ -63,7 +63,7 @@ describe('file-first import cancellation', () => {
 					})
 				}
 
-				finished.push(String(mine))
+				finished.push(`${mine}`)
 
 				return EMPTY_UPLOAD
 			})
@@ -130,7 +130,7 @@ describe('file-first import cancellation', () => {
 			const entries = Array.from({ length: 300_000 }, (_, index) => ({
 				header: 'YouTube',
 				title: `t${index}`,
-				titleUrl: `https://www.youtube.com/watch?v=${String(index).padStart(10, '0')}A`,
+				titleUrl: `https://www.youtube.com/watch?v=${`${index}`.padStart(10, '0')}A`,
 				time: '2026-10-01T10:00:00.000Z',
 			}))
 

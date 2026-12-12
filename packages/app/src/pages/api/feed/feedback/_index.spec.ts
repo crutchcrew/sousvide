@@ -15,7 +15,7 @@ const id = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
 const aliceUser = await userRowFactory.transient({ db }).create({ id, username: `alice-${id}` })
 
 describe('GET /api/feed/feedback', () => {
-	describeAuthz([{ method: 'GET', path: `/api/feed/feedback`, handler: GET }])
+	describeAuthz([{ method: 'GET', path: '/api/feed/feedback', handler: GET }])
 
 	it('lists what was marked, newest first, with a signed avatar and never cached', async () => {
 		const blockedChannel = await channelFactory.transient({ db }).create({

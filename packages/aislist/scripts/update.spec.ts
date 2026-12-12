@@ -8,7 +8,7 @@ import {
 	type UpdateDeps,
 } from './update'
 
-const fillerIds = Array.from({ length: 1000 }, (_, index) => `UC${String(index).padStart(22, '0')}`)
+const fillerIds = Array.from({ length: 1000 }, (_, index) => `UC${`${index}`.padStart(22, '0')}`)
 
 const csvId = `UC${'csv'.padEnd(22, '0')}`
 

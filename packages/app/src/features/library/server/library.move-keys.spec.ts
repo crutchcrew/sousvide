@@ -23,10 +23,7 @@ const SIZE = 50
 
 const MOVES = 10_000
 
-const VIDEO_IDS = Array.from(
-	{ length: SIZE },
-	(_, index) => `move${String(index).padStart(7, '0')}`,
-)
+const VIDEO_IDS = Array.from({ length: SIZE }, (_, index) => `move${`${index}`.padStart(7, '0')}`)
 
 function ranks(playlistId: string): Map<string, string> {
 	const rows = db

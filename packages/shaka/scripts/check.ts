@@ -56,7 +56,7 @@ if (versions === null) {
 	invariant.error('Published versions unknown; reporting needed=unknown.')
 }
 
-const needed = versions === null ? 'unknown' : String(!versions.includes(version))
+const needed = versions === null ? 'unknown' : `${!versions.includes(version)}`
 
 const lines = `version=${version}\nneeded=${needed}\n`
 

@@ -12,7 +12,7 @@ const STEP_MS = 2400
 
 function selectTab(card: HTMLElement, id: string): void {
 	for (const tab of card.querySelectorAll<HTMLElement>('[data-stepper-tab]')) {
-		tab.setAttribute('aria-selected', String(tab.dataset.stepperTab === id))
+		tab.setAttribute('aria-selected', `${tab.dataset.stepperTab === id}`)
 	}
 
 	for (const panel of card.querySelectorAll<HTMLElement>('[data-stepper-panel]')) {

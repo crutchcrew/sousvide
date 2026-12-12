@@ -200,7 +200,7 @@ async function run(name: string): Promise<void> {
 	} catch (error) {
 		state.failures += 1
 		state.consecutiveFailures += 1
-		state.lastError = error instanceof Error ? error.message : String(error)
+		state.lastError = error instanceof Error ? error.message : 'Threw a non-Error value'
 		invariant.error(`[jobs] ${name} failed:`, error)
 	} finally {
 		if (state.running) {
@@ -244,8 +244,7 @@ export function startJobs(): void {
 	})
 }
 
-// oxlint-disable-next-line typescript/promise-function-async
-export function stopJobs(): Promise<void> {
+export async function stopJobs(): Promise<void> {
 	if (stopping) {
 		return stopping
 	}

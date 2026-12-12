@@ -609,7 +609,7 @@ export function tooManyRequests(retryAfter: number): Response {
 		{
 			error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later' },
 		} satisfies ErrorBody,
-		{ status: 429, headers: { 'Retry-After': String(retryAfter) } },
+		{ status: 429, headers: { 'Retry-After': `${retryAfter}` } },
 	)
 }
 
@@ -620,7 +620,7 @@ export function passwordBusyRedirect(path: string, extraQuery?: URLSearchParams)
 
 	return new Response(null, {
 		status: 303,
-		headers: { Location: `${path}?${query}`, 'Retry-After': String(PASSWORD_BUSY_RETRY_AFTER) },
+		headers: { Location: `${path}?${query}`, 'Retry-After': `${PASSWORD_BUSY_RETRY_AFTER}` },
 	})
 }
 
@@ -635,6 +635,6 @@ export function rateLimitedRedirect(
 
 	return new Response(null, {
 		status: 303,
-		headers: { Location: `${path}?${query}`, 'Retry-After': String(retryAfter) },
+		headers: { Location: `${path}?${query}`, 'Retry-After': `${retryAfter}` },
 	})
 }

@@ -85,8 +85,8 @@ function playlistsOf(text: string) {
 
 describe('GET, POST /api/playlists', () => {
 	describeAuthz([
-		{ method: 'GET', path: `/api/playlists`, handler: GET },
-		{ method: 'POST', path: `/api/playlists`, handler: POST },
+		{ method: 'GET', path: '/api/playlists', handler: GET },
+		{ method: 'POST', path: '/api/playlists', handler: POST },
 	])
 
 	beforeAll(async () => {

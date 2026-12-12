@@ -40,7 +40,7 @@ function entryPlugin(
 
 	const code =
 		files.map((f) => `import ${JSON.stringify(f)};\n`).join('') +
-		(exportShaka ? `import { shaka } from 'goog-shim';\nexport default shaka;\n` : '')
+		(exportShaka ? "import { shaka } from 'goog-shim';\nexport default shaka;\n" : '')
 
 	return {
 		name: 'shaka-entry',

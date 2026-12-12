@@ -153,7 +153,7 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 		invariant(toggle, 'Header: Search toggle element is missing')
 
 		header.toggleAttribute('data-search-open', open)
-		toggle.setAttribute('aria-expanded', String(open))
+		toggle.setAttribute('aria-expanded', `${open}`)
 
 		if (open) {
 			header.querySelector<HTMLInputElement>('[data-slot="search:input"]')?.focus()

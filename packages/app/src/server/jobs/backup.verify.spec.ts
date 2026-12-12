@@ -98,7 +98,9 @@ async function failure(promise: Promise<unknown>): Promise<Error | null> {
 
 		return null
 	} catch (error) {
-		return error instanceof Error ? error : new Error(String(error))
+		return error instanceof Error
+			? error
+			: new Error('Rejected with a non-Error value', { cause: error })
 	}
 }
 
@@ -194,21 +196,21 @@ describe('runBackup with a staged copy', () => {
 	it('rejects a copy that fails integrity_check and leaves every existing backup alone', async () => {
 		const error = await failure(backUp(corruptIndex))
 
-		expect(String(error)).toContain('integrity_check failed')
+		expect(`${error}`).toContain('integrity_check failed')
 		expect(await snapshot(dir)).toEqual(originals)
 	})
 
 	it('leaves every existing backup alone when integrity_check throws', async () => {
 		const error = await failure(backUp(garble))
 
-		expect(String(error)).toContain('not a database')
+		expect(`${error}`).toContain('not a database')
 		expect(await snapshot(dir)).toEqual(originals)
 	})
 
 	it('leaves every existing backup alone when the copy fails partway', async () => {
 		const error = await failure(backUp(interrupt))
 
-		expect(String(error)).toBe('Error: disk I/O error')
+		expect(`${error}`).toBe('Error: disk I/O error')
 		expect(await snapshot(dir)).toEqual(originals)
 	})
 

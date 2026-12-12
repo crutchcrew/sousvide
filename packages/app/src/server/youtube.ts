@@ -70,7 +70,7 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 			() => {
 				// oxlint-disable-next-line typescript/no-unsafe-assignment
 				const { reason } = signal
-				reject(reason instanceof Error ? reason : new Error(String(reason)))
+				reject(reason instanceof Error ? reason : new Error(`${reason}`))
 			},
 			{ once: true },
 		)
@@ -127,8 +127,7 @@ export function createClientHolder(options: InnertubeOptions) {
 		}
 	}
 
-	// oxlint-disable-next-line typescript/promise-function-async
-	function get(): Promise<Innertube> {
+	async function get(): Promise<Innertube> {
 		const now = Date.now()
 
 		if (client && now - createdAt > CLIENT_MAX_AGE_MS) {
@@ -168,8 +167,7 @@ const metadataClient = createClientHolder({
 })
 
 /** Shared anonymous InnerTube client for metadata calls (no player script, so no deciphering). */
-// oxlint-disable-next-line typescript/promise-function-async
-export function youtube(): Promise<Innertube> {
+export async function youtube(): Promise<Innertube> {
 	return metadataClient.get()
 }
 

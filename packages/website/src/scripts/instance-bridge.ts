@@ -75,7 +75,7 @@ function updateRadios(
 	for (const radio of container.querySelectorAll<HTMLButtonElement>(`[data-policy-key="${key}"]`)) {
 		const checked = radio.dataset.policyValue === activeValue
 
-		radio.setAttribute('aria-checked', String(checked))
+		radio.setAttribute('aria-checked', `${checked}`)
 		radio.tabIndex = checked ? 0 : -1
 	}
 }

@@ -142,7 +142,7 @@ async function refreshPool(videoId: string, entry: PoolEntry): Promise<void> {
 
 function withSequence(url: string, sq: number): URL {
 	const target = new URL(url)
-	target.searchParams.set('sq', String(sq))
+	target.searchParams.set('sq', `${sq}`)
 
 	return target
 }

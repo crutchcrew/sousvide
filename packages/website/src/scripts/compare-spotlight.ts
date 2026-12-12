@@ -13,7 +13,7 @@ function setSpotlight(matrix: HTMLElement, col: string | null): void {
 	}
 
 	for (const button of matrix.querySelectorAll<HTMLButtonElement>('[data-rival-toggle]')) {
-		button.setAttribute('aria-pressed', String(button.dataset.rivalCol === col))
+		button.setAttribute('aria-pressed', `${button.dataset.rivalCol === col}`)
 	}
 }
 

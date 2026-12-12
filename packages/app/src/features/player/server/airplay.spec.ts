@@ -73,7 +73,7 @@ function context(call: Call = {}): APIContext {
 	return apiContextStub(new Request(url, { method: call.method ?? 'GET', headers: call.headers }), {
 		params: {
 			id: VIDEO,
-			exp: String(claims.exp),
+			exp: `${claims.exp}`,
 			sig: signature,
 			name: claims.name,
 			...call.params,

@@ -34,7 +34,7 @@ describe('POST /api/imports/[kind]', () => {
 		{ method: 'POST', path: '/api/imports/file', handler: POST, params: { kind: 'file' } },
 		{
 			method: 'POST',
-			path: `/api/imports/history`,
+			path: '/api/imports/history',
 			handler: POST,
 			params: { kind: 'history' },
 		},
@@ -116,7 +116,7 @@ describe('POST /api/imports/[kind]', () => {
 		expect(await unknown.text()).toContain('Supported formats')
 
 		const tooLarge = await callFile('{}', user, {
-			'Content-Length': String(BODY_LIMITS.history + 1),
+			'Content-Length': `${BODY_LIMITS.history + 1}`,
 		})
 
 		expect(tooLarge.status).toBe(413)

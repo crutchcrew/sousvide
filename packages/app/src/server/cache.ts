@@ -248,7 +248,7 @@ export async function mapLimit<T, R>(
 				// oxlint-disable-next-line eslint/no-await-in-loop
 				results[index] = await fn(items[index])
 			} catch (error) {
-				invariant.warn(`[mapLimit] item ${String(items[index])} failed:`, error)
+				invariant.warn('[mapLimit] item failed:', items[index], error)
 			}
 		}
 	}

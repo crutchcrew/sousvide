@@ -97,7 +97,7 @@ function related(root: JsonObject): RecommendedVideo[] {
 					authorVerified: false,
 					authorThumbnail: lockup.avatarUrl ?? '',
 					lengthSeconds: lockup.durationSeconds ?? 0,
-					viewCountText: String(lockup.views),
+					viewCountText: `${lockup.views}`,
 					published: lockup.uploadedAt === null ? null : new Date(lockup.uploadedAt).toISOString(),
 					publishedText: '',
 				},

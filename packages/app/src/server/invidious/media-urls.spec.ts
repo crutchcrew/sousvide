@@ -28,7 +28,7 @@ describe('Invidious media URLs', () => {
 			verified: verifyVideoplayback(url, now),
 			leaksHost: /https:\/\/(?<host>.+)googlevideo.com\//u.test(url.href),
 		}).toEqual({
-			expiry: String(now + 21_600),
+			expiry: `${now + 21_600}`,
 			verified: { upstream: new URL(upstreamUrl), videoId, userId: 'alice' },
 			leaksHost: false,
 		})

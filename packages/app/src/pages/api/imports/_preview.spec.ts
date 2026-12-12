@@ -196,7 +196,7 @@ describe('POST /api/imports/preview', () => {
 				path: '/api/imports/preview',
 				body: '{}',
 				user,
-				headers: { 'Content-Length': String(BODY_LIMITS.history + 1) },
+				headers: { 'Content-Length': `${BODY_LIMITS.history + 1}` },
 			})
 
 			const next = await ask('<opml><body/></opml>', user)

@@ -170,7 +170,7 @@ async function run(): Promise<CanaryReport> {
 			// oxlint-disable-next-line eslint/no-await-in-loop
 			await canaryResponses.run(raw, probe)
 		} catch (error) {
-			reason = error instanceof Error ? error.message : String(error)
+			reason = error instanceof Error ? error.message : 'The probe threw a non-Error value'
 			status =
 				// oxlint-disable-next-line eslint/no-nested-ternary, anti-slop/no-shape-in-symbol-names
 				error instanceof CanaryShapeError
@@ -232,8 +232,7 @@ async function run(): Promise<CanaryReport> {
 	return canaryStatus()
 }
 
-// oxlint-disable-next-line typescript/promise-function-async
-export function runCanary(): Promise<CanaryReport> {
+export async function runCanary(): Promise<CanaryReport> {
 	pending ??= run().finally(() => {
 		pending = null
 	})
