@@ -18,7 +18,8 @@ use hyper_util::client::legacy::Client;
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::{TokioExecutor, TokioTimer};
 
-use crate::forwarding::{TrustList, client_ip};
+use sousvide_engine::net::client_addr::TrustedProxies;
+
 use crate::metrics::{Metrics, PROXY_ERRORS};
 
 /// The header that proves a request came from this engine.
@@ -83,7 +84,7 @@ pub fn strip_hop_by_hop(headers: &mut HeaderMap) {
 #[derive(Debug, Clone, Copy)]
 pub struct Forwarding<'a> {
 	pub secret: &'a str,
-	/// The client address, derived with `SOUSVIDE_TRUST_PROXY` ([`client_ip`]).
+	/// The client address, derived with `SOUSVIDE_TRUST_PROXY` ([`TrustedProxies::client_ip_for`]).
 	pub client: &'a str,
 	/// `https` when the engine terminated TLS, else `http`.
 	pub proto: &'a str,
@@ -140,18 +141,6 @@ fn join_cookies(headers: &mut HeaderMap) -> Result<(), http::Error> {
 
 	headers.insert(header::COOKIE, HeaderValue::from_bytes(&joined)?);
 	Ok(())
-}
-
-/// Every `X-Forwarded-For` line joined with `, `, as `Headers.get` joins repeated headers.
-#[must_use]
-pub fn forwarded_for(headers: &HeaderMap) -> Option<String> {
-	let values: Vec<&str> = headers
-		.get_all("x-forwarded-for")
-		.iter()
-		.filter_map(|value| value.to_str().ok())
-		.collect();
-
-	(!values.is_empty()).then(|| values.join(", "))
 }
 
 /// The child's address and the pooled client that reaches it.
@@ -255,13 +244,12 @@ impl Upstream {
 		&self,
 		request: Request<Body>,
 		peer: &str,
-		trust: &TrustList,
+		trust: &TrustedProxies,
 		proto: &str,
 		metrics: &Metrics,
 	) -> Response<Body> {
 		let (mut parts, body) = request.into_parts();
-		let forwarded = forwarded_for(&parts.headers);
-		let client = client_ip(peer, forwarded.as_deref(), trust);
+		let client = trust.client_ip_for(peer, &parts.headers);
 		let path = parts
 			.uri
 			.path_and_query()
@@ -272,7 +260,7 @@ impl Upstream {
 			&parts.uri,
 			Forwarding {
 				secret: &self.secret,
-				client,
+				client: &client,
 				proto,
 			},
 		)
@@ -461,20 +449,6 @@ mod tests {
 
 		assert_eq!(map.get_all("cookie").iter().count(), 1);
 		assert_eq!(value(&map, "cookie"), Some("at=1; rt=2; theme=dark"));
-	}
-
-	#[test]
-	fn joins_repeated_forwarded_for_lines() {
-		let map = headers(&[
-			("x-forwarded-for", "1.1.1.1"),
-			("x-forwarded-for", "2.2.2.2, 3.3.3.3"),
-		]);
-
-		assert_eq!(
-			forwarded_for(&map).as_deref(),
-			Some("1.1.1.1, 2.2.2.2, 3.3.3.3")
-		);
-		assert_eq!(forwarded_for(&HeaderMap::new()), None);
 	}
 
 	#[test]

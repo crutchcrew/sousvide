@@ -100,20 +100,24 @@ fn prefix_mask(prefix: u32) -> u128 {
 	}
 }
 
+/// The entries of a `SOUSVIDE_TRUST_PROXY` value as `config.ts`'s `commaSeparated` splits it: on
+/// commas, each trimmed (`String.trim`), empty ones dropped.
+#[must_use]
+pub fn env_entries(value: &str) -> Vec<&str> {
+	value
+		.split(',')
+		.map(js::trim)
+		.filter(|entry| !entry.is_empty())
+		.collect()
+}
+
 impl TrustedProxies {
 	/// Parses `SOUSVIDE_TRUST_PROXY`: comma-separated, each entry trimmed and empty ones dropped;
 	/// an IPv4 or IPv6 address (no zone id) or a CIDR whose prefix is a plain decimal within the
 	/// family's width. The app answers an invalid value by failing in production and ignoring it
 	/// otherwise; that choice belongs to the config layer.
 	pub fn parse_env(value: Option<&str>) -> Result<Self, InvalidTrustedProxy> {
-		let entries: Vec<&str> = value
-			.unwrap_or("")
-			.split(',')
-			.map(js::trim)
-			.filter(|entry| !entry.is_empty())
-			.collect();
-
-		Self::from_entries(&entries)
+		Self::from_entries(&env_entries(value.unwrap_or("")))
 	}
 
 	/// The list from entries that are already split.
@@ -141,6 +145,12 @@ impl TrustedProxies {
 	#[must_use]
 	pub fn entries(&self) -> &[String] {
 		&self.entries
+	}
+
+	/// Whether no proxy is trusted.
+	#[must_use]
+	pub fn is_empty(&self) -> bool {
+		self.rules.is_empty()
 	}
 
 	/// `isTrusted`: whether `address` is an IP address inside one of the rules.
@@ -187,10 +197,15 @@ impl TrustedProxies {
 	/// request's `X-Forwarded-For` headers.
 	#[must_use]
 	pub fn client_ip_of(&self, peer: IpAddr, headers: &HeaderMap) -> String {
-		self.client_ip(
-			&peer_string(peer),
-			js::header(headers, "x-forwarded-for").as_deref(),
-		)
+		self.client_ip_for(&peer_string(peer), headers)
+	}
+
+	/// [`client_ip`](Self::client_ip) for a request whose peer is already text (as Node prints it).
+	/// Repeated `X-Forwarded-For` headers are joined with `, ` and read as Latin-1, as
+	/// `Headers.get` reads them, so a non-ASCII byte makes its hop invalid rather than vanish.
+	#[must_use]
+	pub fn client_ip_for(&self, peer: &str, headers: &HeaderMap) -> String {
+		self.client_ip(peer, js::header(headers, "x-forwarded-for").as_deref())
 	}
 }
 
@@ -335,4 +350,67 @@ pub fn subject_group(user_id: Option<&str>, client_ip: &str) -> String {
 pub fn closed_status(prerendered: bool, aborted: bool, peer_known: bool) -> Option<StatusCode> {
 	(!prerendered && aborted && !peer_known)
 		.then(|| StatusCode::from_u16(499).unwrap_or(StatusCode::BAD_REQUEST))
+}
+
+#[cfg(test)]
+mod tests {
+	use http::HeaderValue;
+
+	use super::*;
+
+	fn headers(values: &[&[u8]]) -> HeaderMap {
+		let mut map = HeaderMap::new();
+
+		for value in values {
+			map.append(
+				"x-forwarded-for",
+				HeaderValue::from_bytes(value).unwrap_or_else(|e| panic!("{e}")),
+			);
+		}
+
+		map
+	}
+
+	#[test]
+	fn requests_join_repeated_headers_and_read_them_as_latin_1() {
+		let trusted =
+			TrustedProxies::parse_env(Some("10.0.0.0/8")).unwrap_or_else(|e| panic!("{e}"));
+
+		assert_eq!(
+			trusted.client_ip_for("10.0.0.1", &headers(&[b"6.6.6.6", b"9.9.9.9, 10.1.1.1"])),
+			"9.9.9.9"
+		);
+		// A hop with a byte outside ASCII is not an address: the walk stops at the peer, as in Bun,
+		// instead of skipping the header and believing the one before it
+		assert_eq!(
+			trusted.client_ip_for("10.0.0.1", &headers(&[b"9.9.9.9", b"\xe9"])),
+			"10.0.0.1"
+		);
+		assert_eq!(
+			trusted.client_ip_for("10.0.0.1", &HeaderMap::new()),
+			"10.0.0.1"
+		);
+	}
+
+	#[test]
+	fn zones_follow_is_ip() {
+		let trusted =
+			TrustedProxies::parse_env(Some("10.0.0.0/8")).unwrap_or_else(|e| panic!("{e}"));
+
+		assert_eq!(
+			trusted.client_ip_for("10.0.0.1", &headers(&[b"fe80::1%eth0"])),
+			"fe80::1%eth0"
+		);
+		// `isIP` takes only `[0-9A-Za-z.:-]` in a zone id
+		assert_eq!(
+			trusted.client_ip_for("10.0.0.1", &headers(&[b"fe80::1%e$h0"])),
+			"10.0.0.1"
+		);
+	}
+
+	#[test]
+	fn env_entries_split_like_comma_separated() {
+		assert_eq!(env_entries(" 1.2.3.4 ,, ::1,\u{a0}"), ["1.2.3.4", "::1"]);
+		assert!(TrustedProxies::parse_env(Some(" , ")).is_ok_and(|list| list.is_empty()));
+	}
 }

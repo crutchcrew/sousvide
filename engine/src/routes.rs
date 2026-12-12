@@ -19,12 +19,12 @@ use sousvide_engine::images::{Handled, ImageRequest, ImageService};
 use sousvide_engine::media::{Media, Outcome};
 
 use crate::config::Config;
-use crate::forwarding::{client_ip, constant_time_eq, is_loopback_peer};
+use crate::forwarding::{constant_time_eq, is_loopback_peer};
 use crate::metrics::{
 	CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, Metrics, PROXY_BYTES, PROXY_STREAMS, SQLITE_BYTES,
 	SQLITE_WAL_BYTES, merge,
 };
-use crate::proxy::{Upstream, forwarded_for, secure, strip_hop_by_hop, unavailable_response};
+use crate::proxy::{Upstream, secure, strip_hop_by_hop, unavailable_response};
 use crate::supervisor::ChildStatus;
 
 const CHILD_DEADLINE: Duration = Duration::from_secs(5);
@@ -119,8 +119,10 @@ async fn images(State(app): State<Arc<App>>, request: Request) -> Response<Body>
 
 	let started = Instant::now();
 	let peer = peer(&request);
-	let forwarded = forwarded_for(request.headers());
-	let client = client_ip(&peer, forwarded.as_deref(), &app.config.trust_proxy).to_owned();
+	let client = app
+		.config
+		.trust_proxy
+		.client_ip_for(&peer, request.headers());
 	let (parts, body) = request.into_parts();
 
 	let handled = images

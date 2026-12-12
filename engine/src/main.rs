@@ -202,16 +202,12 @@ fn image_service(
 	))))
 }
 
+/// Listens on the first address `host` resolves to that can be bound, as Node's `server.listen`
+/// does (`localhost` may resolve to `::1` on a machine without IPv6, then `127.0.0.1` works).
 async fn bind(host: &str, port: u16) -> Result<TcpListener, String> {
-	let address = tokio::net::lookup_host((host, port))
+	TcpListener::bind((host, port))
 		.await
-		.ok()
-		.and_then(|mut addresses| addresses.next())
-		.ok_or_else(|| format!("[engine] cannot resolve {host}"))?;
-
-	TcpListener::bind(address)
-		.await
-		.map_err(|error| format!("[engine] cannot listen on {address}: {error}"))
+		.map_err(|error| format!("[engine] cannot listen on {host}:{port}: {error}"))
 }
 
 /// The first SIGTERM or SIGINT.
@@ -515,5 +511,39 @@ async fn close_database(database: Option<&Database>, owned: bool) {
 
 	if let Err(error) = database.close(owned).await {
 		log::warn(format_args!("closing SQLite: {error}"));
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[tokio::test]
+	async fn bind_moves_on_to_the_next_address_a_host_resolves_to() {
+		let addresses: Vec<std::net::SocketAddr> = tokio::net::lookup_host(("localhost", 0))
+			.await
+			.map_or_else(|_| Vec::new(), Iterator::collect);
+
+		let [first, ..] = addresses.as_slice() else {
+			return;
+		};
+
+		if addresses.len() < 2 {
+			eprintln!("skipped: localhost resolves to one address here");
+			return;
+		}
+
+		// Take a port on the first address only; the second is free on that port
+		let taken = TcpListener::bind(*first)
+			.await
+			.unwrap_or_else(|e| panic!("{e}"));
+		let port = taken.local_addr().unwrap_or_else(|e| panic!("{e}")).port();
+		let listener = bind("localhost", port)
+			.await
+			.unwrap_or_else(|e| panic!("{e}"));
+		let bound = listener.local_addr().unwrap_or_else(|e| panic!("{e}"));
+
+		assert_eq!(bound.port(), port);
+		assert_ne!(bound.ip(), first.ip());
 	}
 }

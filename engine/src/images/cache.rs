@@ -234,14 +234,31 @@ fn scan(dir: &Path) -> io::Result<Vec<(String, String, u64)>> {
 		}
 	}
 
-	delete_all(&temporary);
 	// Oldest first, so the least recently written files are evicted first after a restart.
 	found.sort_by_key(|(modified, ..)| *modified);
 
-	Ok(found
-		.into_iter()
-		.map(|(_, name, format, size)| (name, format, size))
-		.collect())
+	// One key stored in two formats (the format setting changed between runs): the newer file wins,
+	// as it does in the index, and the older one is deleted instead of staying on disk unindexed,
+	// where nothing would ever evict it.
+	let mut kept: Vec<Option<(String, String, u64)>> = Vec::with_capacity(found.len());
+	let mut position: HashMap<String, usize> = HashMap::with_capacity(found.len());
+	let mut displaced = temporary;
+
+	for (_, name, format, size) in found {
+		// The newer file takes the key's place in the order, as `Index::insert` would give it
+		if let Some(older) = position
+			.insert(name.clone(), kept.len())
+			.and_then(|index| kept[index].take())
+		{
+			displaced.push(path_of(dir, &older.0, &older.1));
+		}
+
+		kept.push(Some((name, format, size)));
+	}
+
+	delete_all(&displaced);
+
+	Ok(kept.into_iter().flatten().collect())
 }
 
 /// Writes `bytes` beside `path` and renames it into place.
@@ -628,6 +645,35 @@ mod tests {
 		assert!(foreign.exists());
 		let hit = cache.get("b").await.unwrap_or_else(|| panic!("b hit"));
 		assert_eq!(hit.etag, etag_of(&bytes(10, 2)));
+	}
+
+	#[tokio::test]
+	async fn a_restart_deletes_the_older_format_of_a_key_stored_twice() {
+		let dir = TempDir::new("cache-two-formats");
+		let name = hash_key("a");
+		let (older, newer) = (
+			dir.0.join(format!("{name}.webp")),
+			dir.0.join(format!("{name}.avif")),
+		);
+		let write = |path: &Path, length: usize, age: u64| {
+			std::fs::write(path, vec![7_u8; length]).unwrap_or_else(|e| panic!("{e}"));
+			let modified = SystemTime::now() - std::time::Duration::from_secs(age);
+			std::fs::File::options()
+				.write(true)
+				.open(path)
+				.and_then(|file| file.set_modified(modified))
+				.unwrap_or_else(|e| panic!("{e}"));
+		};
+		write(&older, 10, 60);
+		write(&newer, 4, 1);
+
+		let cache = ImageCache::new(dir.0.clone(), 1000);
+		assert_eq!(cache.len().await, 1);
+		assert_eq!(cache.size().await, 4);
+		assert!(!older.exists(), "the displaced file is still on disk");
+		assert!(newer.exists());
+		let hit = cache.get("a").await.unwrap_or_else(|| panic!("a hit"));
+		assert_eq!(hit.format, "avif");
 	}
 
 	#[tokio::test]
