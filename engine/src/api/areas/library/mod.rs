@@ -46,7 +46,6 @@ use http::header::{self, HeaderValue};
 use http::{Method, StatusCode};
 use serde::Serialize;
 
-use self::body::PlaylistBody;
 use self::store::{EntriesQuery, Entry, Head, Kind, PlaylistSet, Viewer};
 use crate::api::json::{IsoDate, JsNumber};
 use crate::api::limits::{RouteLimit, Subject};
@@ -461,10 +460,6 @@ pub(crate) fn reset_if_liked(
 	Ok(())
 }
 
-fn decode_playlist_body(bytes: &[u8], with_source: bool) -> Result<PlaylistBody, HttpError> {
-	body::playlist_body(&body::decode(bytes)?, with_source)
-}
-
 // ---------------------------------------------------------------------------
 // `/api/playlists`
 // ---------------------------------------------------------------------------
@@ -536,8 +531,7 @@ async fn list(call: Call) -> Result<Reply, HttpError> {
 /// playlist (`source`) is Bun's.
 async fn create(mut call: Call) -> Result<Reply, HttpError> {
 	let user_id = call.user()?.id.clone();
-	let bytes = call.body_bytes(PLAYLIST_BODY_MAX).await?;
-	let input = decode_playlist_body(&bytes, true)?;
+	let input = body::playlist_body(&call.json_body(PLAYLIST_BODY_MAX).await?.value, true)?;
 
 	if input.source.is_some() {
 		return Ok(call.forward());
@@ -652,8 +646,7 @@ async fn update(mut call: Call) -> Result<Reply, HttpError> {
 			.await?;
 	}
 
-	let bytes = call.body_bytes(PLAYLIST_BODY_MAX).await?;
-	let input = decode_playlist_body(&bytes, false)?;
+	let input = body::playlist_body(&call.json_body(PLAYLIST_BODY_MAX).await?.value, false)?;
 	let now = now_ms(&call);
 
 	let head = {
@@ -851,8 +844,7 @@ async fn move_video(mut call: Call) -> Result<Reply, HttpError> {
 			.await?;
 	}
 
-	let bytes = call.body_bytes(MOVE_BODY_MAX).await?;
-	let after = body::move_body(&body::decode(&bytes)?)?;
+	let after = body::move_body(&call.json_body(MOVE_BODY_MAX).await?.value)?;
 
 	if after.as_deref() == Some(video_id.as_str()) {
 		return Err(error(
@@ -1031,8 +1023,7 @@ fn apply_patch(
 async fn patch_viewer(mut call: Call) -> Result<Reply, HttpError> {
 	let video_id = video_id_param(call.param("id"))?;
 	let user_id = call.user()?.id.clone();
-	let bytes = call.body_bytes(PATCH_BODY_MAX).await?;
-	let patch = body::viewer_patch(&body::decode(&bytes)?)?;
+	let patch = body::viewer_patch(&call.json_body(PATCH_BODY_MAX).await?.value)?;
 
 	let row = {
 		let video_id = video_id.clone();

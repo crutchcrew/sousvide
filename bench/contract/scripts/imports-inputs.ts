@@ -18,6 +18,7 @@ import {
 } from '../../lib/imports-fixtures'
 import type { Step } from '../lib/script'
 import { ALICE_ID, BOB_ID } from '../lib/users'
+import { HIGH, LOW, nested } from './odd-json'
 
 /** The script's generator: the inputs here draw from it first, then the steps. */
 export const next = random(31_337)
@@ -167,3 +168,13 @@ export const withoutCsrf: Partial<Step> = { headers: { origin: 'https://evil.exa
 
 /** A second watch history, from a generator of its own. */
 export const otherHistory = watchHistoryJson(random(9), 30)
+
+/**
+ * A watch history `JSON.parse` takes and a strict JSON reader refuses (./odd-json.ts): lone
+ * surrogates in the titles and the channel name the import stores, a number past `f64` and nesting
+ * deeper than 128 levels.
+ */
+export const oddHistory = `[${[
+	`{"header":"YouTube","title":"Watched Odd ${HIGH} video","titleUrl":"https://www.youtube.com/watch?v=oddJsonVid1","subtitles":[{"name":"Odd ${LOW} channel","url":"https://www.youtube.com/channel/UCoddJsonChannel00000001"}],"time":"2025-04-01T10:00:00.000Z","n":1e400,"deep":${nested(400)}}`,
+	`{"header":"YouTube","title":"Watched ${LOW}${HIGH}","titleUrl":"https://www.youtube.com/watch?v=oddJsonVid2","time":"2025-04-01T09:00:00.000Z","products":[-1e400]}`,
+].join(',')}]`

@@ -1,6 +1,8 @@
 /*
  * Differential contract runs for the engine's API areas (engine/PLAN.md, M3). For each profile
- * (private and public access) it boots two stacks on copies of one seeded database:
+ * (private and public access with open registration, and a private instance with invite-only
+ * registration for the scripts that ask for it; `lib/script.ts`) it boots two stacks on copies of
+ * one seeded database:
  *
  * - `ts`: the engine with every feature but the `api:*` ones, so Bun answers every API route;
  * - `engine`: the engine with every feature, so the areas' routes are the engine's own.
@@ -11,7 +13,7 @@
  * `volatile` values, the values a script captures per stack (`Step.capture`) and what its own
  * `normalise` rewrites; nothing else is.
  *
- * `bun bench/contract/run.ts [--area hidden] [--profile private|public] [--engine <binary>]
+ * `bun bench/contract/run.ts [--area hidden] [--profile private|public|invite] [--engine <binary>]
  * [--without api:library]`: `--without` leaves a feature out of the engine stack, for an area run
  * in a partial configuration (a limit bucket another area shares then stays Bun's).
  */
@@ -25,7 +27,7 @@ import { log, warn } from '../lib/log'
 import { compareAnswers, compareDatabases, type Mismatch } from './lib/compare'
 import { prepare } from './lib/prepare'
 import { send } from './lib/requests'
-import { isProfile, PROFILES, type Profile, type Script } from './lib/script'
+import { DEFAULT_PROFILES, isProfile, PROFILES, type Profile, type Script } from './lib/script'
 import {
 	bunApiRequests,
 	checkPorts,
@@ -52,15 +54,20 @@ function loadScripts(areas: string[] | undefined): Script[] {
 		return [...SCRIPTS]
 	}
 
-	return areas.map((area) => {
-		const script = SCRIPTS.find((one) => one.area === `api:${area}`)
+	return areas.flatMap((area) => {
+		const scripts = SCRIPTS.filter((one) => one.area === `api:${area}`)
 
-		if (script === undefined) {
+		if (scripts.length === 0) {
 			throw new Error(`No script for api:${area} in scripts/index.ts`)
 		}
 
-		return script
+		return scripts
 	})
+}
+
+/** The profiles `script` runs in. */
+function scriptProfiles(script: Script): readonly Profile[] {
+	return script.profiles ?? DEFAULT_PROFILES
 }
 
 interface ProfileReport {
@@ -120,8 +127,9 @@ async function runProfile({
 
 	try {
 		const steps = scripts
-			.flatMap((script) => script.steps)
-			.filter((step) => (step.profiles ?? PROFILES).includes(profile))
+			.flatMap((script) => script.steps.map((step) => ({ step, script })))
+			.filter(({ step, script }) => (step.profiles ?? scriptProfiles(script)).includes(profile))
+			.map(({ step }) => step)
 
 		for (const step of steps) {
 			for (let round = 0; round < (step.repeat ?? 1); round += 1) {
@@ -219,11 +227,17 @@ async function main(): Promise<number> {
 	const reports: ProfileReport[] = []
 
 	for (const profile of profiles) {
+		const ofProfile = scripts.filter((script) => scriptProfiles(script).includes(profile))
+
+		if (ofProfile.length === 0) {
+			continue
+		}
+
 		log(
-			`[contract] ${profile}: ${scripts.map((script) => script.area).join(', ')}${without.size > 0 ? ` (without ${[...without].join(', ')})` : ''}`,
+			`[contract] ${profile}: ${[...new Set(ofProfile.map((script) => script.area))].join(', ')}${without.size > 0 ? ` (without ${[...without].join(', ')})` : ''}`,
 		)
 		// oxlint-disable-next-line eslint/no-await-in-loop -- One profile at a time: the ports are shared
-		const entry = await runProfile({ profile, scripts, features, engine })
+		const entry = await runProfile({ profile, scripts: ofProfile, features, engine })
 
 		reports.push(entry)
 		report(entry)

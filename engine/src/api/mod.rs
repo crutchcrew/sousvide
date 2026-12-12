@@ -39,6 +39,7 @@
 //! differential script in `bench/contract/scripts/` and a bench case.
 
 pub mod areas;
+pub mod body;
 pub mod call;
 pub mod delivery;
 pub mod error;

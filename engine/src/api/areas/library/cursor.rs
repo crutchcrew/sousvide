@@ -4,8 +4,8 @@
 
 use http::StatusCode;
 
-use super::body::{Js, parse};
 use crate::api::HttpError;
+use crate::api::body::{Js, parse};
 use crate::api::json::string;
 use crate::js::{Alphabet, from_base64, to_base64url};
 

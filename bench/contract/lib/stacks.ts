@@ -87,12 +87,25 @@ export async function checkPorts(): Promise<void> {
 	}
 }
 
+/** `SOUSVIDE_ACCESS`, `SOUSVIDE_REGISTRATION` and `SOUSVIDE_TRUST_PROXY` of a profile. */
+function profileEnv(profile: Profile) {
+	if (profile === 'invite') {
+		return {
+			SOUSVIDE_ACCESS: 'private',
+			SOUSVIDE_REGISTRATION: 'invite',
+			SOUSVIDE_TRUST_PROXY: '127.0.0.1',
+		}
+	}
+
+	return { SOUSVIDE_ACCESS: profile, SOUSVIDE_REGISTRATION: 'open' }
+}
+
 function stackEnv({ name, dir, profile, features }: StackOptions) {
 	return {
 		...appEnv(dir),
 		SOUSVIDE_PORT: String(STACKS[name].public),
 		SOUSVIDE_WEB_PORT: String(STACKS[name].web),
-		SOUSVIDE_ACCESS: profile,
+		...profileEnv(profile),
 		SOUSVIDE_PUBLIC_ORIGIN: ORIGIN,
 		// Nothing leaves the machine: every upstream host is a refused connection
 		SOUSVIDE_UPSTREAM_OVERRIDE: '*=http://127.0.0.1:9/',

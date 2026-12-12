@@ -331,14 +331,18 @@ pub(crate) fn no_store(reply: Reply) -> Reply {
 	reply.header(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))
 }
 
-/// The request body as `JSON.parse(new TextDecoder().decode(bytes))` reads it, or `None` when it
-/// doesn't parse here (Bun answers then, with its own 400). A body over `max_bytes` is the 413.
+/// The request body as `JSON.parse(new TextDecoder().decode(bytes))` reads it, or `None` for Bun
+/// to answer: a body that doesn't parse (Bun's own 400), and one with a lone surrogate escape,
+/// which the account routes write into JSON text and answer with, where `JSON.stringify` writes it
+/// back as the escape (see [`crate::api::body::JsonBody::lone_surrogates`]). A body over
+/// `max_bytes` is the 413.
 pub(crate) async fn json_body(call: &mut Call, max_bytes: usize) -> Result<Option<Js>, HttpError> {
 	let bytes = call.body_bytes(max_bytes).await?;
-	let text = String::from_utf8_lossy(&bytes);
-	let text = text.strip_prefix('\u{FEFF}').unwrap_or(&text);
 
-	Ok(Js::parse(text))
+	Ok(crate::api::body::decode(&bytes)
+		.ok()
+		.filter(|body| !body.lone_surrogates)
+		.map(|body| Js::from(body.value)))
 }
 
 /// A body field that must be a string of at most `max` UTF-16 units (`'string <= max'`).

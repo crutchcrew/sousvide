@@ -528,7 +528,7 @@ bench case) is in README's "API routes". Each area is one agent and one branch.
   - Contract harness: 1079 requests per profile with every area, 0 mismatches; e2e behind the
     release engine 36/36. The image (`sousvide:0.1.2-rust.3`, 509 MB) is healthy under Podman,
     answers `/api/instance` from Rust and drains in order on stop.
-- **Open after M3:** the JSON reader deviation above; `refresh` and `progress` cost a loopback per
+- **Open after M3:** the JSON reader deviation (`Call::json_body` used `serde_json`; fixed in M4.c); `refresh` and `progress` cost a loopback per
   request; audit 22's missing `videoId` indexes; `sousvide-admin` still migrates on its own.
 
 **Parallel split.** Wave 1 runs four agents at once: M3.b, M3.c, M3.d and M3.f. They share no
@@ -629,11 +629,28 @@ only.
 8. The pairing store lives in Bun's memory.
 9. Reads the subscription pool Bun keeps in memory and refreshes from YouTube.
 
-**Known deviation (all areas):** `Call::json_body` parses with `serde_json`, which refuses three
-things `JSON.parse` accepts: numbers past `f64` (`1e400`), lone surrogate escapes and nesting past
-128 levels. Such a body gets 400 `INVALID_JSON` from the engine where Bun may accept it. No client
-sends them; the click beacon (M3.c) parses like `JSON.parse` because its 256-byte body is
-public-facing and cheap to read exactly.
+### M4: open items and main's changes (tag `v0.1.2-rust.4`)
+
+- **M4.c API parity** (`ak/m4-api-parity`).
+  - **Result (2026-12-12):** the JSON reader deviation is gone. Every engine route reads its body
+    with one `JSON.parse` reader (`src/api/body.rs`, the library's, behind `Call::json_body`):
+    `1e400` is `Infinity`, nesting of any depth parses without recursion, and a lone surrogate is
+    U+FFFD (what bun:sqlite stores). Where Bun would answer with that string or write it into JSON
+    text, `JSON.stringify` writes the escape back, so such a body goes to Bun: the account routes
+    and the Invidious add-video error that echoes the id (the one mismatch on the M3 tip). The
+    click beacon's own parser is gone; account bodies with `Infinity` or deep nesting are now the
+    engine's. Contract steps send all three to every JSON-body route (`scripts/odd-json.ts`); with
+    the reader gated on `serde_json` again the private profile has 116 mismatches.
+  - `GET /api/subscriptions` signs its 300 avatars through `urls::Avatars` (the origin parsed and
+    the HMAC keyed once, plain paths written out directly; unit tests compare it with the general
+    path): CPU 3.33 → 2.05 ms/req, 2143 → 2664 req/s against `m3-review-engine`
+    (`bench/results/m4c-engine.md`). The machine was loaded (load average 8–10), so the other cases
+    moved ±30% with code they share unchanged; `m4c-control-m3-engine` is the M3 binary under the
+    same load (subscriptions-read 3.86 ms/req there).
+  - Invite-only registration has a contract profile, `invite` (private, `SOUSVIDE_REGISTRATION=
+    invite`, the loopback trusted as a proxy so steps pick their address): valid, invalid, used and
+    expired tokens and codes, and the `register`, `invitation`, `invitation48` and short-code
+    buckets. Contract harness: private 1149, public 1149, invite 162 requests, 0 mismatches.
 
 The YouTube layer (youtubei.js, googlevideo, PO tokens) stays in Bun throughout. See section 5 of
 the research.

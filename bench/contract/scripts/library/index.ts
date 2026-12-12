@@ -10,6 +10,7 @@ import { ALICE_ID, BOB_ID } from '../../lib/users'
 import { bodies } from './bodies'
 import { created, updated } from './edits'
 import { moved } from './moves'
+import { oddJson } from './odd-json'
 import { limited, preferencesOff } from './preferences'
 import { reads } from './reads'
 import {
@@ -118,6 +119,7 @@ export const script: Script = {
 		...created,
 		...updated,
 		...bodies,
+		...oddJson,
 		...added,
 		...moved,
 		...watched,

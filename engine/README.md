@@ -516,6 +516,24 @@ panics is the 500 `INTERNAL_ERROR`.
 The request metrics count the engine's answers under the Astro route (`/api/hidden/videos/[id]`), as
 the middleware does, so dashboards don't change when an area moves.
 
+**JSON bodies.** `call.json_body(max)` reads a body as `parseJson` does: `new TextDecoder().decode`,
+then `JSON.parse`'s grammar (`src/api/body.rs`), so a number past `f64` is `±Infinity` (the schemas
+then say "received Infinity") and nesting of any depth parses without recursion (containers past 32
+levels stand as empty ones; no schema looks that deep). The one thing it can't hold is a lone
+surrogate escape (`"\ud800"`): it becomes U+FFFD, which is what bun:sqlite stores for it, so a
+route that only checks body strings or writes them to a column answers as Bun does. Where Bun
+would answer with the string or write it into JSON text, `JSON.stringify` writes the escape back;
+`JsonBody::lone_surrogates` tells such a route to hand the request to Bun (the account routes, the
+Invidious add-video error). `bench/contract/scripts/odd-json.ts` sends all three to every route that
+reads a JSON body. The imports parse uploaded files with their own reader (`imports/json.rs`, full
+depth and cancellable), with the same rules.
+
+**Signed links.** Avatars and thumbnails in answers are signed as `auxUrl` signs them
+(`src/api/urls.rs`, `auth/media_url.rs`). An answer with many (`GET /api/subscriptions` signs 300,
+`GET /api/hidden` one per channel) signs them through `urls::Avatars`, which parses the origin, works
+out the expiry and keys the HMAC once, and writes the URL of a path the URL parser keeps byte for
+byte straight out; any other avatar takes the general path. Unit tests compare the two on a corpus.
+
 ### Rate limits: one owner per bucket
 
 Bun's limiter is in memory; a bucket (`user:<id>:progress`) may be spent by several routes, some of
@@ -603,7 +621,7 @@ above), and handlers read SQLite. The media and image routes keep their two-seco
    and `.limit(RouteLimit::new(…))` as the TS route's options say. A handler is
    `async fn(Call) -> Result<Reply, HttpError>`: `call.user()?`, `call.param("id")` through
    `api::params` (`video_id_param`, `channel_id_param`, `playlist_id_param`, `query_int`, …, with the
-   app's codes and messages), `call.json_body(max)`, then `call.read`, `call.write` or
+   app's codes and messages), `call.json_body(max)` (below), then `call.read`, `call.write` or
    `call.transaction` with drizzle's SQL copied from the query log (`BEGIN IMMEDIATE` where the app's
    transaction is). Answer `Reply::json(&value)` (serde structs in the TS object's key order; `IsoDate`
    for a `Date`, `JsNumber` for a JS number), `Reply::no_content()`, or an `HttpError`. A limit the
@@ -623,7 +641,8 @@ above), and handlers read SQLite. The media and image routes keep their two-seco
    `scripts/index.ts`: reads, writes,
    errors, auth and CSRF failures, limit hits (`repeat`), a Bun-served read of what the engine wrote,
    and `contract(schema)` on Invidious routes. Run `bun bench/contract/run.ts --area <area>` until it
-   reports 0 mismatches in both profiles.
+   reports 0 mismatches in every profile (a script that sets `profiles: ['invite']` runs on an
+   invite-only instance instead, see `bench/contract/lib/script.ts`).
 6. **Bench:** a read and a write case in `bench/lib/areas/<area>.ts`, listed in `bench/lib/api-areas.ts`
    (the `api-areas` scenario).
 7. **Unit tests** for the SQL against an in-memory schema, as `areas/hidden.rs` does. The pipeline
@@ -655,6 +674,12 @@ every branch). What it shares with Bun:
   engine reports `POST /api/engine/signin-attempt` (`{"username", "ip", "outcome": "ok" | "failed" |
   "busy"}` → `{"retryAfter": n | null}`), and Bun reserves, settles and logs the failure line
   fail2ban reads in one step.
+- **Invite-only registration.** On an instance with `SOUSVIDE_REGISTRATION=invite`, a registration
+  spends `register`, then the invitation gate's `invitation` (per address, shared with Bun's
+  `/signup` gate), `invitation48` (per IPv6 /48) and, for a six-letter code, the instance's
+  short-code budget, all Bun's; the invite is checked and redeemed in the account's transaction. A
+  link or non-ASCII input goes to Bun (`parseInvitation`'s URL rules). The contract harness's
+  `invite` profile runs it (`bench/contract/scripts/account/invite.ts`).
 - **Caches.** Every identity, session, token, role or preference write sends its events before the
   response: `user`, `session-revoked`, `api-token`, `api-tokens-of-user`, `basic-auth-of-user`,
   `pairings-of-user`, `recommendation-pool`.
@@ -664,8 +689,9 @@ every branch). What it shares with Bun:
   writes one after another). `bench/contract/scripts/account.ts` checks that Bun
   refuses a revoked session, a deleted account and a revoked API token at once, and reads a changed
   preference.
-- **To Bun, before anything is spent or written:** a body the engine can't read as `JSON.parse`
-  and arktype would; non-ASCII names, passwords, display names or emails (Unicode rules); a
+- **To Bun, before anything is spent or written:** a body that isn't JSON (Bun's 400), one with a
+  lone surrogate escape (the routes write body strings into JSON text and answer with them, see
+  "JSON bodies") and one arktype could judge differently; non-ASCII names, passwords, display names or emails (Unicode rules); a
   registration with an email and any Gravatar import (network); AVIF avatars; stored preferences
   that aren't a JSON object; missing auth secrets.
 
@@ -703,8 +729,8 @@ commands under them are `api:library`'s and `api:subscriptions`'s, as Bun's rout
   `recommendation-pool`, as `likedPlaylistChanged` does; nothing else these routes write is cached.
 - **To Bun:** subscribing (`subscribeToChannel` asks YouTube for the channel; the engine answers the
   403s and the 400 for a bad id first), adding a video the database doesn't have or has as a stub
-  (checked before the write and again inside its `BEGIN IMMEDIATE` transaction), `OPTIONS` and
-  `HEAD`.
+  (checked before the write and again inside its `BEGIN IMMEDIATE` transaction), an invalid video
+  id with a lone surrogate (the error echoes it), `OPTIONS` and `HEAD`.
 - **Not ported:** `GET /api/v1/stats` (a constant document) and `GET /api/v1/popular` (Bun's
   15-minute `cached()` of the AiSList and YouTube) stay Bun's.
 
