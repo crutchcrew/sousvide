@@ -1,5 +1,6 @@
 import { $, file, Glob } from 'bun'
 import { Database } from 'bun:sqlite'
+import { rename } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { invariant } from '@crutchcrew/invariant'
@@ -135,20 +136,76 @@ export function selectRetention(filenames: string[]): RetentionPlan {
 export interface BackupResult {
 	/** Absolute path to the new backup file. */
 	path: string
-	/** True if `PRAGMA integrity_check` returned only "ok". */
-	integrityOk: boolean
 	/** Files removed by retention pruning. */
 	pruned: number
 }
 
 /**
+ * Suffix for a copy that has not been verified yet. It is not `.db`, so neither retention nor
+ * `backupFirstDelayMs` ever counts an unverified copy as a backup.
+ */
+const STAGING_SUFFIX = '.partial'
+
+/** Deletes a staging copy, ignoring one that was never written. */
+async function discardStaging(stagingPath: string): Promise<void> {
+	try {
+		await file(stagingPath).delete()
+	} catch (error) {
+		if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+			return
+		}
+
+		invariant.warn(`[backup] failed to remove unverified copy ${stagingPath}:`, error)
+	}
+}
+
+/**
+ * How old a staging copy must be before a later run deletes it as abandoned by a run that died.
+ * `VACUUM INTO` blocks the event loop, so a long copy can outlast the 10-minute job lease and let
+ * another process start a backup while the first is still writing or checking its copy. Six hours
+ * keeps that copy safe.
+ */
+const STALE_STAGING_MS = 6 * 60 * 60_000
+
+/** Deletes staging copies older than `STALE_STAGING_MS`, judged by the timestamp in their name. */
+async function discardAbandonedStaging(dir: string, now: number): Promise<void> {
+	const names = await Array.fromAsync(new Glob(`sousvide-*.db${STAGING_SUFFIX}`).scan({ cwd: dir }))
+
+	const abandoned = names.filter((name) => {
+		const startedAt = parseBackupDate(name.slice(0, -STAGING_SUFFIX.length))
+
+		return startedAt !== null && now - startedAt.getTime() > STALE_STAGING_MS
+	})
+
+	await Promise.all(abandoned.map(async (name) => discardStaging(join(dir, name))))
+}
+
+/** Throws unless `PRAGMA integrity_check` on the database at `path` returns only "ok". */
+function verifyIntegrity(path: string): void {
+	const backup = new Database(path, { readonly: true })
+
+	try {
+		const rows = backup.query<{ integrity_check: string }, []>('PRAGMA integrity_check').all()
+
+		if (rows.length !== 1 || rows[0].integrity_check !== 'ok') {
+			throw new Error(`[backup] integrity_check failed for ${path}: ${JSON.stringify(rows)}`)
+		}
+	} finally {
+		backup.close()
+	}
+}
+
+/**
  * Creates a nightly backup using `VACUUM INTO`:
- * 1. Creates `SOUSVIDE_BACKUP_DIR` if it doesn't exist.
- * 2. Writes `sousvide-<timestamp>.db` using `VACUUM INTO`.
- * 3. Opens the backup and runs `PRAGMA integrity_check`.
- * 4. Prunes old backups according to the 7-daily + 4-weekly retention policy.
+ * 1. Creates `SOUSVIDE_BACKUP_DIR` if it doesn't exist, and deletes staging copies abandoned by
+ *    earlier runs.
+ * 2. Writes the copy to `sousvide-<timestamp>.db.partial` using `VACUUM INTO`.
+ * 3. Opens the copy and runs `PRAGMA integrity_check`.
+ * 4. Renames it to `sousvide-<timestamp>.db`.
+ * 5. Prunes old backups according to the 7-daily + 4-weekly retention policy.
  *
- * Throws on failure so the scheduler can log and retry next time.
+ * Throws on failure so the scheduler can log and retry next time. A copy that fails or is
+ * interrupted before step 4 is deleted, and the existing backups are left untouched.
  */
 export async function runBackup(
 	db: typeof sqlite = sqlite,
@@ -156,7 +213,10 @@ export async function runBackup(
 ): Promise<BackupResult> {
 	await $`mkdir -p ${dir}`
 
-	const timestamp = new Date()
+	const startedAt = new Date()
+	await discardAbandonedStaging(dir, startedAt.getTime())
+
+	const timestamp = startedAt
 		.toISOString()
 		// oxlint-disable-next-line eslint/no-inline-comments, eslint/require-unicode-regexp
 		.replace(/\.\d{3}Z$/, 'Z') // Strip milliseconds
@@ -167,26 +227,20 @@ export async function runBackup(
 
 	const filename = `sousvide-${timestamp}.db`
 	const destPath = join(dir, filename)
-
-	// VACUUM INTO creates a fresh, compacted copy of the DB at the target path.
-	db.run(`VACUUM INTO '${destPath.replaceAll("'", "''")}'`)
-
-	// Open the backup and verify integrity.
-	const backup = new Database(destPath, { readonly: true })
-	let integrityOk = false
+	const stagingPath = `${destPath}${STAGING_SUFFIX}`
 
 	try {
-		const rows = backup.query<{ integrity_check: string }, []>('PRAGMA integrity_check').all()
-		integrityOk = rows.length === 1 && rows[0].integrity_check === 'ok'
+		// VACUUM INTO creates a fresh, compacted copy of the DB at the staging path.
+		db.run(`VACUUM INTO '${stagingPath.replaceAll("'", "''")}'`)
+		verifyIntegrity(stagingPath)
+		await rename(stagingPath, destPath)
+	} catch (error) {
+		await discardStaging(stagingPath)
 
-		if (!integrityOk) {
-			invariant.error(`[backup] integrity_check failed for ${destPath}:`, rows)
-		}
-	} finally {
-		backup.close()
+		throw error
 	}
 
-	// Prune old backups.
+	// Prune old backups. Only a verified copy reaches this point, so it is safe to let it take a slot.
 	const allFiles = await Array.fromAsync(new Glob('*.db').scan({ cwd: dir }))
 	const { remove } = selectRetention(allFiles)
 
@@ -199,5 +253,5 @@ export async function runBackup(
 		}
 	}
 
-	return { path: destPath, integrityOk, pruned: remove.length }
+	return { path: destPath, pruned: remove.length }
 }

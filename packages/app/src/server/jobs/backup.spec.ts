@@ -182,7 +182,6 @@ describe('backup job', () => {
 			const result = await runBackup(srcDb, backupPath)
 
 			expect(await file(result.path).exists()).toBe(true)
-			expect(result.integrityOk).toBe(true)
 
 			// Open the backup and read the row we inserted.
 			const bk = new Database(result.path, { readonly: true })
