@@ -90,7 +90,7 @@ export const playlistVideoRawFactory = Factory.define<PlaylistVideoRaw, Playlist
 		return {
 			playlistVideoRenderer: {
 				videoId,
-				index: { simpleText: String(transientParams.position ?? sequence) },
+				index: { simpleText: `${transientParams.position ?? sequence}` },
 				title: { runs: [{ text: title }], accessibility: { accessibilityData: { label: title } } },
 				isPlayable: transientParams.isPlayable ?? true,
 				shortBylineText: {
@@ -103,7 +103,7 @@ export const playlistVideoRawFactory = Factory.define<PlaylistVideoRaw, Playlist
 						},
 					],
 				},
-				lengthSeconds: String(transientParams.durationSeconds ?? 60),
+				lengthSeconds: `${transientParams.durationSeconds ?? 60}`,
 			},
 		}
 	},

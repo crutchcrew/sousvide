@@ -85,7 +85,7 @@ export async function withPerfServer(run: (baseURL: string, cookie: string) => P
 				...(env as Record<string, string | undefined>),
 				SOUSVIDE_DATABASE_PATH: databasePath,
 				SOUSVIDE_HOST: '127.0.0.1',
-				SOUSVIDE_PORT: String(port),
+				SOUSVIDE_PORT: `${port}`,
 				SOUSVIDE_ACCESS: 'public',
 				SOUSVIDE_ENABLE_INVIDIOUS_API: 'on',
 				SOUSVIDE_REGISTRATION: 'open',

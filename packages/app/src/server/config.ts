@@ -257,7 +257,7 @@ export function parseConfig(
 	invariant.warn(message)
 	// ArkType defaults apply to missing properties, not invalid values. Revalidate a fresh
 	// snapshot without invalid variables so defaults and CSV morphs stay owned by the schema.
-	const invalidKeys = new Set(result.issues.map((issue) => String(issue.path[0])))
+	const invalidKeys = new Set(result.issues.map((issue) => issue.path[0]))
 
 	return configSchema.assert(
 		Object.fromEntries(Object.entries(environment).filter(([key]) => !invalidKeys.has(key))),

@@ -79,7 +79,7 @@ const { locale, current, labels, version, versionNote, class: className } = Astr
 		}
 
 		scroller.addEventListener('scroll', () => {
-			sessionStorage.setItem(KEY, String(scroller.scrollTop))
+			sessionStorage.setItem(KEY, `${scroller.scrollTop}`)
 		})
 	}
 </script>

@@ -27,7 +27,7 @@ export const documentPlayerFactory = Factory.define<PlayerResponse>(() => ({
 			{
 				itag: 137,
 				mimeType: 'video/mp4; codecs="avc1.640028"',
-				url: `https://rr1.googlevideo.com/videoplayback?itag=137&id=abc&sig=xyz&expire=2000000000`,
+				url: 'https://rr1.googlevideo.com/videoplayback?itag=137&id=abc&sig=xyz&expire=2000000000',
 				width: 1920,
 				height: 1080,
 				bitrate: 2_000_000,

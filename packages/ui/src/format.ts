@@ -97,5 +97,5 @@ export function formatDuration(totalSeconds: number): string {
 	const seconds = Math.floor(totalSeconds % 60)
 	const parts = hours > 0 ? [hours, minutes, seconds] : [minutes, seconds]
 
-	return parts.map((part, i) => (i === 0 ? String(part) : String(part).padStart(2, '0'))).join(':')
+	return parts.map((part, i) => (i === 0 ? `${part}` : `${part}`.padStart(2, '0'))).join(':')
 }

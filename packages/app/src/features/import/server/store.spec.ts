@@ -84,7 +84,7 @@ describe('import store', () => {
 
 		it('keeps the order across transaction chunks, with distinct valid keys', async () => {
 			const entries = Array.from({ length: 450 }, (_, index) =>
-				historyEntry(`h${String(index).padStart(10, '0')}`, 1000 + index),
+				historyEntry(`h${`${index}`.padStart(10, '0')}`, 1000 + index),
 			)
 
 			// Shuffled by a fixed stride, so the insertion order is not the watch order.
@@ -150,7 +150,7 @@ describe('import store', () => {
 
 		it('lists a long playlist newest first across transaction chunks, with distinct keys', async () => {
 			const videos = Array.from({ length: 450 }, (_, index) => ({
-				videoId: `l${String(index).padStart(10, '0')}`,
+				videoId: `l${`${index}`.padStart(10, '0')}`,
 				addedAt: 1000 + index,
 			}))
 

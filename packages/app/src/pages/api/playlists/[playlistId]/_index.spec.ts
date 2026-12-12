@@ -141,7 +141,7 @@ describe('GET /api/playlists/:playlistId for a library playlist', () => {
 
 		// 101 videos, one more than a page; the last created is on top.
 		for (let index = 0; index < 101; index += 1) {
-			const id = `L${suffix.slice(0, 6)}${String(index).padStart(3, '0')}A`
+			const id = `L${suffix.slice(0, 6)}${`${index}`.padStart(3, '0')}A`
 
 			// oxlint-disable-next-line eslint/no-await-in-loop -- Each row ranks above the one before.
 			await videoFactory.transient({ db }).create({ id, title: index === 0 ? 'Garden tour' : null })

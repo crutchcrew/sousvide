@@ -11,7 +11,7 @@ const REFRESH_GAP_MS = 5 * 60_000
 const TICK_MS = 60_000
 
 function applyCount(badge: HTMLElement, count: number) {
-	badge.textContent = String(count)
+	badge.textContent = `${count}`
 	badge.setAttribute('aria-label', liveCountLabel(count))
 	badge.hidden = count === 0
 }
@@ -32,7 +32,7 @@ function applyPageCount() {
 
 	if (badge && count !== null) {
 		applyCount(badge, count)
-		badge.dataset.liveCountAt = String(Date.now())
+		badge.dataset.liveCountAt = `${Date.now()}`
 	}
 }
 
@@ -49,7 +49,7 @@ export function trackLiveCount(): void {
 	async function refresh(badge: HTMLElement) {
 		pending = true
 
-		const stamp = String(Date.now())
+		const stamp = `${Date.now()}`
 		badge.dataset.liveCountAt = stamp
 
 		try {

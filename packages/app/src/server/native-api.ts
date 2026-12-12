@@ -31,6 +31,6 @@ const RATE_LIMIT_RETRY_AFTER_SECONDS = 60
 export function youtubeRateLimited(): Response {
 	return Response.json(
 		{ error: { code: 'RATE_LIMITED', message: 'YouTube is limiting requests' } },
-		{ status: 503, headers: { 'Retry-After': String(RATE_LIMIT_RETRY_AFTER_SECONDS) } },
+		{ status: 503, headers: { 'Retry-After': `${RATE_LIMIT_RETRY_AFTER_SECONDS}` } },
 	)
 }

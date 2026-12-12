@@ -130,13 +130,13 @@ export function extendLiveDvrTimeline(mpdXml: TXmlNode, opts: LiveDvrOpts): void
 	}
 
 	if (shift > 0 && periodStart !== null) {
-		template.attributes.presentationTimeOffset = String(offset - shift)
+		template.attributes.presentationTimeOffset = `${offset - shift}`
 		period.attributes.start = `PT${(periodStart - shift / timescale).toFixed(3)}S`
 	}
 
-	template.attributes.startNumber = String(first - added)
+	template.attributes.startNumber = `${first - added}`
 
-	const prefix = makeNode('S', { t: String(t0 - added * d), d: String(d), r: String(added - 1) })
+	const prefix = makeNode('S', { t: `${t0 - added * d}`, d: `${d}`, r: `${added - 1}` })
 
 	segmentTimeline.children = [prefix, ...segmentTimeline.children]
 }

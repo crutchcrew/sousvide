@@ -251,7 +251,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	} finally {
 		if (!context.isPrerendered && context.routePattern !== '/metrics') {
 			const route = context.routePattern || 'unmatched'
-			requests.inc(1, { route, method: context.request.method, status: String(status) })
+			requests.inc(1, { route, method: context.request.method, status: `${status}` })
 			duration.observe((performance.now() - startedAt) / 1000, { route })
 		}
 	}

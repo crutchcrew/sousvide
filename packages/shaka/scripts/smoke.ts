@@ -1,4 +1,4 @@
-import { argv, file, gzipSync } from 'bun'
+import { argv, file, gzipSync, inspect } from 'bun'
 import { join, resolve } from 'node:path'
 
 import { invariant } from '@crutchcrew/invariant'
@@ -82,7 +82,7 @@ try {
 	try {
 		shaka.polyfill.installAll()
 	} catch (error) {
-		failures.push(`polyfill.installAll() threw: ${String(error)}`)
+		failures.push(`polyfill.installAll() threw: ${error instanceof Error ? error : inspect(error)}`)
 	}
 
 	// Private names the app reads or sets by name must survive property mangling
@@ -95,11 +95,13 @@ try {
 
 		await player.destroy()
 		check(
-			/\bthis\.mediaSource_\s*=/u.test(String(shaka.media.MediaSourceEngine)),
+			/\bthis\.mediaSource_\s*=/u.test(shaka.media.MediaSourceEngine.toString()),
 			'MediaSourceEngine.mediaSource_ was mangled',
 		)
 	} catch (error) {
-		failures.push(`reserved private check threw: ${String(error)}`)
+		failures.push(
+			`reserved private check threw: ${error instanceof Error ? error : inspect(error)}`,
+		)
 	}
 
 	// Patch 0001, init segments
@@ -123,7 +125,7 @@ try {
 		void operation.abort()
 		check(prefetch.getPrefetchedSegment(init) === null, 'aborted init prefetch still handed out')
 	} catch (error) {
-		failures.push(`SegmentPrefetch check threw: ${String(error)}`)
+		failures.push(`SegmentPrefetch check threw: ${error instanceof Error ? error : inspect(error)}`)
 	}
 
 	// Patch 0001, media segments
@@ -156,7 +158,9 @@ try {
 			'aborted segment prefetch still handed out',
 		)
 	} catch (error) {
-		failures.push(`SegmentPrefetch media check threw: ${String(error)}`)
+		failures.push(
+			`SegmentPrefetch media check threw: ${error instanceof Error ? error : inspect(error)}`,
+		)
 	}
 
 	// Fixed upstream in 5.2.18: a failed prefetch is dropped
@@ -176,20 +180,22 @@ try {
 		})
 		check(prefetch.getPrefetchedSegment(init) === null, 'failed init prefetch still handed out')
 	} catch (error) {
-		failures.push(`SegmentPrefetch failure check threw: ${String(error)}`)
+		failures.push(
+			`SegmentPrefetch failure check threw: ${error instanceof Error ? error : inspect(error)}`,
+		)
 	}
 
 	try {
 		failures.push(...(await checkManifests(shaka)))
 	} catch (error) {
-		failures.push(`manifest check threw: ${String(error)}`)
+		failures.push(`manifest check threw: ${error instanceof Error ? error : inspect(error)}`)
 	}
 
 	try {
 		const worker = join(packageDir, 'transmuxer-worker.js')
 		failures.push(...(await checkTransmux(shaka, worker)))
 	} catch (error) {
-		failures.push(`transmux check threw: ${String(error)}`)
+		failures.push(`transmux check threw: ${error instanceof Error ? error : inspect(error)}`)
 	}
 
 	const bytes = await file(bundlePath).bytes()

@@ -108,7 +108,7 @@
 
 		return flat.length === 1
 			? t(locale, 'docs.searchCountOne')
-			: t(locale, 'docs.searchCount', { count: String(flat.length) })
+			: t(locale, 'docs.searchCount', { count: `${flat.length}` })
 	})
 
 	function hrefOf(result: SearchResult): string {
@@ -128,7 +128,7 @@
 			const response = await fetch(indexUrl)
 
 			if (!response.ok) {
-				throw new Error(String(response.status))
+				throw new Error(`${response.status}`)
 			}
 
 			// SAFETY: the same build writes the index next to the pages, from `buildSearchIndex`.

@@ -58,7 +58,7 @@ describe('DELETE /api/playlists/:playlistId/videos', () => {
 	describeAuthz([
 		{
 			method: 'DELETE',
-			path: `/api/playlists/:playlist/videos`,
+			path: '/api/playlists/:playlist/videos',
 			handler: DELETE,
 			playlistParam: 'playlistId',
 		},

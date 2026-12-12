@@ -58,7 +58,7 @@ export const GET: APIRoute = route.public(({ params, url, request }) => {
 	return new Response(image, {
 		headers: {
 			'Content-Type': 'image/webp',
-			'Content-Length': String(image.byteLength),
+			'Content-Length': `${image.byteLength}`,
 			'Cache-Control': cacheControl,
 			ETag: `"${etag}"`,
 		},

@@ -103,7 +103,7 @@ export function formatTime(seconds: number): string {
 	const mins = Math.floor(seconds / 60)
 	const secs = seconds % 60
 
-	return `${mins}:${String(secs).padStart(2, '0')}`
+	return `${mins}:${`${secs}`.padStart(2, '0')}`
 }
 
 export function chapterLabel(index: number, chapter: Chapter): string {
@@ -114,7 +114,7 @@ export function chapterLabel(index: number, chapter: Chapter): string {
 export function timelineFill(seconds: number): string {
 	const pct = Math.max(0, Math.min(100, (seconds / TOTAL_SEC) * 100))
 
-	return String(Math.round(pct * 100) / 100)
+	return `${Math.round(pct * 100) / 100}`
 }
 
 export function timelinePercent(seconds: number): string {

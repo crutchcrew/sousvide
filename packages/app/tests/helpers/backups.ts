@@ -11,7 +11,9 @@ export async function failure(promise: Promise<unknown>): Promise<Error | null> 
 
 		return null
 	} catch (error) {
-		return error instanceof Error ? error : new Error(String(error))
+		return error instanceof Error
+			? error
+			: new Error('Rejected with a non-Error value', { cause: error })
 	}
 }
 

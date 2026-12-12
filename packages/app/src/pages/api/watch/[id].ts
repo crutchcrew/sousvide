@@ -84,7 +84,7 @@ export const GET: APIRoute = route.public(
 		const response = Response.json(document)
 
 		if (gate.retryAfter !== undefined) {
-			response.headers.set('Retry-After', String(gate.retryAfter))
+			response.headers.set('Retry-After', `${gate.retryAfter}`)
 		}
 
 		return response

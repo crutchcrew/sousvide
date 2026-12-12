@@ -216,7 +216,7 @@ describe('file-first import uploads', () => {
 				const refused = await ask('<opml><body/></opml>', late)
 
 				expect(refused.status).toBe(503)
-				expect(refused.headers.get('Retry-After')).toBe(String(IMPORT_LIMITS.busyRetryAfterSec))
+				expect(refused.headers.get('Retry-After')).toBe(`${IMPORT_LIMITS.busyRetryAfterSec}`)
 				expect(await refused.json()).toMatchObject({ error: { code: 'IMPORT_BUSY' } })
 
 				release.resolve()

@@ -80,7 +80,7 @@ if (config.host !== undefined) {
 }
 
 if (config.port !== undefined) {
-	env.PORT = String(config.port)
+	env.PORT = `${config.port}`
 }
 
 await import(new URL('../dist/server/entry.mjs', import.meta.url).href)

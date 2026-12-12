@@ -746,7 +746,7 @@ describe('feed', () => {
 
 			const ids = Array.from(
 				{ length: 12 },
-				(_, index) => `UCcancelled${String(index).padStart(12, '0')}`,
+				(_, index) => `UCcancelled${`${index}`.padStart(12, '0')}`,
 			)
 
 			await ensureChannelsSeeded(
@@ -899,9 +899,9 @@ describe('feed', () => {
 
 				const recommendations = Array.from({ length: 40 }, (_, index) => ({
 					video: feedCardFactory
-						.transient({ channelId: () => `UCrec${String(index).padStart(19, '0')}` })
+						.transient({ channelId: () => `UCrec${`${index}`.padStart(19, '0')}` })
 						.build({
-							id: `rec${String(index).padStart(8, '0')}`,
+							id: `rec${`${index}`.padStart(8, '0')}`,
 							views: 5000,
 							publishedAt: now - DAY,
 						}),

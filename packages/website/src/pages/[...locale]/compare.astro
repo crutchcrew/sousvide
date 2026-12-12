@@ -174,7 +174,7 @@ const products = page.columns.slice(1)
 const quickStart = docsRoute('getting-started/quick-start', { locale })
 
 function number(index: number): string {
-	return String(index + 1).padStart(2, '0')
+	return `${index + 1}`.padStart(2, '0')
 }
 ---
 

@@ -69,7 +69,7 @@ describe('client appearance', () => {
 		try {
 			const result = await saveColorScheme('dark').then(
 				() => 'saved',
-				(error) => (error instanceof Error ? error.message : String(error)),
+				(error) => (error instanceof Error ? error.message : 'rejected with a non-Error value'),
 			)
 
 			expect(result).toBe('Could not save your color scheme')

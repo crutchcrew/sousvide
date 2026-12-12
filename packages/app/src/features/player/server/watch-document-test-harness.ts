@@ -165,7 +165,7 @@ export function setupWatchDocumentTests(): WatchDocumentTests {
 
 	beforeEach(() => {
 		sequence += 1
-		videoId = `watchdoc${String(sequence).padStart(3, '0')}`
+		videoId = `watchdoc${`${sequence}`.padStart(3, '0')}`
 		lookups.playlists.mockClear()
 		lookups.comments.mockClear()
 		spyOnWatchLookups(videoId)

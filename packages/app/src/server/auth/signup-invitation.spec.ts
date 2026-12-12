@@ -253,7 +253,7 @@ describe('submitSignUpForm with the invitation intent', () => {
 				statuses.push(await statusOf(unknownCode, `192.0.2.${index + 1}`))
 			}
 
-			const logged = String(warning.mock.calls[0]?.[0])
+			const logged = `${warning.mock.calls[0]?.[0]}`
 			const limited = await ask(validCode, '192.0.2.200')
 			// A 128-bit token cannot be guessed, so it still works while the short-code budget is used up.
 			const legacy = await statusOf(legacyToken, '192.0.2.201')

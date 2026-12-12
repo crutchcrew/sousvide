@@ -70,7 +70,7 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 			() => {
 				// oxlint-disable-next-line typescript/no-unsafe-assignment
 				const { reason } = signal
-				reject(reason instanceof Error ? reason : new Error(String(reason)))
+				reject(reason instanceof Error ? reason : new Error(`${reason}`))
 			},
 			{ once: true },
 		)

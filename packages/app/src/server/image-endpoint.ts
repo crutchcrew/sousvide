@@ -140,13 +140,15 @@ export const GET: APIRoute = async (context) => {
 			headers: {
 				'Content-Type': `image/${image.format}`,
 				'Cache-Control': 'public, max-age=31536000',
-				'Content-Length': String(image.bytes.byteLength),
+				'Content-Length': `${image.bytes.byteLength}`,
 				ETag: etagOf(image.bytes),
 				Date: new Date().toUTCString(),
 			},
 		})
 	} catch (error) {
-		logger.error(`Could not process image request: ${String(error)}`)
+		logger.error(
+			`Could not process image request: ${error instanceof Error ? error : 'a non-Error value was thrown'}`,
+		)
 
 		return new Response('Internal Server Error', { status: 500 })
 	}
