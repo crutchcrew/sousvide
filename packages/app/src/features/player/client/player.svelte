@@ -303,9 +303,8 @@
 		data-inpage={player.inPageFullscreen}
 		data-idle={player.idle}
 		onpointermove={(event) => {
-			// Only mouse hover on captions wakes the controls, since showing them can lift the block.
-			if ((event.pointerType !== 'mouse' || event.buttons !== 0) && isCaptionTarget(event.target))
-				return
+			// Keep the controls awake during mouse drags. Showing them during touch drags can lift the block.
+			if (event.pointerType !== 'mouse' && isCaptionTarget(event.target)) return
 			player.wake()
 		}}
 		onpointerdown={(event) => {

@@ -123,7 +123,7 @@ export function captionPlacement({ column, row, x, y }: CaptionAnchor): CaptionP
 		bottom: bottom ? `max(${y}%, var(--caption-floor))` : undefined,
 		translate: `${centered ? '-50%' : '0'} ${row === 'middle' ? '-50%' : '0'}`,
 		maxWidth: centered
-			? `calc(${2 * Math.min(x, 100 - x)}% - 2 * var(--spacing-gutter))`
+			? `min(calc(100% - 2 * var(--spacing-gutter)), ${2 * Math.min(x, 100 - x)}%)`
 			: `calc(${100 - x}% - var(--spacing-gutter))`,
 		alignItems: alignItems[column],
 	}

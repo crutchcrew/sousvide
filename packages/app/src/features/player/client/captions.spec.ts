@@ -158,7 +158,7 @@ describe('captions', () => {
 				top: undefined,
 				bottom: 'max(0%, var(--caption-floor))',
 				translate: '-50% 0',
-				maxWidth: 'calc(100% - 2 * var(--spacing-gutter))',
+				maxWidth: 'min(calc(100% - 2 * var(--spacing-gutter)), 100%)',
 				alignItems: 'center',
 			})
 		})
@@ -190,8 +190,19 @@ describe('captions', () => {
 		it('limits the width of a centered block using the closer edge', () => {
 			expect(captionPlacement({ column: 'center', row: 'middle', x: 20, y: 50 })).toMatchObject({
 				translate: '-50% -50%',
-				maxWidth: 'calc(40% - 2 * var(--spacing-gutter))',
+				maxWidth: 'min(calc(100% - 2 * var(--spacing-gutter)), 40%)',
 			})
+		})
+
+		it('keeps a wide centered block at full width when dragged against the left edge', () => {
+			const picture = { width: 1280, height: 720 }
+			const fullWidth = picture.width - 2 * 16
+			const block = clampBox({ left: -100, top: 100, width: fullWidth, height: 40 }, picture)
+			const { maxWidth } = captionPlacement(anchorFor(block, picture))
+			const edgePercent = 97.5
+
+			expect(maxWidth).toBe(`min(calc(100% - 2 * var(--spacing-gutter)), ${edgePercent}%)`)
+			expect(Math.min(fullWidth, (edgePercent / 100) * picture.width)).toBe(block.width)
 		})
 	})
 
