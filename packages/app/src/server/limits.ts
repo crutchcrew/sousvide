@@ -7,6 +7,7 @@ import { invariant } from '@crutchcrew/invariant'
 
 import type { Invitation } from '../lib/invitation-code'
 import { config } from './config'
+import { engine } from './engine'
 import { HttpError, type ErrorBody } from './http-error'
 import { PASSWORD_BUSY_RETRY_AFTER } from './password-work'
 import type { User } from './user'
@@ -177,6 +178,9 @@ function isTrusted(address: string, list: BlockList): boolean {
  * (`SOUSVIDE_TRUST_PROXY`), the nearest `X-Forwarded-For` hop that isn't itself trusted. Reading from the
  * right means a client can't spoof the header by prepending addresses of its own.
  *
+ * Behind sousvide-engine the peer is the engine, and `X-Forwarded-For` counts only on requests that
+ * carry its secret (`engine.ts`).
+ *
  * `clientAddress` must be the real socket peer. Astro's `security.allowedDomains`, if ever
  * enabled, makes the adapter take the first `X-Forwarded-For` value as `clientAddress`, which would
  * defeat this trust check.
@@ -188,7 +192,7 @@ export function clientIp(
 ): string {
 	const list = trustedProxies === config.trustProxy ? trusted : trustList(trustedProxies)
 
-	if (!isTrusted(clientAddress, list)) {
+	if (!engine.forwardingTrusted(request) || !isTrusted(clientAddress, list)) {
 		return clientAddress
 	}
 

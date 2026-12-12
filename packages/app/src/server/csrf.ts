@@ -1,4 +1,5 @@
 import { config } from './config'
+import { engine, type EngineTrust } from './engine'
 import type { ErrorBody } from './http'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -7,11 +8,13 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
  * Astro only trusts `Host` when it matches `security.allowedDomains`; otherwise it uses localhost.
  * A forged cross-site request still carries the victim browser's own `Host`, so it is safe for this
  * same-origin check. Behind a reverse proxy, instances must set `SOUSVIDE_PUBLIC_ORIGIN` to the public URL.
- * The parameter can be supplied directly in tests.
+ * Behind sousvide-engine, which may terminate TLS for this plain-HTTP server, the scheme is the one the
+ * engine forwards. The parameters can be supplied directly in tests.
  */
 export function siteOrigin(
 	request: Request,
 	publicOrigin: string | null | undefined = config.publicOrigin,
+	trust: EngineTrust = engine,
 ): string {
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
 	if (publicOrigin) {
@@ -21,7 +24,7 @@ export function siteOrigin(
 	const url = new URL(request.url)
 	const host = request.headers.get('Host') ?? url.host
 
-	return `${url.protocol}//${host}`
+	return `${trust.forwardedProtocol(request) ?? url.protocol}//${host}`
 }
 
 /**
