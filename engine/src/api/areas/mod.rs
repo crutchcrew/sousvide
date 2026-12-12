@@ -3,6 +3,7 @@
 
 pub mod account;
 pub mod hidden;
+pub mod invidious_auth;
 pub mod library;
 pub mod subscriptions;
 
@@ -32,6 +33,16 @@ pub const AREAS: &[Area] = &[
 	Area {
 		feature: "api:account",
 		routes: |_| account::routes(),
+	},
+	Area {
+		feature: "api:invidious-auth",
+		routes: |invidious_api| {
+			if invidious_api {
+				invidious_auth::routes()
+			} else {
+				Vec::new()
+			}
+		},
 	},
 ];
 
