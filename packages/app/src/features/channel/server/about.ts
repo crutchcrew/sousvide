@@ -74,19 +74,16 @@ export function parseAbout(raw: YTNodeLike | null | undefined): ChannelAbout | n
 			return null
 		}
 
-		const links: ChannelLink[] = view.links.flatMap(
-			(link: { title?: { toString: () => string }; link?: { toString: () => string } }) => {
-				const title = link.title?.toString() ?? ''
-				const rawUrl = link.link?.toString() ?? ''
-				const url = httpUrl(rawUrl)
+		const links = view.links.flatMap<ChannelLink>((link) => {
+			const title = link.title.toString()
+			const url = httpUrl(link.link.toString())
 
-				if (url === null) {
-					return []
-				}
+			if (url === null) {
+				return []
+			}
 
-				return [{ title, url }]
-			},
-		)
+			return [{ title, url }]
+		})
 
 		return {
 			description: view.description ?? '',
@@ -103,22 +100,16 @@ export function parseAbout(raw: YTNodeLike | null | undefined): ChannelAbout | n
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions, anti-slop/require-safety-comment-for-type-assertion
 		const full = raw as unknown as InstanceType<typeof YTNodes.ChannelAboutFullMetadata>
 
-		const links: ChannelLink[] = full.primary_links.flatMap(
-			(link: {
-				title?: { toString: () => string }
-				endpoint?: { metadata?: { url?: string } }
-			}) => {
-				const title = link.title?.toString() ?? ''
-				const rawUrl = link.endpoint?.metadata?.url ?? ''
-				const url = httpUrl(rawUrl)
+		const links = full.primary_links.flatMap<ChannelLink>((link) => {
+			const title = link.title.toString()
+			const url = httpUrl(link.endpoint.metadata.url)
 
-				if (url === null) {
-					return []
-				}
+			if (url === null) {
+				return []
+			}
 
-				return [{ title, url }]
-			},
-		)
+			return [{ title, url }]
+		})
 
 		return {
 			description: full.description.toString(),
