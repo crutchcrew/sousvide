@@ -157,6 +157,17 @@ against the engine stack, on the same machine, back to back), a local image buil
 - **M2.b Jobs.** Port to Rust: `db-maintenance` (optimize, checkpoint, backup via the online backup
   API, verification and rotation), `session-sweep`, `cache-prune` and `feed-events-prune`, with the
   same metrics.
+  - **Result for `db-maintenance` and `session-sweep` (2026-12-12):** `engine/src/jobs/` (README,
+    "Background jobs"). The runner ports `runner.ts`; Bun's `registerJob` stands down for every
+    `jobs:<name>` the engine owns; the bench trigger dispatches by name (`jobs::job`), so
+    `cache-prune` and `feed-events-prune` plug in with one arm and one feature each. The backup
+    fixes audits 02–06, 21 and 27 (staging file, read-write `integrity_check`,
+    `foreign_key_check`, exact-name retention, `0600`/`0700`, failures reach the runner). Maintenance
+    bench (`BENCH_PORT_BASE=18800`, 3 runs each, load 2–3): requests overlapping the backup, TS
+    3–4 per run at max 592–598 ms (`VACUUM INTO` holds Bun's event loop), engine 106–117 per run at
+    p99 14–16 ms and max 14–17 ms, the same as outside the jobs (p99 13–16 ms). `db-maintenance`
+    takes 581–587 ms in TS and 592–625 ms in the engine (it also runs the foreign-key check and syncs
+    the file). The 700 ms spike that remains is Bun's `cache-prune` (M2.c).
 - **Gate:** no p99 page-latency spike while `cache-prune` and backup run (the TS baseline shows one,
   audit 22); backups restore.
 
