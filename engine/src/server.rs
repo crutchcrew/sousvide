@@ -3,7 +3,6 @@
 
 use std::convert::Infallible;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use axum::Router;
@@ -32,28 +31,19 @@ pub struct Finish {
 	/// `Strict-Transport-Security`, which the engine owns (the child never sends it behind the engine).
 	pub hsts: Option<HeaderValue>,
 	pub metrics: Option<Arc<Metrics>>,
-	pub in_flight: Arc<AtomicI64>,
 }
 
 impl Finish {
 	#[must_use]
 	pub fn new(hsts: Option<HeaderValue>, metrics: Option<Arc<Metrics>>) -> Self {
-		Self {
-			hsts,
-			metrics,
-			in_flight: Arc::new(AtomicI64::new(0)),
-		}
+		Self { hsts, metrics }
 	}
 
-	fn track(&self, delta: i64) {
-		let now = self.in_flight.fetch_add(delta, Ordering::Relaxed) + delta;
-
+	/// Moves the in-flight gauge by `delta` under the registry's lock, so two requests finishing at
+	/// once can't write their counts in the wrong order (as a `set` after a separate count could).
+	fn track(&self, delta: f64) {
 		if let Some(metrics) = &self.metrics {
-			#[expect(
-				clippy::cast_precision_loss,
-				reason = "a request count stays far below 2^52"
-			)]
-			metrics.set(IN_FLIGHT, &[], now as f64);
+			metrics.inc(IN_FLIGHT, &[], delta);
 		}
 	}
 }
@@ -124,14 +114,14 @@ struct InFlight(Finish);
 
 impl InFlight {
 	fn start(finish: Finish) -> Self {
-		finish.track(1);
+		finish.track(1.0);
 		Self(finish)
 	}
 }
 
 impl Drop for InFlight {
 	fn drop(&mut self) {
-		self.0.track(-1);
+		self.0.track(-1.0);
 	}
 }
 
@@ -174,4 +164,50 @@ where
 
 	// A client that drops its connection mid-request is ordinary; nothing to report
 	let _ = watcher.watch(served).await;
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn gauge(metrics: &Metrics) -> String {
+		metrics
+			.render()
+			.lines()
+			.find(|line| line.starts_with(&format!("{IN_FLIGHT} ")))
+			.unwrap_or_default()
+			.to_owned()
+	}
+
+	#[test]
+	fn the_in_flight_gauge_settles_at_zero_under_concurrent_requests() {
+		let metrics = Arc::new(Metrics::new());
+		let finish = Finish::new(None, Some(Arc::clone(&metrics)));
+		let threads: Vec<_> = (0..8)
+			.map(|_| {
+				let finish = finish.clone();
+				std::thread::spawn(move || {
+					for _ in 0..5_000 {
+						let first = InFlight::start(finish.clone());
+						let second = InFlight::start(finish.clone());
+						drop(first);
+						drop(second);
+					}
+				})
+			})
+			.collect();
+
+		for thread in threads {
+			thread
+				.join()
+				.unwrap_or_else(|_| panic!("a thread panicked"));
+		}
+
+		assert_eq!(gauge(&metrics), format!("{IN_FLIGHT} 0"));
+
+		let open = InFlight::start(finish.clone());
+		assert_eq!(gauge(&metrics), format!("{IN_FLIGHT} 1"));
+		drop(open);
+		assert_eq!(gauge(&metrics), format!("{IN_FLIGHT} 0"));
+	}
 }
