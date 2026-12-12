@@ -180,6 +180,30 @@ against the engine stack, on the same machine, back to back), a local image buil
     (`transactions.spec.ts`). The engine's runner schedules them (wired at merge).
 - **Gate:** no p99 page-latency spike while `cache-prune` and backup run (the TS baseline shows one,
   audit 22); backups restore.
+- **Gate result (2026-12-12, `bench/results/m2-engine.md`, TS and engine back to back): passed.**
+  - Maintenance (`history-page` while both jobs run): p99 during the jobs 1018 → 15.4 ms (−98.5%),
+    max 1018 → 19.9 ms; p99 outside the jobs unchanged (12.9 → 12.4 ms); 187 → 212 req/s; peak RSS
+    −30%. `cache-prune` takes longer (735 → 1865 ms) because it gives the write lock back between
+    batches; `db-maintenance` 1009 → 1095 ms.
+  - Media and images keep M1's gains (`proxy-8mib` +86% MiB/s, `/vi` 3.6× req/s). Pages stay about
+    +0.1 ms p50 (the hop).
+  - Backups restore: `tests/jobs.rs` opens a published backup with the app's own database module.
+  - e2e behind the release engine 36/36 with no `SQLITE_` errors. The image (505 MB) is healthy
+    under Podman, migrates on first boot, checkpoints after Bun exits and stops with code 0.
+- **Review:** two rounds with Sol 6.1. Round 1 found four, all fixed with tests (8f583d4):
+  - the maintenance `wal_checkpoint(TRUNCATE)` held the write lock while it waited for a reader, so
+    Bun's writes failed with `SQLITE_BUSY` after 5 s; now `PASSIVE`, then `TRUNCATE` without waiting;
+  - `addVideo` and `updateViewerState` checked the video row outside their transaction, so the
+    engine's `cache-prune` could delete it in between; the check is now inside;
+  - the lease wasn't renewed during a run longer than its TTL; now every 2 minutes, and a run that
+    finds it taken counts as failed (no fencing: losing it needs 10 minutes of failed renewals);
+  - a cancelled bench trigger detached its run from the gate and `stop`; runs are the runner's tasks.
+
+  Round 2 approved.
+
+- **Open after M2:** missing `videoId` indexes on `playlist_videos` and `feed_recommendations`
+  (audit 22); backups are the full file rather than `VACUUM`ed; `sousvide-admin` still migrates on
+  its own; without the engine, `backup.ts` keeps the audited bugs.
 
 ### M3: data APIs in Rust (tag `v0.1.2-rust.3`)
 
