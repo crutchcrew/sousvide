@@ -1,5 +1,6 @@
 import { $, sleep } from 'bun'
 import { afterEach, describe, expect, it } from 'bun:test'
+import { existsSync } from 'node:fs'
 
 import { createImageCache } from './image-cache'
 import {
@@ -141,6 +142,33 @@ describe('image transforms', () => {
 			const expected = { bytes: new Uint8Array([9]), format: 'webp' }
 
 			expect(results).toEqual([expected, expected, expected])
+		})
+
+		it('produces every time, still once per key at a time, without a cache', async () => {
+			const resolver = createImageResolver(null)
+			let calls = 0
+
+			async function produce() {
+				calls += 1
+				await sleep(10)
+
+				return { bytes: new Uint8Array([7]), format: 'webp' }
+			}
+
+			const concurrent = await Promise.all([
+				resolver.resolve('key', produce),
+				resolver.resolve('key', produce),
+			])
+
+			const later = await resolver.resolve('key', produce)
+
+			expect(calls).toBe(2)
+			expect([...concurrent, later]).toEqual([
+				{ bytes: new Uint8Array([7]), format: 'webp' },
+				{ bytes: new Uint8Array([7]), format: 'webp' },
+				{ bytes: new Uint8Array([7]), format: 'webp' },
+			])
+			expect(existsSync(dir)).toBe(false)
 		})
 
 		it('does not cache a failed production and lets the next request retry', async () => {

@@ -3,7 +3,8 @@
 The Rust front door for sousvide (experimental, see [PLAN.md](PLAN.md)). It is the only public
 listener: it terminates TLS, runs the Bun/Astro server (`bun src/start.ts`) as a supervised child on a
 loopback port, and forwards every request it doesn't answer itself to that child. Today it answers
-`/metrics`, `/healthz` and `/readyz` and forwards everything else.
+`/metrics`, `/healthz`, `/readyz` and the image routes ([below](#image-routes)) and forwards everything
+else.
 
 ```
 client ──HTTP(S)──▶ sousvide-engine :7676 ──HTTP/1.1──▶ bun src/start.ts 127.0.0.1:7677
@@ -62,12 +63,13 @@ same way. The child validates the whole environment again on its own.
 
 ### The engine's own
 
-| Variable               | Default                  | Meaning                                                                        |
-| ---------------------- | ------------------------ | ------------------------------------------------------------------------------ |
-| `SOUSVIDE_WEB_PORT`    | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports |
-| `SOUSVIDE_WEB_DIR`     | found as described above | Directory the child runs in (`/app/packages/app` in the image)                 |
-| `SOUSVIDE_WEB_COMMAND` | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)            |
-| `SOUSVIDE_ENGINE`      | on                       | Image only: `off` runs `bun run src/start.ts` without the engine               |
+| Variable                   | Default                  | Meaning                                                                        |
+| -------------------------- | ------------------------ | ------------------------------------------------------------------------------ |
+| `SOUSVIDE_WEB_PORT`        | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports |
+| `SOUSVIDE_WEB_DIR`         | found as described above | Directory the child runs in (`/app/packages/app` in the image)                 |
+| `SOUSVIDE_WEB_COMMAND`     | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)            |
+| `SOUSVIDE_ENGINE`          | on                       | Image only: `off` runs `bun run src/start.ts` without the engine               |
+| `SOUSVIDE_ENGINE_FEATURES` | every feature            | Comma-separated features the engine serves (`images`), or `none`               |
 
 ### What the child gets
 
@@ -79,8 +81,8 @@ The engine passes its environment on, with these changes:
 - `SOUSVIDE_TRUST_PROXY=127.0.0.1,::1`: the engine is the only proxy the child needs to trust, and it
   has already resolved the client with the real list.
 - `SOUSVIDE_ENGINE_SECRET`: 32 random bytes in hex, new on every boot.
-- `SOUSVIDE_ENGINE_OWNS`: the features the engine has taken over (none yet); `engineOwns()` in
-  `packages/app/src/server/engine.ts` reads it.
+- `SOUSVIDE_ENGINE_OWNS`: the features the engine has taken over (`SOUSVIDE_ENGINE_FEATURES`);
+  `engineOwns()` in `packages/app/src/server/engine.ts` reads it.
 - `SOUSVIDE_ENGINE_TLS=on` when the engine terminates TLS, so `config.https` stays true: cookies keep
   `Secure` and the `__Host-` prefix, and the CSP keeps `upgrade-insecure-requests`.
 
@@ -135,6 +137,51 @@ The engine passes its environment on, with these changes:
 - **While the child is starting or restarting**, forwarded requests get a 503 with `Retry-After: 5`;
   a request the child drops without answering gets a 502.
 
+## Image routes
+
+With the `images` feature (on unless `SOUSVIDE_ENGINE_FEATURES` leaves it out) the engine answers
+`/_image`, `/vi/*`, `/ggpht/*`, `/img/*` (with `/img/usr/*`) and `/avatars/:userId/:etag.webp` itself,
+in `src/images/`. Each route ports its Astro page and the middleware's part of it: allow-lists and
+path checks, status codes and bodies, `Cache-Control`, `ETag` and `304`, the security headers, CORS on
+the Invidious routes, `Cross-Origin-Resource-Policy` on `/img` and `/avatars`, the access gate and
+the public-mode anonymous budget for `/_image` (the shared `limits` module, keyed by the client
+address resolved with `SOUSVIDE_TRUST_PROXY`). Request metrics use the middleware's names with the
+Astro route patterns as labels.
+
+**Bun still answers** anything the engine can't decide exactly as the app would: other methods,
+paths with `%` or an empty segment, a local `/_image` source (Astro's own assets), a cross-site
+navigation with `next`, Invidious credentials (`Authorization`, `SID`) on `/vi` and `/ggpht`, API
+tokens, an access token that must be refreshed first, a signed-out visitor on a private instance,
+an invalid thumbnail signature, and an avatar when the database can't be read. The request is
+forwarded unchanged and the app answers it as before.
+
+**`/_image`** transforms the remote sources the app allows (`https://i.ytimg.com`, the rendered
+widths and sizes, WebP) as sharp does through Astro: EXIF orientation, cover-crop centred as sharp
+centres it, never enlarged, Lanczos3, WebP at quality 80 and effort 4 (libwebp, built from source by
+the `webp` crate), a source in another format or one that fails to decode passed through. Decoding
+and resizing are pure Rust (`image`, `fast_image_resize`); libvips was not used, to keep the static
+musl build simple, and the measured cost is the encoder's either way. Results are within about 2% of
+sharp's sizes, 38-46 dB PSNR against sharp's output. One transform per key runs at a time (later
+requests wait for it, and it finishes for the cache even if they leave), transforms share one
+blocking worker per CPU, and redirects are followed only within the allow-list. Unlike the app, a
+cached transform answers `If-None-Match` with `304`.
+
+**The cache** is the app's: same directory (`SOUSVIDE_IMAGE_CACHE_DIR`), same file names
+(`sha256(key).<format>`, written to `.tmp` and renamed), same `SOUSVIDE_IMAGE_CACHE_BYTES` budget and
+least-recently-used eviction, the same `ETag`. A cache written by one is served by the other. While
+the engine owns images, the Bun child transforms the requests it is still sent without touching the
+directory, so only one index ever evicts from it.
+
+**Thumbnails** (`/vi`, `/ggpht`, `/img`) stream from Google with the app's headers; `404` stays `404`
+and anything else that isn't a raster image is a `502`. Upstream requests send nothing from the
+client, don't follow redirects, have a 10-second deadline, reuse IPv4 connections, and in bench mode
+go to `SOUSVIDE_UPSTREAM_OVERRIDE`.
+
+**SQLite.** Avatars, and the two session reads the access gate needs (a user's role, whether a
+session is revoked; cached for 2 seconds), come from `SOUSVIDE_DATABASE_PATH` through a small pool of
+read-only connections (`SQLITE_OPEN_READ_ONLY`, `query_only`, 5-second busy timeout) on the blocking
+pool. The engine never writes the database; WAL lets it read while Bun writes.
+
 ## Supervision and shutdown
 
 - **Start.** The engine binds its listeners, checks that the child's port is free (a child left behind
@@ -169,3 +216,9 @@ wrapper that runs `sousvide-engine`, or `bun run src/start.ts` when `SOUSVIDE_EN
 - The child's liveness is watched through its process, not its HTTP answers: a child that hangs
   without exiting isn't restarted.
 - Certificates are read once at boot, as before; renewing one needs a restart.
+- Image transforms keep the first frame of an animated source and don't convert ICC profiles;
+  YouTube thumbnails have neither.
+- A revoked session or a changed role reaches the image routes up to 2 seconds late (the session
+  cache), where the app sees it on the next request.
+- Image fetches use a private HTTP client (`src/images/fetch.rs`, `reqwest`) until the shared upstream
+  client lands; swapping it is one `ImageUpstream` implementation.

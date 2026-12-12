@@ -18,13 +18,31 @@ export const RESULTS_DIR = join(BENCH_DIR, 'results')
 
 export const ENGINE_BIN = join(ROOT, 'engine/target/release/sousvide-engine')
 
-/** The harness's TCP ports (assigned range 18100–18199). Clients always talk to `public`. */
+/**
+ * The first of the harness's TCP ports: 18100 (range 18100–18199), or `BENCH_PORT_BASE` to run beside
+ * another harness on the same machine.
+ */
+function portBase(): number {
+	const base = Number(env.BENCH_PORT_BASE ?? '18100')
+
+	if (!Number.isInteger(base) || base < 1024 || base > 65_000) {
+		throw new Error(
+			`BENCH_PORT_BASE must be a port between 1024 and 65000, not ${env.BENCH_PORT_BASE}`,
+		)
+	}
+
+	return base
+}
+
+const PORT_BASE = portBase()
+
+/** The harness's TCP ports. Clients always talk to `public`. */
 export const PORTS = {
 	/** The stack's only public listener: Bun for `ts`, the engine for `engine`. */
-	public: 18_100,
+	public: PORT_BASE,
 	/** The Bun child behind the engine (SOUSVIDE_WEB_PORT). */
-	web: 18_101,
-	mock: 18_150,
+	web: PORT_BASE + 1,
+	mock: PORT_BASE + 50,
 } as const
 
 export const BASE_URL = `http://127.0.0.1:${PORTS.public}`
