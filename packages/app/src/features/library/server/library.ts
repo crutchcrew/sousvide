@@ -621,20 +621,27 @@ export async function addVideo(
 
 	const playlist = assertWritable(resolvePlaylist(user, playlistId, { write: true, db }), user)
 
-	const known = db
-		.select({ id: videosTable.id })
-		.from(videosTable)
-		.where(eq(videosTable.id, videoId))
-		.get()
+	// The check and the insert share one write transaction: the engine's cache-prune runs in its own
+	// process and may delete an unreferenced video between a check and a later insert, which would
+	// then fail on the foreign key. Once the video is in a playlist it is referenced, so kept.
+	const added = db.transaction(
+		(tx) => {
+			const known = tx
+				.select({ id: videosTable.id })
+				.from(videosTable)
+				.where(eq(videosTable.id, videoId))
+				.get()
 
-	if (known === undefined) {
-		throw new HttpError(404, 'VIDEO_NOT_FOUND', 'Video not found')
-	}
+			if (known === undefined) {
+				throw new HttpError(404, 'VIDEO_NOT_FOUND', 'Video not found')
+			}
 
-	const added =
-		playlist.kind === 'history'
-			? recordWatch(user, videoId, db)
-			: addToPlaylist(playlist.id, videoId, db)
+			return playlist.kind === 'history'
+				? recordWatch(user, videoId, tx)
+				: addToPlaylist(playlist.id, videoId, tx)
+		},
+		{ behavior: 'immediate' },
+	)
 
 	const entry = readPlaylistEntry(playlist.id, videoId, { viewer: user, db })
 

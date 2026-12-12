@@ -44,8 +44,8 @@ export type ViewerStateUpdate =
 const HISTORY_FIELDS = ['played', 'progress', 'watched'] as const
 
 /** The channel of a video the server has a row for (`''` when the row names none), or null without a row. */
-function channelOf(videoId: string): string | null {
-	const row = db
+function channelOf(videoId: string, database: Pick<typeof db, 'select'> = db): string | null {
+	const row = database
 		.select({ channelId: videosTable.channelId })
 		.from(videosTable)
 		.where(eq(videosTable.id, videoId))
@@ -54,13 +54,27 @@ function channelOf(videoId: string): string | null {
 	return row === undefined ? null : (row.channelId ?? '')
 }
 
-/** Applies the fields in one transaction. `watched` goes last, so it wins over a `progress` sent with it. */
-function apply(user: User, videoId: string, patch: ViewerStatePatch): Field[] {
+/**
+ * Applies the fields in one transaction. `watched` goes last, so it wins over a `progress` sent with
+ * it. The video row is checked in the same transaction, so the engine's cache-prune (another
+ * process) can't delete it between the check and the writes; null without a row, nothing written.
+ */
+function apply(
+	user: User,
+	videoId: string,
+	patch: ViewerStatePatch,
+): { skipped: Field[]; channelId: string } | null {
 	/* `recordWatch` doesn't say whether it wrote: it writes exactly when watch history is on. */
 	const skipped: Field[] = patch.played === true && !user.preferences.watchHistory ? ['played'] : []
 
-	db.transaction(
+	return db.transaction(
 		(tx) => {
+			const channelId = channelOf(videoId, tx)
+
+			if (channelId === null) {
+				return null
+			}
+
 			if (patch.rating !== undefined) {
 				rateVideo(user.id, videoId, patch.rating, tx)
 			}
@@ -76,11 +90,11 @@ function apply(user: User, videoId: string, patch: ViewerStatePatch): Field[] {
 			if (patch.watched === true && !markWatched(user, videoId, tx)) {
 				skipped.push('watched')
 			}
+
+			return { skipped, channelId }
 		},
 		{ behavior: 'immediate' },
 	)
-
-	return skipped
 }
 
 /**
@@ -113,14 +127,14 @@ export async function updateViewerState(
 		await getVideoInfo(videoId).catch(() => null)
 	}
 
-	const channelId = channelOf(videoId)
+	const previous = patch.rating === undefined ? undefined : getRating(user.id, videoId)
+	const applied = apply(user, videoId, patch)
 
-	if (channelId === null) {
+	if (applied === null) {
 		return { status: 'unknown-video' }
 	}
 
-	const previous = patch.rating === undefined ? undefined : getRating(user.id, videoId)
-	const skipped = apply(user, videoId, patch)
+	const { skipped, channelId } = applied
 	const { rating, progress, subscribed } = getVideoState(user, videoId, channelId)
 
 	return {

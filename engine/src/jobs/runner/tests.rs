@@ -461,3 +461,139 @@ async fn a_lease_error_counts_as_a_failure() {
 	);
 	ok(db.close(false).await);
 }
+
+/// Sets the `engine-jobs` row: `owner` (`None` keeps it) and `expires_at`.
+async fn set_lease(db: &Database, owner: Option<&str>, expires_at: i64) {
+	let owner = owner.map(str::to_owned);
+	ok(db
+		.write(move |connection| {
+			connection.execute(
+				"UPDATE job_leases SET owner = coalesce(?1, owner), expires_at = ?2 WHERE name = ?3",
+				rusqlite::params![owner, expires_at, LEASE_NAME],
+			)?;
+			Ok::<_, DbError>(())
+		})
+		.await);
+}
+
+async fn lease_row(db: &Database) -> (String, i64) {
+	ok(db
+		.read(|connection| {
+			Ok::<_, DbError>(connection.query_row(
+				"SELECT owner, expires_at FROM job_leases WHERE name = ?1",
+				[LEASE_NAME],
+				|row| Ok((row.get(0)?, row.get(1)?)),
+			)?)
+		})
+		.await)
+}
+
+#[tokio::test]
+async fn a_long_run_renews_the_lease_while_it_runs() {
+	let dir = TempDir::new();
+	let db = Database::new(dir.0.join("sousvide.db"));
+	ok(db.migrate(migrations()).await);
+	let runner = Runner::renewing(Some(Lease::new(db.clone())), Duration::from_millis(20));
+	let job_db = db.clone();
+
+	runner.register(Job::new("long", Duration::from_secs(60), move || {
+		let db = job_db.clone();
+		async move {
+			// As if the run had outlived the TTL: the lease looks lapsed
+			set_lease(&db, None, 1).await;
+			tokio::time::sleep(Duration::from_millis(150)).await;
+			Ok(JobReport::default())
+		}
+	}));
+
+	let stats = runner
+		.run_now("long")
+		.await
+		.unwrap_or_else(|| panic!("no stats"));
+	assert_eq!((stats.runs, stats.failures), (1, 0));
+	let (_, expires_at) = lease_row(&db).await;
+	assert!(
+		expires_at > i64::try_from(crate::unix_ms()).unwrap_or(i64::MAX),
+		"the lease was not renewed: {expires_at}"
+	);
+	ok(db.close(false).await);
+}
+
+#[tokio::test]
+async fn a_run_that_loses_the_lease_counts_as_failed() {
+	let dir = TempDir::new();
+	let db = Database::new(dir.0.join("sousvide.db"));
+	ok(db.migrate(migrations()).await);
+	let runner = Runner::renewing(Some(Lease::new(db.clone())), Duration::from_millis(20));
+	let job_db = db.clone();
+
+	runner.register(Job::new("long", Duration::from_secs(60), move || {
+		let db = job_db.clone();
+		async move {
+			// Another engine took the lease
+			set_lease(&db, Some("engine-other"), i64::MAX).await;
+			tokio::time::sleep(Duration::from_millis(100)).await;
+			Ok(JobReport::default())
+		}
+	}));
+
+	let stats = runner
+		.run_now("long")
+		.await
+		.unwrap_or_else(|| panic!("no stats"));
+	assert_eq!((stats.runs, stats.failures), (1, 1));
+	assert!(
+		stats
+			.last_error
+			.as_deref()
+			.is_some_and(|error| error.contains("took the job lease"))
+	);
+	assert_eq!(lease_row(&db).await.0, "engine-other");
+	ok(db.close(false).await);
+}
+
+#[tokio::test]
+async fn a_dropped_trigger_leaves_its_run_gated_and_counted() {
+	let runner = Runner::new(None);
+	let inside = Arc::new(AtomicUsize::new(0));
+	let most = Arc::new(AtomicUsize::new(0));
+	let finished = Arc::new(AtomicUsize::new(0));
+	let (inside_job, most_job, finished_job) = (
+		Arc::clone(&inside),
+		Arc::clone(&most),
+		Arc::clone(&finished),
+	);
+
+	runner.register(Job::new("slow", Duration::from_secs(3600), move || {
+		let (inside, most, finished) = (
+			Arc::clone(&inside_job),
+			Arc::clone(&most_job),
+			Arc::clone(&finished_job),
+		);
+		async move {
+			let now = inside.fetch_add(1, Ordering::SeqCst) + 1;
+			most.fetch_max(now, Ordering::SeqCst);
+			tokio::time::sleep(Duration::from_millis(100)).await;
+			inside.fetch_sub(1, Ordering::SeqCst);
+			finished.fetch_add(1, Ordering::SeqCst);
+			Ok(JobReport::default())
+		}
+	}));
+
+	// The caller gives up while the run is in progress
+	let cancelled = tokio::time::timeout(Duration::from_millis(20), runner.run_now("slow")).await;
+	assert!(cancelled.is_err());
+
+	// A second trigger waits for the first run instead of overlapping it
+	assert!(runner.run_now("slow").await.is_some());
+	assert_eq!(most.load(Ordering::SeqCst), 1);
+
+	// And stop waits for every run
+	let again = runner.clone();
+	let pending = tokio::spawn(async move { again.run_now("slow").await });
+	tokio::time::sleep(Duration::from_millis(20)).await;
+	pending.abort();
+	runner.stop(STOP_WAIT).await;
+	assert_eq!(inside.load(Ordering::SeqCst), 0);
+	assert_eq!(finished.load(Ordering::SeqCst), 3);
+}
