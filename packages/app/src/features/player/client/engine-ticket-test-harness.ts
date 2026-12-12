@@ -1,5 +1,6 @@
 import { expect, setSystemTime, spyOn, vi, type Mock } from 'bun:test'
 
+import { ticketHeaders } from '#/lib/playback-ticket'
 import { TICKET_HEADER } from '#/lib/ticket'
 import { playbackFactory } from '#tests/factories/playback'
 import { watchDocumentFactory } from '#tests/factories/watch-document'
@@ -201,5 +202,53 @@ export async function checkRateLimitedMint(part: 'ticket' | 'playback'): Promise
 	await settleFetch()
 	expect(requests).toHaveLength(4)
 	expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: NEW_TICKET })
+	expect(onError).not.toHaveBeenCalled()
+}
+
+export async function checkStaleRenewal(): Promise<void> {
+	const { answers, engine, fail, onError, requests, retry } = await ticketEngine()
+	const previous = Promise.withResolvers<Response>()
+	const current = Promise.withResolvers<Response>()
+	answers.renew = async () => previous.promise
+	jumpPastExpiry()
+	fail()
+	const loading = engine.switchProtocol('dash')
+	answers.renew = async () => current.promise
+	await settleFetch()
+	expect(requests).toEqual([{ url: RENEW, ticket: OLD_TICKET }])
+	previous.resolve(watchResponse({ ticket: ticketFor(VIDEO_ID, WAKE + 800) }))
+	await settleFetch()
+	expect(requests).toEqual([
+		{ url: RENEW, ticket: OLD_TICKET },
+		{ url: RENEW, ticket: OLD_TICKET },
+	])
+	expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
+	current.resolve(watchResponse({ ticket: NEW_TICKET }))
+	await loading
+	vi.advanceTimersByTime(0)
+
+	expect(requests.at(-1)).toEqual({ url: PLAYBACK, ticket: NEW_TICKET })
+	expect(retry).not.toHaveBeenCalled()
+	expect(onError).not.toHaveBeenCalled()
+}
+
+export async function checkMintAfterDispose(): Promise<void> {
+	const { answers, engine, fail, onError, requests, retry, wake } = await ticketEngine()
+	const response = Promise.withResolvers<Response>()
+	answers.renew = () => watchResponse({ ticket: null, errors: { ticket: REFUSED } })
+	answers.mint = async () => response.promise
+	fail()
+	await settleFetch()
+	expect(requests).toHaveLength(2)
+	await engine.dispose()
+	response.resolve(watchResponse({ ticket: NEW_TICKET }))
+	await settleFetch()
+	wake('pageshow')
+	vi.advanceTimersByTime(60_000)
+
+	expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
+	expect(ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
+	expect(requests).toHaveLength(2)
+	expect(retry).not.toHaveBeenCalled()
 	expect(onError).not.toHaveBeenCalled()
 }
