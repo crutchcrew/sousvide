@@ -7,6 +7,7 @@
  */
 import type { Script } from '../../lib/script'
 import { ALICE_ID, BOB_ID } from '../../lib/users'
+import { bodies } from './bodies'
 import { created, updated } from './edits'
 import { moved } from './moves'
 import { limited, preferencesOff } from './preferences'
@@ -116,6 +117,7 @@ export const script: Script = {
 		...reads,
 		...created,
 		...updated,
+		...bodies,
 		...added,
 		...moved,
 		...watched,
