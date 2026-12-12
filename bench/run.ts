@@ -4,6 +4,7 @@
  *
  *   bun bench/run.ts --stack ts|engine [--scenarios pages,api-json,media,images,maintenance]
  *                    [--label <name>] [--runs 3] [--compare <reference.json>] [--quick] [--keep]
+ *                    [--cases <name>,…]
  *
  * Builds nothing: bench/README.md lists the prerequisites.
  */
@@ -36,6 +37,8 @@ interface Options {
 	quick: boolean
 	keep: boolean
 	compare: string | null
+	/** Only the cases whose name contains one of these; every case when empty. */
+	cases: string[]
 }
 
 function parseOptions(): Options {
@@ -48,6 +51,7 @@ function parseOptions(): Options {
 			quick: { type: 'boolean', default: false },
 			keep: { type: 'boolean', default: false },
 			compare: { type: 'string' },
+			cases: { type: 'string', default: '' },
 		},
 	})
 
@@ -80,6 +84,10 @@ function parseOptions(): Options {
 		quick: values.quick,
 		keep: values.keep,
 		compare: values.compare ?? null,
+		cases: values.cases
+			.split(',')
+			.map((name) => name.trim())
+			.filter(Boolean),
 	}
 }
 
@@ -144,7 +152,12 @@ async function runCases(
 	const measurement: Measurement = { ctx, processes, scratch: join(dataDir, 'scratch') }
 
 	for (const scenario of options.scenarios) {
-		for (const original of SCENARIOS[scenario]) {
+		const chosen = SCENARIOS[scenario].filter(
+			(entry) =>
+				options.cases.length === 0 || options.cases.some((name) => entry.name.includes(name)),
+		)
+
+		for (const original of chosen) {
 			const entry = options.quick ? quickCase(original) : original
 			log(`[bench] ${entry.name}: ${entry.description}`)
 			// oxlint-disable-next-line eslint/no-await-in-loop -- Cases run one after another

@@ -33,6 +33,7 @@ bun bench/compare.ts bench/results/a.json bench/results/b.json # markdown table 
 | `--compare`   | A reference result; also writes `bench/results/<label>.md` with the deltas and prints it.      |
 | `--quick`     | Short warmups and windows, for checking the harness, not for numbers.                          |
 | `--keep`      | Keep the run's database, backups and image cache (they are deleted otherwise).                 |
+| `--cases`     | Comma list of substrings: only the cases whose name contains one (`--cases account-refresh`).  |
 
 The full suite with 3 runs takes about 7 minutes; `--quick --runs 1` takes under a minute. Before
 starting, the runner checks that the app is built, that the engine binary exists for `--stack
