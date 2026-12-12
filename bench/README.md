@@ -105,7 +105,8 @@ Media and image cases run 2–4 client processes so the client is not what satur
 `maintenance/history-page` triggers the jobs through `POST /api/bench/jobs/<name>` (below) 2 s and
 again 1 s after `cache-prune` finishes, in a 12 s window. Its `extra` has `cachePruneMs`, `dbMaintenanceMs`, `jobsFailed`, and
 the latency of requests that overlapped a job (`duringP50/P99/Max`, `duringRequests`) against the
-rest (`outsideP50/P99/Max`).
+rest (`outsideP50/P99/Max`), and the same for each job on its own (`pruneRequests/P99/Max`,
+`backupRequests/P99/Max`), since behind the engine the two can run in different processes.
 
 ## The mock upstream
 

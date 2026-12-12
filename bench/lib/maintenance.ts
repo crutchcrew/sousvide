@@ -1,6 +1,7 @@
 /*
  * Page latency while the database maintenance jobs run (audit 22): cache-prune over idle channels,
- * then db-maintenance (PRAGMA optimize, WAL checkpoint, VACUUM INTO backup, integrity check).
+ * then db-maintenance (PRAGMA optimize, WAL checkpoint, a verified backup: VACUUM INTO in TS, the
+ * online backup API behind the engine).
  */
 import { sleep } from 'bun'
 
@@ -73,7 +74,7 @@ function splitByWindows(load: LoadResult, windows: [number, number][]): Numbers 
 export const maintenance: Case = {
 	name: 'maintenance/history-page',
 	description:
-		'GET /feed/history, 2 connections, while cache-prune (3 idle channels × 100 videos, audit 22) and then db-maintenance (optimize, checkpoint, VACUUM INTO backup, integrity check) run',
+		'GET /feed/history, 2 connections, while cache-prune (3 idle channels × 100 videos, audit 22) and then db-maintenance (optimize, checkpoint, a verified backup) run',
 	connections: 2,
 	warmupMs: 2000,
 	durationMs: 12_000,
@@ -106,12 +107,22 @@ export const maintenance: Case = {
 			analyze: (load, during) => {
 				const { pruneStart = 0, pruneEnd = 0, backupStart = 0, backupEnd = 0, ...kept } = during
 
+				// Each job on its own too: they can run in different processes (engine/README.md)
+				const prune = splitByWindows(load, [[pruneStart, pruneEnd]])
+				const backup = splitByWindows(load, [[backupStart, backupEnd]])
+
 				return {
 					...kept,
 					...splitByWindows(load, [
 						[pruneStart, pruneEnd],
 						[backupStart, backupEnd],
 					]),
+					pruneRequests: prune.duringRequests ?? Number.NaN,
+					pruneP99: prune.duringP99 ?? Number.NaN,
+					pruneMax: prune.duringMax ?? Number.NaN,
+					backupRequests: backup.duringRequests ?? Number.NaN,
+					backupP99: backup.duringP99 ?? Number.NaN,
+					backupMax: backup.duringMax ?? Number.NaN,
 				}
 			},
 		}
