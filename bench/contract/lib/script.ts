@@ -39,6 +39,8 @@ export interface Step {
 	headers?: Record<string, string | null>
 	/** A body sent as is. */
 	text?: string
+	/** A binary body sent as is (an upload); set its `Content-Type` in `headers`. */
+	bytes?: Uint8Array
 	/** A body sent as JSON, with `Content-Type: application/json`. */
 	json?: Json
 	/** Sends the same request this many times (limit hits), comparing every answer. */
