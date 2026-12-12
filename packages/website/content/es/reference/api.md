@@ -474,11 +474,11 @@ obtener el documento del vídeo). Todo el tráfico pasa por el relay, así que p
 banda.
 
 **Modo privado.** Los clientes se autentican con Basic (`user:password`) o con un token de
-`/authorize_token`. Yattee, Clipious y FreeTube funcionan con Basic. Materialious solo envía
+`/authorize_token`. Yattee y FreeTube funcionan con Basic. Materialious solo envía
 credenciales a `auth/*` y no puede leer de una instancia privada; usa el modo público para él.
 
 ### Configuración de clientes
 
-La configuración paso a paso de Yattee, Clipious, FreeTube, Materialious y LibRedirect está en
+La configuración paso a paso de Yattee, FreeTube, Materialious y LibRedirect está en
 [conectar aplicaciones](../use/apps.md). Para LibRedirect, `/watch`, `/channel`, `/c`, `/user`,
 `/embed` y `/results` redirigen a páginas de sousvide.

@@ -143,7 +143,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
 	'home.f6.label': '06 · 应用',
 	'home.f6.title': '继续使用\u200B你熟悉的应用',
 	'home.f6.text':
-		'Invidious 兼容 API 在你开启之前一直关闭。开启后，Yattee、Clipious 和 FreeTube 等为 Invidious 编写的应用就能连接到你的实例；如果实例是私有的，应用需用 sousvide 账户登录。即使 API 处于关闭状态，LibRedirect 也能把 YouTube 链接转到你的实例。Web 应用所用的原生 API 也有文档。',
+		'Invidious 兼容 API 在你开启之前一直关闭。开启后，Yattee、FreeTube 等为 Invidious 编写的应用就能连接到你的实例；如果实例是私有的，应用需用 sousvide 账户登录。即使 API 处于关闭状态，LibRedirect 也能把 YouTube 链接转到你的实例。Web 应用所用的原生 API 也有文档。',
 	'home.f6.link': '连接应用',
 	'home.compose.label': '安装',
 	'home.compose.title': '一个容器，一个卷。',

@@ -474,11 +474,11 @@ instancję i podpisywane. Podpisy są ważne najwyżej 6 godzin (klienci pobiera
 ponownie). Cały ruch jest przekazywany przez serwer, więc zaplanuj przepustowość.
 
 **Tryb prywatny.** Klienci uwierzytelniają się przez Basic (`user:password`) albo tokenem z
-`/authorize_token`. Yattee, Clipious i FreeTube działają z Basic. Materialious wysyła poświadczenia
+`/authorize_token`. Yattee i FreeTube działają z Basic. Materialious wysyła poświadczenia
 tylko do `auth/*` i nie może czytać z prywatnej instancji; używaj dla niego trybu publicznego.
 
 ### Konfiguracja klientów
 
-Instrukcje krok po kroku dla Yattee, Clipious, FreeTube, Materialious i LibRedirect znajdziesz w
+Instrukcje krok po kroku dla Yattee, FreeTube, Materialious i LibRedirect znajdziesz w
 [podłączaniu aplikacji](../use/apps.md). W przypadku LibRedirect `/watch`, `/channel`, `/c`, `/user`,
 `/embed` i `/results` przekierowują na strony sousvide.

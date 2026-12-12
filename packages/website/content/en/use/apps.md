@@ -1,6 +1,6 @@
 ---
 title: Connect apps
-description: Use Invidious apps such as Yattee, Clipious and FreeTube with your instance through the opt-in Invidious-compatible API.
+description: Use Invidious apps such as Yattee and FreeTube with your instance through the opt-in Invidious-compatible API.
 ---
 
 sousvide has no mobile or TV app of its own yet; native iOS and tvOS apps are planned. Until then,
@@ -48,13 +48,12 @@ Before you turn it on, know this:
 
 Use the address you open in a browser, such as `https://sousvide.example.com`.
 
-| App          | Where                                                       | Notes                                                                                                                                          |
-| ------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Yattee       | Locations, Add Location, Invidious, then the instance URL   | On a private instance, add your sousvide username and password (Basic authentication).                                                         |
-| Clipious     | Settings, Servers, Add server, then the instance URL        | On a private instance, use Basic authentication with your sousvide username and password; a token sign-in alone can't read a private instance. |
-| FreeTube     | Settings, General, API: Backend Invidious, then the URL     | Works with private instances through Basic authentication.                                                                                     |
-| Materialious | The Invidious instance in its environment or settings       | Public instances only: it sends credentials only when it reads your account's own data.                                                        |
-| LibRedirect  | YouTube service, Invidious, then the URL as custom instance | Sends YouTube links to sousvide's own pages; works with or without the API turned on.                                                          |
+| App          | Where                                                       | Notes                                                                                   |
+| ------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Yattee       | Locations, Add Location, Invidious, then the instance URL   | On a private instance, add your sousvide username and password (Basic authentication).  |
+| FreeTube     | Settings, General, API: Backend Invidious, then the URL     | Works with private instances through Basic authentication.                              |
+| Materialious | The Invidious instance in its environment or settings       | Public instances only: it sends credentials only when it reads your account's own data. |
+| LibRedirect  | YouTube service, Invidious, then the URL as custom instance | Sends YouTube links to sousvide's own pages; works with or without the API turned on.   |
 
 ## Manage connected apps
 

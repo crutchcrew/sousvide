@@ -147,7 +147,7 @@ export const pt: Partial<Record<MessageKey, string>> = {
 	'home.f6.label': '06 · Apps',
 	'home.f6.title': 'Use os apps que você já usa',
 	'home.f6.text':
-		'A API compatível com o Invidious fica desligada até você ativá-la. Aí os apps feitos para o Invidious, como Yattee, Clipious e FreeTube, se conectam à sua instância, fazendo login com uma conta do sousvide se a instância for privada. O LibRedirect manda links do YouTube para a sua instância mesmo com a API desligada. A API nativa que o app web usa também está documentada.',
+		'A API compatível com o Invidious fica desligada até você ativá-la. Aí os apps feitos para o Invidious, como Yattee e FreeTube, se conectam à sua instância, fazendo login com uma conta do sousvide se a instância for privada. O LibRedirect manda links do YouTube para a sua instância mesmo com a API desligada. A API nativa que o app web usa também está documentada.',
 	'home.f6.link': 'Conecte um app',
 	'home.compose.label': 'Instalação',
 	'home.compose.title': 'Um contêiner, um volume.',

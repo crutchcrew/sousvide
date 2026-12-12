@@ -357,9 +357,9 @@ YouTube continuation token，都会返回 400 `INVALID_CURSOR`。频道内搜索
 **媒体 URL。** 视频、DASH/HLS、字幕、缩略图和故事板都会被改写为指向本实例的地址并签名。签名最长有效 6 小时（客户端会重新获取视频文档）。所有流量都经由服务器中继，所以请规划好带宽。
 
 **私有模式。** 客户端使用 Basic（`user:password`）或来自 `/authorize_token` 的令牌进行认证。
-Yattee、Clipious 和 FreeTube 可以使用 Basic。Materialious 只向 `auth/*` 发送凭据，因此无法从私有实例读取数据；如需使用它，请使用公开模式。
+Yattee 和 FreeTube 可以使用 Basic。Materialious 只向 `auth/*` 发送凭据，因此无法从私有实例读取数据；如需使用它，请使用公开模式。
 
 ### 客户端设置
 
-Yattee、Clipious、FreeTube、Materialious 和 LibRedirect 的分步设置说明见[连接应用](../use/apps.md)。对于 LibRedirect，`/watch`、`/channel`、`/c`、`/user`、`/embed` 和
+Yattee、FreeTube、Materialious 和 LibRedirect 的分步设置说明见[连接应用](../use/apps.md)。对于 LibRedirect，`/watch`、`/channel`、`/c`、`/user`、`/embed` 和
 `/results` 会重定向到 sousvide 页面。

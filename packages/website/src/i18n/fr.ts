@@ -147,7 +147,7 @@ export const fr: Partial<Record<MessageKey, string>> = {
 	'home.f6.label': '06 · Applications',
 	'home.f6.title': 'Gardez les applications que vous utilisez déjà',
 	'home.f6.text':
-		'L’API compatible Invidious reste désactivée tant que vous ne l’activez pas. Les applications écrites pour Invidious, comme Yattee, Clipious et FreeTube, se connectent alors à votre instance, avec un compte sousvide si l’instance est privée. LibRedirect renvoie les liens YouTube vers votre instance même quand l’API est désactivée. L’API native qu’utilise l’application web est elle aussi documentée.',
+		'L’API compatible Invidious reste désactivée tant que vous ne l’activez pas. Les applications écrites pour Invidious, comme Yattee et FreeTube, se connectent alors à votre instance, avec un compte sousvide si l’instance est privée. LibRedirect renvoie les liens YouTube vers votre instance même quand l’API est désactivée. L’API native qu’utilise l’application web est elle aussi documentée.',
 	'home.f6.link': 'Connecter une application',
 	'home.compose.label': 'Installation',
 	'home.compose.title': 'Un conteneur, un volume.',

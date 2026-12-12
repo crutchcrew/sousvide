@@ -9,6 +9,7 @@ Fixes for the home feed and channel pages, and a newer player.
 
 ### Changed
 
+- The docs and site no longer list Clipious, which is archived upstream.
 - The player runs on Shaka Player 5.3.8 (`@crutchcrew/shaka`), with sousvide's segment-prefetch
   fix carried over.
 

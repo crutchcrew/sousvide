@@ -17,7 +17,7 @@ description: sousvide 与 Invidious、Piped、FreeTube、NewPipe、Grayjay 和 M
 | **稍后观看 / 点赞** | 是                                                                                               | 播放列表                                                                | 播放列表                                                      | 播放列表                            | 本地播放列表             | 播放列表                                   | 播放列表                                       |
 | **首页信息流**      | 订阅中热门且未看过的视频，混合推荐内容                                                           | 订阅信息流、热门/趋势                                                   | 订阅信息流、趋势                                              | 订阅信息流、趋势                    | 订阅信息流、趋势         | 多来源信息流                               | 订阅信息流                                     |
 | **播放器**          | Shaka 5，自适应 DASH/SABR，服务器端 PO 令牌                                                      | HTML5；由 companion（youtube.js）获取流地址                             | HTML5；后端（NewPipeExtractor）                               | 内置提取器或 Invidious API          | 自定义（基于 ExoPlayer） | 原生（Android 上为 ExoPlayer）             | HTML5，通过 Invidious 或本地回退               |
-| **移动 / 电视端**   | Web；通过可选启用的 API 支持 Yattee、Clipious 等 Invidious 客户端（计划中：iOS、tvOS）           | Web；第三方客户端 Yattee（iOS/tvOS/macOS）和 Materialious（Android TV） | Web（PWA）；LibreTube（Android）                              | 仅桌面                              | 仅 Android               | Android、桌面                              | Web、Android、Android TV、桌面                 |
+| **移动 / 电视端**   | Web；通过可选启用的 API 支持 Yattee 等 Invidious 客户端（计划中：iOS、tvOS）                     | Web；第三方客户端 Yattee（iOS/tvOS/macOS）和 Materialious（Android TV） | Web（PWA）；LibreTube（Android）                              | 仅桌面                              | 仅 Android               | Android、桌面                              | Web、Android、Android TV、桌面                 |
 | **公开 API**        | 原生 API，有文档；可选启用的 Invidious 兼容 API                                                  | REST/JSON，有文档                                                       | JSON API                                                      | 无                                  | NewPipe Extractor 库     | 插件系统（JavaScript 源）                  | 无文档                                         |
 | **许可证**          | AGPL-3.0                                                                                         | AGPL-3.0                                                                | AGPL-3.0                                                      | AGPL-3.0                            | GPL-3.0                  | Source First 1.1（非自由开源）             | AGPL-3.0                                       |
 | **最新版本**        | 1.0 之前                                                                                         | v2.20260804.1（2026 年 8 月）                                           | 持续提交（2026 年 9 月）                                      | v0.25.3-beta（2026 年 8 月）        | v0.29.1（2026 年 8 月）  | Build 391（2026 年 7 月）                  | v1.18.8（2026 年 10 月）                       |
@@ -45,10 +45,10 @@ sousvide 提供可搜索的观看历史、点赞、稍后观看和播放队列�
 ### 取舍
 
 - **sousvide 尚⁠处于 1.0 之⁠前**：可能会有破坏性变更，1.0 之前也没有稳定的 API。
-- **没有自己⁠的移动应用**：sousvide 以 Web 为先。原生 iOS 和 tvOS 客户端已在计划中，但尚不可用。目前 NewPipe、Grayjay 和 Yattee（一款面向 Apple 平台的原生客户端）可以满足移动和电视用户的需求。在 sousvide 拥有自己的应用之前，启用了 Invidious 兼容 API 的实例可以配合为 Invidious 编写的应用使用，例如 Yattee 和 Clipious。
+- **没有自己⁠的移动应用**：sousvide 以 Web 为先。原生 iOS 和 tvOS 客户端已在计划中，但尚不可用。目前 NewPipe、Grayjay 和 Yattee（一款面向 Apple 平台的原生客户端）可以满足移动和电视用户的需求。在 sousvide 拥有自己的应用之前，启用了 Invidious 兼容 API 的实例可以配合为 Invidious 编写的应用使用，例如 Yattee 和 。
 - **没有项目托管的实例**：sousvide 只能自托管。Invidious 和 Piped 提供数十个公共实例。
 - **生态系统**：Invidious 拥有一个成熟的 API，被第三方应用（Yattee、Materialious、LibRedirect）所使用。
-  sousvide 的原生 API（即其 Web 应用所使用的 API）已有[文档](/zh/docs/reference/api)，但尚未版本化，在 1.0 之前可能会变化。它的 Invidious 兼容 API 需要手动启用（`SOUSVIDE_ENABLE_INVIDIOUS_API=on`），覆盖的是这些应用所用的端点，而不是 Invidious 的全部：Yattee、Clipious 和 FreeTube 可以使用实例（Materialious 也可以，但需要是公开实例）。无论是否启用，LibRedirect 都可以把 YouTube 链接转到实例。
+  sousvide 的原生 API（即其 Web 应用所使用的 API）已有[文档](/zh/docs/reference/api)，但尚未版本化，在 1.0 之前可能会变化。它的 Invidious 兼容 API 需要手动启用（`SOUSVIDE_ENABLE_INVIDIOUS_API=on`），覆盖的是这些应用所用的端点，而不是 Invidious 的全部：Yattee、FreeTube 可以使用实例（Materialious 也可以，但需要是公开实例）。无论是否启用，LibRedirect 都可以把 YouTube 链接转到实例。
 
 ### 表格未涵盖的内容
 

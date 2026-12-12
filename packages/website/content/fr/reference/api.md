@@ -479,12 +479,12 @@ instance et signés. Les signatures durent au plus 6 heures (les clients récup�
 document de la vidéo). Tout le trafic est relayé : prévoyez la bande passante en conséquence.
 
 **Mode privé.** Les clients s’authentifient en Basic (`user:password`) ou avec un jeton issu de
-`/authorize_token`. Yattee, Clipious et FreeTube fonctionnent avec Basic. Materialious n’envoie ses
+`/authorize_token`. Yattee et FreeTube fonctionnent avec Basic. Materialious n’envoie ses
 identifiants qu’à `auth/*` et ne peut pas lire depuis une instance privée ; utilisez le mode public pour
 ce client.
 
 ### Configuration des clients
 
-La configuration pas à pas de Yattee, Clipious, FreeTube, Materialious et LibRedirect se trouve dans
+La configuration pas à pas de Yattee, FreeTube, Materialious et LibRedirect se trouve dans
 [connecter des applications](../use/apps.md). Pour LibRedirect, `/watch`, `/channel`, `/c`, `/user`,
 `/embed` et `/results` redirigent vers les pages de sousvide.

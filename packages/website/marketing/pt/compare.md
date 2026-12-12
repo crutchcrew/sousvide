@@ -20,7 +20,7 @@ de fora; um detalhe que não pôde ser confirmado está marcado como _não verif
 | **Watch Later / curtidas** | Sim                                                                                                     | Playlists                                                                           | Playlists                                                       | Playlists                                 | Playlists locais                 | Playlists                                      | Playlists                                                   |
 | **Feed inicial**           | Populares não assistidos das inscrições, misturados com recomendações                                   | Feed de inscrições, populares/em alta                                               | Feed de inscrições, em alta                                     | Feed de inscrições, em alta               | Feed de inscrições, em alta      | Feed de várias fontes                          | Feed de inscrições                                          |
 | **Player**                 | Shaka 5, DASH/SABR adaptativo, PO tokens no servidor                                                    | HTML5; companion (youtube.js) para as URLs de stream                                | HTML5; backend (NewPipeExtractor)                               | Extrator embutido ou API do Invidious     | Próprio (baseado no ExoPlayer)   | Nativo (ExoPlayer no Android)                  | HTML5 via Invidious ou fallback local                       |
-| **Clientes mobile / TV**   | Web; clientes do Invidious como Yattee e Clipious pela API opcional (planejados: iOS, tvOS)             | Web; Yattee (iOS/tvOS/macOS) e Materialious (Android TV) como clientes de terceiros | Web (PWA); LibreTube (Android)                                  | Só desktop                                | Só Android                       | Android, desktop                               | Web, Android, Android TV, desktop                           |
+| **Clientes mobile / TV**   | Web; clientes do Invidious como Yattee pela API opcional (planejados: iOS, tvOS)                        | Web; Yattee (iOS/tvOS/macOS) e Materialious (Android TV) como clientes de terceiros | Web (PWA); LibreTube (Android)                                  | Só desktop                                | Só Android                       | Android, desktop                               | Web, Android, Android TV, desktop                           |
 | **API pública**            | API nativa, documentada; API opcional compatível com o Invidious                                        | REST/JSON, documentada                                                              | API JSON                                                        | Nenhuma                                   | Biblioteca NewPipe Extractor     | Sistema de plugins (fontes em JavaScript)      | Nenhuma documentada                                         |
 | **Licença**                | AGPL-3.0                                                                                                | AGPL-3.0                                                                            | AGPL-3.0                                                        | AGPL-3.0                                  | GPL-3.0                          | Source First 1.1 (não FOSS)                    | AGPL-3.0                                                    |
 | **Última versão**          | Pré-1.0                                                                                                 | v2.20260804.1 (ago. 2026)                                                           | Commits ativos (set. 2026)                                      | v0.25.3-beta (ago. 2026)                  | v0.29.1 (ago. 2026)              | Build 391 (jul. 2026)                          | v1.18.8 (out. 2026)                                         |
@@ -65,7 +65,7 @@ ou lista de bloqueio de canais.
 - **Nenhum app mobile próprio**: o sousvide é web em primeiro lugar. Clientes nativos para iOS e tvOS estão planejados,
   mas não disponíveis. NewPipe, Grayjay e Yattee (um cliente nativo para as plataformas da Apple) atendem usuários de mobile
   e TV hoje. Até o sousvide ter os seus, uma instância com a API compatível com o Invidious
-  ligada funciona com apps feitos para o Invidious, como Yattee e Clipious.
+  ligada funciona com apps feitos para o Invidious, como Yattee.
 - **Nenhuma instância hospedada pelo projeto**: o sousvide é só auto-hospedado. O Invidious e o Piped oferecem dezenas de
   instâncias públicas.
 - **Ecossistema**: o Invidious tem uma API madura usada por apps de terceiros (Yattee, Materialious,
@@ -73,7 +73,7 @@ ou lista de bloqueio de canais.
   [documentada](/pt/docs/reference/api), mas ainda não é versionada,
   e pode mudar antes da 1.0. A sua API compatível com o Invidious é opcional
   (`SOUSVIDE_ENABLE_INVIDIOUS_API=on`) e cobre os endpoints que esses apps usam, não o Invidious inteiro: Yattee,
-  Clipious e FreeTube conseguem usar uma instância (o Materialious também, se ela for pública). O LibRedirect consegue
+  FreeTube conseguem usar uma instância (o Materialious também, se ela for pública). O LibRedirect consegue
   enviar links do YouTube para uma instância com ou sem ela.
 
 ### O que a tabela deixa de fora

@@ -74,7 +74,7 @@ that belongs to you.
 - Invite-only by default, with open or closed registration and optional anonymous browsing
 - Built-in HTTPS, rate and size limits, health checks, Prometheus metrics and backups
 - A documented [API](https://sousvide.crutchcrew.org/docs/reference/api/), and an opt-in
-  Invidious-compatible one for apps such as Yattee, Clipious and FreeTube
+  Invidious-compatible one for apps such as Yattee and FreeTube
 
 ## Is it for you?
 

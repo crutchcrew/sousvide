@@ -1,6 +1,6 @@
 ---
 title: Connecter des applications
-description: Utilisez des applications Invidious comme Yattee, Clipious et FreeTube avec votre instance grâce à l'API compatible Invidious, à activer soi-même.
+description: Utilisez des applications Invidious comme Yattee et FreeTube avec votre instance grâce à l'API compatible Invidious, à activer soi-même.
 ---
 
 sousvide n'a pas encore d'application mobile ou TV ; des applications natives iOS et tvOS sont
@@ -50,13 +50,12 @@ Avant de l'activer, sachez ceci :
 
 Utilisez l'adresse que vous ouvrez dans un navigateur, par exemple `https://sousvide.example.com`.
 
-| Application  | Où                                                                  | Remarques                                                                                                                                                                                    |
-| ------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Yattee       | Locations, Add Location, Invidious, puis l'URL de l'instance        | Sur une instance privée, ajoutez votre nom d'utilisateur et votre mot de passe sousvide (authentification Basic).                                                                            |
-| Clipious     | Settings, Servers, Add server, puis l'URL de l'instance             | Sur une instance privée, utilisez l'authentification Basic avec votre nom d'utilisateur et votre mot de passe sousvide ; une connexion par jeton seule ne peut pas lire une instance privée. |
-| FreeTube     | Settings, General, API: Backend Invidious, puis l'URL               | Fonctionne avec les instances privées grâce à l'authentification Basic.                                                                                                                      |
-| Materialious | L'instance Invidious dans son environnement ou ses paramètres       | Instances publiques uniquement : elle n'envoie des identifiants que lorsqu'elle lit les données propres à votre compte.                                                                      |
-| LibRedirect  | Service YouTube, Invidious, puis l'URL comme instance personnalisée | Envoie les liens YouTube vers les pages de sousvide ; fonctionne que l'API soit activée ou non.                                                                                              |
+| Application  | Où                                                                  | Remarques                                                                                                               |
+| ------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Yattee       | Locations, Add Location, Invidious, puis l'URL de l'instance        | Sur une instance privée, ajoutez votre nom d'utilisateur et votre mot de passe sousvide (authentification Basic).       |
+| FreeTube     | Settings, General, API: Backend Invidious, puis l'URL               | Fonctionne avec les instances privées grâce à l'authentification Basic.                                                 |
+| Materialious | L'instance Invidious dans son environnement ou ses paramètres       | Instances publiques uniquement : elle n'envoie des identifiants que lorsqu'elle lit les données propres à votre compte. |
+| LibRedirect  | Service YouTube, Invidious, puis l'URL comme instance personnalisée | Envoie les liens YouTube vers les pages de sousvide ; fonctionne que l'API soit activée ou non.                         |
 
 ## Gérer les applications connectées
 
