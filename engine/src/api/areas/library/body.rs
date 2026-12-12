@@ -7,9 +7,10 @@
 //! `JSON.parse`'s rules (lone surrogates become U+FFFD, the one thing a Rust string can't hold).
 //!
 //! The schema messages were taken from the app's schemas run through arktype: a non-object root is
-//! "Invalid input: expected object, received …", keys are checked in arktype's order (alphabetical,
-//! `rating` first in the watch patch), and any invalid `privacy` gets `enumType`'s "Invalid option:
-//! expected one of …".
+//! "Invalid input: expected object, received …", the first invalid key in the schema's declaration
+//! order is the one reported (arktype's `json` lists optional keys sorted, but it checks them as
+//! declared, required and optional alike), and any invalid `privacy` gets `enumType`'s "Invalid
+//! option: expected one of …".
 
 use http::StatusCode;
 
@@ -499,10 +500,13 @@ pub struct PlaylistBody {
 	pub source: Option<String>,
 }
 
-/// `createSchema` (`with_source`) or `updateSchema`.
+/// `createSchema` (`with_source`) or `updateSchema`. arktype reports the first invalid key in the
+/// schema's declaration order (title, description, privacy, source), not the body's order or the
+/// sorted order its `json` shows; checked against arktype 3.0.5.
 pub fn playlist_body(body: &Js, with_source: bool) -> Result<PlaylistBody, HttpError> {
 	object(body)?;
 
+	let title = optional_string(body, "title")?;
 	let description = optional_string(body, "description")?;
 	let privacy = optional_privacy(body)?;
 	let source = if with_source {
@@ -510,7 +514,6 @@ pub fn playlist_body(body: &Js, with_source: bool) -> Result<PlaylistBody, HttpE
 	} else {
 		None
 	};
-	let title = optional_string(body, "title")?;
 
 	Ok(PlaylistBody {
 		title,
@@ -566,7 +569,8 @@ fn optional_true(body: &Js, key: &str) -> Result<bool, HttpError> {
 	}
 }
 
-/// `patchSchema`.
+/// `patchSchema`, its keys checked in declaration order (rating, played, progress, watched), as
+/// arktype does.
 pub fn viewer_patch(body: &Js) -> Result<ViewerPatch, HttpError> {
 	object(body)?;
 
@@ -770,18 +774,38 @@ mod tests {
 			create(r#"{"title":[]}"#),
 			"Invalid input: expected string, received object"
 		);
+		// The first invalid key in declaration order: title, description, privacy, source (the
+		// answers of the app's schemas through arktype 3.0.5, for these exact bodies)
 		assert_eq!(
-			create(r#"{"privacy":"x","title":1}"#),
-			r#"Invalid option: expected one of "public"|"unlisted"|"private""#
+			create(r#"{"privacy":"x","title":true}"#),
+			"Invalid input: expected string, received boolean"
+		);
+		assert_eq!(
+			create(r#"{"source":1,"title":true}"#),
+			"Invalid input: expected string, received boolean"
+		);
+		assert_eq!(
+			create(r#"{"description":1,"title":true}"#),
+			"Invalid input: expected string, received boolean"
 		);
 		assert_eq!(
 			create(r#"{"source":1,"privacy":"x"}"#),
 			r#"Invalid option: expected one of "public"|"unlisted"|"private""#
 		);
 		assert_eq!(
-			create(r#"{"privacy":"x","description":1}"#),
-			"Invalid input: expected string, received number"
+			create(r#"{"privacy":"x","description":true}"#),
+			"Invalid input: expected string, received boolean"
 		);
+		assert_eq!(
+			create(r#"{"source":1,"privacy":2,"description":3,"title":false}"#),
+			"Invalid input: expected string, received boolean"
+		);
+		let update = |text: &str| message(playlist_body(&js(text), false));
+		assert_eq!(
+			update(r#"{"privacy":"x","title":true}"#),
+			"Invalid input: expected string, received boolean"
+		);
+		assert!(update(r#"{"source":1}"#).starts_with("OK"));
 
 		let moved = |text: &str| message(move_body(&js(text)));
 		assert_eq!(moved("{}"), "after must be a string or null (was missing)");
@@ -799,6 +823,14 @@ mod tests {
 		assert_eq!(
 			patch(r#"{"progress":-1,"played":false}"#),
 			"played must be true"
+		);
+		assert_eq!(
+			patch(r#"{"watched":0,"progress":"x","played":1}"#),
+			"played must be true"
+		);
+		assert_eq!(
+			patch(r#"{"watched":0,"rating":5}"#),
+			"rating must be 0, 1 or -1"
 		);
 		assert_eq!(
 			patch(r#"{"watched":false,"progress":-1}"#),

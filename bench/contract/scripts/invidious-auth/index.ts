@@ -14,6 +14,7 @@
  * (`GET /api/v1/playlists/<plid>`, `GET /api/watch/<id>`) check what the engine wrote.
  */
 import type { Script } from '../../lib/script'
+import { bodies } from './bodies'
 import { credentials } from './credentials'
 import { edits } from './edits'
 import { history, subscriptions } from './history'
@@ -27,5 +28,14 @@ export const script: Script = {
 	// The ids `POST /api/v1/auth/playlists` makes up: 16 of `[a-z0-9]`, never a seeded user's
 	volatile: [/(?<![\w-])(?!perf\d{12}(?![\w-]))[a-z0-9]{16}(?![\w-])/gu],
 	normalise,
-	steps: [...credentials, ...feed, ...reads, ...edits, ...videos, ...history, ...subscriptions],
+	steps: [
+		...credentials,
+		...feed,
+		...reads,
+		...edits,
+		...bodies,
+		...videos,
+		...history,
+		...subscriptions,
+	],
 }

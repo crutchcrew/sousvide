@@ -551,15 +551,37 @@ async fn list_playlists(call: Call) -> Result<Reply, HttpError> {
 	invidious_json(StatusCode::OK, &playlists)
 }
 
+/// `bodySchema` of `POST playlists`: `title` and `privacy`, checked in that order (arktype's
+/// declaration order).
+fn create_fields(input: &body::Js) -> Result<(Option<String>, Option<String>), HttpError> {
+	body::object(input)?;
+	let title = body::optional_string(input, "title")?;
+	let privacy = body::optional_string(input, "privacy")?;
+
+	Ok((title, privacy))
+}
+
+/// The fields of `PATCH playlists/<plid>`'s `patchSchema`, in its declaration order.
+type PatchFields = (Option<String>, Option<String>, Option<String>);
+
+/// `patchSchema` of `PATCH playlists/<plid>`: `title`, `description` and `privacy`, checked in
+/// that order.
+fn patch_fields(input: &body::Js) -> Result<PatchFields, HttpError> {
+	body::object(input)?;
+	let title = body::optional_string(input, "title")?;
+	let description = body::optional_string(input, "description")?;
+	let privacy = body::optional_string(input, "privacy")?;
+
+	Ok((title, description, privacy))
+}
+
 /// `POST /api/v1/auth/playlists` `{ title, privacy }`: a new, empty playlist (201 and its
 /// `Location`).
 async fn create_playlist(mut call: Call) -> Result<Reply, HttpError> {
 	let user_id = user_id(&call)?;
 	let bytes = call.body_bytes(CREATE_MAX).await?;
 	let input = body::decode(&bytes)?;
-	body::object(&input)?;
-	let privacy = body::optional_string(&input, "privacy")?;
-	let title = body::optional_string(&input, "title")?;
+	let (title, privacy) = create_fields(&input)?;
 
 	let title = checked_title(title.as_deref().unwrap_or_default())?;
 	let privacy = docs::parse_privacy(privacy.as_deref()).ok_or_else(invalid_privacy)?;
@@ -635,10 +657,7 @@ async fn update_playlist(mut call: Call) -> Result<Reply, HttpError> {
 
 	let bytes = call.body_bytes(PATCH_MAX).await?;
 	let input = body::decode(&bytes)?;
-	body::object(&input)?;
-	let description = body::optional_string(&input, "description")?;
-	let privacy = body::optional_string(&input, "privacy")?;
-	let title = body::optional_string(&input, "title")?;
+	let (title, description, privacy) = patch_fields(&input)?;
 
 	let title = title.as_deref().map(checked_title).transpose()?;
 	let description = description.map(|text| text.replace('\r', ""));
