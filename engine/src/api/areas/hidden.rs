@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::api::json::{IsoDate, JsNumber};
 use crate::api::params::{channel_id_param, video_id_param};
-use crate::api::urls::signed_avatar_url;
+use crate::api::urls::Avatars;
 use crate::api::{Call, HttpError, Reply, Route};
 
 /// The routes, in the order of the TS files.
@@ -317,13 +317,10 @@ fn now_ms(call: &Call) -> i64 {
 
 /// Signs every channel's avatar as `signedAvatarUrl` does.
 fn sign_avatars(call: &Call, channels: &mut [ListedChannel]) -> Result<(), HttpError> {
+	let mut avatars = Avatars::new(call.media_urls(), call.origin(), call.now_s());
+
 	for channel in channels {
-		channel.avatar_url = signed_avatar_url(
-			call.media_urls(),
-			call.origin(),
-			channel.avatar_url.as_deref(),
-			call.now_s(),
-		)?;
+		channel.avatar_url = avatars.signed(channel.avatar_url.as_deref())?;
 	}
 
 	Ok(())

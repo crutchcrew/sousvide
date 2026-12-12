@@ -85,6 +85,11 @@ impl UrlSigner {
 		}
 	}
 
+	/// The first secret's key, which [`sign`](Self::sign) signs with, ready to sign many inputs.
+	pub(crate) fn signing_key(&self) -> Option<crypto::HmacKey> {
+		self.keys.first().and_then(|key| crypto::HmacKey::new(key))
+	}
+
 	/// The signature of `values` with the first secret.
 	#[must_use]
 	pub fn sign(&self, values: &[SignedValue<'_>]) -> String {

@@ -8,6 +8,7 @@
 
 use url::Url;
 
+use super::crypto::HmacKey;
 use super::secrets::AuthSecrets;
 use super::signed_url::{
 	INVIDIOUS_MEDIA_INFO, INVIDIOUS_MEDIA_MAX_TTL_SECONDS, SignedValue, UrlSigner, exp_value,
@@ -398,6 +399,28 @@ impl MediaUrls {
 		Ok(url.into())
 	}
 
+	/// [`aux_url`](Self::aux_url) for the many links of one answer, at one origin and time.
+	#[must_use]
+	pub fn aux_signer<'a>(&'a self, origin: &'a str, now_s: i64) -> AuxSigner<'a> {
+		let prefix = Url::parse(origin)
+			.ok()
+			.filter(|url| matches!(url.scheme(), "http" | "https") && url.has_host())
+			.map(|url| url[..url::Position::BeforePath].to_owned());
+
+		AuxSigner {
+			urls: self,
+			origin,
+			now_s,
+			prefix,
+			search: format!(
+				"?sve={}",
+				(now_s.div_euclid(BUCKET_SECONDS) + 2) * BUCKET_SECONDS
+			),
+			key: self.signer.signing_key(),
+			input: String::new(),
+		}
+	}
+
 	/// `verifyAuxUrl`: exactly one `sve` and one `sigh`, and the signature holds.
 	#[must_use]
 	pub fn verify_aux_url(&self, url: &Url, now_s: i64) -> bool {
@@ -450,6 +473,84 @@ impl MediaUrls {
 
 		self.aux_url(origin, &format!("{}{}", path.path(), search(&path)), now_s)
 	}
+}
+
+/// [`MediaUrls::aux_url`] for many paths at one origin and time (a page of avatars): the origin is
+/// parsed, the expiry worked out and the key's padded blocks hashed once, and the URL of a
+/// [plain path](is_plain_path) is written out directly, as the `url` crate would serialize it.
+/// Any other path, or an origin that isn't `http(s)://host`, takes `aux_url`. Both give the same
+/// URL (the tests compare them).
+pub struct AuxSigner<'a> {
+	urls: &'a MediaUrls,
+	origin: &'a str,
+	now_s: i64,
+	/// `scheme://host[:port]`: what joining a path-absolute path keeps of the origin.
+	prefix: Option<String>,
+	/// `?sve=<expiry>`, the query before it is signed.
+	search: String,
+	key: Option<HmacKey>,
+	/// The signed input, reused from one path to the next.
+	input: String,
+}
+
+impl AuxSigner<'_> {
+	/// Whether [`sign`](Self::sign) writes plain paths out itself.
+	#[must_use]
+	pub fn is_direct(&self) -> bool {
+		self.prefix.is_some()
+	}
+
+	/// `auxUrl(origin, path, now)`.
+	pub fn sign(&mut self, path: &str) -> Result<String, MediaUrlError> {
+		use base64::Engine as _;
+
+		let Some(prefix) = self.prefix.as_deref().filter(|_| is_plain_path(path)) else {
+			return self.urls.aux_url(self.origin, path, self.now_s);
+		};
+
+		// `JSON.stringify(['v1', 'aux', path, search])`: a plain path needs no escape
+		self.input.clear();
+		self.input.push_str(r#"["v1","aux",""#);
+		self.input.push_str(path);
+		self.input.push_str(r#"",""#);
+		self.input.push_str(&self.search);
+		self.input.push_str(r#""]"#);
+
+		let mut url = String::with_capacity(prefix.len() + path.len() + self.search.len() + 49);
+		url.push_str(prefix);
+		url.push_str(path);
+		url.push_str(&self.search);
+		url.push_str("&sigh=");
+
+		// No secret signs as the empty string, as `UrlSigner::sign` does
+		if let Some(key) = &self.key {
+			base64::engine::general_purpose::URL_SAFE_NO_PAD
+				.encode_string(key.sign(self.input.as_bytes()), &mut url);
+		}
+
+		Ok(url)
+	}
+}
+
+/// A path the WHATWG URL parser keeps byte for byte when it is joined to an `http(s)` origin:
+/// path-absolute (one leading `/`), no dot segment, and only bytes no state of the parser touches
+/// (no `%`, `\`, `?`, `#`, space, control or non-ASCII byte). A storyboard path (`/sb/`) is signed
+/// without its sheet number, so it isn't plain either.
+#[must_use]
+pub fn is_plain_path(path: &str) -> bool {
+	let Some(rest) = path.strip_prefix('/') else {
+		return false;
+	};
+
+	!rest.starts_with('/')
+		&& !path.starts_with("/sb/")
+		&& rest.split('/').all(|segment| {
+			segment != "."
+				&& segment != ".."
+				&& segment.bytes().all(|byte| {
+					byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@".contains(&byte)
+				})
+		})
 }
 
 /// `/\/M(?:\d+|\$M)\.jpg$/` replaced by `/M$M.jpg`.

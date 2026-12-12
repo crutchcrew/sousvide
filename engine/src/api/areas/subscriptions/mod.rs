@@ -28,7 +28,7 @@ use serde::Serialize;
 
 use crate::api::json::IsoDate;
 use crate::api::params::{channel_id_param, video_id_param};
-use crate::api::urls::signed_avatar_url;
+use crate::api::urls::Avatars;
 use crate::api::{Call, HttpError, Reply, Route};
 
 pub use click::{ClickBody, parse_click};
@@ -235,16 +235,12 @@ async fn list(call: Call) -> Result<Reply, HttpError> {
 		.read(move |connection| subscription_list(connection, &user_id))
 		.await?;
 
+	let mut avatars = Avatars::new(call.media_urls(), call.origin(), call.now_s());
 	let channels = subscriptions
 		.into_iter()
 		.map(|subscription| {
 			Ok(NativeSubscription {
-				avatar: signed_avatar_url(
-					call.media_urls(),
-					call.origin(),
-					subscription.avatar_url.as_deref(),
-					call.now_s(),
-				)?,
+				avatar: avatars.signed(subscription.avatar_url.as_deref())?,
 				id: subscription.channel_id,
 				name: subscription.display_name,
 				handle: subscription.handle,

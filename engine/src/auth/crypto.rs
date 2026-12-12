@@ -18,6 +18,24 @@ pub(crate) fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
 	mac.finalize().into_bytes().into()
 }
 
+/// An HMAC-SHA-256 key with its padded blocks hashed once, for signing many messages: each
+/// [`sign`](Self::sign) gives what [`hmac_sha256`] gives for the same key.
+#[derive(Clone)]
+pub(crate) struct HmacKey(HmacSha256);
+
+impl HmacKey {
+	pub(crate) fn new(key: &[u8]) -> Option<Self> {
+		HmacSha256::new_from_slice(key).ok().map(Self)
+	}
+
+	pub(crate) fn sign(&self, data: &[u8]) -> [u8; 32] {
+		let mut mac = self.0.clone();
+		mac.update(data);
+
+		mac.finalize().into_bytes().into()
+	}
+}
+
 /// Checks an HMAC-SHA-256 tag in constant time.
 pub(crate) fn hmac_sha256_verify(key: &[u8], data: &[u8], tag: &[u8]) -> bool {
 	let Ok(mut mac) = HmacSha256::new_from_slice(key) else {
