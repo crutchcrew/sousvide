@@ -482,6 +482,11 @@ hands the request to Bun:
    challenge on a 401, the security headers, and gzip exactly as `compressResponse` decides (a JSON
    body has no `Content-Length` in Bun, so it is always compressed when the client accepts gzip).
 
+Steps 1–8 run in a task of their own, which the connection awaits. A client that leaves (an HTTP/2
+reset drops the request) can't stop a handler between its commit and its invalidations, or halfway
+through a limit spend: the work finishes, and only the answer has no one to go to. A handler that
+panics is the 500 `INTERNAL_ERROR`.
+
 The request metrics count the engine's answers under the Astro route (`/api/hidden/videos/[id]`), as
 the middleware does, so dashboards don't change when an area moves.
 
