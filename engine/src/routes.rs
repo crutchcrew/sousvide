@@ -14,8 +14,8 @@ use http::{Response, StatusCode};
 use tokio::sync::watch;
 
 use crate::config::Config;
+use crate::forwarding::{constant_time_eq, is_loopback_peer};
 use crate::metrics::{CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, Metrics, merge};
-use crate::net::{constant_time_eq, is_loopback_peer};
 use crate::proxy::{Upstream, secure, strip_hop_by_hop, unavailable_response};
 use crate::supervisor::ChildStatus;
 

@@ -14,7 +14,7 @@ use std::path::PathBuf;
 
 use url::Url;
 
-use crate::net::{TrustList, parse_trusted_proxy};
+use crate::forwarding::{TrustList, parse_trusted_proxy};
 
 /// The environment as `config.ts` sees it: name to value, empty values already removed.
 pub type Env = HashMap<String, String>;

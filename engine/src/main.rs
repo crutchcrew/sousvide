@@ -4,8 +4,8 @@
 //! loopback port and forwards every request it doesn't answer itself to that child.
 
 mod config;
+mod forwarding;
 mod metrics;
-mod net;
 mod proxy;
 mod redirect;
 mod routes;
