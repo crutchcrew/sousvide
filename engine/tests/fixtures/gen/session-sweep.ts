@@ -3,6 +3,8 @@
  * the session-sweep job checks, and what the app's own `sweepSessions` and `sweepApiTokens` left of
  * them at `START`. `engine/src/jobs/session_sweep.rs` must delete exactly the same rows.
  */
+import type { Database } from 'bun:sqlite'
+
 import { createTestDb } from '#tests/setup/db'
 
 import { sweepApiTokens } from '../../../../packages/app/src/server/auth/invidious/api-tokens'
@@ -106,6 +108,14 @@ const apiTokens: ApiTokenRow[] = [
 	},
 ]
 
+/** A column of every row of a table, sorted. */
+function ids(sqlite: Database, table: string, column: string): string[] {
+	return sqlite
+		.query<Record<string, string>, []>(`SELECT ${column} FROM ${table} ORDER BY ${column}`)
+		.all()
+		.map((row) => row[column])
+}
+
 export async function sessionSweepFixtures(): Promise<void> {
 	const { sqlite, db } = createTestDb()
 
@@ -145,11 +155,6 @@ export async function sessionSweepFixtures(): Promise<void> {
 
 	const sessionsRemoved = sweepSessions(db, START)
 	const apiTokensRemoved = sweepApiTokens(db, START)
-	const ids = (table: string, column: string): string[] =>
-		sqlite
-			.query<Record<string, string>, []>(`SELECT ${column} FROM ${table} ORDER BY ${column}`)
-			.all()
-			.map((row) => row[column])
 
 	await writeFixture(
 		'session-sweep',
@@ -161,9 +166,9 @@ export async function sessionSweepFixtures(): Promise<void> {
 			expected: {
 				sessionsRemoved,
 				apiTokensRemoved,
-				sessions: ids('sessions', 'id'),
-				refreshTokens: ids('refresh_tokens', 'hash'),
-				apiTokens: ids('api_tokens', 'id'),
+				sessions: ids(sqlite, 'sessions', 'id'),
+				refreshTokens: ids(sqlite, 'refresh_tokens', 'hash'),
+				apiTokens: ids(sqlite, 'api_tokens', 'id'),
 			},
 		}),
 	)

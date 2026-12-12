@@ -974,3 +974,131 @@ async fn private_instances_relay_for_signed_in_users_and_signed_urls() {
 
 	let _ = std::fs::remove_file(&database);
 }
+
+/// A migrated database with user `u1`, live session `s1` and expired session `old`.
+async fn migrated_sessions() -> (PathBuf, PathBuf) {
+	let dir = std::env::temp_dir().join(format!(
+		"sousvide-bench-jobs-{}-{}",
+		std::process::id(),
+		now_ms()
+	));
+	std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+	let path = dir.join("sousvide.db");
+	let db = sousvide_engine::db::Database::new(&path);
+	db.migrate(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../packages/app/src/db/migrations"))
+		.await
+		.unwrap_or_else(|e| panic!("{e}"));
+	db.write(|connection| {
+		connection.execute_batch(
+			"INSERT INTO users (id, username, passwordHash, createdAt, updatedAt) VALUES ('u1', 'alice', 'x', 0, 0);
+			INSERT INTO sessions (id, userId, expiresAt, createdAt) VALUES ('s1', 'u1', 9e15, unixepoch() * 1000), ('old', 'u1', 1, unixepoch() * 1000);",
+		)?;
+		Ok::<_, sousvide_engine::db::DbError>(())
+	})
+	.await
+	.unwrap_or_else(|e| panic!("{e}"));
+	db.close(true).await.unwrap_or_else(|e| panic!("{e}"));
+
+	(dir, path)
+}
+
+#[tokio::test]
+async fn the_bench_trigger_runs_engine_jobs_for_signed_in_users() {
+	let (dir, path) = migrated_sessions().await;
+	let database_path = path.display().to_string();
+	let engine = Engine::start(
+		18340,
+		18341,
+		18342,
+		&[
+			("SOUSVIDE_DATABASE_PATH", &database_path),
+			("SOUSVIDE_ENGINE_FEATURES", "proxy,jobs:session-sweep"),
+		],
+	);
+	let client = client();
+	until_ready(&client, &engine).await;
+
+	let url = engine.url("/api/bench/jobs/session-sweep");
+	let cookie = format!("at={}", access_token("s1"));
+	let origin = "http://127.0.0.1:18340";
+	let post = |headers: &[(&str, &str)]| request(Method::POST, &url, headers);
+
+	let ran = send(&client, post(&[("cookie", &cookie), ("origin", origin)])).await;
+	assert_eq!(ran.status, StatusCode::OK, "{}", ran.body);
+	let stats: serde_json::Value =
+		serde_json::from_str(&ran.body).unwrap_or_else(|e| panic!("{e}"));
+	assert_eq!(stats["runs"], 1);
+	assert_eq!(stats["consecutiveFailures"], 0);
+	assert_eq!(stats["running"], false);
+	assert_eq!(stats["lastError"], serde_json::Value::Null);
+	assert!(stats["lastDurationMs"].is_u64());
+	assert_eq!(ran.header("cache-control"), Some("no-store"));
+	assert_eq!(
+		ran.header("content-type"),
+		Some("application/json;charset=utf-8")
+	);
+	assert_eq!(ran.header("x-content-type-options"), Some("nosniff"));
+
+	// The expired session is gone, the live one stays
+	let connection = rusqlite::Connection::open(&path).unwrap_or_else(|e| panic!("{e}"));
+	let left: String = connection
+		.query_row("SELECT group_concat(id) FROM sessions", [], |row| {
+			row.get(0)
+		})
+		.unwrap_or_else(|e| panic!("{e}"));
+	assert_eq!(left, "s1");
+
+	// Anonymous, cross-site, other jobs and other methods are Bun's to answer
+	for (method, path, headers) in [
+		(
+			Method::POST,
+			"/api/bench/jobs/session-sweep",
+			vec![("origin", origin)],
+		),
+		(
+			Method::POST,
+			"/api/bench/jobs/session-sweep",
+			vec![
+				("cookie", cookie.as_str()),
+				("origin", "https://evil.example"),
+			],
+		),
+		(
+			Method::POST,
+			"/api/bench/jobs/canary",
+			vec![("cookie", cookie.as_str()), ("origin", origin)],
+		),
+		(
+			Method::GET,
+			"/api/bench/jobs/session-sweep",
+			vec![("cookie", cookie.as_str())],
+		),
+	] {
+		let answer = send(
+			&client,
+			request(method.clone(), &engine.url(path), &headers),
+		)
+		.await;
+		assert_eq!(answer.body, format!("child {method} {path}"), "{headers:?}");
+	}
+
+	// The job's series are in /metrics, as runner.ts exports them
+	let metrics = get(&client, &engine.url("/metrics"), &[]).await;
+	assert!(
+		metrics
+			.body
+			.contains("sousvide_job_runs_total{job=\"session-sweep\"} 1\n"),
+		"{}",
+		metrics.body
+	);
+	assert!(
+		metrics
+			.body
+			.contains("sousvide_job_consecutive_failures{job=\"session-sweep\"} 0\n"),
+		"{}",
+		metrics.body
+	);
+
+	drop(engine);
+	let _ = std::fs::remove_dir_all(&dir);
+}

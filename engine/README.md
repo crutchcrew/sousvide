@@ -68,20 +68,21 @@ warnings of their own (the child prints those): `SOUSVIDE_ACCESS`, `SOUSVIDE_ENA
 `SOUSVIDE_DATA_DIR`), `SOUSVIDE_DATABASE_PATH` (relative to `SOUSVIDE_WEB_DIR`, as the child resolves it),
 and in bench mode (`SOUSVIDE_BENCH=1`) `SOUSVIDE_UPSTREAM_OVERRIDE`, whose invalid value stops the
 engine as it stops the app. The database layer reads `SOUSVIDE_DATABASE_PATH`, `SOUSVIDE_MIGRATIONS_PATH`
-and `SOUSVIDE_DATA_DIR` the same way (relative paths against `SOUSVIDE_WEB_DIR`).
+and `SOUSVIDE_DATA_DIR` the same way (relative paths against `SOUSVIDE_WEB_DIR`), and the
+`db-maintenance` job `SOUSVIDE_BACKUP_DIR` (default `backups/` beside the database).
 
 ### The engine's own
 
-| Variable                            | Default                  | Meaning                                                                                   |
-| ----------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------- |
-| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports            |
-| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                            |
-| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                       |
-| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                |
-| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                        |
-| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                  |
-| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                          |
-| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`), or `none` |
+| Variable                            | Default                  | Meaning                                                                                                                                |
+| ----------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_WEB_PORT`                 | `7677`                   | Loopback port of the Bun child; must differ from the public and redirect ports                                                         |
+| `SOUSVIDE_WEB_DIR`                  | found as described above | Directory the child runs in (`/app/packages/app` in the image)                                                                         |
+| `SOUSVIDE_WEB_COMMAND`              | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)                                                                    |
+| `SOUSVIDE_WEB_LIVENESS_INTERVAL_MS` | `10000`                  | How often the watchdog checks the child once it answered; `0` turns it off                                                             |
+| `SOUSVIDE_WEB_LIVENESS_TIMEOUT_MS`  | `5000`                   | How long a check waits for an answer, and a hung child for SIGTERM                                                                     |
+| `SOUSVIDE_WEB_LIVENESS_FAILURES`    | `3`                      | Checks in a row without an answer that make the engine restart the child                                                               |
+| `SOUSVIDE_ENGINE`                   | on                       | Image only: `off` runs `bun run src/start.ts` without the engine                                                                       |
+| `SOUSVIDE_ENGINE_FEATURES`          | every feature            | Comma list of the features the engine serves (`proxy`, `images`, `migrations`, `jobs:db-maintenance`, `jobs:session-sweep`), or `none` |
 
 ### What the child gets
 
@@ -317,6 +318,65 @@ engine only closes its readers.
 engine owns the database it reports them (also while Bun is restarting) and Bun's collector stands
 down, so the merged `/metrics` has each sample once.
 
+## Background jobs (features `jobs:<name>`)
+
+`src/jobs/` runs the jobs the engine took over from Bun's runner (`src/server/jobs/runner.ts`):
+`db-maintenance` and `session-sweep` today. For each `jobs:<name>` it serves, the engine schedules the
+job itself and Bun's `registerJob` stands down (`engineOwns('jobs:<name>')`), so a job runs in exactly
+one process. Bun keeps every other job.
+
+**The runner** keeps `runner.ts`'s rules: an interval with ±10% jitter counted from the end of the
+previous run, a first delay that may be computed, one run of a job at a time, no retry before the next
+interval, and a lease in `job_leases` before every run (`engine-jobs`, 10 minutes, a separate row
+from Bun's `jobs` lease so neither waits on the other; it keeps two engines on one database from
+running the same job at once). Every SQLite call goes through the shared handle on the blocking pool.
+A failed run (an error or a panic) counts in `failures` and `consecutiveFailures`. Jobs return their
+errors instead of logging and swallowing them as the TS jobs did (audit 05), so
+`sousvide_job_consecutive_failures` and the shipped alert see a backup that keeps failing.
+
+**Metrics** keep `runner.ts`'s names and labels: `sousvide_job_runs_total`, `_failures_total`,
+`_consecutive_failures`, `_last_duration_seconds` and `_running`, labelled `job`. The engine reports
+the jobs it runs and Bun the rest, so the merged `/metrics` has each job once.
+
+**`db-maintenance`** (daily; the first run a day after the newest backup on disk, at least a minute
+after boot): `PRAGMA optimize=0x10002` (every table, since the engine's connection didn't run the
+app's queries), `PRAGMA wal_checkpoint(TRUNCATE)`, then the backup. A failed step doesn't skip the
+next; the run fails if any failed. The backup (`src/jobs/backup.rs`) fixes what the audit found in
+`backup.ts`:
+
+| What                   | `backup.ts`                                              | The engine                                                                                                   |
+| ---------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| The copy               | `VACUUM INTO` on Bun's only thread: requests wait for it | The online backup API on a blocking thread, one read transaction (WAL: Bun reads and writes meanwhile)       |
+| A new backup directory | the umask's mode                                         | `0700`, with missing parents; an existing one keeps its mode (audit 27)                                      |
+| The file               | the umask's mode, final name from the start              | created `0600` as `.sousvide-<time>.db.partial`, renamed once verified (audit 27, 02)                        |
+| Verification           | `integrity_check` on a read-only handle                  | `integrity_check` read-write (audit 21), `foreign_key_check` empty (audit 04), migrations present (audit 03) |
+| A copy that fails      | kept under its final name, retention still runs          | deleted, nothing published or pruned, the run fails (audits 02, 05)                                          |
+| Retention              | any name ending in `sousvide-<time>.db`                  | 7 newest + 4 newest Sundays among names that are exactly `sousvide-YYYY-MM-DDTHH-MM-SS.db` (audit 06)        |
+| Leftovers of a crash   | —                                                        | stale `.partial` staging files removed at the next run                                                       |
+| Shutdown mid-copy      | —                                                        | the copy stops between 4 MiB steps and its staging file is removed                                           |
+
+The backup is a single file in `journal_mode = DELETE`; restore it by copying it over the database
+while the instance is stopped. `tests/jobs.rs` opens a published backup with the app's own
+`db/index.ts` under Bun. Log line: `[jobs] backup: path=… integrity=true pruned=… bytes=… ms=…`.
+
+**`session-sweep`** (daily) deletes what `sweepSessions` and `sweepApiTokens` delete, with the same
+SQL comparisons (`tests/fixtures/session-sweep.json` comes from the TS functions); refresh tokens go
+with their session through the foreign key. It logs `[jobs] session-sweep: ms=… count=…
+sessions=… apiTokens=…` when it removed anything (the TS line read `removed N expired or revoked
+sessions`).
+
+**The bench trigger.** With `SOUSVIDE_BENCH=1`, `POST /api/bench/jobs/<name>` for a job the engine
+runs is answered by the engine: the middleware's CSRF check, a signed-in user (through the media
+routes' identity resolver, so it needs the `proxy` feature), then the run and the same JSON stats
+(`runs`, `failures`, `consecutiveFailures`, `running`, `lastStartedAt`, `lastDurationMs`,
+`lastError`), `no-store`. Anything else (another job, an anonymous visitor, a failed CSRF check, an
+identity only Bun can settle) goes to Bun, which answers as before. M2.c's jobs plug into the same
+dispatch: an arm in `jobs::job` and a `jobs:<name>` feature.
+
+**Shutdown.** On SIGTERM the runner stops scheduling at once and tells running jobs; it waits up to
+10 s for them alongside the request drain, releases its lease when they finished, and the database is
+closed after that.
+
 ## Supervision and shutdown
 
 - **Start.** With `migrations`, the engine first migrates the database (above). It then binds its
@@ -471,8 +531,14 @@ tini (PID 1) forwards `docker stop`'s SIGTERM to the engine, its only child, whi
 - Most of Bun's `db.transaction(...)` calls are deferred (`BEGIN`). Once the engine writes the
   database too (M2.b's jobs, M3's APIs), one that reads, then writes after an engine commit, fails with
   `SQLITE_BUSY` instead of waiting. The ones that read before they write should pass
-  `{ behavior: 'immediate' }`, as the auth code already does. In M2.a the engine writes only
-  migrations (before Bun runs) and an API token's `lastUsedAt` (once an hour per token).
+  `{ behavior: 'immediate' }`, as the auth code already does (M2.c converts them). M2.b's jobs write
+  rarely: the lease and the daily sweep, optimize and checkpoint.
+- The bench trigger for an engine job needs the `proxy` feature (its identity resolver). A request
+  whose identity only Bun can settle (an expired access cookie next to a refresh cookie) goes to Bun,
+  which answers 404 for a job it no longer runs; the harness signs in again every 8 minutes, so it
+  doesn't meet this.
+- `PRAGMA optimize` runs on the engine's writer with `0x10002` (all tables) rather than on Bun's
+  connection; Bun's own connection still never runs `optimize` itself.
 - `sousvide-admin` (the app's CLI) runs drizzle's `migrate()` itself, as before: it doesn't know the
   engine is running. On an up-to-date database that is a no-op; it only matters if it ran while the
   engine was applying a new migration at boot.

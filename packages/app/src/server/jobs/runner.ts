@@ -1,8 +1,9 @@
 import { invariant } from '@crutchcrew/invariant'
 
 import { getYoutubeRequestCount } from '../cache'
-import { sqlite } from '../db'
+import { engineOwns } from '../engine'
 import { collect, counter, gauge } from '../metrics'
+import { acquireLease, releaseLease } from './lease'
 
 interface Job {
 	name: string
@@ -98,29 +99,15 @@ export function tick(
 	}
 }
 
-/** Atomic compare-and-set; ownership is checked by RETURNING from the same statement. */
-// oxlint-disable-next-line eslint/no-shadow
-export function acquireLease(name: string, owner: string, ttlMs: number): boolean {
-	const now = Date.now()
+/**
+ * Registers a job, unless sousvide-engine runs it (`engineOwns('jobs:<name>')`, engine/README.md):
+ * then this process neither schedules it nor answers `/api/bench/jobs/<name>` for it.
+ */
+export function registerJob(job: Job, engineFeatures?: ReadonlySet<string>): void {
+	if (engineOwns(`jobs:${job.name}`, engineFeatures)) {
+		return
+	}
 
-	return Boolean(
-		sqlite
-			.query(
-				`INSERT INTO job_leases (name, owner, expires_at) VALUES (?, ?, ?)
-			ON CONFLICT(name) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at
-			WHERE job_leases.expires_at <= ? OR job_leases.owner = excluded.owner
-			RETURNING owner`,
-			)
-			.get(name, owner, now + ttlMs, now),
-	)
-}
-
-// oxlint-disable-next-line eslint/no-shadow
-export function releaseLease(name: string, owner: string): void {
-	sqlite.query('DELETE FROM job_leases WHERE name = ? AND owner = ?').run(name, owner)
-}
-
-export function registerJob(job: Job): void {
 	jobs.set(job.name, job)
 	stats[job.name] ??= {
 		runs: 0,
