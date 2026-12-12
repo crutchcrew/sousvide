@@ -7,7 +7,6 @@ FROM oven/bun:${BUN_VERSION}-alpine AS build
 WORKDIR /app
 
 COPY package.json bun.lock bunfig.toml ./
-COPY patches patches
 COPY packages/aislist/package.json packages/aislist/package.json
 COPY packages/app/package.json packages/app/package.json
 COPY packages/shaka/package.json packages/shaka/package.json
@@ -37,7 +36,6 @@ WORKDIR /app
 
 # Only production dependencies of the app package
 COPY package.json bun.lock bunfig.toml ./
-COPY patches patches
 COPY packages/aislist/package.json packages/aislist/package.json
 COPY packages/app/package.json packages/app/package.json
 COPY packages/shaka/package.json packages/shaka/package.json
