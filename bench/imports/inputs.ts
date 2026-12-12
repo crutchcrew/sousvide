@@ -52,6 +52,10 @@ function subscriptionCases(next: () => number): Case[] {
 		['subs-wide.csv', `${Array.from({ length: 70 }, (_, index) => `c${index}`).join(',')}\n`],
 		['subs-dup-columns.csv', `Channel ID,Channel ID,Channel title\nbad,${CHANNEL},  spaced  \n`],
 		['subs-short-row.csv', `Channel ID,Channel URL,Channel title\n${CHANNEL}\n`],
+		[
+			'subs-wide-rows.csv',
+			`Channel ID,Channel URL,Channel title\n${CHANNEL},u,${'x,'.repeat(500)}\n,,,,,,\n ${CHANNEL} ,, t ,,\n`,
+		],
 	]
 }
 

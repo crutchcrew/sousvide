@@ -50,7 +50,7 @@ use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use serde_json::value::RawValue;
 use tokio::io::AsyncWriteExt as _;
-use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::sync::{Notify, Semaphore, mpsc, oneshot};
 use url::Url;
 
 use self::error::{FormatKind, ImportError};
@@ -64,6 +64,9 @@ const MULTIPART_OVERHEAD: u64 = 64 * 1024;
 const MAX_PLAYLIST_FILES: usize = 200;
 /// `IMPORT_LIMITS.concurrentHistory`.
 const CONCURRENT_UPLOADS: usize = 2;
+/// `subscriptions` and `playlists` imports parsing and saving at once across the instance; more
+/// wait their turn. Bun has no bound: its gate only covers the uploads saved to disk first.
+const CONCURRENT_MULTIPART: usize = 4;
 /// `IMPORT_LIMITS.busyRetryAfterSec`.
 const BUSY_RETRY_AFTER: u64 = 30;
 /// `SUPERSEDE_WAIT_MS`: how long a newer read waits for the one it replaces to let go.
@@ -298,6 +301,10 @@ struct State {
 }
 
 static STATE: LazyLock<State> = LazyLock::new(State::default);
+
+/// The turns of [`CONCURRENT_MULTIPART`]: a buffered multipart body is split, parsed and saved
+/// holding one, which bounds the memory concurrent requests take past their bodies.
+static MULTIPART_TURNS: Semaphore = Semaphore::const_new(CONCURRENT_MULTIPART);
 
 /// Releases a claimed processing slot when dropped.
 struct Slot;
@@ -639,6 +646,14 @@ impl Job {
 			}
 			Err(_) => return fail(400, "INVALID_UPLOAD", "Invalid upload"),
 		};
+		// Waiting changes nothing the client sees but when the answer comes, as Bun answers.
+		let Ok(turn) = MULTIPART_TURNS.acquire().await else {
+			return failure(
+				ImportError::internal("the multipart gate closed"),
+				kind,
+				Effect::Save,
+			);
+		};
 		let content_type = crate::js::header(&self.headers, "content-type").unwrap_or_default();
 		let Ok(files) = multipart::files(&content_type, &body) else {
 			return fail(400, "INVALID_UPLOAD", "Invalid upload");
@@ -721,6 +736,7 @@ impl Job {
 			},
 		)
 		.await;
+		drop(turn);
 
 		self.finish(kind, Effect::Save, outcome).await
 	}
