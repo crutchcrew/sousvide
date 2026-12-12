@@ -51,28 +51,31 @@ export async function recordImpressions(
 		}
 	})
 
-	db.transaction((tx) => {
-		tx.insert(feedEventsTable).values(eventRows).run()
+	db.transaction(
+		(tx) => {
+			tx.insert(feedEventsTable).values(eventRows).run()
 
-		for (const [key, count] of bucketCounts) {
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-			const [source, bucketStr] = key.split(':') as [FeedSource, string]
-			const bucket = Number(bucketStr)
-			tx.insert(feedMetricsDailyTable)
-				.values({ day, source, positionBucket: bucket, impressions: count, clicks: 0 })
-				.onConflictDoUpdate({
-					target: [
-						feedMetricsDailyTable.day,
-						feedMetricsDailyTable.source,
-						feedMetricsDailyTable.positionBucket,
-					],
-					set: {
-						impressions: sql`${feedMetricsDailyTable.impressions} + ${count}`,
-					},
-				})
-				.run()
-		}
-	})
+			for (const [key, count] of bucketCounts) {
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+				const [source, bucketStr] = key.split(':') as [FeedSource, string]
+				const bucket = Number(bucketStr)
+				tx.insert(feedMetricsDailyTable)
+					.values({ day, source, positionBucket: bucket, impressions: count, clicks: 0 })
+					.onConflictDoUpdate({
+						target: [
+							feedMetricsDailyTable.day,
+							feedMetricsDailyTable.source,
+							feedMetricsDailyTable.positionBucket,
+						],
+						set: {
+							impressions: sql`${feedMetricsDailyTable.impressions} + ${count}`,
+						},
+					})
+					.run()
+			}
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /**
@@ -112,20 +115,23 @@ export async function recordClick(
 	const day = dayKey(row.shownAt instanceof Date ? row.shownAt.getTime() : Number(row.shownAt))
 	const bucket = positionBucket(row.position)
 
-	db.transaction((tx) => {
-		tx.update(feedEventsTable).set({ clickedAt: now }).where(eq(feedEventsTable.id, row.id)).run()
-		tx.insert(feedMetricsDailyTable)
-			.values({ day, source: row.source, positionBucket: bucket, impressions: 0, clicks: 1 })
-			.onConflictDoUpdate({
-				target: [
-					feedMetricsDailyTable.day,
-					feedMetricsDailyTable.source,
-					feedMetricsDailyTable.positionBucket,
-				],
-				set: { clicks: sql`${feedMetricsDailyTable.clicks} + 1` },
-			})
-			.run()
-	})
+	db.transaction(
+		(tx) => {
+			tx.update(feedEventsTable).set({ clickedAt: now }).where(eq(feedEventsTable.id, row.id)).run()
+			tx.insert(feedMetricsDailyTable)
+				.values({ day, source: row.source, positionBucket: bucket, impressions: 0, clicks: 1 })
+				.onConflictDoUpdate({
+					target: [
+						feedMetricsDailyTable.day,
+						feedMetricsDailyTable.source,
+						feedMetricsDailyTable.positionBucket,
+					],
+					set: { clicks: sql`${feedMetricsDailyTable.clicks} + 1` },
+				})
+				.run()
+		},
+		{ behavior: 'immediate' },
+	)
 
 	return true
 }

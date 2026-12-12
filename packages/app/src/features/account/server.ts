@@ -163,23 +163,26 @@ export function assertNotLastAdmin(database: LibraryDb, userId: string): void {
 
 /** Deletes the account's library rows and user record atomically; foreign keys cascade sessions. */
 export async function deleteAccount(userId: string): Promise<void> {
-	db.transaction((tx) => {
-		assertNotLastAdmin(tx, userId)
+	db.transaction(
+		(tx) => {
+			assertNotLastAdmin(tx, userId)
 
-		const playlists = tx
-			.select({ id: playlistsTable.id })
-			.from(playlistsTable)
-			.where(eq(playlistsTable.userId, userId))
-			.all()
+			const playlists = tx
+				.select({ id: playlistsTable.id })
+				.from(playlistsTable)
+				.where(eq(playlistsTable.userId, userId))
+				.all()
 
-		for (const playlist of playlists) {
-			tx.delete(playlistVideosTable).where(eq(playlistVideosTable.playlistId, playlist.id)).run()
-		}
+			for (const playlist of playlists) {
+				tx.delete(playlistVideosTable).where(eq(playlistVideosTable.playlistId, playlist.id)).run()
+			}
 
-		tx.delete(subscriptionsTable).where(eq(subscriptionsTable.userId, userId)).run()
-		tx.delete(playlistsTable).where(eq(playlistsTable.userId, userId)).run()
-		tx.delete(usersTable).where(eq(usersTable.id, userId)).run()
-	})
+			tx.delete(subscriptionsTable).where(eq(subscriptionsTable.userId, userId)).run()
+			tx.delete(playlistsTable).where(eq(playlistsTable.userId, userId)).run()
+			tx.delete(usersTable).where(eq(usersTable.id, userId)).run()
+		},
+		{ behavior: 'immediate' },
+	)
 	userCache.delete(userId)
 	tokenCache.deleteUser(userId)
 	basicAuth.deleteUser(userId)
@@ -194,21 +197,24 @@ export async function subscribeToChannel(user: User, channelId: string): Promise
 	const channel = { title: displayName, handle, avatarUrl }
 	const subscription = { userId: user.id, channelId }
 
-	const stored = db.transaction((tx) => {
-		tx.insert(channelsTable)
-			.values({ id: channelId, ...channel })
-			.onConflictDoUpdate({ target: channelsTable.id, set: channel })
-			.run()
-		tx.insert(subscriptionsTable).values(subscription).onConflictDoNothing().run()
+	const stored = db.transaction(
+		(tx) => {
+			tx.insert(channelsTable)
+				.values({ id: channelId, ...channel })
+				.onConflictDoUpdate({ target: channelsTable.id, set: channel })
+				.run()
+			tx.insert(subscriptionsTable).values(subscription).onConflictDoNothing().run()
 
-		return tx
-			.select({ subscribedAt: subscriptionsTable.createdAt })
-			.from(subscriptionsTable)
-			.where(
-				and(eq(subscriptionsTable.userId, user.id), eq(subscriptionsTable.channelId, channelId)),
-			)
-			.get()
-	})
+			return tx
+				.select({ subscribedAt: subscriptionsTable.createdAt })
+				.from(subscriptionsTable)
+				.where(
+					and(eq(subscriptionsTable.userId, user.id), eq(subscriptionsTable.channelId, channelId)),
+				)
+				.get()
+		},
+		{ behavior: 'immediate' },
+	)
 
 	invariant(stored, 'The subscription row exists after its insert')
 

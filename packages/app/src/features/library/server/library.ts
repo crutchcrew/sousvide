@@ -54,16 +54,19 @@ const MAX_COPY_VIDEOS = 5000
  * Returns whether the video was added: the insert says so itself, so no read stands before it.
  */
 export function addToPlaylist(playlistId: string, videoId: string, db: Db = defaultDb): boolean {
-	return db.transaction((tx) => {
-		const added = tx
-			.insert(playlistVideosTable)
-			.values({ playlistId, videoId, rank: rankAtTop(playlistId, tx), addedAt: new Date() })
-			.onConflictDoNothing()
-			.returning({ videoId: playlistVideosTable.videoId })
-			.all()
+	return db.transaction(
+		(tx) => {
+			const added = tx
+				.insert(playlistVideosTable)
+				.values({ playlistId, videoId, rank: rankAtTop(playlistId, tx), addedAt: new Date() })
+				.onConflictDoNothing()
+				.returning({ videoId: playlistVideosTable.videoId })
+				.all()
 
-		return added.length > 0
-	})
+			return added.length > 0
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /** Remove a video from a playlist. No-op when not present. */
@@ -92,32 +95,35 @@ export function recordWatch(user: User, videoId: string, db: Db = defaultDb): bo
 
 	const playlistId = systemPlaylistId(user.id, 'history')
 
-	return db.transaction((tx) => {
-		const top = { rank: rankAtTop(playlistId, tx), addedAt: new Date() }
+	return db.transaction(
+		(tx) => {
+			const top = { rank: rankAtTop(playlistId, tx), addedAt: new Date() }
 
-		const added = tx
-			.insert(playlistVideosTable)
-			.values({ playlistId, videoId, ...top })
-			.onConflictDoNothing()
-			.returning({ videoId: playlistVideosTable.videoId })
-			.all()
+			const added = tx
+				.insert(playlistVideosTable)
+				.values({ playlistId, videoId, ...top })
+				.onConflictDoNothing()
+				.returning({ videoId: playlistVideosTable.videoId })
+				.all()
 
-		if (added.length > 0) {
-			return true
-		}
+			if (added.length > 0) {
+				return true
+			}
 
-		tx.update(playlistVideosTable)
-			.set(top)
-			.where(
-				and(
-					eq(playlistVideosTable.playlistId, playlistId),
-					eq(playlistVideosTable.videoId, videoId),
-				),
-			)
-			.run()
+			tx.update(playlistVideosTable)
+				.set(top)
+				.where(
+					and(
+						eq(playlistVideosTable.playlistId, playlistId),
+						eq(playlistVideosTable.videoId, videoId),
+					),
+				)
+				.run()
 
-		return false
-	})
+			return false
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /**
@@ -135,8 +141,9 @@ export function markWatched(user: User, videoId: string, db: Db = defaultDb): bo
 	const playlistId = systemPlaylistId(user.id, 'history')
 	const progress = user.preferences.savePlayerPosition ? sql`v.duration` : sql`NULL`
 
-	return db.transaction((tx) => {
-		const { changes } = tx.run(sql`
+	return db.transaction(
+		(tx) => {
+			const { changes } = tx.run(sql`
 			INSERT INTO playlist_videos (playlistId, videoId, rank, addedAt, progress)
 			SELECT ${playlistId}, v.id, ${rankAtTop(playlistId, tx)}, ${Date.now()}, ${progress}
 			FROM videos v
@@ -147,8 +154,10 @@ export function markWatched(user: User, videoId: string, db: Db = defaultDb): bo
 				progress = excluded.progress
 		`)
 
-		return changes > 0
-	})
+			return changes > 0
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /**
@@ -187,8 +196,9 @@ export function saveProgress(
 		return true
 	}
 
-	return db.transaction((tx) => {
-		const { changes } = tx.run(sql`
+	return db.transaction(
+		(tx) => {
+			const { changes } = tx.run(sql`
 			INSERT INTO playlist_videos (playlistId, videoId, rank, addedAt, progress)
 			SELECT ${playlistId}, v.id, ${rankAtTop(playlistId, tx)}, ${Date.now()}, min(${seconds}, coalesce(v.duration, ${seconds}))
 			FROM videos v
@@ -196,8 +206,10 @@ export function saveProgress(
 			ON CONFLICT (playlistId, videoId) DO UPDATE SET progress = excluded.progress
 		`)
 
-		return changes > 0
-	})
+			return changes > 0
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 // ---------------------------------------------------------------------------
@@ -453,47 +465,50 @@ export async function createPlaylist(
 
 	const source = input.source === undefined ? null : await loadSource(input.source, deps)
 
-	const id = db.transaction((tx) => {
-		const title = given ?? freeTitle(user.id, source?.title ?? '', tx)
+	const id = db.transaction(
+		(tx) => {
+			const title = given ?? freeTitle(user.id, source?.title ?? '', tx)
 
-		assertTitleFree(user.id, title, { db: tx })
+			assertTitleFree(user.id, title, { db: tx })
 
-		const now = new Date()
+			const now = new Date()
 
-		const row = tx
-			.insert(playlistsTable)
-			.values({
-				userId: user.id,
-				title,
-				description,
-				privacy: input.privacy ?? 'private',
-				createdAt: now,
-				updatedAt: now,
-			})
-			.returning({ id: playlistsTable.id })
-			.get()
+			const row = tx
+				.insert(playlistsTable)
+				.values({
+					userId: user.id,
+					title,
+					description,
+					privacy: input.privacy ?? 'private',
+					createdAt: now,
+					updatedAt: now,
+				})
+				.returning({ id: playlistsTable.id })
+				.get()
 
-		const videoIds = source?.videoIds ?? []
+			const videoIds = source?.videoIds ?? []
 
-		for (const chunk of chunks(videoIds, SQLITE_VAR_LIMIT)) {
-			tx.insert(videosTable)
-				.values(chunk.map((videoId) => ({ id: videoId })))
-				.onConflictDoNothing()
-				.run()
-		}
+			for (const chunk of chunks(videoIds, SQLITE_VAR_LIMIT)) {
+				tx.insert(videosTable)
+					.values(chunk.map((videoId) => ({ id: videoId })))
+					.onConflictDoNothing()
+					.run()
+			}
 
-		// Source order: the keys ascend, and the first video gets the smallest, the top.
-		const ranks = rankSequence(videoIds.length)
+			// Source order: the keys ascend, and the first video gets the smallest, the top.
+			const ranks = rankSequence(videoIds.length)
 
-		for (const [index, videoId] of videoIds.entries()) {
-			tx.insert(playlistVideosTable)
-				.values({ playlistId: row.id, videoId, rank: ranks[index], addedAt: now })
-				.onConflictDoNothing()
-				.run()
-		}
+			for (const [index, videoId] of videoIds.entries()) {
+				tx.insert(playlistVideosTable)
+					.values({ playlistId: row.id, videoId, rank: ranks[index], addedAt: now })
+					.onConflictDoNothing()
+					.run()
+			}
 
-		return row.id
-	})
+			return row.id
+		},
+		{ behavior: 'immediate' },
+	)
 
 	return writtenHead(id, db)
 }
@@ -514,34 +529,37 @@ export function updatePlaylist(
 	{ playlistId, ...updates }: PlaylistUpdate,
 	db: Db = defaultDb,
 ): PlaylistHead {
-	return db.transaction((tx) => {
-		const head = resolvePlaylist(user, playlistId, { write: true, db: tx })
+	return db.transaction(
+		(tx) => {
+			const head = resolvePlaylist(user, playlistId, { write: true, db: tx })
 
-		assertCustom(head)
+			assertCustom(head)
 
-		const set: Partial<Pick<PlaylistHead, 'title' | 'description' | 'privacy'>> = {}
+			const set: Partial<Pick<PlaylistHead, 'title' | 'description' | 'privacy'>> = {}
 
-		if (updates.title !== undefined) {
-			set.title = playlistTitle(updates.title)
-			assertTitleFree(user.id, set.title, { exceptId: head.id, db: tx })
-		}
+			if (updates.title !== undefined) {
+				set.title = playlistTitle(updates.title)
+				assertTitleFree(user.id, set.title, { exceptId: head.id, db: tx })
+			}
 
-		if (updates.description !== undefined) {
-			set.description = playlistDescription(updates.description)
-		}
+			if (updates.description !== undefined) {
+				set.description = playlistDescription(updates.description)
+			}
 
-		if (updates.privacy !== undefined) {
-			set.privacy = updates.privacy
-		}
+			if (updates.privacy !== undefined) {
+				set.privacy = updates.privacy
+			}
 
-		if (Object.keys(set).length === 0) {
-			return head
-		}
+			if (Object.keys(set).length === 0) {
+				return head
+			}
 
-		tx.update(playlistsTable).set(set).where(eq(playlistsTable.id, head.id)).run()
+			tx.update(playlistsTable).set(set).where(eq(playlistsTable.id, head.id)).run()
 
-		return writtenHead(head.id, tx)
-	})
+			return writtenHead(head.id, tx)
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /** Delete a playlist and its entries. 403 for a system playlist. */
@@ -668,50 +686,57 @@ export function moveVideo(
 		throw new HttpError(400, 'INVALID_AFTER', 'A video cannot follow itself')
 	}
 
-	return db.transaction((tx) => {
-		const playlist = resolvePlaylist(user, playlistId, { write: true, db: tx })
+	return db.transaction(
+		(tx) => {
+			const playlist = resolvePlaylist(user, playlistId, { write: true, db: tx })
 
-		if (playlist.kind === 'history') {
-			throw new HttpError(400, 'PLAYLIST_ORDER_FIXED', 'History is ordered by when you watched')
-		}
+			if (playlist.kind === 'history') {
+				throw new HttpError(400, 'PLAYLIST_ORDER_FIXED', 'History is ordered by when you watched')
+			}
 
-		const above = after === null ? null : rankOf(playlist.id, after, tx)
+			const above = after === null ? null : rankOf(playlist.id, after, tx)
 
-		if (rankOf(playlist.id, videoId, tx) === null || (after !== null && above === null)) {
-			throw new HttpError(404, 'VIDEO_NOT_IN_PLAYLIST', 'The playlist does not contain this video')
-		}
+			if (rankOf(playlist.id, videoId, tx) === null || (after !== null && above === null)) {
+				throw new HttpError(
+					404,
+					'VIDEO_NOT_IN_PLAYLIST',
+					'The playlist does not contain this video',
+				)
+			}
 
-		// The entry below the new place: the first after `above` that is not the moved video itself.
-		const below = tx
-			.select({ rank: playlistVideosTable.rank })
-			.from(playlistVideosTable)
-			.where(
-				and(
-					eq(playlistVideosTable.playlistId, playlist.id),
-					ne(playlistVideosTable.videoId, videoId),
-					above === null ? undefined : gt(playlistVideosTable.rank, above),
-				),
-			)
-			.orderBy(asc(playlistVideosTable.rank))
-			.limit(1)
-			.get()
+			// The entry below the new place: the first after `above` that is not the moved video itself.
+			const below = tx
+				.select({ rank: playlistVideosTable.rank })
+				.from(playlistVideosTable)
+				.where(
+					and(
+						eq(playlistVideosTable.playlistId, playlist.id),
+						ne(playlistVideosTable.videoId, videoId),
+						above === null ? undefined : gt(playlistVideosTable.rank, above),
+					),
+				)
+				.orderBy(asc(playlistVideosTable.rank))
+				.limit(1)
+				.get()
 
-		tx.update(playlistVideosTable)
-			.set({ rank: rankBetween(above, below?.rank ?? null) })
-			.where(
-				and(
-					eq(playlistVideosTable.playlistId, playlist.id),
-					eq(playlistVideosTable.videoId, videoId),
-				),
-			)
-			.run()
+			tx.update(playlistVideosTable)
+				.set({ rank: rankBetween(above, below?.rank ?? null) })
+				.where(
+					and(
+						eq(playlistVideosTable.playlistId, playlist.id),
+						eq(playlistVideosTable.videoId, videoId),
+					),
+				)
+				.run()
 
-		const entry = readPlaylistEntry(playlist.id, videoId, { viewer: user, db: tx })
+			const entry = readPlaylistEntry(playlist.id, videoId, { viewer: user, db: tx })
 
-		invariant(entry, 'A video that was just moved is in the playlist')
+			invariant(entry, 'A video that was just moved is in the playlist')
 
-		return { playlist, entry }
-	})
+			return { playlist, entry }
+		},
+		{ behavior: 'immediate' },
+	)
 }
 
 /** The rank of a video in a playlist; null when it is not in it. A primary-key probe. */
