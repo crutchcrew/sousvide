@@ -1,6 +1,6 @@
 /* The `api:library` contract writes under each preference, and the `progress` limit. */
 import type { Step } from '../../lib/script'
-import { STUB_VIDEO, WATCH, preferences, seeded } from './shared'
+import { STUB_VIDEO, UNKNOWN_VIDEO, WATCH, preferences, seeded } from './shared'
 
 /** The writes again with watch history, then positions, turned off. */
 export const preferencesOff: Step[] = [
@@ -88,6 +88,33 @@ export const limited: Step[] = [
 		method: 'PUT',
 		path: `/api/playlists/HL/videos/${seeded(19)}`,
 		as: 'bob',
+	},
+	// Bun spends the bucket before it fetches the video, so the requests it takes are refused too
+	{
+		name: 'PUT a stub into history, limited',
+		method: 'PUT',
+		path: `/api/playlists/HL/videos/${STUB_VIDEO}`,
+		as: 'bob',
+	},
+	{
+		name: 'PUT an unknown video into history, limited',
+		method: 'PUT',
+		path: `/api/playlists/HL/videos/${UNKNOWN_VIDEO}`,
+		as: 'bob',
+	},
+	{
+		name: 'PATCH a watch of a stub, limited',
+		method: 'PATCH',
+		path: `/api/watch/${STUB_VIDEO}`,
+		as: 'bob',
+		json: { played: true },
+	},
+	{
+		name: 'PATCH a like and a position of an unknown video, limited',
+		method: 'PATCH',
+		path: `/api/watch/${UNKNOWN_VIDEO}`,
+		as: 'bob',
+		json: { rating: 1, progress: 3 },
 	},
 	{
 		name: 'PATCH a like, limited bucket',

@@ -18,20 +18,32 @@
 //!   current, and it already skips the network while the video's details are fresh and goes on
 //!   without it when YouTube fails. A position alone never fetches, in Bun or here.
 //!
-//! The check runs before the `progress` bucket is spent, so a forwarded request spends it once, in
-//! Bun. The write's own transaction checks the row again (the engine's `cache-prune` may delete an
-//! unreferenced video in between) and hands the request to Bun if it went; only that race spends
-//! twice.
+//! The write's own transaction checks the row again (the engine's `cache-prune` may delete an
+//! unreferenced video in between) and hands the request to Bun if it went.
 //!
 //! # Limits and caches
 //!
 //! The History writes spend `progress` inside the handler (`call.spend`; when Bun owns the bucket
 //! and can't be reached, the request goes to Bun, as a declared limit's would), as Bun's
 //! `checkLimits` does: one token for `PUT /api/playlists/HL/videos/<id>`, one for a watch patch that names
-//! `played`, `progress` or `watched`; a rating alone spends none. A write that changes a like
-//! (`LL`'s videos, a rating that changed) resets the recommendation pool: `builtAt = 0` in the same
-//! transaction, and the `recommendation-pool` event for Bun's memory, exactly where Bun calls
-//! `invalidateRecommendationPool`. No other cache of Bun's derives from these tables.
+//! `played`, `progress` or `watched`; a rating alone spends none. Bun spends it before it fetches
+//! the video, so where a request Bun takes is spent depends on the bucket's owner
+//! ([`spends_here`]):
+//!
+//! - **The engine's** (`api:invidious-auth` is on too, the default): spent here before the
+//!   hand-off, so a user out of tokens gets the 429 for a stub or an unknown video as well. Bun's
+//!   route then spends its own copy of the bucket too. It can't stand down: a request the engine
+//!   forwarded before any limit (a refresh cookie, Basic credentials) looks the same to it, and
+//!   only Bun counts those. The second spend adds no budget: every request it counts already
+//!   passed the engine's bucket or never reached it.
+//! - **Bun's:** not spent here for a request Bun takes; Bun's route spends it once. Only a prune
+//!   race (the row went between the check and the write) spends it twice.
+//!
+//! The preferences a write obeys are read inside its `BEGIN IMMEDIATE` transaction. A write that
+//! changes a like (`LL`'s videos, a rating that changed) resets the recommendation pool:
+//! `builtAt = 0` in the same transaction, and the `recommendation-pool` event for Bun's memory,
+//! exactly where Bun calls `invalidateRecommendationPool`. No other cache of Bun's derives from
+//! these tables.
 
 pub(crate) mod body;
 mod cursor;
@@ -730,6 +742,14 @@ fn target(call: &Call) -> Result<(String, String), HttpError> {
 	))
 }
 
+/// Whether a History write spends `progress` in the engine, given whether it then `forwards` the
+/// request to Bun. An engine-owned bucket is spent before the hand-off, where Bun's route spends it
+/// (before its fetch), so the forwarded requests draw on the same budget as the rest. A Bun-owned
+/// bucket is left to Bun's route for a request Bun takes, which spends it once.
+pub(crate) fn spends_here(call: &Call, forwards: bool) -> bool {
+	!forwards || call.engine_owns(&PROGRESS)
+}
+
 /// What an add's transaction came to.
 enum Added {
 	Done {
@@ -741,6 +761,43 @@ enum Added {
 	Gone,
 }
 
+/// `addVideo`'s transaction: the viewer, their playlist and the video read again inside it, then
+/// the entry written.
+fn add_entry(
+	transaction: &rusqlite::Connection,
+	user_id: &str,
+	playlist_id: &str,
+	video_id: &str,
+	now: i64,
+) -> Result<Added, HttpError> {
+	// The preferences as they are inside the write, not as they were before it
+	let viewer = store::viewer(transaction, user_id)?;
+	let head = resolve(transaction, &viewer.id, playlist_id, true)?;
+	assert_writable(&head, &viewer)?;
+
+	// The check and the insert share this transaction (see the module docs)
+	if !store::video_known(transaction, video_id)? {
+		return Ok(Added::Gone);
+	}
+
+	let added = if head.kind() == Some(Kind::History) {
+		store::record_watch(transaction, &viewer, video_id, now)?
+	} else {
+		store::add_to_playlist(transaction, &head.id, video_id, now)?
+	};
+
+	reset_if_liked(transaction, &head)?;
+
+	let entry = store::read_entry(transaction, &head.id, video_id, &viewer)?
+		.ok_or_else(|| HttpError::internal("A video that was just added is in the playlist"))?;
+
+	Ok(Added::Done {
+		head: Box::new(head),
+		entry: Box::new(entry),
+		added,
+	})
+}
+
 /// `PUT /api/playlists/<id>/videos/<videoId>`: the video at the top (201), or where it is already
 /// (200). On `HL` a watch: a repeat moves it back up, 409 with watch history off, and one
 /// `progress` token. On `LL` a like.
@@ -748,24 +805,23 @@ async fn add_video(call: Call) -> Result<Reply, HttpError> {
 	let (playlist_id, video_id) = target(&call)?;
 	let user_id = call.user()?.id.clone();
 
-	let (viewer, head, row) = {
-		let (playlist_id, video_id) = (playlist_id.clone(), video_id.clone());
+	let (head, row) = {
+		let (user_id, playlist_id, video_id) =
+			(user_id.clone(), playlist_id.clone(), video_id.clone());
 		call.read(move |connection| {
 			let head = resolve(connection, &user_id, &playlist_id, true)?;
-			let viewer = store::viewer(connection, &user_id)?;
 			let row = store::video_row(connection, &video_id)?;
 
-			Ok((viewer, head, row))
+			Ok((head, row))
 		})
 		.await?
 	};
 
 	// Bun fetches the video before it writes: a video without a row, or a stub, is its to add
-	if row != Some(false) {
-		return Ok(call.forward());
-	}
+	let forwards = row != Some(false);
 
-	if head.kind() == Some(Kind::History) {
+	// Bun's route spends `progress` for a watch before `addVideo` fetches anything
+	if head.kind() == Some(Kind::History) && spends_here(&call, forwards) {
 		match call.spend(PROGRESS).await {
 			Ok(None) => {}
 			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
@@ -774,35 +830,14 @@ async fn add_video(call: Call) -> Result<Reply, HttpError> {
 		}
 	}
 
+	if forwards {
+		return Ok(call.forward());
+	}
+
 	let now = now_ms(&call);
 	let outcome = call
 		.transaction(move |transaction| {
-			let head = resolve(transaction, &viewer.id, &playlist_id, true)?;
-			assert_writable(&head, &viewer)?;
-
-			// The check and the insert share this transaction (see the module docs)
-			if !store::video_known(transaction, &video_id)? {
-				return Ok(Added::Gone);
-			}
-
-			let added = if head.kind() == Some(Kind::History) {
-				store::record_watch(transaction, &viewer, &video_id, now)?
-			} else {
-				store::add_to_playlist(transaction, &head.id, &video_id, now)?
-			};
-
-			reset_if_liked(transaction, &head)?;
-
-			let entry =
-				store::read_entry(transaction, &head.id, &video_id, &viewer)?.ok_or_else(|| {
-					HttpError::internal("A video that was just added is in the playlist")
-				})?;
-
-			Ok(Added::Done {
-				head: Box::new(head),
-				entry: Box::new(entry),
-				added,
-			})
+			add_entry(transaction, &user_id, &playlist_id, &video_id, now)
 		})
 		.await?;
 
@@ -931,6 +966,81 @@ enum Patched {
 	Gone,
 }
 
+/// `updateViewerState`'s transaction: the viewer read again inside it, then every field written.
+fn apply_patch(
+	transaction: &rusqlite::Connection,
+	user_id: &str,
+	video_id: &str,
+	patch: body::ViewerPatch,
+	now: i64,
+) -> Result<Patched, HttpError> {
+	// The preferences as they are inside the write, not as they were before it
+	let viewer = store::viewer(transaction, user_id)?;
+	let Some(channel_id) = store::channel_of(transaction, video_id)? else {
+		if patch.fetches_video() {
+			return Ok(Patched::Gone);
+		}
+
+		return Err(error(
+			StatusCode::NOT_FOUND,
+			"VIDEO_NOT_FOUND",
+			"Video not found",
+		));
+	};
+
+	let previous = match patch.rating {
+		Some(_) => Some(store::rating(transaction, &viewer.id, video_id)?),
+		None => None,
+	};
+	// `recordWatch` writes exactly when watch history is on
+	let mut skipped = if patch.played && !viewer.watch_history {
+		vec!["played"]
+	} else {
+		Vec::new()
+	};
+
+	if let Some(rating) = patch.rating {
+		store::rate_video(transaction, &viewer, video_id, rating, now)?;
+	}
+
+	if patch.played {
+		store::record_watch(transaction, &viewer, video_id, now)?;
+	}
+
+	if let Some(seconds) = patch.progress
+		&& !store::save_progress(transaction, &viewer, video_id, seconds, now)?
+	{
+		skipped.push("progress");
+	}
+
+	if patch.watched && !store::mark_watched(transaction, &viewer, video_id, now)? {
+		skipped.push("watched");
+	}
+
+	// `previous !== patch.rating`
+	let rating_changed = patch.rating.is_some() && previous != patch.rating;
+
+	if rating_changed {
+		store::reset_recommendation_pool(transaction, &viewer.id)?;
+	}
+
+	let state = store::video_state(transaction, &viewer, video_id, &channel_id)?;
+	let playlists = store::playlists_containing(transaction, &viewer.id, video_id)?;
+
+	Ok(Patched::Done {
+		result: WatchPatch {
+			viewer: WatchViewer {
+				rating: state.rating,
+				progress: state.progress,
+				subscribed: state.subscribed,
+				playlists,
+			},
+			skipped,
+		},
+		rating_changed,
+	})
+}
+
 /// `PATCH /api/watch/<id>`: the viewer's rating, watch, position and "watched" of a video, in one
 /// transaction (`updateViewerState`).
 async fn patch_viewer(mut call: Call) -> Result<Reply, HttpError> {
@@ -939,23 +1049,17 @@ async fn patch_viewer(mut call: Call) -> Result<Reply, HttpError> {
 	let bytes = call.body_bytes(PATCH_BODY_MAX).await?;
 	let patch = body::viewer_patch(&body::decode(&bytes)?)?;
 
-	let (viewer, row) = {
+	let row = {
 		let video_id = video_id.clone();
-		call.read(move |connection| {
-			Ok((
-				store::viewer(connection, &user_id)?,
-				store::video_row(connection, &video_id)?,
-			))
-		})
-		.await?
+		call.read(move |connection| store::video_row(connection, &video_id))
+			.await?
 	};
 
 	// A rating, a watch or "watched" fetches the video first in Bun (see the module docs)
-	if patch.fetches_video() && row != Some(false) {
-		return Ok(call.forward());
-	}
+	let forwards = patch.fetches_video() && row != Some(false);
 
-	if patch.writes_history() {
+	// `updateViewerState` spends `progress` before it fetches the video
+	if patch.writes_history() && spends_here(&call, forwards) {
 		match call.spend(PROGRESS).await {
 			Ok(None) => {}
 			Ok(Some(retry_after)) => return Err(HttpError::rate_limited(retry_after)),
@@ -964,73 +1068,13 @@ async fn patch_viewer(mut call: Call) -> Result<Reply, HttpError> {
 		}
 	}
 
+	if forwards {
+		return Ok(call.forward());
+	}
+
 	let now = now_ms(&call);
 	let outcome = call
-		.transaction(move |transaction| {
-			let Some(channel_id) = store::channel_of(transaction, &video_id)? else {
-				if patch.fetches_video() {
-					return Ok(Patched::Gone);
-				}
-
-				return Err(error(
-					StatusCode::NOT_FOUND,
-					"VIDEO_NOT_FOUND",
-					"Video not found",
-				));
-			};
-
-			let previous = match patch.rating {
-				Some(_) => Some(store::rating(transaction, &viewer.id, &video_id)?),
-				None => None,
-			};
-			// `recordWatch` writes exactly when watch history is on
-			let mut skipped = if patch.played && !viewer.watch_history {
-				vec!["played"]
-			} else {
-				Vec::new()
-			};
-
-			if let Some(rating) = patch.rating {
-				store::rate_video(transaction, &viewer, &video_id, rating, now)?;
-			}
-
-			if patch.played {
-				store::record_watch(transaction, &viewer, &video_id, now)?;
-			}
-
-			if let Some(seconds) = patch.progress
-				&& !store::save_progress(transaction, &viewer, &video_id, seconds, now)?
-			{
-				skipped.push("progress");
-			}
-
-			if patch.watched && !store::mark_watched(transaction, &viewer, &video_id, now)? {
-				skipped.push("watched");
-			}
-
-			// `previous !== patch.rating`
-			let rating_changed = patch.rating.is_some() && previous != patch.rating;
-
-			if rating_changed {
-				store::reset_recommendation_pool(transaction, &viewer.id)?;
-			}
-
-			let state = store::video_state(transaction, &viewer, &video_id, &channel_id)?;
-			let playlists = store::playlists_containing(transaction, &viewer.id, &video_id)?;
-
-			Ok(Patched::Done {
-				result: WatchPatch {
-					viewer: WatchViewer {
-						rating: state.rating,
-						progress: state.progress,
-						subscribed: state.subscribed,
-						playlists,
-					},
-					skipped,
-				},
-				rating_changed,
-			})
-		})
+		.transaction(move |transaction| apply_patch(transaction, &user_id, &video_id, patch, now))
 		.await?;
 
 	let Patched::Done {

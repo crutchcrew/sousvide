@@ -363,6 +363,41 @@ fn an_insert_that_fails_fails_the_write() {
 	)));
 }
 
+/// The writes read the preferences they obey inside their own transaction: a change another
+/// request committed after the handler looked at the video still counts.
+#[test]
+fn writes_obey_the_preferences_stored_when_they_write() {
+	let db = database();
+	let history = format!("HL{ALICE}");
+	assert!(viewer(&db, ALICE).watch_history);
+	set_preferences(&db, ALICE, r#"{"watchHistory":false}"#);
+
+	let refused = add_entry(&db, ALICE, "HL", &video(4), 100).map(|_| ());
+	assert_eq!(code(refused), (409, "WATCH_HISTORY_OFF".to_owned()));
+
+	let patch = body::ViewerPatch {
+		played: true,
+		progress: Some(5.0),
+		..body::ViewerPatch::default()
+	};
+	let Ok(Patched::Done { result, .. }) = apply_patch(&db, ALICE, &video(4), patch, 100) else {
+		panic!("the patch is written");
+	};
+	assert_eq!(result.skipped, ["played", "progress"]);
+	assert_eq!(count(&db, &history), 0);
+
+	set_preferences(&db, ALICE, r#"{"watchHistory":true}"#);
+	let Ok(Patched::Done { result, .. }) = apply_patch(&db, ALICE, &video(4), patch, 200) else {
+		panic!("the patch is written");
+	};
+	assert_eq!(result.skipped, Vec::<&str>::new());
+	assert!(matches!(
+		add_entry(&db, ALICE, "HL", &video(5), 300),
+		Ok(Added::Done { added: true, .. })
+	));
+	assert_eq!(count(&db, &history), 2);
+}
+
 #[test]
 fn moves_take_keys_between_the_neighbours() {
 	let db = database();
