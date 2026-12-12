@@ -8,6 +8,7 @@ import { getConfiguredImageService, imageConfig as declaredImageConfig } from 'a
 import { fetchWithRedirects, isRemoteAllowed } from 'astro/assets/utils'
 
 import { config } from './config'
+import { engineOwns } from './engine'
 import { createImageCache } from './image-cache'
 import {
 	createImageResolver,
@@ -44,7 +45,15 @@ function resolvedImageConfig(): ResolvedImageConfig {
 
 const imageConfig = resolvedImageConfig()
 
-const cache = createImageCache({ dir: config.imageCacheDir, maxBytes: config.imageCacheBytes })
+/*
+ * Behind the engine with `images` (engine/README.md) the engine serves the remote transforms and owns
+ * the cache directory, in the same format. The few requests it still sends here (an access token to
+ * refresh first) are transformed uncached: two indexes evicting from one directory would each lose
+ * track of the other's files.
+ */
+const cache = engineOwns('images')
+	? null
+	: createImageCache({ dir: config.imageCacheDir, maxBytes: config.imageCacheBytes })
 
 const resolver = createImageResolver(cache)
 
