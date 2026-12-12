@@ -344,7 +344,7 @@ fn copy_upstream_headers(upstream: &HeaderMap, headers: &mut HeaderMap) {
 }
 
 fn eprintln_upstream(error: &UpstreamError) {
-	if matches!(error, UpstreamError::Other(_)) {
+	if matches!(error, UpstreamError::Connect(_) | UpstreamError::Other(_)) {
 		eprintln!("[engine] media upstream: {error}");
 	}
 }

@@ -557,9 +557,10 @@ which reaches YouTube, and by two library routes). Two copies of a bucket would 
   from `globalThis`. Without the socket, the same body goes to `POST /api/engine/limits` (→
   `{"retryAfter": n | null}`). When Bun never took the checks (not listening, a connection refused,
   a write that failed), the engine forwards the request to Bun, which answers it with its own route.
-  When the checks went out but no answer came back (the 2 s deadline, a connection lost after the
-  write), Bun may have spent them, so the request is neither sent again nor handed to Bun: it gets
-  a 503 `UNAVAILABLE` with `Retry-After: 5`.
+  When the checks went out but no readable answer came back (the 2 s deadline, a connection lost
+  after the write, a 5xx or a body it can't read), Bun may have spent them, so the request is
+  neither sent again nor handed to Bun: it gets a 503 `UNAVAILABLE` with `Retry-After: 5`. A 4xx or
+  the socket's `bad` means Bun refused the checks unread.
 
 A client can choose to reach Bun's route before the engine spends anything: the legacy `session`
 cookie, a refresh cookie without a valid access cookie and Basic credentials make the engine forward

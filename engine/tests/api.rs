@@ -637,3 +637,32 @@ async fn a_spend_bun_took_without_answering_is_a_503_never_a_forward() {
 	assert_eq!(seen_lines(&read).len(), 2);
 	assert_eq!(seen_lines(&http), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn a_spend_over_http_that_reached_bun_without_an_answer_is_a_503() {
+	use tokio::io::AsyncReadExt as _;
+
+	// Bun reads the spend (it may count it) and drops the connection without an answer
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:19495")
+		.await
+		.unwrap_or_else(|e| panic!("{e}"));
+	tokio::spawn(async move {
+		while let Ok((mut stream, _)) = listener.accept().await {
+			let mut buffer = [0_u8; 4096];
+			let _ = stream.read(&mut buffer).await;
+		}
+	});
+	let api = api(19495);
+
+	let outcome = api
+		.handle(
+			request(Method::GET, "/api/test/limited", ""),
+			"203.0.113.5",
+			"http",
+		)
+		.await;
+	assert!(!matches!(outcome, Outcome::Forward(_)));
+	let (status, _, _) = answer(outcome).await;
+
+	assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+}

@@ -47,7 +47,9 @@ pub enum UpstreamError {
 	Timeout,
 	/// The connection was reset or broken (`ECONNRESET`, `EPIPE`).
 	Reset(String),
-	/// Anything else: DNS, TLS, refused connection, a malformed response.
+	/// No connection could be made (a refused connection, DNS): the request never went out.
+	Connect(String),
+	/// Anything else: TLS, a malformed response.
 	Other(String),
 }
 
@@ -58,11 +60,15 @@ impl UpstreamError {
 		match self {
 			Self::Timeout => ("TimeoutError", "timeout"),
 			Self::Reset(_) => ("Error", "reset"),
-			Self::Other(_) => ("Error", "upstream"),
+			Self::Connect(_) | Self::Other(_) => ("Error", "upstream"),
 		}
 	}
 
 	fn classify(error: &hyper_util::client::legacy::Error) -> Self {
+		if error.is_connect() {
+			return Self::Connect(error.to_string());
+		}
+
 		let mut source = error.source();
 
 		while let Some(cause) = source {
@@ -85,7 +91,9 @@ impl fmt::Display for UpstreamError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
 			Self::Timeout => f.write_str("timed out"),
-			Self::Reset(message) | Self::Other(message) => f.write_str(message),
+			Self::Reset(message) | Self::Connect(message) | Self::Other(message) => {
+				f.write_str(message)
+			}
 		}
 	}
 }

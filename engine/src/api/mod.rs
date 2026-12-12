@@ -90,13 +90,16 @@ use crate::db::Database;
 use crate::limits::rate::RateLimiter;
 use crate::media::config::MediaConfig;
 use crate::media::{ChildLink, RequestObserver};
-use crate::upstream::client::UpstreamClient;
+use crate::upstream::client::{UpstreamClient, UpstreamError};
 
 /// How long the engine waits for Bun's internal endpoints (limits, invalidation).
 const BUN_DEADLINE: Duration = Duration::from_secs(2);
 
-/// [`BunLink::post`]'s error when [`BUN_DEADLINE`] passed.
-const TIMED_OUT: &str = "timed out";
+/// Why a post to Bun failed, and whether the request may have reached it.
+struct PostFailure {
+	reached: bool,
+	error: String,
+}
 
 /// Why Bun gave no answer to a spend.
 enum Unanswered {
@@ -569,12 +572,23 @@ impl BunLink {
 
 	/// Posts JSON to `path` on Bun; the status and body, or why not.
 	async fn post(&self, path: &str, body: String) -> Result<(StatusCode, Bytes), String> {
+		self.exchange(path, body)
+			.await
+			.map_err(|failure| failure.error)
+	}
+
+	/// [`post`](Self::post), saying whether a failed request may have reached Bun.
+	async fn exchange(&self, path: &str, body: String) -> Result<(StatusCode, Bytes), PostFailure> {
+		let unsent = |error: String| PostFailure {
+			reached: false,
+			error,
+		};
 		let url = Url::parse(&format!("http://127.0.0.1:{}{path}", self.child.port))
-			.map_err(|error| error.to_string())?;
+			.map_err(|error| unsent(error.to_string()))?;
 		let mut headers = HeaderMap::new();
 		headers.insert(
 			"x-sousvide-engine",
-			HeaderValue::from_str(&self.child.secret).map_err(|error| error.to_string())?,
+			HeaderValue::from_str(&self.child.secret).map_err(|error| unsent(error.to_string()))?,
 		);
 		headers.insert("x-sousvide-probe", HeaderValue::from_static("1"));
 		headers.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
@@ -588,13 +602,20 @@ impl BunLink {
 				.client
 				.send(Method::POST, &url, headers, Bytes::from(body))
 				.await
-				.map_err(|error| error.to_string())?;
+				.map_err(|error| PostFailure {
+					// Only a connection that was never made proves Bun didn't get the request
+					reached: !matches!(error, UpstreamError::Connect(_)),
+					error: error.to_string(),
+				})?;
 			let status = response.status();
 			let body = response
 				.into_body()
 				.collect()
 				.await
-				.map_err(|error| error.to_string())?
+				.map_err(|error| PostFailure {
+					reached: true,
+					error: error.to_string(),
+				})?
 				.to_bytes();
 
 			Ok((status, body))
@@ -602,7 +623,10 @@ impl BunLink {
 
 		tokio::time::timeout(BUN_DEADLINE, exchange)
 			.await
-			.map_err(|_| String::from(TIMED_OUT))?
+			.map_err(|_| PostFailure {
+				reached: true,
+				error: String::from("timed out"),
+			})?
 	}
 
 	/// Spends a Bun-owned bucket: `Ok(retry_after)` as Bun's `checkLimits` answered, or why Bun
@@ -622,8 +646,13 @@ impl BunLink {
 			let error = match tokio::time::timeout(BUN_DEADLINE, socket.ask(&body)).await {
 				Ok(Ok(answer)) => {
 					return limits::socket_answer(&answer).ok_or_else(|| {
-						eprintln!("[engine] the web process refused a limit check");
-						Unanswered::Nothing
+						eprintln!("[engine] the web process refused a limit check: {answer}");
+						// `bad` is a line Bun couldn't read; anything else came after its checks
+						if answer == "bad" {
+							Unanswered::Nothing
+						} else {
+							Unanswered::Maybe
+						}
 					});
 				}
 				// Not listening (starting, or no socket at all): HTTP decides
@@ -639,16 +668,24 @@ impl BunLink {
 			}
 		}
 
-		match self.post("/api/engine/limits", body).await {
-			Ok((StatusCode::OK, body)) => limits::bun_answer(&body).ok_or(Unanswered::Nothing),
+		match self.exchange("/api/engine/limits", body).await {
+			// Bun ran its checks: an answer it can't read may still have spent them
+			Ok((StatusCode::OK, body)) => limits::bun_answer(&body).ok_or(Unanswered::Maybe),
 			Ok((status, _)) => {
 				eprintln!("[engine] the web process refused a limit check: {status}");
-				Err(Unanswered::Nothing)
+				// A 4xx is the secret or the body refused before any check; a 5xx may follow one
+				Err(if status.is_client_error() {
+					Unanswered::Nothing
+				} else {
+					Unanswered::Maybe
+				})
 			}
-			Err(error) => {
-				eprintln!("[engine] cannot check a limit with the web process: {error}");
-				// A timeout may come after Bun read the request; a refused connection never does
-				Err(if error == TIMED_OUT {
+			Err(failure) => {
+				eprintln!(
+					"[engine] cannot check a limit with the web process: {}",
+					failure.error
+				);
+				Err(if failure.reached {
 					Unanswered::Maybe
 				} else {
 					Unanswered::Nothing
