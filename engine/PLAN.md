@@ -119,6 +119,23 @@ against the engine stack, on the same machine, back to back), a local image buil
     lower.
 - **Gate:** media throughput and time to first byte, and image p50/p99, better than the TS baseline;
   lower RSS under the media load; e2e green.
+- **Gate result (2026-12-11, `bench/results/m1-engine.md`, TS and engine back to back): passed.**
+  - Media: `proxy-8mib` 1447 → 3264 MiB/s (+126%), TTFB p50 32.6 → 12.2 ms; `videoplayback-8mib`
+    +87%; `proxy-ttfb` 3075 → 7111 req/s, CPU per request −79%.
+  - Images: `/vi` 8.2k → 29.6k req/s, p99 3.06 → 0.64 ms; warm transforms 9.9k → 39.8k req/s;
+    cold transforms +19% req/s, p99 −14%.
+  - Peak RSS 23–30% lower. Pages stay about +0.1 ms p50 (the hop).
+  - e2e behind the release engine 36/36. The image (505 MB, against 494 MB) is healthy under Podman,
+    drains in order on stop, and exits 0.
+- **Review:** two rounds with Gemini 4 Neon (Sol 6.1 hit its usage limit). It approved after fixes
+  for HTTP/2 URIs in signed-URL checks, the in-flight gauge on dropped requests, rate-bucket counting
+  after a re-lock, and replaced image-cache index entries. Declined nits, now follow-ups:
+  - the duplicate client-IP code in `forwarding.rs`;
+  - pooled SQLite connections reused after an error;
+  - the liveness probe's connection outliving a timeout;
+  - binding only the first resolved address;
+  - the in-flight gauge set race;
+  - a displaced older-format cache file left on disk.
 
 ### M2: SQLite and jobs in Rust (tag `v0.1.2-rust.2`)
 
