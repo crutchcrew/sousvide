@@ -20,6 +20,10 @@ pub const CHILD_RESTARTS: &str = "sousvide_engine_child_restarts_total";
 pub const CHILD_UP: &str = "sousvide_engine_child_up";
 pub const PROXY_ERRORS: &str = "sousvide_engine_proxy_errors_total";
 pub const IN_FLIGHT: &str = "sousvide_engine_in_flight_requests";
+/// `proxy.ts`'s byte counter; with the `proxy` feature the engine relays (and counts) most of them.
+pub const PROXY_BYTES: &str = "sousvide_proxy_bytes_total";
+/// `proxy.ts`'s open media streams.
+pub const PROXY_STREAMS: &str = "sousvide_proxy_streams";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -142,6 +146,18 @@ impl Metrics {
 				family(
 					IN_FLIGHT,
 					"Requests the engine is serving now",
+					Kind::Gauge,
+					&[],
+				),
+				family(
+					PROXY_BYTES,
+					"Proxy response bytes relayed to clients",
+					Kind::Counter,
+					&[],
+				),
+				family(
+					PROXY_STREAMS,
+					"Concurrent videoplayback response streams",
 					Kind::Gauge,
 					&[],
 				),

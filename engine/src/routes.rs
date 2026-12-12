@@ -2,6 +2,7 @@
 //! forwards everything else to the child.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use axum::Router;
@@ -14,10 +15,13 @@ use http::{Response, StatusCode};
 use tokio::sync::watch;
 
 use sousvide_engine::images::{Handled, ImageRequest, ImageService};
+use sousvide_engine::media::{Media, Outcome};
 
 use crate::config::Config;
 use crate::forwarding::{client_ip, constant_time_eq, is_loopback_peer};
-use crate::metrics::{CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, Metrics, merge};
+use crate::metrics::{
+	CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, Metrics, PROXY_BYTES, PROXY_STREAMS, merge,
+};
 use crate::proxy::{Upstream, forwarded_for, secure, strip_hop_by_hop, unavailable_response};
 use crate::supervisor::ChildStatus;
 
@@ -38,6 +42,8 @@ pub struct App {
 	pub proto: &'static str,
 	/// The image routes, when the engine serves the `images` feature.
 	pub images: Option<Arc<ImageService>>,
+	/// The media routes, with the `proxy` feature.
+	pub media: Option<Media>,
 }
 
 impl App {
@@ -75,11 +81,21 @@ fn peer(request: &Request) -> String {
 }
 
 async fn proxy(State(app): State<Arc<App>>, request: Request) -> Response<Body> {
+	let peer = peer(&request);
+
+	// The media routes answer on their own; what they give back goes to the child like any request
+	let request = match &app.media {
+		Some(media) => match media.handle(request, &peer, app.proto).await {
+			Outcome::Response(response) => return response,
+			Outcome::Forward(request) => request,
+		},
+		None => request,
+	};
+
 	if !app.ready() {
 		return unavailable_response(&app.metrics);
 	}
 
-	let peer = peer(&request);
 	app.upstream
 		.forward(
 			request,
@@ -191,6 +207,20 @@ async fn metrics(State(app): State<Arc<App>>, request: Request) -> Response<Body
 
 	app.metrics
 		.set(CHILD_UP, &[], if app.ready() { 1.0 } else { 0.0 });
+
+	if let Some(media) = &app.media {
+		let stats = media.stats();
+		#[expect(
+			clippy::cast_precision_loss,
+			reason = "Prometheus samples are doubles, as in metrics.ts"
+		)]
+		let (bytes, streams) = (
+			stats.bytes.load(Ordering::Relaxed) as f64,
+			stats.streams.load(Ordering::Relaxed) as f64,
+		);
+		app.metrics.set(PROXY_BYTES, &[], bytes);
+		app.metrics.set(PROXY_STREAMS, &[], streams);
+	}
 
 	let mut response = Response::new(Body::from(merge(&child, &app.metrics.render())));
 	let headers = response.headers_mut();

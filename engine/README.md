@@ -61,6 +61,13 @@ same way. The child validates the whole environment again on its own.
 | `SOUSVIDE_METRICS_TOKEN`                                     | Bearer token for `/metrics` and `/readyz` details                              |
 | `NODE_ENV`                                                   | `production`: strict validation, and `/metrics` closed without a token         |
 
+With the `proxy` feature the media routes read more of them, with the same defaults and without
+warnings of their own (the child prints those): `SOUSVIDE_ACCESS`, `SOUSVIDE_ENABLE_INVIDIOUS_API`,
+`SOUSVIDE_PROXY_DAILY_BYTES`, `SOUSVIDE_AUTH_SECRETS` (else the `auth-secret` file in
+`SOUSVIDE_DATA_DIR`), `SOUSVIDE_DATABASE_PATH` (relative to `SOUSVIDE_WEB_DIR`, as the child resolves it),
+and in bench mode (`SOUSVIDE_BENCH=1`) `SOUSVIDE_UPSTREAM_OVERRIDE`, whose invalid value stops the
+engine as it stops the app.
+
 ### The engine's own
 
 | Variable                   | Default                  | Meaning                                                                        |
@@ -69,7 +76,7 @@ same way. The child validates the whole environment again on its own.
 | `SOUSVIDE_WEB_DIR`         | found as described above | Directory the child runs in (`/app/packages/app` in the image)                 |
 | `SOUSVIDE_WEB_COMMAND`     | `bun src/start.ts`       | Another child command, run as `/bin/sh -c 'exec <command>'` (tests)            |
 | `SOUSVIDE_ENGINE`          | on                       | Image only: `off` runs `bun run src/start.ts` without the engine               |
-| `SOUSVIDE_ENGINE_FEATURES` | every feature            | Comma-separated features the engine serves (`images`), or `none`               |
+| `SOUSVIDE_ENGINE_FEATURES` | every feature            | Comma list of the features the engine serves (`proxy`, `images`), or `none` |
 
 ### What the child gets
 
@@ -181,6 +188,60 @@ go to `SOUSVIDE_UPSTREAM_OVERRIDE`.
 session is revoked; cached for 2 seconds), come from `SOUSVIDE_DATABASE_PATH` through a small pool of
 read-only connections (`SQLITE_OPEN_READ_ONLY`, `query_only`, 5-second busy timeout) on the blocking
 pool. The engine never writes the database; WAL lets it read while Bun writes.
+
+## The media routes (feature `proxy`)
+
+With `proxy` on, the engine relays video bytes itself, ported from
+`features/player/server/proxy.ts`, `invidious-media.ts` and `airplay.ts` (code in `src/media/`):
+
+| Route                                     | Served by the engine                                                |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| `GET`/`HEAD`/`POST /player/proxy/*`       | everything after the middleware's own refusals (see below)          |
+| `GET`/`HEAD /videoplayback`               | requests with a valid signature for an allowed googlevideo target   |
+| `GET`/`HEAD /player/<id>/airplay/…/seg.*` | segments with a valid signature (`master`/`media.m3u8` stay in Bun) |
+
+The answers are the app's, byte for byte where it matters: the `ALLOWED_TARGETS` list, `__host` and
+Astro's path decoding, the forwarded headers both ways, up to three redirects each checked against the
+list, 60 s per hop including the body, the `proxy` (120, 4/s) and `airplay` (500, 4/s) buckets, six
+streams per subject, the daily byte budget, the ticket gate, the `[proxy]` and `[sabr]` log lines on
+stdout, the 401/404/405/413/429/502 bodies, the middleware's security headers, CSP upgrade, CORP and
+bearer challenge, and `/videoplayback`'s CORS headers. The upstream client is HTTP/1.1 over IPv4 with
+pooled keep-alive connections, like `node:https`; a client that hangs up ends the upstream request.
+
+**What still goes to Bun.** The engine answers only what it can decide exactly as the app would, and
+forwards everything else untouched, so the app's answer stands: a request whose identity Bun must
+settle (an expired access cookie next to a refresh cookie, Basic credentials, the legacy `session`
+cookie, a database the engine can't read, no `auth-secret` yet), a CSRF failure, a private
+instance's anonymous visitor, a bad `/videoplayback` or AirPlay signature or target, a path Astro
+would decode differently or that carries a pairing-code redirect, other methods and `OPTIONS`. Bun
+also keeps the routes that need youtubei.js or rewrite their body: AirPlay playlists, live VP9
+segments, storyboard sheets and `/sb/*` (an image relay that shares `proxyImage` with `/vi`, so it
+moves with the `images` feature).
+
+**Who owns the limits.** The engine owns the `proxy` and `airplay` buckets, the stream slots and the
+daily byte budget for every request it serves. Bun keeps its own copies for what it still answers
+(the forwarded requests above and live VP9 segments), so a subject's budget is split between the
+processes only for those, which are rare (a refresh happens once per access token, every ten
+minutes). `sousvide_proxy_bytes_total` and `sousvide_proxy_streams` are exported by both processes and
+summed by the merged `/metrics`; the request series carry the same `route` labels as the app's
+(`/player/proxy/[...path]`, `/videoplayback`, `/player/[id]/airplay/[exp]/[sig]/[name]`).
+
+**Who the user is.** Identity is resolved with the M0.c resolver against a read-only SQLite
+connection pool on `SOUSVIDE_DATABASE_PATH` (WAL mode, so Bun's writes never wait on it), with
+lookups cached for 2 s; a cache miss runs on a blocking thread. A revoked session therefore stops
+working here up to 2 s after Bun revokes it. Signed `/videoplayback` and AirPlay URLs name their
+user themselves, so the engine doesn't resolve one for them, and Bun's side effects of a resolution
+(rotating cookies, deleting the legacy cookie, touching an API token's `lastUsedAt`) don't happen on
+those requests; on `/player/proxy` they happen as in the app, or the request goes to Bun.
+
+**SABR.** `POST /player/proxy/videoplayback` responses are scanned as the app scans them. When one
+shows YouTube ignored a PO token, the engine posts the token to Bun's
+`POST /api/engine/po-token-ignored` (which only the engine can call), where the minter lives.
+
+**Differences from the app.** The app's compression middleware could gzip a text body from
+`/videoplayback` (an upstream error page); the engine sends it as it came. Bun's
+`sousvide_proxy_bytes_total` warnings at 80 % and 100 % of the budget are printed by whichever process
+counted the bytes.
 
 ## Supervision and shutdown
 

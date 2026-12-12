@@ -56,11 +56,14 @@ describe('anonymousDenial on the native API', () => {
 	})
 
 	it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])(
-		'private mode opens exactly the token-free paths and /api/instance to an anonymous %s',
+		'private mode opens exactly the token-free paths, /api/instance and the engine report to an anonymous %s',
 		(method) => {
 			const open = paths.filter((path) => isOpen(path, method))
 
-			expect(open.toSorted()).toEqual([...TOKEN_FREE_PATHS, '/api/instance'].toSorted())
+			// The engine's report authenticates in its handler (the engine secret), like /metrics
+			expect(open.toSorted()).toEqual(
+				[...TOKEN_FREE_PATHS, '/api/instance', '/api/engine/po-token-ignored'].toSorted(),
+			)
 		},
 	)
 
