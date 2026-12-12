@@ -3,9 +3,8 @@
 //! # The problem
 //!
 //! Bun's limiter is in memory. A bucket is a key (`user:<id>:progress`, `ip:<client>:search`), and
-//! several routes may spend the same one: `progress` is spent by `PATCH /api/watch/<id>` (which stays
-//! in Bun: it reaches YouTube), by `PUT /api/playlists/HL…/videos/<id>` and by
-//! `POST /api/v1/auth/history/<id>`. If the engine served some of those routes from a bucket of its
+//! several routes may spend the same one: `progress` is spent by `PATCH /api/watch/<id>`, by
+//! `PUT /api/playlists/HL…/videos/<id>` (both `api:library`) and by `POST /api/v1/auth/history/<id>`. If the engine served some of those routes from a bucket of its
 //! own while Bun served the rest from another, a client would get each budget twice.
 //!
 //! # The design: one owner per bucket
@@ -55,9 +54,9 @@ pub const BUN: &str = "bun";
 /// Keep a row complete: a bucket that a Bun-only route also spends must list [`BUN`], or the engine
 /// would count it on its own and the budget would double.
 pub const SPENDERS: &[(&str, &[&str])] = &[
-	// `PATCH /api/watch/<id>` (Bun: YouTube), `PUT /api/playlists/HL…/videos/<id>`,
-	// `POST /api/v1/auth/history/<id>`
-	("progress", &[BUN, "api:library", "api:invidious-auth"]),
+	// `PATCH /api/watch/<id>`, `PUT /api/playlists/HL…/videos/<id>` (the engine spends it in the
+	// handler, Bun when it takes a request that fetches from YouTube), `POST /api/v1/auth/history/<id>`
+	("progress", &["api:library", "api:invidious-auth"]),
 	// `GET`/`PATCH /api/auth/pairings/<code>`; the pairing store lives in Bun's memory
 	("pairing-code", &[BUN]),
 	// Search, comments and suggestions reach YouTube
@@ -220,8 +219,10 @@ mod tests {
 			.collect();
 		let owners = Owners::new(&all);
 
-		// `PATCH /api/watch` stays in Bun, so `progress` does too
-		assert_eq!(owners.owner("progress"), Owner::Bun);
+		// `progress` is the engine's once both of its spenders are
+		assert_eq!(owners.owner("progress"), Owner::Engine);
+		let library: Vec<String> = vec!["api:library".to_owned()];
+		assert_eq!(Owners::new(&library).owner("progress"), Owner::Bun);
 		assert_eq!(owners.owner("search"), Owner::Bun);
 		assert_eq!(owners.owner("unlisted"), Owner::Bun);
 	}

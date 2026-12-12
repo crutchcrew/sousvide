@@ -273,6 +273,7 @@ pub const ENGINE_FEATURES: &[&str] = &[
 	// M3: the API areas the engine answers itself (`engine/src/api/areas/`). Append one per area.
 	"api:hidden",
 	"api:subscriptions",
+	"api:library",
 ];
 
 /// `SOUSVIDE_ENGINE_FEATURES`: unset means every feature in [`ENGINE_FEATURES`], `none` means none,

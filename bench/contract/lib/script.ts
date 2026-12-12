@@ -57,5 +57,10 @@ export interface Script {
 	area: string
 	/** SQL run on the seeded database before the stacks start, for rows the steps need. */
 	setup?: string[]
+	/**
+	 * Values each stack makes up on its own (random ids), as global patterns: their matches in
+	 * answers and rows compare as `<volatile>`. Keep them narrow; whatever matches is not compared.
+	 */
+	volatile?: RegExp[]
 	steps: Step[]
 }

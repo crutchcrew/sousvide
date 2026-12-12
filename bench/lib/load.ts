@@ -18,7 +18,7 @@ export interface LoadRequest {
 	path: string
 	method?: string
 	headers?: Record<string, string>
-	/** Sent as is (a JSON beacon, say). */
+	/** A body sent as is (set its `content-type` in `headers`). */
 	body?: string
 }
 

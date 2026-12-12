@@ -2,6 +2,7 @@
 //! a line in [`AREAS`]; nothing else in the API core changes when one is added.
 
 pub mod hidden;
+pub mod library;
 pub mod subscriptions;
 
 use super::router::Route;
@@ -22,6 +23,10 @@ pub const AREAS: &[Area] = &[
 	Area {
 		feature: "api:subscriptions",
 		routes: |_| subscriptions::routes(),
+	},
+	Area {
+		feature: "api:library",
+		routes: |_| library::routes(),
 	},
 ];
 
