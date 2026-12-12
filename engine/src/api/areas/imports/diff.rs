@@ -6,6 +6,7 @@
 
 use std::fs::File;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use serde_json::{Value as Json, json};
@@ -112,7 +113,7 @@ fn outcome<T>(result: Result<T, ImportError>, ok: impl Fn(&T) -> Json) -> Json {
 }
 
 fn dump(path: &Path) -> Result<Json, ImportError> {
-	let cancel = AtomicBool::new(false);
+	let cancel = Arc::new(AtomicBool::new(false));
 	let bytes = std::fs::read(path)?;
 	let content = text::decode(&bytes);
 	let name = path
@@ -130,7 +131,7 @@ fn dump(path: &Path) -> Result<Json, ImportError> {
 
 	Ok(json!({
 		"upload": outcome(upload::parse_upload(&file, path, &cancel, NOW), upload),
-		"export": outcome(parse_export(&bytes, NOW), export),
+		"export": outcome(parse_export(&bytes, NOW, &cancel), export),
 		"subscriptions": outcome(takeout::parse_subscriptions(&content), |value| parsed(value, subscription)),
 		"playlist": outcome(takeout::parse_playlist(name, &content, NOW), |value| match value {
 			Some((list, skipped)) => json!({ "playlist": playlist(list), "skipped": skipped }),

@@ -166,9 +166,22 @@ function limitTakeouts(next: () => number, subs: string): Case[] {
 	]
 }
 
+/** The database with its header's write and read versions set (2 is WAL). */
+function versions(database: Uint8Array, write: number, read: number): Uint8Array {
+	const bytes = new Uint8Array(database)
+	bytes[18] = write
+	bytes[19] = read
+
+	return bytes
+}
+
 function newPipeArchives(database: Uint8Array): Case[] {
 	return [
 		['newpipe.zip', zip({ 'newpipe.db': database, 'newpipe.settings': 'x' })],
+		// Bun's read-only open refuses a WAL read version (it can't make `-shm`/`-wal`).
+		['newpipe-wal.db', versions(database, 2, 2)],
+		['newpipe-wal.zip', zip({ 'newpipe.db': versions(database, 1, 2) })],
+		['newpipe-wal-write.zip', zip({ 'newpipe.db': versions(database, 2, 1) })],
 		['newpipe-missing.zip', zip({ 'newpipe.settings': 'x' })],
 		['newpipe-bad-db.zip', zip({ 'newpipe.db': 'not sqlite' })],
 		['newpipe-nested.zip', zip({ 'dir/newpipe.db': database })],
