@@ -18,6 +18,8 @@ export interface LoadRequest {
 	path: string
 	method?: string
 	headers?: Record<string, string>
+	/** Sent as is (a JSON write's body). */
+	body?: string
 }
 
 export interface LoadSpec {
@@ -123,6 +125,7 @@ async function generate(spec: LoadSpec): Promise<LoadResult> {
 				const response = await fetch(url, {
 					method: request.method ?? 'GET',
 					headers: request.headers,
+					body: request.body,
 					redirect: 'manual',
 					signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 				})
