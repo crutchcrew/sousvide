@@ -159,6 +159,27 @@ async function discardStaging(stagingPath: string): Promise<void> {
 	}
 }
 
+/**
+ * How old a staging copy must be before a later run deletes it as abandoned by a run that died.
+ * `VACUUM INTO` blocks the event loop, so a long copy can outlast the 10-minute job lease and let
+ * another process start a backup while the first is still writing or checking its copy. Six hours
+ * keeps that copy safe.
+ */
+const STALE_STAGING_MS = 6 * 60 * 60_000
+
+/** Deletes staging copies older than `STALE_STAGING_MS`, judged by the timestamp in their name. */
+async function discardAbandonedStaging(dir: string, now: number): Promise<void> {
+	const names = await Array.fromAsync(new Glob(`sousvide-*.db${STAGING_SUFFIX}`).scan({ cwd: dir }))
+
+	const abandoned = names.filter((name) => {
+		const startedAt = parseBackupDate(name.slice(0, -STAGING_SUFFIX.length))
+
+		return startedAt !== null && now - startedAt.getTime() > STALE_STAGING_MS
+	})
+
+	await Promise.all(abandoned.map(async (name) => discardStaging(join(dir, name))))
+}
+
 /** Throws unless `PRAGMA integrity_check` on the database at `path` returns only "ok". */
 function verifyIntegrity(path: string): void {
 	const backup = new Database(path, { readonly: true })
@@ -176,7 +197,8 @@ function verifyIntegrity(path: string): void {
 
 /**
  * Creates a nightly backup using `VACUUM INTO`:
- * 1. Creates `SOUSVIDE_BACKUP_DIR` if it doesn't exist.
+ * 1. Creates `SOUSVIDE_BACKUP_DIR` if it doesn't exist, and deletes staging copies abandoned by
+ *    earlier runs.
  * 2. Writes the copy to `sousvide-<timestamp>.db.partial` using `VACUUM INTO`.
  * 3. Opens the copy and runs `PRAGMA integrity_check`.
  * 4. Renames it to `sousvide-<timestamp>.db`.
@@ -191,7 +213,10 @@ export async function runBackup(
 ): Promise<BackupResult> {
 	await $`mkdir -p ${dir}`
 
-	const timestamp = new Date()
+	const startedAt = new Date()
+	await discardAbandonedStaging(dir, startedAt.getTime())
+
+	const timestamp = startedAt
 		.toISOString()
 		// oxlint-disable-next-line eslint/no-inline-comments, eslint/require-unicode-regexp
 		.replace(/\.\d{3}Z$/, 'Z') // Strip milliseconds

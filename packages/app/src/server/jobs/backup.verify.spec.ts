@@ -1,6 +1,6 @@
 import { $, CryptoHasher, file, Glob } from 'bun'
 import { type Changes, Database, type SQLQueryBindings } from 'bun:sqlite'
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { readFileSync, truncateSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
@@ -31,6 +31,11 @@ class DamagedCopies extends Database {
 
 		return changes
 	}
+}
+
+/** Leaves the copy as written. */
+function intact(): void {
+	// A good copy: nothing to damage.
 }
 
 /** Changes one key in an index page, so the index no longer matches its table. */
@@ -135,17 +140,16 @@ async function seedBackups(source: Database, dir: string): Promise<void> {
 	}
 }
 
-describe('runBackup when the new copy cannot be verified', () => {
-	let tmpDir: string
+describe('runBackup with a staged copy', () => {
+	let root: string
 	let srcPath: string
 	let dir: string
 	let originals: Record<string, string>
 
-	beforeEach(async () => {
-		tmpDir = `/tmp/backup-verify-${Date.now()}-${Math.random().toString(36).slice(2)}`
-		await $`mkdir -p ${tmpDir}`
-		srcPath = join(tmpDir, 'src.db')
-		dir = join(tmpDir, 'backups')
+	beforeAll(async () => {
+		root = `/tmp/backup-verify-${Date.now()}-${Math.random().toString(36).slice(2)}`
+		await $`mkdir -p ${root}`
+		srcPath = join(root, 'src.db')
 
 		const src = new Database(srcPath, { create: true })
 
@@ -153,16 +157,27 @@ describe('runBackup when the new copy cannot be verified', () => {
 			src.run('PRAGMA journal_mode = WAL')
 			src.run('CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)')
 			src.run("INSERT INTO notes (body) VALUES ('kept')")
+		} finally {
+			src.close()
+		}
+	})
+
+	afterAll(async () => {
+		await $`rm -rf ${root}`
+	})
+
+	beforeEach(async () => {
+		dir = join(root, crypto.randomUUID())
+
+		const src = new Database(srcPath)
+
+		try {
 			await seedBackups(src, dir)
 		} finally {
 			src.close()
 		}
 
 		originals = await snapshot(dir)
-	})
-
-	afterEach(async () => {
-		await $`rm -rf ${tmpDir}`
 	})
 
 	/** Runs one backup of the source, with each copy passed to `damage` first. */
@@ -200,13 +215,31 @@ describe('runBackup when the new copy cannot be verified', () => {
 	it('rotates normally on the next good run', async () => {
 		expect(await failure(backUp(corruptIndex))).not.toBeNull()
 
-		const result = await backUp(() => {
-			// A good copy: nothing to damage.
-		})
-
+		const result = await backUp(intact)
 		const kept = Object.entries(originals).filter(([name]) => name !== OLDEST)
 
 		expect(result.pruned).toBe(1)
+		expect(await snapshot(dir)).toEqual({
+			...Object.fromEntries(kept),
+			[basename(result.path)]: await digest(result.path),
+		})
+	})
+
+	it('deletes staging copies abandoned by earlier runs, and only those', async () => {
+		// Same format as runBackup's timestamp: a copy another process started a minute ago.
+		const recent = `sousvide-${new Date(Date.now() - 60_000).toISOString().slice(0, 19).replaceAll(':', '-')}.db.partial`
+		const abandoned = 'sousvide-2026-01-04T02-00-00.db.partial'
+
+		await Promise.all(
+			[recent, abandoned, 'manual-sousvide-2026-01-04T02-00-00.db.partial', 'notes.db.partial'].map(
+				async (name) => file(join(dir, name)).write(name),
+			),
+		)
+
+		const before = await snapshot(dir)
+		const result = await backUp(intact)
+		const kept = Object.entries(before).filter(([name]) => name !== OLDEST && name !== abandoned)
+
 		expect(await snapshot(dir)).toEqual({
 			...Object.fromEntries(kept),
 			[basename(result.path)]: await digest(result.path),
