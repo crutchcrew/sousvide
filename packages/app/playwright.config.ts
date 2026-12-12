@@ -52,6 +52,14 @@ function engineEnv(webPort: string): Record<string, string> {
 	return engine === undefined ? {} : { SOUSVIDE_WEB_PORT: webPort }
 }
 
+/**
+ * Stop the engine with SIGTERM so it drains and stops Bun in order. Playwright's default SIGKILL
+ * would leave Bun to notice the orphaning on its own.
+ */
+function engineShutdown(): Pick<WebServer, 'gracefulShutdown'> {
+	return engine === undefined ? {} : { gracefulShutdown: { signal: 'SIGTERM', timeout: 20_000 } }
+}
+
 env.E2E_DOCS_URL = `http://127.0.0.1:${docsPort}`
 
 const docsServer: WebServer = {
@@ -61,6 +69,7 @@ const docsServer: WebServer = {
 	stdout: 'pipe',
 	stderr: 'pipe',
 	timeout: 30_000,
+	...engineShutdown(),
 	env: {
 		SOUSVIDE_HOST: '127.0.0.1',
 		SOUSVIDE_PORT: docsPort,
@@ -97,6 +106,7 @@ export default defineConfig({
 			stdout: 'pipe',
 			stderr: 'pipe',
 			timeout: 30_000,
+			...engineShutdown(),
 			env: {
 				SOUSVIDE_HOST: '127.0.0.1',
 				SOUSVIDE_PORT: port,
