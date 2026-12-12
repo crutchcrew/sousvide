@@ -36,13 +36,24 @@ function portBase(): number {
 
 const PORT_BASE = portBase()
 
+/** The mock upstream's port: `BENCH_PORT_BASE` + 50, or `BENCH_MOCK_PORT` to keep it inside a narrower range. */
+function mockPort(): number {
+	const port = Number(env.BENCH_MOCK_PORT ?? String(PORT_BASE + 50))
+
+	if (!Number.isInteger(port) || port < 1024 || port > 65_535) {
+		throw new Error(`BENCH_MOCK_PORT must be a port, not ${env.BENCH_MOCK_PORT}`)
+	}
+
+	return port
+}
+
 /** The harness's TCP ports. Clients always talk to `public`. */
 export const PORTS = {
 	/** The stack's only public listener: Bun for `ts`, the engine for `engine`. */
 	public: PORT_BASE,
 	/** The Bun child behind the engine (SOUSVIDE_WEB_PORT). */
 	web: PORT_BASE + 1,
-	mock: PORT_BASE + 50,
+	mock: mockPort(),
 } as const
 
 export const BASE_URL = `http://127.0.0.1:${PORTS.public}`
