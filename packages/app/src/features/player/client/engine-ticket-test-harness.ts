@@ -108,7 +108,7 @@ export async function ticketEngine({
 		input: Parameters<typeof fetch>[0],
 		options?: Parameters<typeof fetch>[1],
 	) {
-		const url = input instanceof Request ? input.url : String(input)
+		const url = input instanceof Request ? input.url : `${input}`
 		requests.push({ url, ticket: new Headers(options?.headers).get(TICKET_HEADER) })
 
 		if (url === RENEW) {
