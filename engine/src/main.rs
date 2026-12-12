@@ -32,6 +32,7 @@ use url::Url;
 use sousvide_engine::db::{Database, DbSettings};
 use sousvide_engine::images::fetch::HttpUpstream;
 use sousvide_engine::images::{ImageService, ImageSettings};
+use sousvide_engine::jobs::{JobContext, Lease, Runner, STOP_WAIT};
 
 use crate::config::{Config, WebCommand, invalid_message};
 use sousvide_engine::media::config::MediaConfig;
@@ -129,6 +130,10 @@ fn database(config: &Config, dir: &Path) -> Option<(Database, DbSettings)> {
 	if !["proxy", "images", "migrations"]
 		.iter()
 		.any(|feature| serves(config, feature))
+		&& !config
+			.features
+			.iter()
+			.any(|feature| feature.starts_with("jobs:"))
 	{
 		return None;
 	}
@@ -138,6 +143,39 @@ fn database(config: &Config, dir: &Path) -> Option<(Database, DbSettings)> {
 	let settings = DbSettings::from_env(|key| env.get(key).cloned(), &base);
 
 	Some((Database::new(settings.database_path.clone()), settings))
+}
+
+/// The job runner with the jobs the engine took over (`jobs:<name>` features), or `None` when it
+/// runs none. Every run takes the `engine-jobs` lease first.
+fn job_runner(config: &Config, database: Option<&(Database, DbSettings)>) -> Option<Runner> {
+	let names: Vec<&str> = config
+		.features
+		.iter()
+		.filter_map(|feature| feature.strip_prefix("jobs:"))
+		.collect();
+	let (db, settings) = database?;
+
+	if names.is_empty() {
+		return None;
+	}
+
+	let runner = Runner::new(Some(Lease::new(db.clone())));
+	let context = JobContext {
+		db: db.clone(),
+		backup_dir: settings.backup_dir.clone(),
+		stopping: runner.stopping(),
+	};
+
+	for name in names {
+		match sousvide_engine::jobs::job(name, &context) {
+			Some(job) => runner.register(job),
+			None => log::warn(format_args!(
+				"no job named {name}; jobs:{name} does nothing"
+			)),
+		}
+	}
+
+	Some(runner)
 }
 
 /// With the `migrations` feature: applies the migrations Bun would have applied at boot, before Bun
@@ -273,6 +311,7 @@ async fn run(config: Config) -> ExitCode {
 		return ExitCode::FAILURE;
 	}
 
+	let jobs = job_runner(&config, database.as_ref());
 	let database = database.map(|(database, _)| database);
 
 	let images = match image_service(&config, &dir, database.as_ref()) {
@@ -399,7 +438,15 @@ async fn run(config: Config) -> ExitCode {
 		images,
 		media,
 		owned_database: owned_database.clone(),
+		jobs: jobs.clone(),
+		bench: std::env::var("SOUSVIDE_BENCH").as_deref() == Ok("1"),
 	});
+
+	// Jobs touch only the database, which is migrated by now; the first runs come a minute or more
+	// from now (`firstDelayMs`, intervals)
+	if let Some(jobs) = &jobs {
+		jobs.start();
+	}
 
 	let hsts = config
 		.hsts
@@ -453,8 +500,10 @@ async fn run(config: Config) -> ExitCode {
 		},
 	};
 
-	// 1. Stop accepting and drain the engine's own requests while the child still serves them
+	// 1. Stop accepting and drain the engine's own requests while the child still serves them. Jobs
+	// stop being scheduled now; running ones are told and get up to 10 s, alongside the drain
 	let _ = shutdown_tx.send(true);
+	let jobs_stopped = jobs.map(|jobs| tokio::spawn(async move { jobs.stop(STOP_WAIT).await }));
 	let drained = async {
 		for server in &mut servers {
 			let _ = server.await;
@@ -473,6 +522,10 @@ async fn run(config: Config) -> ExitCode {
 	}
 
 	if let Some(code) = failed_at_boot {
+		if let Some(stopped) = jobs_stopped {
+			let _ = stopped.await;
+		}
+
 		close_database(database.as_ref(), owned_database.is_some()).await;
 		return ExitCode::from(u8::try_from(code).unwrap_or(1));
 	}
@@ -488,7 +541,12 @@ async fn run(config: Config) -> ExitCode {
 		}
 	};
 
-	// 3. Bun has exited and closed its connection: the engine closes the database last
+	// 3. Bun has exited and closed its connection, and the jobs are done: the engine closes the
+	// database last
+	if let Some(stopped) = jobs_stopped {
+		let _ = stopped.await;
+	}
+
 	close_database(database.as_ref(), owned_database.is_some()).await;
 
 	match outcome {

@@ -1,6 +1,6 @@
 import { describe, expect, it, spyOn } from 'bun:test'
 
-import { registerJob, startJobs, stopJobs } from './runner'
+import { jobStats, registerJob, runJobNow, startJobs, stopJobs } from './runner'
 
 describe('job runner', () => {
 	it('uses firstDelayMs only for the first run', async () => {
@@ -42,5 +42,22 @@ describe('job runner', () => {
 			await stopJobs()
 			setTimeoutSpy.mockRestore()
 		}
+	})
+
+	it('leaves a job the engine owns to the engine', async () => {
+		registerJob(
+			{
+				name: 'engine-owned-test',
+				intervalMs: 10_000,
+				run: async () => {
+					await Promise.resolve()
+					throw new Error('the engine runs this job')
+				},
+			},
+			new Set(['jobs:engine-owned-test']),
+		)
+
+		expect(jobStats()['engine-owned-test']).toBeUndefined()
+		expect(await runJobNow('engine-owned-test')).toBeNull()
 	})
 })

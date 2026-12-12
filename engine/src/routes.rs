@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::routing::{any, get};
+use axum::routing::{any, get, post};
 use bytes::Bytes;
 use http::header::{self, HeaderMap, HeaderName, HeaderValue};
 use http::{Response, StatusCode};
@@ -16,12 +16,14 @@ use tokio::sync::watch;
 
 use sousvide_engine::db::Database;
 use sousvide_engine::images::{Handled, ImageRequest, ImageService};
+use sousvide_engine::jobs::Runner;
 use sousvide_engine::media::{Media, Outcome};
 
 use crate::config::Config;
 use crate::forwarding::{constant_time_eq, is_loopback_peer};
 use crate::metrics::{
-	CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, Metrics, PROXY_BYTES, PROXY_STREAMS, SQLITE_BYTES,
+	CHILD_UP, HTTP_DURATION, HTTP_REQUESTS, JOB_CONSECUTIVE_FAILURES, JOB_FAILURES,
+	JOB_LAST_DURATION, JOB_RUNNING, JOB_RUNS, Metrics, PROXY_BYTES, PROXY_STREAMS, SQLITE_BYTES,
 	SQLITE_WAL_BYTES, merge,
 };
 use crate::proxy::{Upstream, secure, strip_hop_by_hop, unavailable_response};
@@ -48,6 +50,10 @@ pub struct App {
 	pub media: Option<Media>,
 	/// The database, when the engine owns it (the `migrations` feature): `/metrics` reports its size.
 	pub owned_database: Option<Database>,
+	/// The job runner, when the engine runs any job (`jobs:<name>` features).
+	pub jobs: Option<Runner>,
+	/// `SOUSVIDE_BENCH=1`: the bench-only routes are on.
+	pub bench: bool,
 }
 
 impl App {
@@ -74,7 +80,73 @@ pub fn router(app: Arc<App>) -> Router {
 		}
 	}
 
+	if app.bench && app.jobs.is_some() {
+		router = router.route(BENCH_JOBS_ROUTE, post(bench_job).fallback(proxy));
+	}
+
 	router.fallback(proxy).with_state(app)
+}
+
+/// `POST /api/bench/jobs/<name>`, as axum matches it.
+const BENCH_JOBS_ROUTE: &str = "/api/bench/jobs/{name}";
+
+/// `HttpError(404, 'NOT_FOUND', 'No such job')` as `route.authorized` renders it.
+const NO_SUCH_JOB: &str = r#"{"error":{"code":"NOT_FOUND","message":"No such job"}}"#;
+
+/// `POST /api/bench/jobs/<name>` (`SOUSVIDE_BENCH=1` only) for a job the engine runs: runs it now and
+/// answers its stats once it finished, as `src/pages/api/bench/jobs/[name].ts` does for Bun's jobs.
+/// Same rules: the middleware's CSRF check and a signed-in user, else Bun answers (its 401 or 403).
+/// A job the engine doesn't run goes to Bun, which runs it or answers 404.
+async fn bench_job(State(app): State<Arc<App>>, request: Request) -> Response<Body> {
+	let name = request
+		.uri()
+		.path()
+		.strip_prefix("/api/bench/jobs/")
+		.unwrap_or("")
+		.to_owned();
+
+	let (Some(jobs), Some(media)) = (app.jobs.clone(), app.media.as_ref()) else {
+		return proxy(State(app), request).await;
+	};
+
+	if !jobs.has(&name) {
+		return proxy(State(app), request).await;
+	}
+
+	let started = Instant::now();
+	let (parts, body) = request.into_parts();
+
+	if media.signed_in_user(&parts, app.proto).await.is_none() {
+		return proxy(State(app), Request::from_parts(parts, body)).await;
+	}
+
+	drop(body);
+
+	let mut response = match jobs.run_now(&name).await {
+		Some(stats) => text(
+			StatusCode::OK,
+			"application/json;charset=utf-8",
+			stats.to_json().to_string(),
+		),
+		None => text(
+			StatusCode::NOT_FOUND,
+			"application/json;charset=utf-8",
+			NO_SUCH_JOB.to_owned(),
+		),
+	};
+	response
+		.headers_mut()
+		.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+	let response = media.finish_api(response, parts.uri.path(), &parts.headers);
+
+	record(
+		&app,
+		"/api/bench/jobs/[name]",
+		parts.method.as_str(),
+		started,
+		&response,
+	);
+	response
 }
 
 fn peer(request: &Request) -> String {
@@ -239,6 +311,10 @@ async fn metrics(State(app): State<Arc<App>>, request: Request) -> Response<Body
 		app.metrics.set(SQLITE_WAL_BYTES, &[], wal);
 	}
 
+	if let Some(jobs) = &app.jobs {
+		job_metrics(&app.metrics, jobs);
+	}
+
 	let mut response = Response::new(Body::from(merge(&child, &app.metrics.render())));
 	let headers = response.headers_mut();
 	headers.insert(
@@ -247,6 +323,39 @@ async fn metrics(State(app): State<Arc<App>>, request: Request) -> Response<Body
 	);
 	headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
 	response
+}
+
+/// `runner.ts`'s collector: each job's stats as the `sousvide_job_*` series, and the counters the jobs
+/// reported.
+#[expect(
+	clippy::cast_precision_loss,
+	reason = "Prometheus samples are doubles, as in metrics.ts"
+)]
+fn job_metrics(metrics: &Metrics, jobs: &Runner) {
+	for (job, stats) in jobs.stats() {
+		let labels = [("job", job.as_str())];
+		metrics.set(JOB_RUNS, &labels, stats.runs as f64);
+		metrics.set(JOB_FAILURES, &labels, stats.failures as f64);
+		metrics.set(
+			JOB_CONSECUTIVE_FAILURES,
+			&labels,
+			stats.consecutive_failures as f64,
+		);
+		metrics.set(
+			JOB_LAST_DURATION,
+			&labels,
+			stats.last_duration_ms.unwrap_or(0) as f64 / 1000.0,
+		);
+		metrics.set(JOB_RUNNING, &labels, f64::from(u8::from(stats.running)));
+	}
+
+	for (name, labels, value) in jobs.counters() {
+		let labels: Vec<(&str, &str)> = labels
+			.iter()
+			.map(|(key, value)| (*key, value.as_str()))
+			.collect();
+		metrics.set(name, &labels, value as f64);
+	}
 }
 
 /// The child's answer to a probe, sent on as it came.

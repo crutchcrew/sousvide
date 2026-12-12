@@ -282,6 +282,36 @@ impl Media {
 	}
 }
 
+impl Media {
+	/// The user a request is signed in as, after the middleware's CSRF check, for an API route the
+	/// engine answers itself (the bench job trigger, `route.authorized('user', …)`). `None` whenever
+	/// Bun must answer: a failed CSRF check, an anonymous visitor (Bun's 401), or an identity only
+	/// Bun can settle (a refresh, Basic credentials, the legacy cookie, no secrets yet).
+	pub async fn signed_in_user(
+		&self,
+		parts: &http::request::Parts,
+		proto: &str,
+	) -> Option<String> {
+		if !self.shared.csrf_passes(parts, proto) {
+			return None;
+		}
+
+		let keys = self.shared.keys()?;
+		self.shared.identity(&keys, parts).await.flatten()
+	}
+
+	/// The headers the middleware adds to a signed-in API response for `path`.
+	#[must_use]
+	pub fn finish_api(
+		&self,
+		response: Response<Body>,
+		path: &str,
+		request_headers: &HeaderMap,
+	) -> Response<Body> {
+		self.shared.finish(response, path, true, request_headers)
+	}
+}
+
 impl Shared {
 	/// The keys, once the secrets exist.
 	fn keys(&self) -> Option<Arc<Keys>> {
