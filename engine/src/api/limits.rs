@@ -64,6 +64,16 @@ pub const SPENDERS: &[(&str, &[&str])] = &[
 	("search", &[BUN]),
 	("comments", &[BUN]),
 	("search-suggestions", &[BUN]),
+	// `POST /api/auth/refresh` only (the cookie refresh in Bun's middleware spends nothing)
+	("refresh", &["api:account"]),
+	// `POST /api/auth/register`; the sign-up form registers too
+	("register", &[BUN, "api:account"]),
+	// The invitation buckets of a registration (`ip:<ip>:invitation`, its /48 and the instance's
+	// short-code budget); the sign-up form and its invitation gate spend them too
+	("invitation", &[BUN, "api:account"]),
+	// The sign-in buckets (`signInIp`, `signInAccount` and their /48 variants) of `POST
+	// /api/auth/sessions` and the password re-checks; the sign-in form and Basic auth spend them too
+	("signin", &[BUN, "api:account"]),
 ];
 
 /// Who a declared limit counts against (`RouteLimit.subject`).
