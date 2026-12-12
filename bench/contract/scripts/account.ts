@@ -14,6 +14,7 @@ import { CryptoHasher } from 'bun'
 import type { Script } from '../lib/script'
 import { API_TOKEN, API_TOKEN_ID, DANA } from './account/common'
 import { normalise } from './account/normalise'
+import { oddPreferences, oddProfile, oddRegistration, oddSignIns } from './account/odd-json'
 import { avatar, deletion, instance, preferences, profile, tokens } from './account/profile'
 import { reuse, reuseSetup } from './account/reuse'
 import { passwordChange, refresh, registration, sessions, signIns } from './account/sessions'
@@ -30,6 +31,7 @@ export const script: Script = {
 	steps: [
 		...instance,
 		...registration,
+		...oddRegistration,
 		...signIns,
 		...refresh,
 		...reuse,
@@ -37,9 +39,12 @@ export const script: Script = {
 		...passwordChange,
 		...tokens,
 		...profile,
+		...oddProfile,
 		...preferences,
+		...oddPreferences,
 		...avatar,
 		...deletion,
+		...oddSignIns,
 		...instance,
 	],
 	normalise,

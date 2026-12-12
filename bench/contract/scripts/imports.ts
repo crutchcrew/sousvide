@@ -17,6 +17,7 @@ import {
 	multipart,
 	newPipe,
 	next,
+	oddHistory,
 	otherHistory,
 	playlistSetup,
 	post,
@@ -214,6 +215,7 @@ export const script: Script = {
 		// History: the watch-history.json as the body
 		post('history', '/api/imports/history', strToU8(watchHistoryJson(next, 30))),
 		post('history again', '/api/imports/history', strToU8(otherHistory)),
+		post('history, odd JSON', '/api/imports/history', strToU8(oddHistory)),
 		post('history, not an array', '/api/imports/history', strToU8('{"a":[]}')),
 		post('history, broken JSON', '/api/imports/history', strToU8('[1,,2]')),
 		post('history, empty', '/api/imports/history', new Uint8Array()),

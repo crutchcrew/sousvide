@@ -18,6 +18,7 @@ import { bodies } from './bodies'
 import { credentials } from './credentials'
 import { edits } from './edits'
 import { history, subscriptions } from './history'
+import { oddJson } from './odd-json'
 import { feed, reads } from './reads'
 import { normalise, setup } from './setup'
 import { videos } from './videos'
@@ -34,6 +35,7 @@ export const script: Script = {
 		...reads,
 		...edits,
 		...bodies,
+		...oddJson,
 		...videos,
 		...history,
 		...subscriptions,
