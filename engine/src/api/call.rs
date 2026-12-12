@@ -11,7 +11,7 @@ use http_body_util::{BodyExt as _, Limited};
 use rusqlite::{Connection, Transaction};
 
 use super::error::HttpError;
-use super::limits::RouteLimit;
+use super::limits::{KeyedCheck, RouteLimit};
 use super::reply::Reply;
 use super::{Keys, Shared};
 use crate::auth::identity::Identity;
@@ -209,6 +209,42 @@ impl Call {
 				))),
 			}
 		}
+	}
+
+	/// `checkLimits(...checks)` with keys the handler builds itself ([`KeyedCheck`]), for buckets
+	/// whose keys a [`RouteLimit`] can't name (sign-in's per-username keys, the /48 variants, the
+	/// invitation short-code budget). `owner` is the bucket's [`super::limits::SPENDERS`] row, which
+	/// decides the process that counts it. As [`spend`](Self::spend): `Ok(None)` go ahead,
+	/// `Ok(Some(seconds))` refused, 500 when Bun owns it and can't be reached.
+	pub fn spend_keyed(
+		&self,
+		owner: &'static str,
+		checks: Vec<KeyedCheck>,
+	) -> impl Future<Output = Result<Option<u64>, HttpError>> + Send + 'static {
+		let shared = Arc::clone(&self.shared);
+
+		async move {
+			match shared.spend_keyed(owner, &checks).await {
+				super::Spent::Allowed => Ok(None),
+				super::Spent::Limited(retry_after) => Ok(Some(retry_after)),
+				super::Spent::Unavailable => Err(HttpError::internal(format!(
+					"cannot spend the {owner} limit"
+				))),
+			}
+		}
+	}
+
+	/// Posts `body` (JSON) to Bun's internal endpoint `path` (`/api/engine/…`) with the per-boot
+	/// secret, for state that lives in Bun's memory and that a handler must consult or update as
+	/// the TS route does (the sign-in backoff). The status and body, or why Bun didn't answer.
+	pub fn bun_post(
+		&self,
+		path: &'static str,
+		body: String,
+	) -> impl Future<Output = Result<(http::StatusCode, Bytes), String>> + Send + 'static {
+		let shared = Arc::clone(&self.shared);
+
+		async move { shared.bun_post(path, body).await }
 	}
 
 	/// `parseJson` without the schema: the body as JSON, 400 `INVALID_JSON` when it doesn't parse.
