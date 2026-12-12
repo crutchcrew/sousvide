@@ -341,8 +341,8 @@ function pruneChannel(
 					return 0
 				}
 
-				// A video on any user's playlist (watch later, likes, history, custom) is kept. Playlists
-				// are keyed by playlistId first, so this is one scan of playlist_videos per chunk.
+				// A video on any user's playlist (watch later, likes, history, custom) is kept: one probe of
+				// the `playlist_videos_video_id` index per video.
 				const keep = new Set(
 					tx
 						.select({ id: playlistVideosTable.videoId })

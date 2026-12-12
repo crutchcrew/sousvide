@@ -1,0 +1,328 @@
+{
+	"schema": 1,
+	"label": "m4a-before-engine",
+	"stack": "engine",
+	"createdAt": "2026-12-12T16:37:32.722Z",
+	"quick": false,
+	"runs": 3,
+	"git": {
+		"sha": "b0ea38932baaa2da3ad4c85e860d6afb1e46da14",
+		"branch": "ak/m4-db-backups",
+		"dirty": true
+	},
+	"machine": {
+		"platform": "darwin",
+		"arch": "arm64",
+		"cpu": "Apple M1",
+		"cores": 8,
+		"memoryGiB": 16,
+		"bun": "1.4.5",
+		"loadAverage": [8.09, 7.07, 4.9]
+	},
+	"cases": {
+		"maintenance/history-page": {
+			"description": "GET /feed/history, 2 connections, while cache-prune (3 idle channels × 100 videos, audit 22) and then db-maintenance (optimize, checkpoint, a verified backup) run",
+			"connections": 2,
+			"warmupMs": 2000,
+			"durationMs": 12000,
+			"runs": [
+				{
+					"requests": 1325,
+					"rps": 109.9,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 1325
+					},
+					"latencyP50": 16.86,
+					"latencyP90": 23.62,
+					"latencyP99": 41.39,
+					"latencyMax": 119.81,
+					"latencyMean": 18.18,
+					"ttfbP50": 15.14,
+					"ttfbP99": 36.65,
+					"mibPerSec": 32.87,
+					"serverRssPeakMiB": 439.5,
+					"serverCpuSec": 14.59,
+					"serverCpuPct": 121,
+					"serverCpuMsPerRequest": 11.011,
+					"mockCpuPct": 0.1,
+					"clientCpuPct": 5.1,
+					"extra": {
+						"cachePruneMs": 2472.49,
+						"dbMaintenanceMs": 962.81,
+						"jobsFailed": 0,
+						"duringRequests": 357,
+						"duringP50": 17.93,
+						"duringP99": 42.55,
+						"duringMax": 47.37,
+						"outsideP50": 16.55,
+						"outsideP99": 38.78,
+						"outsideMax": 119.81,
+						"pruneRequests": 261,
+						"pruneP99": 43.22,
+						"pruneMax": 47.37,
+						"backupRequests": 96,
+						"backupP99": 42.55,
+						"backupMax": 42.55
+					}
+				},
+				{
+					"requests": 2176,
+					"rps": 181.2,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 2176
+					},
+					"latencyP50": 10.26,
+					"latencyP90": 13.35,
+					"latencyP99": 19.24,
+					"latencyMax": 28.77,
+					"latencyMean": 11.03,
+					"ttfbP50": 9.04,
+					"ttfbP99": 18.06,
+					"mibPerSec": 54.2,
+					"serverRssPeakMiB": 440.6,
+					"serverCpuSec": 14.75,
+					"serverCpuPct": 122.9,
+					"serverCpuMsPerRequest": 6.778,
+					"mockCpuPct": 0.1,
+					"clientCpuPct": 7.1,
+					"extra": {
+						"cachePruneMs": 1334.81,
+						"dbMaintenanceMs": 655.5,
+						"jobsFailed": 0,
+						"duringRequests": 353,
+						"duringP50": 10.77,
+						"duringP99": 17.71,
+						"duringMax": 23.76,
+						"outsideP50": 10.18,
+						"outsideP99": 19.24,
+						"outsideMax": 28.77,
+						"pruneRequests": 246,
+						"pruneP99": 16.95,
+						"pruneMax": 17.43,
+						"backupRequests": 107,
+						"backupP99": 23.01,
+						"backupMax": 23.76
+					}
+				},
+				{
+					"requests": 2112,
+					"rps": 175.9,
+					"errors": 0,
+					"non2xx": 0,
+					"statusCounts": {
+						"200": 2112
+					},
+					"latencyP50": 10.77,
+					"latencyP90": 13.85,
+					"latencyP99": 18.57,
+					"latencyMax": 30.57,
+					"latencyMean": 11.36,
+					"ttfbP50": 9.46,
+					"ttfbP99": 17.18,
+					"mibPerSec": 52.61,
+					"serverRssPeakMiB": 382.7,
+					"serverCpuSec": 14.62,
+					"serverCpuPct": 121.8,
+					"serverCpuMsPerRequest": 6.922,
+					"mockCpuPct": 0,
+					"clientCpuPct": 6.8,
+					"extra": {
+						"cachePruneMs": 1520.07,
+						"dbMaintenanceMs": 648.94,
+						"jobsFailed": 0,
+						"duringRequests": 383,
+						"duringP50": 10.67,
+						"duringP99": 19.1,
+						"duringMax": 20.34,
+						"outsideP50": 10.79,
+						"outsideP99": 18.55,
+						"outsideMax": 30.57,
+						"pruneRequests": 266,
+						"pruneP99": 19.15,
+						"pruneMax": 20.34,
+						"backupRequests": 117,
+						"backupP99": 17.48,
+						"backupMax": 18.91
+					}
+				}
+			],
+			"summary": {
+				"requests": {
+					"median": 2112,
+					"min": 1325,
+					"max": 2176
+				},
+				"rps": {
+					"median": 175.9,
+					"min": 109.9,
+					"max": 181.2
+				},
+				"errors": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"non2xx": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"latencyP50": {
+					"median": 10.77,
+					"min": 10.26,
+					"max": 16.86
+				},
+				"latencyP90": {
+					"median": 13.85,
+					"min": 13.35,
+					"max": 23.62
+				},
+				"latencyP99": {
+					"median": 19.24,
+					"min": 18.57,
+					"max": 41.39
+				},
+				"latencyMax": {
+					"median": 30.57,
+					"min": 28.77,
+					"max": 119.81
+				},
+				"latencyMean": {
+					"median": 11.36,
+					"min": 11.03,
+					"max": 18.18
+				},
+				"ttfbP50": {
+					"median": 9.46,
+					"min": 9.04,
+					"max": 15.14
+				},
+				"ttfbP99": {
+					"median": 18.06,
+					"min": 17.18,
+					"max": 36.65
+				},
+				"mibPerSec": {
+					"median": 52.61,
+					"min": 32.87,
+					"max": 54.2
+				},
+				"serverRssPeakMiB": {
+					"median": 439.5,
+					"min": 382.7,
+					"max": 440.6
+				},
+				"serverCpuSec": {
+					"median": 14.62,
+					"min": 14.59,
+					"max": 14.75
+				},
+				"serverCpuPct": {
+					"median": 121.8,
+					"min": 121,
+					"max": 122.9
+				},
+				"serverCpuMsPerRequest": {
+					"median": 6.92,
+					"min": 6.78,
+					"max": 11.01
+				},
+				"mockCpuPct": {
+					"median": 0.1,
+					"min": 0,
+					"max": 0.1
+				},
+				"clientCpuPct": {
+					"median": 6.8,
+					"min": 5.1,
+					"max": 7.1
+				},
+				"extra.cachePruneMs": {
+					"median": 1520.07,
+					"min": 1334.81,
+					"max": 2472.49
+				},
+				"extra.dbMaintenanceMs": {
+					"median": 655.5,
+					"min": 648.94,
+					"max": 962.81
+				},
+				"extra.jobsFailed": {
+					"median": 0,
+					"min": 0,
+					"max": 0
+				},
+				"extra.duringRequests": {
+					"median": 357,
+					"min": 353,
+					"max": 383
+				},
+				"extra.duringP50": {
+					"median": 10.77,
+					"min": 10.67,
+					"max": 17.93
+				},
+				"extra.duringP99": {
+					"median": 19.1,
+					"min": 17.71,
+					"max": 42.55
+				},
+				"extra.duringMax": {
+					"median": 23.76,
+					"min": 20.34,
+					"max": 47.37
+				},
+				"extra.outsideP50": {
+					"median": 10.79,
+					"min": 10.18,
+					"max": 16.55
+				},
+				"extra.outsideP99": {
+					"median": 19.24,
+					"min": 18.55,
+					"max": 38.78
+				},
+				"extra.outsideMax": {
+					"median": 30.57,
+					"min": 28.77,
+					"max": 119.81
+				},
+				"extra.pruneRequests": {
+					"median": 261,
+					"min": 246,
+					"max": 266
+				},
+				"extra.pruneP99": {
+					"median": 19.15,
+					"min": 16.95,
+					"max": 43.22
+				},
+				"extra.pruneMax": {
+					"median": 20.34,
+					"min": 17.43,
+					"max": 47.37
+				},
+				"extra.backupRequests": {
+					"median": 107,
+					"min": 96,
+					"max": 117
+				},
+				"extra.backupP99": {
+					"median": 23.01,
+					"min": 17.48,
+					"max": 42.55
+				},
+				"extra.backupMax": {
+					"median": 23.76,
+					"min": 18.91,
+					"max": 42.55
+				}
+			}
+		}
+	},
+	"mockOther": {}
+}

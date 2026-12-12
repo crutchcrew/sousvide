@@ -90,9 +90,12 @@ COPY packages/app/src/server/config.ts packages/app/src/server/config-renamed.ts
 
 # Non-root user for security; create /data before VOLUME so Docker sets the
 # right ownership on first mount (volumes inherit the directory's owner/mode).
+# sousvide-admin runs beside the engine, not under it: it asks the engine which features it owns
+# (SOUSVIDE_ENGINE_OWNS, as the engine's child gets it), so it doesn't migrate the live database
+# the engine migrates; with SOUSVIDE_ENGINE=off it migrates as the Bun server does.
 RUN addgroup -S sousvide && adduser -S sousvide -G sousvide && \
     mkdir -p /data && chown sousvide:sousvide /data && \
-    printf '#!/bin/sh\nexec bun /app/packages/app/dist/cli/admin.js "$@"\n' > /usr/local/bin/sousvide-admin && \
+    printf '#!/bin/sh\nif [ "$SOUSVIDE_ENGINE" != off ]; then SOUSVIDE_ENGINE_OWNS="$(sousvide-engine --owned-features)" || exit 1; export SOUSVIDE_ENGINE_OWNS; fi\nexec bun /app/packages/app/dist/cli/admin.js "$@"\n' > /usr/local/bin/sousvide-admin && \
     chmod +x /usr/local/bin/sousvide-admin
 # The front door (engine/README.md), last: an engine change rebuilds only this layer
 COPY --from=engine /engine/target/release/sousvide-engine /usr/local/bin/sousvide-engine

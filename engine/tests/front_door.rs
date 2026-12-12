@@ -887,6 +887,54 @@ fn reports_unreadable_tls_files_like_start_ts() {
 	);
 }
 
+/// What `sousvide-engine --owned-features` prints and exits with, under `env` alone.
+fn owned_features(env: &[(&str, &str)]) -> (Option<i32>, String, String) {
+	let output = Command::new(env!("CARGO_BIN_EXE_sousvide-engine"))
+		.arg("--owned-features")
+		.env_clear()
+		.env("PATH", std::env::var("PATH").unwrap_or_default())
+		.envs(env.iter().copied())
+		.output()
+		.unwrap_or_else(|e| panic!("{e}"));
+
+	(
+		output.status.code(),
+		String::from_utf8_lossy(&output.stdout).into_owned(),
+		String::from_utf8_lossy(&output.stderr).into_owned(),
+	)
+}
+
+/// The image's `sousvide-admin` asks the engine which features it takes over, so it stands down where
+/// the engine's child does: the flag prints `SOUSVIDE_ENGINE_OWNS` as the child would get it, and
+/// starts nothing.
+#[test]
+fn prints_the_features_it_owns_for_the_admin_cli() {
+	let (code, all, _) = owned_features(&[]);
+	assert_eq!(code, Some(0));
+	assert!(
+		all.starts_with("proxy,images,migrations,jobs:db-maintenance,"),
+		"{all}"
+	);
+
+	assert_eq!(
+		owned_features(&[("SOUSVIDE_ENGINE_FEATURES", "jobs:cache-prune, migrations")]),
+		(
+			Some(0),
+			"jobs:cache-prune,migrations\n".to_owned(),
+			String::new()
+		)
+	);
+	assert_eq!(
+		owned_features(&[("SOUSVIDE_ENGINE_FEATURES", "none")]),
+		(Some(0), "\n".to_owned(), String::new())
+	);
+
+	// An environment the engine refuses is refused here too
+	let (code, out, err) = owned_features(&[("SOUSVIDE_ENGINE_FEATURES", "nope")]);
+	assert_eq!((code, out.as_str()), (Some(1), ""));
+	assert!(err.contains("unknown feature \"nope\""), "{err}");
+}
+
 fn scratch(name: &str) -> PathBuf {
 	let dir = std::env::temp_dir().join(format!(
 		"sousvide-engine-test-{}-{name}",

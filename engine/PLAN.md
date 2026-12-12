@@ -637,3 +637,51 @@ public-facing and cheap to read exactly.
 
 The YouTube layer (youtubei.js, googlevideo, PO tokens) stays in Bun throughout. See section 5 of
 the research.
+
+### M4: open items and main's changes (tag `v0.1.2-rust.4`)
+
+- **M4.a database and backups.**
+  - **Result (2026-12-12):**
+    - **`videoId` indexes (audit 22).** Migration `20261212163650_video_id_indexes` (drizzle-kit,
+      snapshot consistent) adds `playlist_videos_video_id`, `feed_recommendations_video_id` and
+      `video_ratings_video_id` (its foreign key from `videos` had the same full scan per deleted
+      video). Bun's migrator and the engine's apply it (`tests/sqlite.rs` parity). EXPLAIN QUERY
+      PLAN: the app's `videoPrunable` playlist check `SEARCH … USING PRIMARY KEY (ANY(playlistId) AND
+      videoId=?)` → `SEARCH … USING COVERING INDEX playlist_videos_video_id (videoId=?)`; its "on any
+      playlist" chunk `SCAN … playlist_videos_rank` → that index; a recommendation by video `SCAN` →
+      `SEARCH`; `DELETE FROM videos` checks and cascades through the new indexes. Deleting 497
+      videos (benchmark database plus 200 recommendations per user) 12.6–13.7 s → 1.9–2.4 ms. The
+      engine's `PRUNABLE_VIDEOS` probes the two indexes per video, and its table warm-up is gone. Bench
+      (`bench/results/m4a-*.md`, 3 runs, back to back, load 7–9 from other work): `cache-prune`
+      1335–2472 → 94–129 ms in the engine, 736–1032 → 17–74 ms in the app, where the request
+      overlapping it waited 728–747 ms and now 16–56 ms. Writes: 100 playlist rows 0.26 → 0.41–0.44
+      ms, a 200-row recommendation pool 0.61–0.68 → 1.14–1.39 ms.
+    - **Compacted backups.** The online-backup copy goes to a private `.….db.copy.partial`, is
+      `VACUUM INTO` the `0600` staging file on the same blocking thread (nothing of the live database
+      is read or locked; a shutdown interrupts it), deleted, and the compacted copy is verified and
+      published as before. Every audit fix stays (`backup.rs` docs). Tests:
+      `a_database_with_free_pages_gives_a_smaller_backup` (8 MiB freed: backup under a quarter of the
+      live file, `freelist_count` 0), `a_shutdown_stops_the_compaction`. On the bench database
+      `db-maintenance` takes about +280 ms (924–1071 ms).
+    - **main's 3675fa4.** The engine also deletes Bun's staging copies `sousvide-<time>.db.partial`
+      (and SQLite files beside them) whose name's time is more than 6 hours old, never a recent one,
+      `manual-…` or another name. `backup.verify.spec.ts` mirrored with a damage hook before
+      verification: `rejects_a_copy_that_fails_integrity_check_and_leaves_every_backup_alone`,
+      `leaves_every_backup_alone_when_integrity_check_fails_to_run`,
+      `leaves_every_backup_alone_when_the_copy_fails_partway`, `rotates_normally_on_the_next_good_run`
+      (every file compared byte for byte) and
+      `deletes_staging_copies_abandoned_by_the_apps_job_and_only_those`.
+    - **`sousvide-admin`.** `sousvide-engine --owned-features` prints the features the environment
+      gives the engine; the image's wrapper exports them as `SOUSVIDE_ENGINE_OWNS` unless
+      `SOUSVIDE_ENGINE=off`. With `migrations` owned the CLI never runs drizzle's migrator: it reads
+      the file read-only (`src/server/db/migration-state.ts`) and refuses, exit 1 and unchanged, a
+      missing database or one without every migration of this version. Without the engine it
+      migrates as before. Tests: `migration-state.spec.ts` (runs the CLI each way),
+      `prints_the_features_it_owns_for_the_admin_cli`.
+    - Contract harness 1079 requests per profile, 0 mismatches.
+  - **Open:** page latency in the m4a bench is load noise (p99 outside the jobs moved the same way);
+    the gate should rerun maintenance on a quiet machine. A backup now needs twice the database's
+    size in the backup directory at its peak (the raw copy and the compacted one). Switching back
+    from the engine to Bun's job leaves the engine's `.sousvide-*.partial` files (only after a
+    crash). An older CLI against a newer database isn't refused (drizzle doesn't either). Without the
+    engine, `backup.ts` keeps audits 03, 04, 06, 21 and 27.

@@ -28,7 +28,12 @@ export const feedRecommendationsTable = sqliteTable(
 			.references(() => videosTable.id, { onDelete: 'cascade' }),
 		score: real().notNull(),
 	},
-	(table) => [primaryKey({ columns: [table.userId, table.videoId] })],
+	(table) => [
+		primaryKey({ columns: [table.userId, table.videoId] }),
+		// For the cascade when a video is deleted (`cache-prune`, audit 22), which otherwise scans the
+		// whole table once per video.
+		index('feed_recommendations_video_id').on(table.videoId),
+	],
 )
 
 /** Position bucket for daily metrics: 0 = positions 0-3, 1 = positions 4-11, 2 = positions 12+. */

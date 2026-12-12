@@ -16,6 +16,7 @@ mod supervisor;
 mod tls;
 
 use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -50,6 +51,10 @@ use crate::supervisor::{ChildStatus, Outcome, Stop, Supervisor, child_environmen
 /// (`src/server/lifecycle.ts`).
 const DRAIN: Duration = Duration::from_secs(10);
 
+/// `sousvide-engine --owned-features` prints the features it would take over, comma-separated, and
+/// exits.
+const OWNED_FEATURES_FLAG: &str = "--owned-features";
+
 fn main() -> ExitCode {
 	let env = config::snapshot(std::env::vars());
 
@@ -60,6 +65,14 @@ fn main() -> ExitCode {
 			return ExitCode::FAILURE;
 		}
 	};
+
+	// The features this environment gives the engine, as its child gets them in
+	// `SOUSVIDE_ENGINE_OWNS`. The image's `sousvide-admin` runs beside the engine, not under it, and
+	// reads them here so it stands down where the child would (it doesn't migrate the database).
+	if std::env::args().nth(1).as_deref() == Some(OWNED_FEATURES_FLAG) {
+		let _ = writeln!(std::io::stdout().lock(), "{}", config.features.join(","));
+		return ExitCode::SUCCESS;
+	}
 
 	let runtime = match tokio::runtime::Builder::new_multi_thread()
 		.enable_all()

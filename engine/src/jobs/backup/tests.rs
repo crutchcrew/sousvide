@@ -549,3 +549,300 @@ fn writers_keep_going_while_a_large_backup_runs() {
 	let rows: i64 = ok(copy.query_row("SELECT count(*) FROM filler", [], |row| row.get(0)));
 	assert_eq!(rows, 10_000);
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Compaction (M4.a): the published copy is `VACUUM`ed, as the app's `VACUUM INTO` copy was
+// ---------------------------------------------------------------------------------------------------
+
+#[test]
+fn a_database_with_free_pages_gives_a_smaller_backup() {
+	let dir = TempDir::new();
+	let db = source(&dir.0);
+	let backups = dir.0.join("backups");
+
+	// About 8 MiB written and deleted again: free pages the live file keeps
+	ok(db.write_blocking(|connection| {
+		connection.execute_batch(
+			"CREATE TABLE filler (id INTEGER PRIMARY KEY, body BLOB);
+			WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+			INSERT INTO filler (body) SELECT randomblob(4096) FROM n;
+			DELETE FROM filler WHERE id > 10;
+			PRAGMA wal_checkpoint(TRUNCATE);",
+		)?;
+		Ok::<_, DbError>(())
+	}));
+	let live = ok(fs::metadata(db.path())).len();
+	let free: i64 = ok(db.read_blocking(|connection| {
+		Ok::<_, DbError>(connection.query_row("PRAGMA freelist_count", [], |row| row.get(0))?)
+	}));
+	assert!(free > 1500, "{free} free pages");
+
+	let outcome = ok(run_blocking(&db, &backups, 0, &Stopping::never()));
+
+	assert!(
+		outcome.bytes * 4 < live,
+		"backup {} bytes, live {live}",
+		outcome.bytes
+	);
+	assert_eq!(names(&backups), vec!["sousvide-1970-01-01T00-00-00.db"]);
+	let copy = ok(Connection::open_with_flags(
+		&outcome.path,
+		OpenFlags::SQLITE_OPEN_READ_ONLY,
+	));
+	let (free, rows, title): (i64, i64, String) = ok(copy.query_row(
+		"SELECT (SELECT freelist_count FROM pragma_freelist_count), (SELECT count(*) FROM filler),
+			(SELECT title FROM channels WHERE id = 'UC_test_id')",
+		[],
+		|row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+	));
+	assert_eq!((free, rows, title.as_str()), (0, 10, "Test Channel"));
+	// The live database is untouched: still its size, still its free pages
+	assert_eq!(ok(fs::metadata(db.path())).len(), live);
+}
+
+#[tokio::test]
+async fn a_shutdown_stops_the_compaction() {
+	let dir = TempDir::new();
+	let db = source(&dir.0);
+	let raw = dir.0.join("raw.db");
+	let staging = dir.0.join("staging.db");
+	// Enough rows that the copy runs past the progress handler's first check
+	ok(db.write_blocking(|connection| {
+		connection.execute_batch(
+			"CREATE TABLE filler (id INTEGER PRIMARY KEY, body BLOB);
+			WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+			INSERT INTO filler (body) SELECT randomblob(64) FROM n;",
+		)?;
+		Ok::<_, DbError>(())
+	}));
+	ok(fs::write(&raw, ""));
+	ok(copy(&db, &raw, &Stopping::never()));
+	ok(fs::write(&staging, ""));
+	let runner = Runner::new(None);
+	let stopping = runner.stopping();
+	runner.stop(STOP_WAIT).await;
+
+	let stopped = compact(&raw, &staging, &stopping);
+
+	assert!(matches!(stopped, Err(JobError::Stopped)), "{stopped:?}");
+}
+
+// ---------------------------------------------------------------------------------------------------
+// main's `backup.verify.spec.ts` (3675fa4), case for case: a copy that fails verification, or fails
+// part way, leaves every existing backup byte for byte as it was; the next good run rotates; abandoned
+// staging copies of the app's job go, and only those
+// ---------------------------------------------------------------------------------------------------
+
+/// A distinctive four-byte integer key, so its bytes are easy to find in the index page.
+const KEY: i32 = 0x0123_4567;
+
+/// 2026-01-12T02:00:00Z, a Monday: the day after the seeded week.
+fn monday_after() -> u64 {
+	u64::try_from(ms("2026-01-12", "02-00-00")).unwrap_or(0)
+}
+
+/// Every file in `dir`, hidden ones included, with its bytes.
+fn snapshot(dir: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+	names(dir)
+		.into_iter()
+		.map(|name| {
+			let bytes = ok(fs::read(dir.join(&name)));
+			(name, bytes)
+		})
+		.collect()
+}
+
+/// Seven real backups, Monday 2026-01-05 to Sunday 2026-01-11 at 02:00, so one more makes the
+/// Monday the first to go.
+fn seed_week(db: &Database, backups: &Path) {
+	for day in 5..=11 {
+		let at = ms(&format!("2026-01-{day:02}"), "02-00-00");
+		ok(run_blocking(
+			db,
+			backups,
+			u64::try_from(at).unwrap_or(0),
+			&Stopping::never(),
+		));
+	}
+	assert_eq!(names(backups).len(), 7);
+}
+
+const OLDEST: &str = "sousvide-2026-01-05T02-00-00.db";
+
+/// Changes one key in an index page, so the index no longer matches its table.
+fn corrupt_index(copy: &Path) -> Result<(), JobError> {
+	let (start, size) = {
+		let db = Connection::open(copy)?;
+		db.execute_batch(&format!(
+			"PRAGMA journal_mode = DELETE;
+			CREATE TABLE damage (n INTEGER);
+			CREATE INDEX damage_n ON damage (n);
+			INSERT INTO damage VALUES ({KEY});"
+		))?;
+		let root: i64 = db.query_row(
+			"SELECT rootpage FROM sqlite_schema WHERE name = 'damage_n'",
+			[],
+			|row| row.get(0),
+		)?;
+		let size: i64 = db.query_row("PRAGMA page_size", [], |row| row.get(0))?;
+		let index = |value: i64| usize::try_from(value).unwrap_or(0);
+		(index((root - 1) * size), index(size))
+	};
+
+	let mut bytes = ok(fs::read(copy));
+	let at = bytes[start..start + size]
+		.windows(4)
+		.position(|window| window == KEY.to_be_bytes())
+		.unwrap_or_else(|| panic!("index key not found in its root page"))
+		+ start;
+	bytes[at..at + 4].copy_from_slice(&(KEY + 1).to_be_bytes());
+	ok(fs::write(copy, bytes));
+	Ok(())
+}
+
+/// Overwrites the copy with bytes SQLite cannot open, so `integrity_check` itself fails.
+fn garble(copy: &Path) {
+	let file = ok(fs::OpenOptions::new().write(true).open(copy));
+	ok(file.set_len(0));
+	ok(file.set_len(8192));
+}
+
+/// Cuts the copy short and fails, as an interrupted copy would.
+fn interrupt(copy: &Path) -> Result<(), JobError> {
+	ok(ok(fs::OpenOptions::new().write(true).open(copy)).set_len(1024));
+	Err(JobError::io(
+		"write the copy",
+		io::Error::other("disk I/O error"),
+	))
+}
+
+fn back_up(
+	db: &Database,
+	backups: &Path,
+	damage: &dyn Fn(&Path) -> Result<(), JobError>,
+) -> Result<BackupOutcome, JobError> {
+	run_checked(db, backups, monday_after(), &Stopping::never(), damage)
+}
+
+#[test]
+fn rejects_a_copy_that_fails_integrity_check_and_leaves_every_backup_alone() {
+	let dir = TempDir::new();
+	let db = source(&dir.0);
+	let backups = dir.0.join("backups");
+	seed_week(&db, &backups);
+	let originals = snapshot(&backups);
+
+	match back_up(&db, &backups, &corrupt_index) {
+		Err(JobError::Failed(message)) => {
+			assert!(message.contains("integrity_check failed"), "{message}");
+		}
+		other => panic!("expected a rejection, got {other:?}"),
+	}
+	assert_eq!(snapshot(&backups), originals);
+}
+
+#[test]
+fn leaves_every_backup_alone_when_integrity_check_fails_to_run() {
+	let dir = TempDir::new();
+	let db = source(&dir.0);
+	let backups = dir.0.join("backups");
+	seed_week(&db, &backups);
+	let originals = snapshot(&backups);
+
+	let error = back_up(&db, &backups, &|copy| {
+		garble(copy);
+		Ok(())
+	})
+	.map(|outcome| outcome.path);
+	assert!(
+		matches!(&error, Err(error) if error.to_string().contains("not a database")),
+		"{error:?}"
+	);
+	assert_eq!(snapshot(&backups), originals);
+}
+
+#[test]
+fn leaves_every_backup_alone_when_the_copy_fails_partway() {
+	let dir = TempDir::new();
+	let db = source(&dir.0);
+	let backups = dir.0.join("backups");
+	seed_week(&db, &backups);
+	let originals = snapshot(&backups);
+
+	let error = back_up(&db, &backups, &interrupt).map(|outcome| outcome.path);
+	assert!(
+		matches!(&error, Err(error) if error.to_string() == "cannot write the copy: disk I/O error"),
+		"{error:?}"
+	);
+	assert_eq!(snapshot(&backups), originals);
+}
+
+#[test]
+fn rotates_normally_on_the_next_good_run() {
+	let dir = TempDir::new();
+	let db = source(&dir.0);
+	let backups = dir.0.join("backups");
+	seed_week(&db, &backups);
+	let originals = snapshot(&backups);
+	assert!(back_up(&db, &backups, &corrupt_index).is_err());
+
+	let outcome = ok(back_up(&db, &backups, &|_| Ok(())));
+
+	assert_eq!(outcome.pruned, 1);
+	let mut expected = originals;
+	expected.remove(OLDEST);
+	expected.insert(
+		"sousvide-2026-01-12T02-00-00.db".to_owned(),
+		ok(fs::read(&outcome.path)),
+	);
+	assert_eq!(snapshot(&backups), expected);
+}
+
+#[test]
+fn deletes_staging_copies_abandoned_by_the_apps_job_and_only_those() {
+	let dir = TempDir::new();
+	let db = source(&dir.0);
+	let backups = dir.0.join("backups");
+	seed_week(&db, &backups);
+	let now = i64::try_from(monday_after()).unwrap_or(0);
+
+	// Same format as `runBackup`'s: copies another process started a minute and just under six
+	// hours ago, which it may still be writing
+	let recent = format!("{}.partial", name(now - 60_000));
+	let almost = format!("{}.partial", name(now - 6 * HOUR_MS + 1000));
+	let abandoned = "sousvide-2026-01-04T02-00-00.db.partial";
+	let gone = [
+		abandoned.to_owned(),
+		format!("{abandoned}-journal"),
+		format!("{}.partial", name(now - 6 * HOUR_MS - 1000)),
+		// The engine's own leftovers go whatever their age
+		".sousvide-2026-01-12T01-59-00.db.copy.partial".to_owned(),
+	];
+	let kept = [
+		recent,
+		almost,
+		"manual-sousvide-2026-01-04T02-00-00.db.partial".to_owned(),
+		"notes.db.partial".to_owned(),
+		"sousvide-2026-13-04T02-00-00.db.partial".to_owned(),
+		"sousvide-2026-01-04T02-00-00.db.partial.keep".to_owned(),
+		"xsousvide-2026-01-04T02-00-00.db.partial".to_owned(),
+	];
+
+	for name in gone.iter().chain(&kept) {
+		ok(fs::write(backups.join(name), name));
+	}
+
+	let before = snapshot(&backups);
+	let outcome = ok(back_up(&db, &backups, &|_| Ok(())));
+
+	let mut expected = before;
+	expected.remove(OLDEST);
+	for name in &gone {
+		expected.remove(name);
+	}
+	expected.insert(
+		"sousvide-2026-01-12T02-00-00.db".to_owned(),
+		ok(fs::read(&outcome.path)),
+	);
+	assert_eq!(snapshot(&backups), expected);
+}
