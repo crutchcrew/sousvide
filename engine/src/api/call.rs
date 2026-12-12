@@ -11,6 +11,8 @@ use http_body_util::{BodyExt as _, Limited};
 use rusqlite::{Connection, Transaction};
 
 use super::error::HttpError;
+use super::limits::RouteLimit;
+use super::reply::Reply;
 use super::{Keys, Shared};
 use crate::auth::identity::Identity;
 use crate::auth::media_url::MediaUrls;
@@ -24,6 +26,9 @@ pub struct Call {
 	/// The request line and headers.
 	pub parts: Parts,
 	pub(crate) body: Body,
+	/// The body once [`body_bytes`](Self::body_bytes) read it, so [`forward`](Self::forward) can
+	/// still hand it on.
+	pub(crate) read_body: Option<Bytes>,
 	pub(crate) params: Vec<(&'static str, String)>,
 	pub(crate) identity: Option<Identity>,
 	pub(crate) origin: String,
@@ -150,13 +155,60 @@ impl Call {
 			return Err(HttpError::body_too_large());
 		}
 
-		let body = std::mem::replace(&mut self.body, Body::empty());
+		if let Some(bytes) = &self.read_body {
+			return Ok(bytes.clone());
+		}
 
-		Limited::new(body, max_bytes)
+		let body = std::mem::replace(&mut self.body, Body::empty());
+		let bytes = Limited::new(body, max_bytes)
 			.collect()
 			.await
 			.map(http_body_util::Collected::to_bytes)
-			.map_err(|_| HttpError::body_too_large())
+			.map_err(|_| HttpError::body_too_large())?;
+
+		self.read_body = Some(bytes.clone());
+		Ok(bytes)
+	}
+
+	/// Hands the request to Bun after all, body included (read or not): for a route whose input
+	/// decides that it needs YouTube (`POST /api/playlists` with a `source`, adding a video that
+	/// isn't cached). Bun runs its middleware again, so a limit the engine spent for this route is
+	/// spent a second time: such a route should spend its limit only once it knows it answers.
+	#[must_use]
+	pub fn forward(self) -> Reply {
+		let body = match self.read_body {
+			Some(bytes) => Body::from(bytes),
+			None => self.body,
+		};
+
+		Reply::forwarded(http::Request::from_parts(self.parts, body))
+	}
+
+	/// `checkLimits` inside a handler (the TS calls it itself rather than declaring the limit):
+	/// spends `limit` for this request in whichever process owns its bucket. `Ok(None)`: go
+	/// ahead; `Ok(Some(seconds))`: refused, answer as the TS route does (`tooManyRequests`, a
+	/// redirect). Fails with a 500 when Bun owns the bucket and can't be reached.
+	pub fn spend(
+		&self,
+		limit: RouteLimit,
+	) -> impl Future<Output = Result<Option<u64>, HttpError>> + Send + 'static {
+		let shared = Arc::clone(&self.shared);
+		let user_id = self
+			.identity
+			.as_ref()
+			.map(|identity| identity.user.id.clone());
+		let client_ip = self.client_ip.clone();
+
+		async move {
+			match shared.spend(&limit, user_id.as_deref(), &client_ip).await {
+				super::Spent::Allowed => Ok(None),
+				super::Spent::Limited(retry_after) => Ok(Some(retry_after)),
+				super::Spent::Unavailable => Err(HttpError::internal(format!(
+					"cannot spend the {} limit",
+					limit.name()
+				))),
+			}
+		}
 	}
 
 	/// `parseJson` without the schema: the body as JSON, 400 `INVALID_JSON` when it doesn't parse.

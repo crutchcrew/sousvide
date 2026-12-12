@@ -19,6 +19,8 @@ pub struct Reply {
 	pub body: Option<Bytes>,
 	/// Sent to Bun after the handler, before the response leaves (see [`Invalidation`]).
 	pub invalidations: Vec<Invalidation>,
+	/// The request, for Bun to answer instead ([`crate::api::Call::forward`]).
+	pub(crate) forward: Option<http::Request<axum::body::Body>>,
 }
 
 impl Reply {
@@ -44,6 +46,7 @@ impl Reply {
 			headers,
 			body: Some(Bytes::from(body)),
 			invalidations: Vec::new(),
+			forward: None,
 		})
 	}
 
@@ -55,6 +58,15 @@ impl Reply {
 			headers: HeaderMap::new(),
 			body: None,
 			invalidations: Vec::new(),
+			forward: None,
+		}
+	}
+
+	/// Bun answers `request` instead.
+	pub(crate) fn forwarded(request: http::Request<axum::body::Body>) -> Self {
+		Self {
+			forward: Some(request),
+			..Self::no_content()
 		}
 	}
 
@@ -90,6 +102,7 @@ impl From<HttpError> for Reply {
 			headers,
 			body: Some(Bytes::from(error.body())),
 			invalidations: Vec::new(),
+			forward: None,
 		}
 	}
 }
