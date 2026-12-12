@@ -23,6 +23,7 @@ import {
 } from '#/server/db/schema/library'
 import { channelsTable, videoDetailsTable, videosTable } from '#/server/db/schema/youtube'
 import type { LibraryDb as Db } from '#/server/db/types'
+import { engineOwns } from '#/server/engine'
 import { registerJob, tick } from '#/server/jobs/runner'
 import { counter } from '#/server/metrics'
 
@@ -504,9 +505,12 @@ export async function pruneCache(opts: PruneCacheOpts = {}): Promise<PruneCacheR
 	return { count, videoDetails, commentLists, comments, videos, channels }
 }
 
-registerJob({
-	name: 'cache-prune',
-	intervalMs: DAY,
-	// oxlint-disable-next-line typescript/promise-function-async
-	run: tick('cache-prune', () => pruneCache()),
-})
+// The engine runs it instead when it owns `jobs:cache-prune` (`engine/src/jobs/cache_prune.rs`)
+if (!engineOwns('jobs:cache-prune')) {
+	registerJob({
+		name: 'cache-prune',
+		intervalMs: DAY,
+		// oxlint-disable-next-line typescript/promise-function-async
+		run: tick('cache-prune', () => pruneCache()),
+	})
+}
