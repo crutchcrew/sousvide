@@ -89,14 +89,18 @@ export interface ImageResolver {
 	) => Promise<ProducedImage | null>
 }
 
-export function createImageResolver(cache: ImageCache): ImageResolver {
+/**
+ * `cache` is null when this process must not touch the cache directory (the engine owns it): every
+ * request then produces, still once per key at a time.
+ */
+export function createImageResolver(cache: ImageCache | null): ImageResolver {
 	const inFlight = new Map<string, Promise<ProducedImage | null>>()
 
 	async function load(
 		key: string,
 		produce: () => Promise<ProducedImage | null>,
 	): Promise<ProducedImage | null> {
-		const cached = await cache.get(key)
+		const cached = (await cache?.get(key)) ?? null
 
 		if (cached !== null) {
 			return cached
@@ -104,7 +108,7 @@ export function createImageResolver(cache: ImageCache): ImageResolver {
 
 		const produced = await produce()
 
-		if (produced !== null) {
+		if (produced !== null && cache !== null) {
 			// A full or read-only disk must not turn a finished transform into a 500: serve it uncached.
 			try {
 				await cache.put(key, produced.bytes, produced.format)
