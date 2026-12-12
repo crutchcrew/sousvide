@@ -1,4 +1,4 @@
-import { $, file } from 'bun'
+import { $, CryptoHasher, file, Glob } from 'bun'
 import { Database } from 'bun:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import path, { join } from 'node:path'
@@ -11,6 +11,11 @@ import { backupFirstDelayMs, parseBackupDate, runBackup, selectRetention } from 
 /** Build a fake backup filename for a given ISO date string (YYYY-MM-DD). */
 function fname(isoDay: string, time = 'T02-00-00'): string {
 	return `sousvide-${isoDay}${time}.db`
+}
+
+/** The SHA-256 of the file at `filePath`, as hex. */
+async function digest(filePath: string): Promise<string> {
+	return new CryptoHasher('sha256').update(await file(filePath).bytes()).digest('hex')
 }
 
 const SOUSVIDE_MIGRATIONS_PATH = path.resolve(import.meta.dir, '../../db/migrations')
@@ -48,6 +53,21 @@ describe('backup job', () => {
 				await $`rm -rf ${dir}`
 			}
 		})
+
+		it('ignores a manually named copy that is newer than the real backups', async () => {
+			const dir = `/tmp/backup-delay-${Date.now()}-${Math.random().toString(36).slice(2)}`
+			await $`mkdir -p ${dir}`
+
+			try {
+				// The real backup is overdue; the manual copies would make it look half an hour old.
+				await file(join(dir, 'sousvide-2026-09-25T14-29-00.db')).write('')
+				await file(join(dir, 'manual-sousvide-2026-09-26T14-00-00.db')).write('')
+				await file(join(dir, 'sousvide-2026-09-26T14-00-00-copy.db')).write('')
+				expect(await backupFirstDelayMs(intervalMs, dir, now)).toBe(60_000)
+			} finally {
+				await $`rm -rf ${dir}`
+			}
+		})
 	})
 
 	// ---------------------------------------------------------------------------
@@ -69,6 +89,26 @@ describe('backup job', () => {
 		it('returns null for an unrecognised filename', () => {
 			expect(parseBackupDate('not-a-backup.db')).toBeNull()
 			expect(parseBackupDate('sousvide.db')).toBeNull()
+		})
+
+		it('accepts only the complete generated name', () => {
+			expect(parseBackupDate('sousvide-2025-09-01T00-00-00.db')?.toISOString()).toBe(
+				'2025-09-01T00:00:00.000Z',
+			)
+
+			for (const name of [
+				'manual-sousvide-2025-09-01T00-00-00.db',
+				'old.sousvide-2025-09-01T00-00-00.db',
+				' sousvide-2025-09-01T00-00-00.db',
+				'sousvide-2025-09-01T00-00-00-copy.db',
+				'sousvide-2025-09-01T00-00-00.copy.db',
+				'sousvide-2025-09-01T00-00-00.db.partial',
+				'sousvide-2025-09-01T00-00-00.db.bak',
+				'sousvide-2025-09-01T00-00.db',
+				'sousvide-2025-13-45T00-00-00.db',
+			]) {
+				expect(parseBackupDate(name)).toBeNull()
+			}
 		})
 	})
 
@@ -195,6 +235,44 @@ describe('backup job', () => {
 			} finally {
 				bk.close()
 			}
+		})
+
+		it('rotates automatic backups and leaves manually named copies alone', async () => {
+			const backupPath = join(tmpDir, 'backups')
+			await $`mkdir -p ${backupPath}`
+
+			// Seven daily backups, Monday 2026-01-05 to Sunday 2026-01-11, an expired Tuesday one, and
+			// two copies an operator saved by hand under names close to a backup's.
+			const daily = [5, 6, 7, 8, 9, 10, 11].map((day) =>
+				fname(`2026-01-${`${day}`.padStart(2, '0')}`),
+			)
+
+			const expired = fname('2025-12-30')
+
+			const manual = [
+				'manual-sousvide-2025-09-01T00-00-00.db',
+				'sousvide-2025-09-01T00-00-00-copy.db',
+			]
+
+			for (const name of [...daily, expired, ...manual]) {
+				srcDb.run(`VACUUM INTO '${join(backupPath, name)}'`)
+			}
+
+			const manualDigests = await Promise.all(
+				manual.map(async (name) => digest(join(backupPath, name))),
+			)
+
+			const result = await runBackup(srcDb, backupPath)
+			const left = await Array.fromAsync(new Glob('*').scan({ cwd: backupPath }))
+
+			// The new backup pushes out the Monday; the expired one goes too.
+			expect(result.pruned).toBe(2)
+			expect(left.toSorted()).toEqual(
+				[...daily.slice(1), path.basename(result.path), ...manual].toSorted(),
+			)
+			expect(await Promise.all(manual.map(async (name) => digest(join(backupPath, name))))).toEqual(
+				manualDigests,
+			)
 		})
 	})
 })

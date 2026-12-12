@@ -57,20 +57,22 @@ export async function backupFirstDelayMs(
 // ---------------------------------------------------------------------------
 
 /**
- * Parses a backup filename like `sousvide-2026-09-26T14-30-00.db` into a Date, or null.
+ * Parses a backup filename like `sousvide-2026-09-26T14-30-00.db` into a Date, or null. Only the
+ * whole name `runBackup` generates counts: a copy someone named `manual-sousvide-….db` or
+ * `sousvide-…-copy.db` is not a backup, so retention never deletes it.
  */
 export function parseBackupDate(filename: string): Date | null {
-	// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-	const m = /sousvide-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})\.db$/.exec(filename)
+	const m =
+		/^sousvide-(?<day>\d{4}-\d{2}-\d{2})T(?<hours>\d{2})-(?<minutes>\d{2})-(?<seconds>\d{2})\.db$/u.exec(
+			filename,
+		)?.groups
 
 	if (!m) {
 		return null
 	}
 
 	// Convert filename-safe `T14-30-00` back to ISO `T14:30:00`.
-	// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-	const iso = `${m[1].replace(/T(\d{2})-(\d{2})-(\d{2})$/, 'T$1:$2:$3')}Z`
-	const d = new Date(iso)
+	const d = new Date(`${m.day}T${m.hours}:${m.minutes}:${m.seconds}Z`)
 
 	// oxlint-disable-next-line unicorn/prefer-number-properties
 	return isNaN(d.getTime()) ? null : d
