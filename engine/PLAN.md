@@ -129,7 +129,7 @@ against the engine stack, on the same machine, back to back), a local image buil
     drains in order on stop, and exits 0.
 - **Review:** two rounds with Gemini 4 Neon (Sol 6.1 hit its usage limit). It approved after fixes
   for HTTP/2 URIs in signed-URL checks, the in-flight gauge on dropped requests, rate-bucket counting
-  after a re-lock, and replaced image-cache index entries. Declined nits, now follow-ups:
+  after a re-lock, and replaced image-cache index entries. Declined nits, all fixed in M2.a:
   - the duplicate client-IP code in `forwarding.rs`;
   - pooled SQLite connections reused after an error;
   - the liveness probe's connection outliving a timeout;
@@ -143,6 +143,17 @@ against the engine stack, on the same machine, back to back), a local image buil
   - rusqlite with one writer and a reader pool behind `spawn_blocking`, using the same PRAGMAs.
   - A migrator that reads the drizzle folders and `__drizzle_migrations` without changes, plus the
     foreign-key check. The engine runs migrations before it spawns Bun (feature `migrations`).
+  - **Result (2026-12-11):** `engine/src/db/` (one `Database` handle the features share; see its
+    module docs and README's "The database"). The migrator matches drizzle-orm 1.0.0-rc.6's byte for
+    byte: `tests/sqlite.rs` compares `sqlite_master` and `__drizzle_migrations` against the app's own
+    `db/index.ts` run by Bun, fresh and partly migrated in both directions. The engine migrates before
+    Bun starts, reports `sousvide_sqlite_bytes`/`_wal_bytes` (Bun stands down), and checkpoints and
+    closes last after Bun exits. The image and media routes read through the shared handle. The M1
+    review follow-ups are fixed, each with a test.
+  - **For M2.b and M3:** read with `db.read`, write with `db.transaction` (`BEGIN IMMEDIATE`). Bun's
+    deferred read-then-write transactions can fail with `SQLITE_BUSY` once the engine writes
+    concurrently (README, known gaps); give those `{ behavior: 'immediate' }` when a job moves.
+    `rusqlite`'s `backup` feature isn't enabled yet (M2.b's backup job needs it).
 - **M2.b Jobs.** Port to Rust: `db-maintenance` (optimize, checkpoint, backup via the online backup
   API, verification and rotation), `session-sweep`, `cache-prune` and `feed-events-prune`, with the
   same metrics.
