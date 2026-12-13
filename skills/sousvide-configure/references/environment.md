@@ -68,8 +68,10 @@ Rules that apply to all of them:
 | `SOUSVIDE_YOUTUBE_PROXY`            | absolute `http://` URL, no credentials    | unset   | HTTP proxy with CONNECT, such as `http://warp:1080`. Every Google and YouTube request leaves through it; SponsorBlock, Return YouTube Dislike and the AiSList download stay direct. |
 | `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | absolute `http(s)://` URL, no credentials | unset   | POSTed for a new address on a YouTube bot check, then the failed request is retried once. Needs `SOUSVIDE_YOUTUBE_PROXY`. At least 60 s apart, at most three per 30 minutes.        |
 
-Only a server on a cloud address needs this; a home connection does not. `compose.warp.yaml` adds a
-Cloudflare WARP sidecar and sets both variables. The operator accepts
+A server on a cloud address that gets YouTube's bot check needs this; it also keeps a home address
+from Google. `compose.yaml` has a commented-out `warp` service, a Cloudflare WARP sidecar: uncomment
+it with its `depends_on` and volume, and set the two variables to `http://warp:1080` and
+`http://warp:1081/rotate` in `.env`. The operator accepts
 [Cloudflare's terms](https://www.cloudflare.com/application/terms/) by setting `WARP_ACCEPT_TOS=yes`.
 
 ## SponsorBlock
@@ -94,12 +96,12 @@ Cloudflare WARP sidecar and sets both variables. The operator accepts
 
 ## Outside the config schema
 
-| Variable           | Where it is read                                              | Default                         | Meaning                                                                                                     |
-| ------------------ | ------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_HOST`    | server adapter and start wrapper; Dockerfile environment line | image `0.0.0.0`                 | Bind address. Use `SOUSVIDE_HOST=127.0.0.1` for a source install that should accept only local connections. |
-| `SOUSVIDE_VERSION` | `compose.yaml` substitution only                              | none (Compose refuses to start) | Release version without the `v` prefix. Lives in the Compose `.env`, never reaches the container.           |
-| `SOUSVIDE_BIND_IP` | `compose.yaml` substitution only                              | `127.0.0.1`                     | Host address the published port binds to. Set to a LAN IP for LAN access.                                   |
-| `WARP_ACCEPT_TOS`  | `compose.warp.yaml` substitution; the `warp` service reads it | none (Compose refuses to start) | `yes` accepts Cloudflare's terms for the WARP sidecar. The operator sets it; nothing else does.             |
+| Variable           | Where it is read                                                       | Default                         | Meaning                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_HOST`    | server adapter and start wrapper; Dockerfile environment line          | image `0.0.0.0`                 | Bind address. Use `SOUSVIDE_HOST=127.0.0.1` for a source install that should accept only local connections. |
+| `SOUSVIDE_VERSION` | `compose.yaml` substitution only                                       | none (Compose refuses to start) | Release version without the `v` prefix. Lives in the Compose `.env`, never reaches the container.           |
+| `SOUSVIDE_BIND_IP` | `compose.yaml` substitution only                                       | `127.0.0.1`                     | Host address the published port binds to. Set to a LAN IP for LAN access.                                   |
+| `WARP_ACCEPT_TOS`  | `compose.yaml` substitution; the commented-out `warp` service reads it | none (Compose refuses to start) | `yes` accepts Cloudflare's terms for the WARP sidecar. The operator sets it; nothing else does.             |
 
 A variable in the Compose `.env` file reaches the container only if the service's `environment:` lists it.
 The shipped `compose.yaml` passes `SOUSVIDE_PUBLIC_ORIGIN`, `SOUSVIDE_ACCESS`, `SOUSVIDE_REGISTRATION`, `SOUSVIDE_TRUST_PROXY`, `SOUSVIDE_YOUTUBE_PROXY` and

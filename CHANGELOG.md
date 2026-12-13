@@ -9,9 +9,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - An optional outbound proxy for YouTube. `SOUSVIDE_YOUTUBE_PROXY` sends every Google and YouTube
   request through an HTTP CONNECT proxy, and `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` asks it for a new
-  address after a bot check and retries once. `compose.warp.yaml` adds a Cloudflare WARP sidecar
-  (`ghcr.io/crutchcrew/sousvide-warp`) for both; you accept Cloudflare's terms with
-  `WARP_ACCEPT_TOS=yes`. Nothing changes unless you set them.
+  address after a bot check and retries once. `compose.yaml` has a Cloudflare WARP sidecar
+  (`ghcr.io/crutchcrew/sousvide-warp`) for both, commented out; you accept Cloudflare's terms with
+  `WARP_ACCEPT_TOS=yes`. Nothing changes unless you turn it on. It also keeps your server's address
+  from Google.
 
 ## [0.1.2]
 

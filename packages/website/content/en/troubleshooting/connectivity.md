@@ -52,8 +52,9 @@ address, because the bot check is applied to the player requests.
 ## Running on a cloud address
 
 YouTube shows its bot check to many cloud and datacenter addresses. If your server runs on one, you
-can send its YouTube traffic out through an HTTP proxy that has a different address. This is optional.
-A home connection needs none of it, and sousvide connects directly unless you set a proxy.
+can send its YouTube traffic out through an HTTP proxy that has a different address. The same setting
+keeps your server's own address, such as your home connection's, from Google. This is optional:
+sousvide connects directly unless you set a proxy.
 
 Set `SOUSVIDE_YOUTUBE_PROXY` to an HTTP proxy that supports CONNECT. Every request to Google and
 YouTube hosts then leaves through it: metadata, playback, media, captions, images and channel feeds.
@@ -62,16 +63,16 @@ address. SponsorBlock, Return YouTube Dislike and the AiSList download stay dire
 
 ### The WARP sidecar
 
-sousvide publishes a sidecar image that runs Cloudflare WARP in proxy mode, and a Compose override
-that adds it. The [Docker guide](../install/docker.md#optional-warp-sidecar) shows how to start it.
+sousvide publishes a sidecar image that runs Cloudflare WARP in proxy mode, and `compose.yaml` has a
+`warp` service for it, commented out. The [Docker guide](../install/docker.md#optional-warp-sidecar) shows how to start it.
 Cloudflare sees the traffic that goes through WARP, and its
 [terms](https://www.cloudflare.com/application/terms/) apply. The sidecar refuses to start until you
 accept them by setting `WARP_ACCEPT_TOS=yes`.
 
 ### Address rotation
 
-`SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` lets sousvide ask the proxy for a new address. The Compose
-override sets it. When a video's metadata or player request gets the bot check, sousvide POSTs to it,
+`SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` lets sousvide ask the proxy for a new address. The WARP
+sidecar answers it. When a video's metadata or player request gets the bot check, sousvide POSTs to it,
 waiting up to 45 seconds. The sidecar reconnects WARP. If the address stays the same, it registers a
 new WARP identity and connects again.
 

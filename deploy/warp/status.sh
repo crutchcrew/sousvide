@@ -1,5 +1,5 @@
 #!/bin/sh
-# Exit 0 when WARP is on; used by the control endpoint's /healthz.
+# Exit 0 when WARP is on; the image's HEALTHCHECK.
 set -eu
 
 # shellcheck source=deploy/warp/common.sh

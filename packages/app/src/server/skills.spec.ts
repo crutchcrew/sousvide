@@ -51,17 +51,16 @@ async function configVariables(): Promise<Set<string>> {
 	])
 }
 
-/* Variables that the Compose files substitute and the Dockerfile sets, which the deploy docs name. */
+/* Variables that `compose.yaml` substitutes and the Dockerfile sets, which the deploy docs name. */
 async function deploymentVariables(): Promise<Set<string>> {
-	const [compose, warpCompose, dockerfile] = await Promise.all([
+	const [compose, dockerfile] = await Promise.all([
 		file(new URL('compose.yaml', repositoryRoot)).text(),
-		file(new URL('compose.warp.yaml', repositoryRoot)).text(),
 		file(new URL('Dockerfile', repositoryRoot)).text(),
 	])
 
 	return new Set([
 		...Array.from(
-			`${compose}\n${warpCompose}`.matchAll(/\$\{(?<name>[A-Z][A-Z0-9_]*)/gu),
+			compose.matchAll(/\$\{(?<name>[A-Z][A-Z0-9_]*)/gu),
 			(match) => match.groups?.name ?? '',
 		),
 		...Array.from(

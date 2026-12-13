@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts WARP in proxy mode and the HTTP front for it (control.py), and stays up while both run.
+# Starts WARP in proxy mode and the HTTP front for it (socat with serve.sh), and stays up while all run.
 set -eu
 
 if [ "${WARP_ACCEPT_TOS:-}" != yes ]; then
@@ -14,11 +14,12 @@ fi
 . /usr/local/lib/warp/common.sh
 
 service_pid=''
+proxy_pid=''
 control_pid=''
 
 stop() {
     trap - EXIT
-    for pid in $control_pid $service_pid; do
+    for pid in $control_pid $proxy_pid $service_pid; do
         kill "$pid" 2> /dev/null || true
     done
     wait || true
@@ -47,14 +48,18 @@ fi
 connect_warp
 wait_for_warp
 
-python3 /usr/local/lib/warp/control.py &
+# One serve.sh per connection, on the connection itself (nofork): socat only accepts.
+socat TCP-LISTEN:1080,reuseaddr,fork,max-children=256 'EXEC:/usr/local/lib/warp/serve.sh proxy,nofork' &
+proxy_pid=$!
+socat TCP-LISTEN:1081,reuseaddr,fork,max-children=4 'EXEC:/usr/local/lib/warp/serve.sh control,nofork' &
 control_pid=$!
 
-# Leave when either process dies, or when WARP has been off for two minutes (a rotation that was cut
+# Leave when any of them dies, or when WARP has been off for two minutes (a rotation that was cut
 # short can leave it disconnected or unregistered), so the container's restart policy starts over.
 ticks=0
 failures=0
-while kill -0 "$service_pid" 2> /dev/null && kill -0 "$control_pid" 2> /dev/null; do
+while kill -0 "$service_pid" 2> /dev/null && kill -0 "$proxy_pid" 2> /dev/null &&
+    kill -0 "$control_pid" 2> /dev/null; do
     sleep 2 &
     wait $! || true
     ticks=$((ticks + 1))
@@ -71,5 +76,5 @@ while kill -0 "$service_pid" 2> /dev/null && kill -0 "$control_pid" 2> /dev/null
         fi
     fi
 done
-echo 'warp-svc or the control process exited' >&2
+echo 'warp-svc or a listener exited' >&2
 exit 1
