@@ -47,6 +47,27 @@ async function playerWithCaptions(page: Page): Promise<{ player: Locator; video:
 	return { player, video }
 }
 
+async function visibleBox(locator: Locator) {
+	const box = await locator.boundingBox()
+
+	if (box === null) {
+		throw new Error(`No visible box for ${locator.toString()}`)
+	}
+
+	return box
+}
+
+async function dragFromBox(
+	page: Page,
+	box: Awaited<ReturnType<typeof visibleBox>>,
+	to: { x: number; y: number },
+): Promise<void> {
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+	await page.mouse.down()
+	await page.mouse.move(to.x, to.y, { steps: 10 })
+	await page.mouse.up()
+}
+
 /** Each text track of the video as the browser would draw it: its mode and its cues at this time. */
 // oxlint-disable-next-line typescript/promise-function-async
 function nativeCaptions(video: Locator): Promise<{ mode: string; lines: string[] }[]> {
@@ -141,5 +162,89 @@ test.describe('Captions', () => {
 		})
 		await expect(lines).toHaveCount(2)
 		expect(await nativeCaptions(video)).toEqual([{ mode: 'disabled', lines: [] }])
+	})
+
+	test('dragging the captions moves them inside the picture without touching playback @youtube', async ({
+		page,
+	}) => {
+		test.setTimeout(180_000)
+		// Measure the captions at rest as soon as the controls hide.
+		await page.emulateMedia({ reducedMotion: 'reduce' })
+		// Leave room below the inline player so the watch layout doesn't pillarbox the video.
+		await page.setViewportSize({ width: 1280, height: 960 })
+
+		const { player, video } = await playerWithCaptions(page)
+		const stack = player.locator('[data-player-captions]')
+		const lines = stack.locator('span')
+
+		await expect(stack).toHaveAttribute('data-controls', 'true')
+		await expect(lines).toHaveCount(2, { timeout: 30_000 })
+
+		const before = await visibleBox(stack)
+		const inlineVideo = await visibleBox(video)
+
+		await dragFromBox(page, before, { x: inlineVideo.x - 100, y: inlineVideo.y - 100 })
+		await expect(video).toHaveJSProperty('paused', true)
+
+		const topLeft = await visibleBox(stack)
+
+		expect(topLeft).not.toEqual(before)
+		expect(Math.abs(topLeft.x - inlineVideo.x)).toBeLessThanOrEqual(1)
+		expect(Math.abs(topLeft.y - inlineVideo.y)).toBeLessThanOrEqual(1)
+		expect(topLeft.x + topLeft.width).toBeLessThanOrEqual(inlineVideo.x + inlineVideo.width + 1)
+		expect(topLeft.y + topLeft.height).toBeLessThanOrEqual(inlineVideo.y + inlineVideo.height + 1)
+
+		await stack.click()
+		await expect(video).toHaveJSProperty('paused', true)
+		expect(await visibleBox(stack)).toEqual(topLeft)
+
+		await test.step('Clamp to the bottom-right of the letterboxed picture in fullscreen', async () => {
+			await page.setViewportSize({ width: 1280, height: 800 })
+
+			const enterFullscreen = player.getByRole('button', { name: 'Fullscreen', exact: true })
+			const exitFullscreen = player.getByRole('button', { name: 'Exit fullscreen' })
+
+			await enterFullscreen.click()
+			await expect(page.locator(':fullscreen')).toHaveCount(1)
+			await expect(exitFullscreen).toBeVisible()
+
+			const fullscreenVideo = await visibleBox(video)
+
+			const ratio = await video.evaluate(
+				(element: HTMLVideoElement) => element.videoWidth / element.videoHeight,
+			)
+
+			const pictureHeight = fullscreenVideo.width / ratio
+			const barHeight = (fullscreenVideo.height - pictureHeight) / 2
+			const pictureBottom = fullscreenVideo.y + barHeight + pictureHeight
+			const pictureRight = fullscreenVideo.x + fullscreenVideo.width
+
+			// The video must have a bottom letterbox bar for this drag to exercise the picture boundary.
+			expect(barHeight).toBeGreaterThan(1)
+			await dragFromBox(page, await visibleBox(stack), {
+				x: pictureRight + 100,
+				y: fullscreenVideo.y + fullscreenVideo.height + 100,
+			})
+			await expect(video).toHaveJSProperty('paused', true)
+
+			await page.mouse.move(0, 0)
+			await video.evaluate(async (element: HTMLVideoElement) => element.play())
+			await expect(stack).toHaveAttribute('data-controls', 'false')
+			await expect(lines.first()).toBeVisible()
+
+			// Pausing shows the controls again, so read the bounds while they are hidden.
+			const bottomRight = await visibleBox(stack)
+
+			await video.evaluate((element: HTMLVideoElement) => {
+				element.pause()
+			})
+			expect(bottomRight.y).toBeGreaterThan(fullscreenVideo.y + fullscreenVideo.height / 2)
+			expect(bottomRight.y + bottomRight.height).toBeLessThanOrEqual(pictureBottom + 1)
+			expect(Math.abs(bottomRight.x + bottomRight.width - pictureRight)).toBeLessThanOrEqual(1)
+
+			// Headless Chromium leaves native fullscreen active on synthetic Escape.
+			await exitFullscreen.click()
+			await expect(page.locator(':fullscreen')).toHaveCount(0)
+		})
 	})
 })

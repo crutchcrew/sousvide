@@ -12,7 +12,13 @@ import { fetchTranscript, type TranscriptCue, type TranscriptTrack } from '#/lib
 import type { Protocol, WatchVideo } from '../api'
 import { takeAdvance } from './advance'
 import { isWirelessTarget } from './airplay'
-import { captionSelector, linesAt, trackLabel } from './captions'
+import {
+	captionSelector,
+	DEFAULT_CAPTION_ANCHOR,
+	linesAt,
+	trackLabel,
+	type CaptionAnchor,
+} from './captions'
 import type { AudioLanguage, PlaybackStatus, Player, ResumePosition, TimeRange } from './engine'
 import { chooseFullscreen, type FullscreenChoice } from './fullscreen'
 import { isPresentedNatively } from './native-captions'
@@ -155,6 +161,7 @@ interface State {
 	captionTrack: TranscriptTrack | null
 	/** The cues of `captionTrack`; empty while they load. */
 	cues: TranscriptCue[]
+	captionAnchor: CaptionAnchor
 	audioLanguages: AudioLanguage[]
 	playbackRate: number
 	/** A press-and-hold is playing at `HOLD_RATE`. */
@@ -206,6 +213,7 @@ export class PlayerState {
 		selectedQuality: null,
 		captionTrack: null,
 		cues: [],
+		captionAnchor: DEFAULT_CAPTION_ANCHOR,
 		audioLanguages: [],
 		playbackRate: 1,
 		speedHeld: false,
@@ -318,6 +326,10 @@ export class PlayerState {
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	get captionLines(): string[] {
 		return this.#s.presentedNatively ? [] : linesAt(this.#s.cues, this.#s.currentTime)
+	}
+	/** Where the viewer put the captions, kept for this player's lifetime through track changes and Off. */
+	public get captionAnchor(): CaptionAnchor {
+		return this.#s.captionAnchor
 	}
 	/** The cues the browser draws: the shown track's while it presents the video outside the page, else none. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
@@ -1086,6 +1098,10 @@ export class PlayerState {
 	setTextTrack(id: number | null) {
 		// oxlint-disable-next-line eslint/no-void -- The selector reports a failed load by turning captions off.
 		void this.#selectCaptions?.(id === null ? null : (this.#captionTracks[id] ?? null))
+	}
+
+	public placeCaptions(anchor: CaptionAnchor): void {
+		this.#s.captionAnchor = anchor
 	}
 
 	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
