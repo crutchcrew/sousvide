@@ -110,6 +110,23 @@ describe('player engine ticket recovery', () => {
 		expect(onError).not.toHaveBeenCalled()
 	})
 
+	it("switches protocols without waiting for an earlier load's renewal", async () => {
+		const { answers, engine, fail, onError, onStatus, requests } = await ticketEngine()
+		answers.renew = hangUntilAbort
+		fail()
+		await settleFetch()
+		expect(requests).toEqual([{ url: RENEW, ticket: OLD_TICKET }])
+
+		await engine.switchProtocol('dash')
+
+		expect(requests).toEqual([
+			{ url: RENEW, ticket: OLD_TICKET },
+			{ url: PLAYBACK, ticket: OLD_TICKET },
+		])
+		expect(onStatus).toHaveBeenLastCalledWith('ready')
+		expect(onError).not.toHaveBeenCalled()
+	})
+
 	it.each(['renewal fetch', 'mint response body'] as const)(
 		'switches protocols after the pending %s times out',
 		async (stalled) => {

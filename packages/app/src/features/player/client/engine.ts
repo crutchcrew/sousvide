@@ -3403,12 +3403,14 @@ export class Player {
 	async #ensureTicket(force = false): Promise<boolean> {
 		const loadId = this.#loadId
 		const flight = this.#ticketRenewal
+		const due = this.#ticketDue()
 
 		if (this.#disposed || this.#ticketLost) {
 			return false
 		}
 
-		if (flight !== null) {
+		// A previous load's renewal settles as stale, so a ticket that is not due need not wait for it.
+		if (flight !== null && (flight.loadId === loadId || force || due)) {
 			const renewed = await flight.promise
 
 			if (!this.#isCurrentLoad(loadId)) {
@@ -3429,7 +3431,7 @@ export class Player {
 			return false
 		}
 
-		if (!force && !this.#ticketDue()) {
+		if (!force && !due) {
 			return true
 		}
 
