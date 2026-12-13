@@ -183,7 +183,7 @@ YouTube 请求。通过 `/videoplayback` 访问时，它对有界或开放式的
 
 - 已登录的调用者（cookie 或 bearer）不需要票据，得到 `ticket: null`。
 - 公开实例上的匿名调用者如果请求完整文档（不带 `parts`），会得到一个票据，以及与之配套的 `playback`。之后对该视频的每个请求都要在 `x-sousvide-ticket` 请求头中带上这个票据。
-- 指定了部分的请求从不签发票据。`playback` 需要请求头中带有仍然有效的票据，否则为 null，错误为 `TICKET_REQUIRED`。`ticket` 会续期请求头中的票据（每次 15 分钟，最长 6 小时），否则为 null，错误为 `TICKET_REQUIRED`。
+- 指定了部分的请求从不签发票据。`playback` 需要请求头中带有仍然有效的票据，否则为 null，错误为 `TICKET_REQUIRED`。只要距首次签发未满 6 小时，即使票据已过期，`ticket` 也会续期请求头中的票据，续期后的有效期最长为 15 分钟。无法续期时，`ticket` 为 null，错误为 `TICKET_REQUIRED`。
 - 请求 `playback`、`ticket`、`segments` 或 `counts` 的请求会消耗播放器限额中的一个令牌（突发 20 次，之后每 3 秒 1 次），无论它指定了其中几个，也无论调用者是谁。限额耗尽时，这些部分为 null，错误为 `RATE_LIMITED`，响应附带
   `Retry-After`；其他部分照常返回。
 - 没有该视频有效票据的匿名请求还会消耗匿名额度（[实例与认证](#实例与认证)），评论和字幕文本也包括在内。
