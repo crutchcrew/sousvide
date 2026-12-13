@@ -170,6 +170,8 @@ const TICKET_REQUEST_TIMEOUT_MS = 15_000
 
 const ACCESS_RECOVERY_INTERVAL_MS = 60_000
 
+const URL_EXPIRY_RETRY_DELAYS_MS = [2000, 5000, 15_000] as const
+
 const SESSION_EXPIRED = 'Your viewing session expired. Reload the page to keep watching.'
 
 type TicketRefresh = { ticket: string | null } | { retry: boolean }
@@ -520,6 +522,16 @@ async function fetchPlayback(
 	}
 }
 
+function isTransientPlaybackLookupError(error: Error): boolean {
+	if (error instanceof PlayerError || error.message !== LOAD_FAILED) {
+		return false
+	}
+
+	const cause: unknown = error.cause
+
+	return !(cause instanceof WatchPartsError) || cause.status === 429 || cause.status >= 500
+}
+
 /**
  * Plays a YouTube video with Shaka Player. The server resolves the streams (the `playback` part:
  * direct, SABR, live or post-live); this configures Shaka for that mode. Everything that would talk
@@ -562,6 +574,8 @@ export class Player {
 	#ticketLost = false
 	#ticketRecoveredAt = Number.NEGATIVE_INFINITY
 	#urlsRecoveredAt = Number.NEGATIVE_INFINITY
+	#urlExpiryRetryTimer: ReturnType<typeof setTimeout> | undefined
+	#urlExpiryRetryAttempts = 0
 	#manualQuality: QualitySelection | null = null
 	#qualityLevels: QualityLevel[] = []
 	readonly #minimumHeight: number
@@ -1340,6 +1354,11 @@ export class Player {
 		// The retry delays can outlast the expiry cooldown. Keep their budget across expiry reloads
 		// so persistent 403s cannot start another round of automatic retries every minute.
 		this.#resetStreamingRetry(switching?.cause !== 'url-expiry')
+
+		if (switching?.cause !== 'url-expiry') {
+			this.#resetUrlExpiryRetry()
+		}
+
 		this.#sabrProbeReloading = switching?.cause === 'sabr-probe'
 		this.#sabrProbeAbort?.abort()
 		this.#airplayRequested = false
@@ -1420,7 +1439,7 @@ export class Player {
 	async #resolve(
 		videoId: string,
 		protocol: Protocol | undefined,
-		{ first, isStale }: { first: boolean; isStale: () => boolean },
+		{ switching, isStale }: { switching: PlaybackReload | undefined; isStale: () => boolean },
 	): Promise<Playback | null> {
 		if (isStale()) {
 			return null
@@ -1440,19 +1459,33 @@ export class Player {
 			playerInvariant(ticketReady || ticketExpiry(ticket) * 1000 > Date.now(), LOAD_FAILED)
 		}
 
-		const withSegments = first && this.#events.onSegments !== undefined
+		const withSegments = switching === undefined && this.#events.onSegments !== undefined
 
-		const { playback, document } = await fetchPlayback(videoId, protocol, {
-			headers: this.#ticketHeaders(),
-			withSegments,
-		})
+		try {
+			const { playback, document } = await fetchPlayback(videoId, protocol, {
+				headers: this.#ticketHeaders(),
+				withSegments,
+			})
 
-		if (withSegments && !isStale()) {
-			const { segments, late } = segmentsOf(document)
-			this.#events.onSegments?.(segments, late)
+			if (withSegments && !isStale()) {
+				const { segments, late } = segmentsOf(document)
+				this.#events.onSegments?.(segments, late)
+			}
+
+			return playback
+		} catch (error) {
+			// Retry only the lookup, while the old stream is still installed.
+			if (
+				switching?.cause === 'url-expiry' &&
+				!isStale() &&
+				error instanceof Error &&
+				isTransientPlaybackLookupError(error)
+			) {
+				this.#scheduleUrlExpiryRetry(this.#loadId)
+			}
+
+			throw error
 		}
-
-		return playback
 	}
 
 	#isCurrentLoad(loadId: number): boolean {
@@ -1502,12 +1535,13 @@ export class Player {
 				this.#applyQualityMode(false)
 			}
 
-			const playback = await this.#resolve(videoId, protocol, { first: !switching, isStale })
+			const playback = await this.#resolve(videoId, protocol, { switching, isStale })
 
 			if (isStale() || playback === null) {
 				return true
 			}
 
+			this.#resetUrlExpiryRetry()
 			this.#attachDiagnostics(player, playback)
 
 			if (this.#canAirplay(playback)) {
@@ -1599,6 +1633,7 @@ export class Player {
 
 		this.#disposed = true
 		this.#resetStreamingRetry()
+		this.#resetUrlExpiryRetry()
 		this.#diagnostics?.dispose()
 		this.#diagnostics = null
 		clearTimeout(this.#ticketTimer)
@@ -2541,19 +2576,25 @@ export class Player {
 		return true
 	}
 
-	#refreshExpiredUrls(trigger: 'play' | 'forbidden' = 'play'): boolean {
-		const now = Date.now()
-		const playback = this.#playback
-
+	#playbackForUrlExpiry(): Playback | null {
 		if (
 			this.#disposed ||
 			this.#isLive ||
 			this.#airplay ||
 			isWirelessTarget(this.#video) ||
-			this.#loadingId !== null ||
-			playback === null ||
-			now - this.#urlsRecoveredAt < ACCESS_RECOVERY_INTERVAL_MS
+			this.#loadingId !== null
 		) {
+			return null
+		}
+
+		return this.#playback
+	}
+
+	#refreshExpiredUrls(trigger: 'play' | 'forbidden' = 'play'): boolean {
+		const now = Date.now()
+		const playback = this.#playbackForUrlExpiry()
+
+		if (playback === null || now - this.#urlsRecoveredAt < ACCESS_RECOVERY_INTERVAL_MS) {
 			return false
 		}
 
@@ -2566,12 +2607,43 @@ export class Player {
 		}
 
 		this.#urlsRecoveredAt = now
+		this.#resetUrlExpiryRetry()
 		this.#diagnostics?.record('recovery', { action: 'url-expiry-reload' })
-		this.#reload(playback.protocol, undefined, 'url-expiry').catch((error) => {
-			invariant.warn('[player]', 'URL expiry reload failed', error)
-		})
+		this.#reloadExpiredUrls(playback.protocol)
 
 		return true
+	}
+
+	#reloadExpiredUrls(protocol: Protocol) {
+		this.#reload(protocol, undefined, 'url-expiry').catch((error) => {
+			invariant.warn('[player]', 'URL expiry reload failed', error)
+		})
+	}
+
+	#resetUrlExpiryRetry() {
+		clearTimeout(this.#urlExpiryRetryTimer)
+		this.#urlExpiryRetryTimer = undefined
+		this.#urlExpiryRetryAttempts = 0
+	}
+
+	#scheduleUrlExpiryRetry(loadId: number) {
+		const delay = URL_EXPIRY_RETRY_DELAYS_MS.at(this.#urlExpiryRetryAttempts)
+
+		if (delay === undefined) {
+			return
+		}
+
+		this.#urlExpiryRetryTimer = setTimeout(() => {
+			this.#urlExpiryRetryTimer = undefined
+			const playback = this.#playbackForUrlExpiry()
+
+			if (!this.#isCurrentLoad(loadId) || playback === null) {
+				return
+			}
+
+			this.#urlExpiryRetryAttempts += 1
+			this.#reloadExpiredUrls(playback.protocol)
+		}, delay)
 	}
 
 	async #retryAfterAccessRecovery(renewal: Promise<boolean>) {

@@ -10,57 +10,13 @@ import {
 	START,
 	delayPlaybackResponse,
 	expiringVod,
-	loadingEngine,
 	pending,
 	setupEngineTests,
-	shaka,
 } from './engine-test-harness'
 import { settleFetch, watchResponse } from './engine-ticket-test-harness'
+import { VOD_SEGMENT, expiringEngine } from './engine-url-expiry-test-harness'
 
 const PLAYBACK = '/api/watch/abcdefghijk?parts=playback&protocol=dash'
-
-const SEGMENT = '/player/proxy/videoplayback?id=video'
-
-async function expiringEngine(playback = expiringVod(), diagnosticsEnabled = false) {
-	const loaded = await loadingEngine(diagnosticsEnabled, playback)
-	const { player, video, fetchPlayback } = loaded
-	const { failureCallback } = player.getConfiguration().streaming
-	const load = spyOn(player, 'load').mockClear()
-	const play = spyOn(video, 'play').mockResolvedValue()
-
-	fetchPlayback.mockClear()
-	fetchPlayback.mockImplementation(
-		Object.assign(async () => watchResponse({ playback }), { preconnect: fetch.preconnect }),
-	)
-
-	pending.push(() => {
-		load.mockRestore()
-		play.mockRestore()
-	})
-
-	function fail(path = SEGMENT, emitErrorEvent = false) {
-		const error = new shaka.util.Error(
-			shaka.util.Error.Severity.CRITICAL,
-			shaka.util.Error.Category.NETWORK,
-			shaka.util.Error.Code.BAD_HTTP_STATUS,
-			path,
-			403,
-		)
-
-		if (emitErrorEvent) {
-			player.dispatchEvent(new shaka.util.FakeEvent('error', new Map([['detail', error]])))
-		}
-
-		failureCallback(error)
-	}
-
-	function resume() {
-		Object.defineProperty(video, 'paused', { configurable: true, value: false })
-		video.dispatchEvent(new Event('play'))
-	}
-
-	return { ...loaded, load, play, fail, resume }
-}
 
 describe('player engine stream URL expiry', () => {
 	setupEngineTests()
@@ -86,7 +42,7 @@ describe('player engine stream URL expiry', () => {
 
 		video.currentTime = 42
 		Object.defineProperty(video, 'paused', { value: true })
-		fail(SEGMENT, true)
+		fail(VOD_SEGMENT, true)
 		await settleFetch()
 		vi.advanceTimersByTime(0)
 
@@ -221,7 +177,7 @@ describe('player engine stream URL expiry', () => {
 		const playback = playbackFactory.build({ mode: 'live', durationSecs: null })
 		const { video, fail, fetchPlayback, load, onError } = await expiringEngine(playback)
 		video.currentTime = 42
-		fail(SEGMENT, true)
+		fail(VOD_SEGMENT, true)
 		await settleFetch()
 
 		expect(fetchPlayback.mock.calls.map(([url]) => url)).toEqual([PLAYBACK])
