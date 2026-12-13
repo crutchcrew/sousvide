@@ -5,25 +5,21 @@ import { SabrStreamingAdapter } from 'googlevideo/sabr-streaming-adapter'
 import { playbackFactory } from '#tests/factories/playback'
 
 import { PlaybackDiagnostics } from './diagnostics'
-import { loadingEngine, pending, setupEngineTests, shaka } from './engine-test-harness'
+import {
+	EXPIRES,
+	START,
+	delayPlaybackResponse,
+	expiringVod,
+	loadingEngine,
+	pending,
+	setupEngineTests,
+	shaka,
+} from './engine-test-harness'
 import { settleFetch, watchResponse } from './engine-ticket-test-harness'
-
-const START = 1_800_000_000
-
-const EXPIRES = START + 6 * 60 * 60
 
 const PLAYBACK = '/api/watch/abcdefghijk?parts=playback&protocol=dash'
 
 const SEGMENT = '/player/proxy/videoplayback?id=video'
-
-function expiringVod() {
-	return playbackFactory.build({
-		manifest: {
-			kind: 'mpd',
-			mpd: `<MPD><BaseURL>https://example.googlevideo.com/videoplayback?id=video&amp;expire=${EXPIRES}</BaseURL></MPD>`,
-		},
-	})
-}
 
 async function expiringEngine(playback = expiringVod(), diagnosticsEnabled = false) {
 	const loaded = await loadingEngine(diagnosticsEnabled, playback)
@@ -59,6 +55,7 @@ async function expiringEngine(playback = expiringVod(), diagnosticsEnabled = fal
 	}
 
 	function resume() {
+		Object.defineProperty(video, 'paused', { configurable: true, value: false })
 		video.dispatchEvent(new Event('play'))
 	}
 
@@ -100,10 +97,15 @@ describe('player engine stream URL expiry', () => {
 		expect(record).toHaveBeenCalledWith('recovery', { action: 'url-expiry-reload' })
 	})
 
-	it.each([-1, 299])(
-		'reloads on play with %i seconds before expiry and shares the cooldown with 403s',
-		async (remaining) => {
+	it.each([
+		[-1, 1],
+		[299, 1],
+		[299, 0],
+	] as const)(
+		'reloads on play with %i seconds before expiry, with %i automatic plays',
+		async (remaining, plays) => {
 			const { video, resume, fail, fetchPlayback, load, play, onError } = await expiringEngine()
+			const answerPlayback = delayPlaybackResponse(fetchPlayback)
 			video.currentTime = 42
 			// Sleep can move wall time without running any playback timers.
 			setSystemTime((EXPIRES - remaining) * 1000)
@@ -111,8 +113,12 @@ describe('player engine stream URL expiry', () => {
 			await settleFetch()
 
 			expect(fetchPlayback.mock.calls.map(([url]) => url)).toEqual([PLAYBACK])
+			Object.defineProperty(video, 'paused', { configurable: true, value: plays === 0 })
+			answerPlayback(watchResponse({ playback: expiringVod() }))
+			await settleFetch()
+
 			expect(load.mock.calls.map(([, start]) => start)).toEqual([42])
-			expect(play).toHaveBeenCalledTimes(1)
+			expect(play).toHaveBeenCalledTimes(plays)
 
 			fail()
 			resume()
@@ -234,8 +240,7 @@ describe('player engine stream URL expiry', () => {
 
 	it('does not reload during a newer load', async () => {
 		const { engine, resume, fail, fetchPlayback } = await expiringEngine()
-		const response = Promise.withResolvers<Response>()
-		fetchPlayback.mockReturnValueOnce(response.promise)
+		const answerPlayback = delayPlaybackResponse(fetchPlayback)
 		const loading = engine.load('lmnopqrstuv')
 
 		try {
@@ -247,9 +252,7 @@ describe('player engine stream URL expiry', () => {
 				'/api/watch/lmnopqrstuv?parts=playback',
 			])
 		} finally {
-			response.resolve(
-				watchResponse({ playback: playbackFactory.build({ videoId: 'lmnopqrstuv' }) }),
-			)
+			answerPlayback(watchResponse({ playback: playbackFactory.build({ videoId: 'lmnopqrstuv' }) }))
 			await loading
 		}
 	})
@@ -268,8 +271,7 @@ describe('player engine stream URL expiry', () => {
 		'ignores a pending expiry reload after %s',
 		async (action) => {
 			const { engine, resume, fail, fetchPlayback, load, onError } = await expiringEngine()
-			const response = Promise.withResolvers<Response>()
-			fetchPlayback.mockReturnValueOnce(response.promise)
+			const answerPlayback = delayPlaybackResponse(fetchPlayback)
 			fail()
 			await settleFetch()
 
@@ -285,7 +287,7 @@ describe('player engine stream URL expiry', () => {
 					await engine.load(playback.videoId, 13)
 				}
 			} finally {
-				response.resolve(watchResponse({ playback: expiringVod() }))
+				answerPlayback(watchResponse({ playback: expiringVod() }))
 				await settleFetch()
 			}
 

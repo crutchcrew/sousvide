@@ -151,7 +151,7 @@ describe('player engine playback ticket', () => {
 	it('shows the session expired error when no ticket can be had', async () => {
 		const { answers, fail, onError, onStatus, requests, retry, wake } = await ticketEngine()
 		answers.renew = () => watchResponse({ ticket: null, errors: { ticket: REFUSED } })
-		answers.mint = () => watchResponse({ ticket: null })
+		answers.mint = () => watchResponse({ ticket: null, errors: { playback: REFUSED } })
 		fail()
 		await settleFetch()
 

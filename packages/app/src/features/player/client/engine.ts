@@ -166,11 +166,31 @@ const TICKET_RENEW_LEAD_MS = 120_000
 
 const TICKET_RETRY_MS = 15_000
 
+const TICKET_REQUEST_TIMEOUT_MS = 15_000
+
 const ACCESS_RECOVERY_INTERVAL_MS = 60_000
 
 const SESSION_EXPIRED = 'Your viewing session expired. Reload the page to keep watching.'
 
 type TicketRefresh = { ticket: string | null } | { retry: boolean }
+
+async function withTicketRequestDeadline<T>(
+	disposeSignal: AbortSignal,
+	request: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+	const deadline = new AbortController()
+	const signal = AbortSignal.any([disposeSignal, deadline.signal])
+
+	const timer = setTimeout(() => {
+		deadline.abort()
+	}, TICKET_REQUEST_TIMEOUT_MS)
+
+	try {
+		return await request(signal)
+	} finally {
+		clearTimeout(timer)
+	}
+}
 
 const PLAYBACK_POSITION_KEY = 'youtube_playback_positions'
 
@@ -1439,6 +1459,11 @@ export class Player {
 		return !this.#disposed && loadId === this.#loadId
 	}
 
+	#pausedBeforeUnload(switching: PlaybackReload | undefined): boolean {
+		// The old stream can still be paused or resumed while an expiry reload resolves.
+		return switching?.cause === 'url-expiry' ? this.#video.paused : (switching?.paused ?? false)
+	}
+
 	/**
 	 * `switching`: the same video over another protocol, so the viewer's quality choice stays and a
 	 * viewer who was paused stays paused. Resolves false when the load failed after the old stream
@@ -1503,12 +1528,12 @@ export class Player {
 				this.#video.removeAttribute('src')
 			}
 
+			const paused = this.#pausedBeforeUnload(switching)
 			await this.#unloadVideo(switching)
 			unloaded = true
 			this.#bandwidthSeed = seed
 			this.#reselectManual = this.#manualQuality !== null
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			await this.#loadPlayback(player, playback, startTime, isStale, !switching?.paused)
+			await this.#loadPlayback(player, playback, startTime, isStale, !paused)
 
 			if (isStale()) {
 				return true
@@ -1644,6 +1669,13 @@ export class Player {
 		await this.#ensureTicket()
 
 		if (!this.#isCurrentLoad(loadId)) {
+			return
+		}
+
+		if (this.#ticketLost) {
+			this.#setStatus('error')
+			this.#events.onError?.(SESSION_EXPIRED)
+
 			return
 		}
 
@@ -2535,11 +2567,7 @@ export class Player {
 
 		this.#urlsRecoveredAt = now
 		this.#diagnostics?.record('recovery', { action: 'url-expiry-reload' })
-		this.#reload(
-			playback.protocol,
-			trigger === 'forbidden' && this.#video.paused,
-			'url-expiry',
-		).catch((error) => {
+		this.#reload(playback.protocol, undefined, 'url-expiry').catch((error) => {
 			invariant.warn('[player]', 'URL expiry reload failed', error)
 		})
 
@@ -3346,10 +3374,9 @@ export class Player {
 		try {
 			const videoId = ticketVideoId(ticket)
 
-			const document = await fetchWatchParts(videoId, ['ticket'], {
-				headers: { [TICKET_HEADER]: ticket },
-				signal: this.#listeners.signal,
-			})
+			const document = await withTicketRequestDeadline(this.#listeners.signal, async (signal) =>
+				fetchWatchParts(videoId, ['ticket'], { headers: { [TICKET_HEADER]: ticket }, signal }),
+			)
 
 			const failure = document.errors.ticket
 
@@ -3360,7 +3387,9 @@ export class Player {
 					: { retry: true }
 			}
 
-			const result = await fetchWatchTicket(videoId, this.#listeners.signal)
+			const result = await withTicketRequestDeadline(this.#listeners.signal, async (signal) =>
+				fetchWatchTicket(videoId, signal),
+			)
 
 			return 'ticket' in result ? result : { retry: result.limited }
 		} catch (error) {

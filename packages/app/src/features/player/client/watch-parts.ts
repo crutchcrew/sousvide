@@ -54,20 +54,24 @@ export async function fetchWatchParts(
 export async function fetchWatchTicket(
 	videoId: string,
 	signal: AbortSignal,
-): Promise<{ ticket: string } | { limited: boolean }> {
+): Promise<{ ticket: string | null } | { limited: boolean }> {
 	const document = await fetchWatchDocument(`/api/watch/${encodeURIComponent(videoId)}`, {
 		headers: {},
 		signal,
 	})
 
-	if (document.ticket !== undefined && document.ticket !== null) {
-		return { ticket: document.ticket }
+	const { ticket, errors } = document
+
+	if (ticket !== undefined && ticket !== null) {
+		return { ticket }
+	}
+
+	if (errors.ticket === undefined && errors.playback === undefined) {
+		return { ticket: null }
 	}
 
 	return {
-		limited:
-			document.errors.ticket?.code === 'RATE_LIMITED' ||
-			document.errors.playback?.code === 'RATE_LIMITED',
+		limited: errors.ticket?.code === 'RATE_LIMITED' || errors.playback?.code === 'RATE_LIMITED',
 	}
 }
 

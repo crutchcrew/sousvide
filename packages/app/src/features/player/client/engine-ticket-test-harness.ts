@@ -69,7 +69,7 @@ export function setOnline(value: boolean): void {
 	Object.defineProperty(navigator, 'onLine', { configurable: true, value })
 }
 
-type Answer = () => Response | Promise<Response>
+type Answer = (signal: RequestInit['signal']) => Response | Promise<Response>
 
 interface TicketEngine extends Awaited<ReturnType<typeof loadingEngine>> {
 	answers: Record<'renew' | 'mint' | 'playback', Answer>
@@ -112,10 +112,10 @@ export async function ticketEngine({
 		requests.push({ url, ticket: new Headers(options?.headers).get(TICKET_HEADER) })
 
 		if (url === RENEW) {
-			return answers.renew()
+			return answers.renew(options?.signal)
 		}
 
-		return url === WATCH ? answers.mint() : answers.playback()
+		return url === WATCH ? answers.mint(options?.signal) : answers.playback(options?.signal)
 	}
 
 	fetchPlayback.mockImplementation(Object.assign(fetchWatch, { preconnect: fetch.preconnect }))
@@ -256,6 +256,24 @@ export async function checkTransientRecovery(): Promise<void> {
 	await settleFetch()
 	expect(requests).toHaveLength(2)
 	expect(onError.mock.calls).toEqual([['Playback failed (Shaka 1001)']])
+}
+
+export async function hangUntilAbort(signal: RequestInit['signal']): Promise<never> {
+	if (!signal) {
+		throw new Error('Expected the ticket request to be abortable')
+	}
+
+	signal.throwIfAborted()
+
+	return new Promise((_resolve, reject) => {
+		signal.addEventListener(
+			'abort',
+			() => {
+				reject(new DOMException('The request was aborted', 'AbortError'))
+			},
+			{ once: true },
+		)
+	})
 }
 
 export async function checkMintAfterDispose(): Promise<void> {
