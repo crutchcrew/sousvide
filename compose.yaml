@@ -18,6 +18,8 @@ services:
       SOUSVIDE_REGISTRATION: ${SOUSVIDE_REGISTRATION:-invite}
       # Behind a proxy, set only its connecting IP/CIDR so client IP rate limits work correctly.
       SOUSVIDE_TRUST_PROXY: ${SOUSVIDE_TRUST_PROXY:-}
+      SOUSVIDE_YOUTUBE_PROXY: ${SOUSVIDE_YOUTUBE_PROXY:-}
+      SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL: ${SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL:-}
       # Their names before 0.1, passed on only so an instance whose .env still sets them stops at
       # startup and says what to rename, instead of running on the defaults above.
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
