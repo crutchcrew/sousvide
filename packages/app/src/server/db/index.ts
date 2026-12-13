@@ -7,6 +7,7 @@ import { migrate } from 'drizzle-orm/bun-sqlite/migrator'
 
 import { config } from '../config'
 import { collect, gauge } from '../metrics'
+import { assertForeignKeys } from './foreign-keys'
 
 const databaseBytes = gauge('sqlite_bytes', 'SQLite database file size in bytes')
 
@@ -34,12 +35,7 @@ export const db = drizzle({ client: sqlite })
 // table (create, copy, drop, rename) needs them off. So migrate first, check, then turn them on.
 migrate(db, { migrationsFolder: config.migrationsPath })
 
-const violations = sqlite.query('PRAGMA foreign_key_check').all()
-
-invariant(
-	violations.length === 0,
-	() => `Foreign key violations after migrating: ${JSON.stringify(violations.slice(0, 10))}`,
-)
+assertForeignKeys(sqlite, 'Foreign key violations after migrating')
 
 sqlite.run('PRAGMA foreign_keys = ON;')
 
