@@ -3,13 +3,46 @@
 All notable changes to sousvide are documented here.
 This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.2]
+
+Safer nightly backups, captions you can move, and clearer API errors.
+
+### Added
+
+- Captions can be dragged anywhere within the picture, with the mouse or a finger. The place is
+  kept while the player is open, and the default is still bottom centre.
+
+### Changed
+
+- Caption text is sized to the picture's height, so it no longer gets bigger than a letterboxed
+  picture.
+- The cursor hides over the video when the player controls fade, and comes back when the mouse
+  moves.
+- API validation errors say what was expected (`rating must be 0, 1 or -1`) and no longer echo
+  the rejected value. A client that matches on the message text may need updating.
+- The docs and site no longer list Clipious, which is archived upstream.
+- The AiSList channel list is refreshed.
+
+### Fixed
+
+- **Backups:** a nightly backup that fails its integrity check, or has rows the app won't start
+  on (`foreign_key_check`), is discarded instead of taking a retention slot from a good copy.
+  While the live database has such rows, each backup fails and its log line names them; older
+  backups are kept.
+- **Backups:** rotation no longer deletes copies you named yourself, such as
+  `manual-sousvide-<timestamp>.db`.
+- **Backups:** the backup guide's commands for source installs back up the configured database
+  and refuse a missing one. Before, they could copy an empty database that passed its check.
+- Failed `db-maintenance`, `session-sweep` and `feed-events-prune` runs count as failures, so
+  `job_failures_total` rises and the `SousvideJobFailing` alert can fire.
+- The image cache only cleans up and evicts files it wrote, not other files in its directory.
+
 ## [0.1.1]
 
 Fixes for the home feed and channel pages, and a newer player.
 
 ### Changed
 
-- The docs and site no longer list Clipious, which is archived upstream.
 - The player runs on Shaka Player 5.3.8 (`@crutchcrew/shaka`), with sousvide's segment-prefetch
   fix carried over.
 
@@ -154,5 +187,6 @@ The first alpha release, built before this repository was public. Suitable for t
 - No persistent cache across restarts (data refetches from YouTube on cold
   start); nightly backups are planned after the server hardening changes merge.
 
+[0.1.2]: https://github.com/crutchcrew/sousvide/releases/tag/v0.1.2
 [0.1.1]: https://github.com/crutchcrew/sousvide/releases/tag/v0.1.1
 [0.1.0]: https://github.com/crutchcrew/sousvide/releases/tag/v0.1.0
