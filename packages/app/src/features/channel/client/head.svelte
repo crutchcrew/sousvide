@@ -186,8 +186,9 @@
 											href={profile.about.canonicalUrl}
 											rel="noopener noreferrer nofollow"
 											class="text-foreground hover:text-muted-foreground"
-											>{profile.about.canonicalUrl}</a
 										>
+											{profile.about.canonicalUrl}
+										</a>
 									</dd>
 								</div>
 							{/if}
@@ -201,10 +202,11 @@
 											rel="noopener noreferrer nofollow"
 											target="_blank"
 											class="text-muted-foreground hover:text-foreground"
-											>{link.title || linkHost(link.url)}</a
-										><span class="ml-1 text-caption text-muted-foreground"
-											>({linkHost(link.url)})</span
 										>
+											{link.title || linkHost(link.url)}
+										</a><span class="ml-1 text-caption text-muted-foreground">
+											({linkHost(link.url)})
+										</span>
 									</li>
 								{/each}
 							</ul>
@@ -220,8 +222,9 @@
 				aria-controls={descriptionId}
 				onclick={() => (expanded = !expanded)}
 				class="mt-1 inline-flex min-h-11 cursor-pointer items-center text-muted-foreground hover:text-foreground focus-visible:rounded-md focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
-				>{expanded ? 'Less' : 'More'}</button
 			>
+				{expanded ? 'Less' : 'More'}
+			</button>
 		</div>
 	{/if}
 </div>
@@ -278,8 +281,9 @@
 							aria-label={query ? 'Clear search' : 'Close search'}
 							onclick={clearSearch}
 							class="relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-[background-color,box-shadow] duration-hover before:absolute before:top-1/2 before:left-1/2 before:size-11 before:-translate-1/2 hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none active:bg-hover active:shadow-press"
-							><XIcon aria-hidden="true" class="size-4.5" /></button
 						>
+							<XIcon aria-hidden="true" class="size-4.5" />
+						</button>
 					</form>
 				{:else}
 					<button
@@ -289,8 +293,9 @@
 						aria-expanded="false"
 						onclick={openSearch}
 						class="relative col-start-1 row-start-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-foreground transition-[background-color,box-shadow,color] duration-button ease-interaction before:absolute before:top-1/2 before:left-1/2 before:size-11 before:-translate-1/2 hover:bg-ghost-hover focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none active:bg-ghost-hover active:shadow-press-inset motion-reduce:transition-none"
-						><SearchIcon aria-hidden="true" class="size-5" /></button
 					>
+						<SearchIcon aria-hidden="true" class="size-5" />
+					</button>
 				{/if}
 			</div>
 		{/if}

@@ -42,18 +42,18 @@
 	</strong>
 	<Checkbox class={unit} name="recommendLive" checked={recommendLive}>Live Streams</Checkbox>
 	<Checkbox class={unit} name="recommendVods" checked={recommendVods}>
-		<span
-			>VODs<small class="mt-0.5 block text-field-note font-normal text-muted-foreground"
-				>Past live streams</small
-			></span
-		>
+		<span>
+			VODs<small class="mt-0.5 block text-field-note font-normal text-muted-foreground">
+				Past live streams
+			</small>
+		</span>
 	</Checkbox>
 	<Checkbox class={unit} name="recommendStations" checked={recommendStations}>
-		<span
-			>Stations<small class="mt-0.5 block text-field-note font-normal text-muted-foreground"
-				>24/7 streams</small
-			></span
-		>
+		<span>
+			Stations<small class="mt-0.5 block text-field-note font-normal text-muted-foreground">
+				24/7 streams
+			</small>
+		</span>
 	</Checkbox>
 	<p class="mt-1 mb-0 text-field-note text-muted-foreground">
 		Videos from channels you subscribe to always show.
@@ -62,11 +62,11 @@
 <div role="group" aria-labelledby="{id}-history" class="mt-2 flex flex-col gap-0.5">
 	<strong id="{id}-history" class="mb-1 text-field-note font-semibold">History</strong>
 	<Checkbox class={unit} name="watchHistory" bind:checked={watchHistory}>
-		<span
-			>Watch History<small class="mt-0.5 block text-field-note font-normal text-muted-foreground"
-				>Allow to store your video watch history</small
-			></span
-		>
+		<span>
+			Watch History<small class="mt-0.5 block text-field-note font-normal text-muted-foreground">
+				Allow to store your video watch history
+			</small>
+		</span>
 	</Checkbox>
 	<!-- Turned off with history; a disabled box isn't posted, so the server keeps the stored value then. -->
 	<Checkbox
@@ -75,11 +75,12 @@
 		checked={savePlayerPosition}
 		disabled={!watchHistory}
 	>
-		<span
-			>Video watch progress<small
+		<span>
+			Video watch progress<small
 				class="mt-0.5 block text-field-note font-normal text-muted-foreground"
-				>Allow to store video playback progress</small
-			></span
-		>
+			>
+				Allow to store video playback progress
+			</small>
+		</span>
 	</Checkbox>
 </div>

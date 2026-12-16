@@ -83,8 +83,10 @@
 								return
 							},
 						},
-					})}>With undo</Button
+					})}
 			>
+				With undo
+			</Button>
 			<Button
 				variant="outline"
 				onclick={() =>
@@ -97,8 +99,10 @@
 								return false
 							},
 						},
-					})}>Keep on retry</Button
+					})}
 			>
+				Keep on retry
+			</Button>
 			<Button
 				variant="outline"
 				onclick={() =>
@@ -106,8 +110,10 @@
 						message: 'Dismiss this when ready.',
 						duration: 86_400_000,
 						action: { label: 'Dismiss', onclick: () => undefined },
-					})}>Persistent</Button
+					})}
 			>
+				Persistent
+			</Button>
 		{/if}
 	</div>
 	<p id="toast-status" role="status" class="text-body text-muted-foreground">{status}</p>

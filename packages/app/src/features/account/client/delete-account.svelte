@@ -60,8 +60,10 @@
 	variant="destructive"
 	commandfor="{id}-dialog"
 	command="show-modal"
-	onclick={() => dialog?.showModal()}>Delete account…</Button
+	onclick={() => dialog?.showModal()}
 >
+	Delete account…
+</Button>
 <Dialog bind:ref={dialog} id="{id}-dialog" size="lg" open={error !== null}>
 	<DialogContent>
 		<form
@@ -87,8 +89,9 @@
 					<span
 						aria-hidden="true"
 						class="inline-flex h-4.5 shrink-0 items-center rounded-full bg-muted px-1.75 text-field-required text-muted-foreground"
-						>Required</span
 					>
+						Required
+					</span>
 				</label>
 				<Input
 					id="{id}-password"
@@ -107,8 +110,9 @@
 					<span
 						aria-hidden="true"
 						class="inline-flex h-4.5 shrink-0 items-center rounded-full bg-muted px-1.75 text-field-required text-muted-foreground"
-						>Required</span
 					>
+						Required
+					</span>
 				</label>
 				<Input
 					id="{id}-username"
@@ -127,13 +131,17 @@
 					type="button"
 					commandfor="{id}-dialog"
 					command="close"
-					onclick={() => dialog?.close()}>Cancel</Button
+					onclick={() => dialog?.close()}
 				>
+					Cancel
+				</Button>
 				<Button
 					variant="destructive"
 					type="submit"
-					disabled={mounted && (deleting || confirmation !== username)}>Delete permanently</Button
+					disabled={mounted && (deleting || confirmation !== username)}
 				>
+					Delete permanently
+				</Button>
 			</DialogFooter>
 		</form>
 	</DialogContent>

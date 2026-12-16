@@ -157,8 +157,10 @@
 				name="playbackDiagnostics"
 				value="true"
 				bind:checked={playbackDiagnostics}
-				disabled={saving}>Send playback diagnostics</Checkbox
+				disabled={saving}
 			>
+				Send playback diagnostics
+			</Checkbox>
 			<p class="text-field-note text-muted-foreground">
 				Sends stall and streaming events to this server to help debug playback. No video URLs or
 				tokens.
@@ -235,16 +237,18 @@
 		{#if props.dislikesAvailable}
 			<div class="flex flex-col gap-1.5">
 				<input type="hidden" name="showDislikes" value="false" />
-				<Checkbox name="showDislikes" value="true" bind:checked={showDislikes} disabled={saving}
-					>Show dislikes</Checkbox
-				>
+				<Checkbox name="showDislikes" value="true" bind:checked={showDislikes} disabled={saving}>
+					Show dislikes
+				</Checkbox>
 				<p class="text-field-note text-muted-foreground">
 					Shows the dislike count next to the dislike button. Counts are estimates from
 					<a
 						href="https://returnyoutubedislike.com"
 						class="font-medium text-foreground hover:text-muted-foreground"
-						rel="noopener noreferrer">Return YouTube Dislike</a
-					>.
+						rel="noopener noreferrer"
+					>
+						Return YouTube Dislike
+					</a>.
 				</p>
 			</div>
 		{/if}

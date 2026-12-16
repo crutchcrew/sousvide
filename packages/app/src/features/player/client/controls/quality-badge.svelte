@@ -18,6 +18,8 @@
 {#if label}
 	<span
 		class="badge badge-pill badge-white badge-sm absolute -top-1.5 left-[23px] font-semibold"
-		aria-hidden="true">{label}</span
+		aria-hidden="true"
 	>
+		{label}
+	</span>
 {/if}

@@ -53,9 +53,9 @@
 				<p class="text-body font-medium break-words">{app.label}</p>
 				<p class="text-body break-all text-muted-foreground">{app.scopes.join(', ')}</p>
 				<p class="text-body text-muted-foreground">
-					Created <time datetime={app.createdAt}
-						>{new Date(app.createdAt).toLocaleDateString()}</time
-					>
+					Created <time datetime={app.createdAt}>
+						{new Date(app.createdAt).toLocaleDateString()}
+					</time>
 					· Last used
 					<time datetime={app.lastUsedAt}>{new Date(app.lastUsedAt).toLocaleDateString()}</time>
 				</p>
@@ -64,17 +64,19 @@
 				variant="secondary"
 				disabled={pending}
 				onclick={() => revoke(app.id)}
-				aria-label={`Revoke ${app.label}`}>Revoke</Button
+				aria-label={`Revoke ${app.label}`}
 			>
+				Revoke
+			</Button>
 		</div>
 	{:else}
 		<p class="text-body text-muted-foreground">No connected apps.</p>
 	{/each}
 	{#if visible.length > 0}
 		<div>
-			<Button variant="secondary" disabled={pending} onclick={() => revoke('all')}
-				>Revoke all</Button
-			>
+			<Button variant="secondary" disabled={pending} onclick={() => revoke('all')}>
+				Revoke all
+			</Button>
 		</div>
 	{/if}
 	<p role="status" aria-live="polite" class="text-body empty:sr-only">{message}</p>

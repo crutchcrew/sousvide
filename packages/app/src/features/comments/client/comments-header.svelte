@@ -50,8 +50,9 @@
 			<span
 				class="font-normal text-muted-foreground tabular-nums"
 				title={count === 1 ? '1 comment' : `${formatExact(count)} comments`}
-				>{formatCompact(count)}</span
 			>
+				{formatCompact(count)}
+			</span>
 		{/if}
 	</h2>
 	{#if sortable}
@@ -64,8 +65,10 @@
 						if (!sortBusy) {
 							onsort(option.value)
 						}
-					}}>{option.label}</Tab
+					}}
 				>
+					{option.label}
+				</Tab>
 			{/each}
 		</Tabs>
 	{/if}

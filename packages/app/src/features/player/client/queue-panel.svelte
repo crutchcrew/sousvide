@@ -268,9 +268,9 @@
 				/>
 				{#if item.duration}
 					<span class="absolute right-1.5 bottom-1.5">
-						<span class="badge badge-pill badge-sm tabular-nums"
-							>{formatDuration(item.duration)}</span
-						>
+						<span class="badge badge-pill badge-sm tabular-nums">
+							{formatDuration(item.duration)}
+						</span>
 					</span>
 				{/if}
 			</span>

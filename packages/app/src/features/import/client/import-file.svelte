@@ -306,9 +306,9 @@
 			<strong class="font-semibold">Drop your export file here</strong>
 			<span class="text-field-note text-muted-foreground">Supports {PROVIDERS} exports.</span>
 			<span class="text-field-note text-muted-foreground">{ACCEPT_LABEL}</span>
-			<Button type="button" variant="secondary" data-autofocus onclick={() => input?.click()}
-				>Choose a file</Button
-			>
+			<Button type="button" variant="secondary" data-autofocus onclick={() => input?.click()}>
+				Choose a file
+			</Button>
 			<input
 				bind:this={input}
 				id="{id}-file"
@@ -327,8 +327,10 @@
 				class="font-medium text-foreground hover:text-muted-foreground"
 				href={TAKEOUT_URL}
 				target="_blank"
-				rel="noopener noreferrer">takeout.google.com</a
-			>, select “YouTube and YouTube Music” and choose JSON as the history format (the default,
+				rel="noopener noreferrer"
+			>
+				takeout.google.com
+			</a>, select “YouTube and YouTube Music” and choose JSON as the history format (the default,
 			HTML, can’t be imported). Then drop the .zip here.
 		</p>
 		{#if pickProblem !== ''}
@@ -355,8 +357,10 @@
 					class="font-medium text-foreground hover:text-muted-foreground"
 					href={ISSUES_URL}
 					target="_blank"
-					rel="noopener noreferrer">Report it on GitHub</a
-				>; nothing from your file is sent.
+					rel="noopener noreferrer"
+				>
+					Report it on GitHub
+				</a>; nothing from your file is sent.
 			</p>
 		</TonalNotice>
 	{:else if stage.name === 'preview'}
@@ -487,9 +491,9 @@
 			</TonalNotice>
 		{/if}
 		<div>
-			<Button type="button" variant="ghost" data-autofocus onclick={reset}
-				>Choose another file</Button
-			>
+			<Button type="button" variant="ghost" data-autofocus onclick={reset}>
+				Choose another file
+			</Button>
 		</div>
 	{:else}
 		{@const picked = stage.picked}

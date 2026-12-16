@@ -229,26 +229,27 @@
 			<MenuCheckboxItem
 				class={[row, 'hidden dark:flex']}
 				bind:checked={() => player.ambientLight, (v) => player.setAmbientLight(v)}
-				><LightbulbIcon class={rowIcon} />Ambient light</MenuCheckboxItem
 			>
+				<LightbulbIcon class={rowIcon} />Ambient light
+			</MenuCheckboxItem>
 		{/if}
 
 		{#if !player.live && !player.station}
-			<MenuCheckboxItem class={row} bind:checked={() => player.loop, (v) => player.setLoop(v)}
-				><Repeat1Icon class={rowIcon} />Loop</MenuCheckboxItem
-			>
+			<MenuCheckboxItem class={row} bind:checked={() => player.loop, (v) => player.setLoop(v)}>
+				<Repeat1Icon class={rowIcon} />Loop
+			</MenuCheckboxItem>
 		{/if}
 
 		{#if player.fullscreenRow === 'native'}
 			<!-- Apple's own player: fills the screen and hides Safari's toolbar (a standalone app has none), but not these controls. -->
-			<MenuItem class={row} onSelect={() => player.nativeFullscreen()}
-				><MaximizeIcon class={rowIcon} />Native fullscreen</MenuItem
-			>
+			<MenuItem class={row} onSelect={() => player.nativeFullscreen()}>
+				<MaximizeIcon class={rowIcon} />Native fullscreen
+			</MenuItem>
 		{:else if player.fullscreenRow === 'in-page' && !player.inPageFullscreen}
 			<!-- Keeps these controls, so segments can be skipped and settings changed; Safari's toolbars stay. -->
-			<MenuItem class={row} onSelect={() => player.enterInPageFullscreen()}
-				><FullscreenIcon class={rowIcon} />Fullscreen with controls</MenuItem
-			>
+			<MenuItem class={row} onSelect={() => player.enterInPageFullscreen()}>
+				<FullscreenIcon class={rowIcon} />Fullscreen with controls
+			</MenuItem>
 		{/if}
 	</MenuContent>
 </Menu>

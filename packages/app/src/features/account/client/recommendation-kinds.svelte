@@ -56,9 +56,9 @@
 	<Checkbox class="min-h-6.25" bind:checked={recommendVods} disabled={saving} onchange={save}>
 		VODs (past live streams)
 	</Checkbox>
-	<Checkbox class="min-h-6.25" bind:checked={recommendLive} disabled={saving} onchange={save}
-		>Live streams</Checkbox
-	>
+	<Checkbox class="min-h-6.25" bind:checked={recommendLive} disabled={saving} onchange={save}>
+		Live streams
+	</Checkbox>
 	<Checkbox class="min-h-6.25" bind:checked={recommendStations} disabled={saving} onchange={save}>
 		Stations (24/7 streams)
 	</Checkbox>

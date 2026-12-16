@@ -53,16 +53,18 @@
 	</div>
 	<div class="flex flex-col gap-3">
 		<input type="hidden" name="sponsorblock" value="false" />
-		<Checkbox name="sponsorblock" value="true" bind:checked={enabled} {disabled}
-			>Use SponsorBlock segments</Checkbox
-		>
+		<Checkbox name="sponsorblock" value="true" bind:checked={enabled} {disabled}>
+			Use SponsorBlock segments
+		</Checkbox>
 		<input type="hidden" name="sponsorblockSegmentsOnHover" value="false" />
 		<Checkbox
 			name="sponsorblockSegmentsOnHover"
 			value="true"
 			bind:checked={segmentsOnHover}
-			disabled={locked}>Show segments only on hover</Checkbox
+			disabled={locked}
 		>
+			Show segments only on hover
+		</Checkbox>
 	</div>
 	<div class="flex flex-col gap-4">
 		{#each SPONSORBLOCK_CATEGORIES as category (category)}
@@ -86,16 +88,20 @@
 							name="sponsorblock_{category}_segment"
 							value="true"
 							bind:checked={categories[category].segment}
-							disabled={locked}>Segment</Checkbox
+							disabled={locked}
 						>
+							Segment
+						</Checkbox>
 					{/if}
 					<input type="hidden" name="sponsorblock_{category}_button" value="false" />
 					<Checkbox
 						name="sponsorblock_{category}_button"
 						value="true"
 						bind:checked={categories[category].button}
-						disabled={locked}>Skip button</Checkbox
+						disabled={locked}
 					>
+						Skip button
+					</Checkbox>
 				</div>
 			</div>
 		{/each}
@@ -105,7 +111,9 @@
 		<a
 			href="https://sponsor.ajay.app/"
 			class="font-medium text-foreground hover:text-muted-foreground"
-			rel="noopener noreferrer">https://sponsor.ajay.app/</a
-		>, licensed CC BY-NC-SA 4.0.
+			rel="noopener noreferrer"
+		>
+			https://sponsor.ajay.app/
+		</a>, licensed CC BY-NC-SA 4.0.
 	</p>
 </section>
