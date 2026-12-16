@@ -455,10 +455,9 @@ parametry zapytania, łącznie z `hl`, są ignorowane; `region` odczytuje tylko 
   każdy region jest przechowywany w pamięci podręcznej przez 30 minut.
 - **Biblioteka (po zalogowaniu):** `auth/playlists` z filmami, `auth/history`,
   `POST auth/notifications`. Wykonują te same polecenia co `/api/playlists`. `indexId` pozycji jest
-  losowy, jak w upstreamie: przeniesienie go zachowuje, a żadna późniejsza pozycja nie dostanie go
-  ponownie. Tytuł, który użytkownik już ma, daje 400, jak każde
-  odrzucone wejście tutaj. W przeciwieństwie do upstreamu nie ma limitu liczby playlist ani filmów
-  na jednej playliście.
+  losowy, jak w upstreamie, i przeniesienie go zachowuje. Tytuł, który użytkownik już ma, daje 400,
+  jak każde odrzucone wejście tutaj. W przeciwieństwie do upstreamu nie ma limitu liczby playlist
+  ani filmów na jednej playliście.
 - **Celowo pominięte (404):** `auth/preferences`, `auth/tokens*`, `auth/export` i `import`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` i `mixes`.
 

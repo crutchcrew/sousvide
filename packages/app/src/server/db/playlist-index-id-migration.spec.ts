@@ -46,6 +46,10 @@ function videoCounts(): { id: string; videoCount: number }[] {
 		.all()
 }
 
+function videoCountOf(playlistId: string): number {
+	return videoCounts().find((row) => row.id === playlistId)?.videoCount ?? 0
+}
+
 function names(type: 'trigger' | 'index'): string[] {
 	return sqlite
 		.query<{ name: string }, [string]>(
@@ -158,23 +162,28 @@ describe('playlist_index_id migration', () => {
 		})
 
 		it('keeps an id through a move', () => {
-			const id = indexIdOf('empty', 'video000002')
+			sqlite.run(`
+				INSERT INTO playlist_videos (playlistId, videoId, rank, addedAt)
+				VALUES ('empty', 'video000010', 'b0', 5)
+			`)
+
+			const id = indexIdOf('empty', 'video000010')
 
 			sqlite.run(
-				"UPDATE playlist_videos SET rank = 'Zy' WHERE playlistId = 'empty' AND videoId = 'video000002'",
+				"UPDATE playlist_videos SET rank = 'Zy' WHERE playlistId = 'empty' AND videoId = 'video000010'",
 			)
 
-			expect([id?.length, indexIdOf('empty', 'video000002')]).toEqual([16, id])
+			expect([id?.length, indexIdOf('empty', 'video000010')]).toEqual([16, id])
 		})
 
 		it('refuses a second entry with an id the playlist has', () => {
-			const id = indexIdOf('empty', 'video000001') ?? ''
+			const id = indexIdOf('mixes', 'video000001') ?? ''
 
 			expect(() =>
 				sqlite
 					.query(
 						`INSERT INTO playlist_videos (playlistId, videoId, rank, indexId, addedAt)
-						VALUES ('empty', 'video000003', 'Zx', ?, 5)`,
+						VALUES ('mixes', 'video000003', 'Zx', ?, 5)`,
 					)
 					.run(id),
 			).toThrow('UNIQUE constraint failed: playlist_videos.playlistId, playlist_videos.indexId')
@@ -215,26 +224,27 @@ describe('playlist_index_id migration', () => {
 			expect(names('index')).toEqual(['playlist_videos_index_id', 'playlist_videos_rank'])
 		})
 
-		it('keeps all four triggers, which counted every row from before and after', () => {
-			expect([names('trigger'), countsBefore, videoCounts()]).toEqual([
+		it('keeps every count, and all four triggers, which count a row added afterwards', () => {
+			const counted = videoCountOf('empty')
+
+			sqlite.run(`
+				INSERT INTO playlist_videos (playlistId, videoId, rank, addedAt)
+				VALUES ('empty', 'video000020', 'c0', 6)
+			`)
+
+			expect([
+				names('trigger'),
+				videoCounts().filter((row) => row.id !== 'empty'),
+				videoCountOf('empty'),
+			]).toEqual([
 				[
 					'liked_videos_delete',
 					'liked_videos_insert',
 					'playlist_videos_delete',
 					'playlist_videos_insert',
 				],
-				[
-					{ id: 'HLalice', videoCount: 5000 },
-					{ id: 'LLalice', videoCount: 3 },
-					{ id: 'empty', videoCount: 0 },
-					{ id: 'mixes', videoCount: 2 },
-				],
-				[
-					{ id: 'HLalice', videoCount: 5000 },
-					{ id: 'LLalice', videoCount: 3 },
-					{ id: 'empty', videoCount: 2 },
-					{ id: 'mixes', videoCount: 2 },
-				],
+				countsBefore.filter((row) => row.id !== 'empty'),
+				counted + 1,
 			])
 		})
 

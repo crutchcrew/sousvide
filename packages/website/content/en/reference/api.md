@@ -435,9 +435,9 @@ Unknown query parameters, including `hl`, are ignored; `region` is read by `tren
   `livestreams`; anything else is the default page) and `region`, two letters, `US` by default;
   each region is cached for 30 minutes.
 - **Library (signed in):** `auth/playlists` with its videos, `auth/history`, `POST auth/notifications`.
-  These run the same commands as `/api/playlists`. An entry's `indexId` is random, as upstream's is: a move keeps it, and no later entry gets it back.
-  A title the user already has is 400, as every refused input is here. Unlike upstream, there is
-  no cap on the number of playlists or of videos in one.
+  These run the same commands as `/api/playlists`. An entry's `indexId` is random, as upstream's is,
+  and a move keeps it. A title the user already has is 400, as every refused input is here. Unlike
+  upstream, there is no cap on the number of playlists or of videos in one.
 - **Deliberately omitted (404):** `auth/preferences`, `auth/tokens*`, `auth/export` and `import`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` and `mixes`.
 
