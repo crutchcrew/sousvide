@@ -134,8 +134,8 @@ export const playlistVideosTable = sqliteTable(
 		rank: text().notNull(),
 		/**
 		 * The entry's own id, the Invidious `indexId`: 64 random bits as 16 uppercase hex digits, as
-		 * upstream's is a random int64 in hex. A move keeps it, and no later entry gets it back. SQLite
-		 * fills it in, so the raw-SQL writers get one too.
+		 * upstream's is a random int64 in hex. A move keeps it, and a later entry gets it again only
+		 * by a 2^-64 chance. SQLite fills it in, so the raw-SQL writers get one too.
 		 */
 		indexId: text()
 			.notNull()

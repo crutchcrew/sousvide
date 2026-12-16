@@ -164,7 +164,7 @@ describe('playlist_index_id migration', () => {
 				"UPDATE playlist_videos SET rank = 'Zy' WHERE playlistId = 'empty' AND videoId = 'video000002'",
 			)
 
-			expect(indexIdOf('empty', 'video000002')).toBe(id)
+			expect([id?.length, indexIdOf('empty', 'video000002')]).toEqual([16, id])
 		})
 
 		it('refuses a second entry with an id the playlist has', () => {
