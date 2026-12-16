@@ -26,15 +26,15 @@
 >
 	{#if variant === 'icons'}
 		<ToggleGroup variant="icons" label="Theme" name="scheme" bind:value={scheme}>
-			<ToggleGroupItem value="light" aria-label="Light"
-				><SunIcon aria-hidden="true" /></ToggleGroupItem
-			>
-			<ToggleGroupItem value="dark" aria-label="Dark"
-				><MoonIcon aria-hidden="true" /></ToggleGroupItem
-			>
-			<ToggleGroupItem value="system" aria-label="System"
-				><MonitorIcon aria-hidden="true" /></ToggleGroupItem
-			>
+			<ToggleGroupItem value="light" aria-label="Light">
+				<SunIcon aria-hidden="true" />
+			</ToggleGroupItem>
+			<ToggleGroupItem value="dark" aria-label="Dark">
+				<MoonIcon aria-hidden="true" />
+			</ToggleGroupItem>
+			<ToggleGroupItem value="system" aria-label="System">
+				<MonitorIcon aria-hidden="true" />
+			</ToggleGroupItem>
 		</ToggleGroup>
 	{:else}
 		<ToggleGroup {variant} label="Privacy" name="privacy" bind:value={privacy}>

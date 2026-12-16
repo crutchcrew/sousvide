@@ -52,9 +52,9 @@
 		<span class="flex items-center gap-1 font-semibold">
 			Comments
 			{#if count !== null}
-				<span class="text-muted-foreground tabular-nums" title="{formatExact(count)} comments"
-					>{formatCompact(count)}</span
-				>
+				<span class="text-muted-foreground tabular-nums" title="{formatExact(count)} comments">
+					{formatCompact(count)}
+				</span>
 			{/if}
 			<ChevronDownIcon class="ml-auto size-5 text-muted-foreground" aria-hidden="true" />
 		</span>

@@ -33,9 +33,9 @@
 					class="size-[clamp(1.5rem,6cqh,2.75rem)] animate-seek-nudge motion-reduce:animate-none"
 				/>
 			{/key}
-			<span class="text-[clamp(0.75rem,3cqh,1.125rem)] font-semibold tabular-nums"
-				>{sign}{shownSkipSeconds(skip)} sec</span
-			>
+			<span class="text-[clamp(0.75rem,3cqh,1.125rem)] font-semibold tabular-nums">
+				{sign}{shownSkipSeconds(skip)} sec
+			</span>
 		</div>
 	</div>
 {/if}

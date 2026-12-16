@@ -57,16 +57,17 @@
 				href="/watch?v={videoId}&t={segment.seconds}"
 				aria-label="Seek to {segment.text}"
 				class="font-medium tabular-nums hover:text-muted-foreground"
-				onclick={(event) => seek(event, segment.seconds)}>{segment.text}</a
-			>{:else if segment.kind === 'link'}<a
+				onclick={(event) => seek(event, segment.seconds)}
+			>
+				{segment.text}
+			</a>{:else if segment.kind === 'link'}<a
 				href={segment.href}
 				class="font-medium hover:text-muted-foreground"
 				target={segment.external ? '_blank' : undefined}
 				rel={segment.external ? 'noopener noreferrer nofollow ugc' : undefined}
-				>{segment.text}{#if segment.external}<span class="sr-only">
-						(opens in a new tab)</span
-					>{/if}</a
-			>{:else}{segment.text}{/if}{/each}
+			>
+				{segment.text}{#if segment.external}<span class="sr-only"> (opens in a new tab)</span>{/if}
+			</a>{:else}{segment.text}{/if}{/each}
 </p>
 {#if overflowing}
 	<button

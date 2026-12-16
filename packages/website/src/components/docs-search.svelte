@@ -254,8 +254,9 @@
 	}}
 >
 	<DialogContent class="max-h-[inherit] gap-0 overflow-hidden rounded-[1.25rem] p-0">
-		<DialogTitle id="docs-search-title" class="sr-only">{t(locale, 'docs.searchTitle')}</DialogTitle
-		>
+		<DialogTitle id="docs-search-title" class="sr-only">
+			{t(locale, 'docs.searchTitle')}
+		</DialogTitle>
 		<div class="flex h-15 shrink-0 items-center gap-3 border-b pr-3 pl-5">
 			<SearchIcon aria-hidden="true" class="size-5.5 shrink-0 text-muted-foreground" />
 			<input
@@ -335,8 +336,9 @@
 								href={discussionsUrl}
 								rel="noopener noreferrer"
 								class="font-medium text-foreground hover:text-muted-foreground"
-								>{t(locale, 'docs.searchAsk')}</a
 							>
+								{t(locale, 'docs.searchAsk')}
+							</a>
 						{/if}
 					</p>
 				</div>
@@ -371,14 +373,16 @@
 										<span class="truncate text-label">
 											{#each result.title as part, i (i)}{#if part.marked}<mark
 														class="rounded-xs bg-hover px-0.5 font-bold text-foreground"
-														>{part.text}</mark
-													>{:else}{part.text}{/if}{/each}
+													>
+														{part.text}
+													</mark>{:else}{part.text}{/if}{/each}
 										</span>
 										<span class="truncate text-card-meta text-muted-foreground">
 											{#each result.detail as part, i (i)}{#if part.marked}<mark
 														class="rounded-xs bg-hover px-0.5 font-bold text-foreground"
-														>{part.text}</mark
-													>{:else}{part.text}{/if}{/each}
+													>
+														{part.text}
+													</mark>{:else}{part.text}{/if}{/each}
 										</span>
 									</span>
 									<CornerDownLeftIcon
@@ -403,24 +407,24 @@
 			class="flex min-h-11 shrink-0 items-center gap-4 border-t px-4 text-caption text-muted-foreground max-md:hidden"
 		>
 			<span class="inline-flex items-center gap-1.5">
-				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5"
-					><ArrowUpIcon class="size-3" /></kbd
-				>
-				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5"
-					><ArrowDownIcon class="size-3" /></kbd
-				>
+				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5">
+					<ArrowUpIcon class="size-3" />
+				</kbd>
+				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5">
+					<ArrowDownIcon class="size-3" />
+				</kbd>
 				{t(locale, 'docs.searchNavigate')}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5"
-					><CornerDownLeftIcon class="size-3" /></kbd
-				>
+				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5">
+					<CornerDownLeftIcon class="size-3" />
+				</kbd>
 				{t(locale, 'docs.searchOpenResult')}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
-				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5"
-					>Esc</kbd
-				>
+				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5">
+					Esc
+				</kbd>
 				{t(locale, 'docs.searchClose')}
 			</span>
 		</div>

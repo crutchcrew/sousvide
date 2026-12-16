@@ -57,8 +57,9 @@
 				href={channelHref}
 				data-owner={comment.isChannelOwner ? '' : undefined}
 				class="font-semibold text-foreground hover:text-muted-foreground data-owner:rounded-full data-owner:bg-hover data-owner:px-2 data-owner:py-px"
-				>{authorLabel}</a
 			>
+				{authorLabel}
+			</a>
 			{#if author.isVerified}
 				<span role="img" aria-label="Verified" class="inline-flex">
 					<BadgeCheckIcon class="size-3.5" aria-hidden="true" />
@@ -67,16 +68,18 @@
 			{#if comment.isMember}
 				<span
 					class="inline-flex h-4.5 items-center rounded-full bg-muted px-1.5 text-[11px] leading-none font-semibold text-foreground"
-					>Member</span
 				>
+					Member
+				</span>
 			{/if}
 			<span aria-hidden="true">·</span>
 			<span>
 				<time
 					datetime={comment.published ?? undefined}
 					title={published?.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}
-					>{comment.publishedText}</time
-				>{comment.isEdited ? ' (edited)' : ''}
+				>
+					{comment.publishedText}
+				</time>{comment.isEdited ? ' (edited)' : ''}
 			</span>
 		</div>
 		<div class="mt-0.5">

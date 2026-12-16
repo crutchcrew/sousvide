@@ -27,11 +27,11 @@
 <Dialog {size} bind:ref={dialog}>
 	<DialogContent>
 		<DialogTitle>{destructive ? 'Delete this playlist?' : 'Save this playlist?'}</DialogTitle>
-		<DialogDescription
-			>{destructive
+		<DialogDescription>
+			{destructive
 				? '“Weeknight dinners” and its saved order will be removed. The videos stay on their channels.'
-				: '“Weeknight dinners” and its saved order will be kept. You can change it later.'}</DialogDescription
-		>
+				: '“Weeknight dinners” and its saved order will be kept. You can change it later.'}
+		</DialogDescription>
 		<DialogFooter>
 			{#if cancel}
 				<Button variant="secondary" onclick={() => dialog?.close()}>{cancel}</Button>
@@ -43,8 +43,10 @@
 						? 'Playlist deleted in this preview'
 						: 'Playlist saved in this preview'
 					dialog?.close()
-				}}>{destructive ? 'Delete' : 'Save'}</Button
+				}}
 			>
+				{destructive ? 'Delete' : 'Save'}
+			</Button>
 		</DialogFooter>
 	</DialogContent>
 </Dialog>

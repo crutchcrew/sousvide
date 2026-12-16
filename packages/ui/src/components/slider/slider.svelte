@@ -102,9 +102,11 @@
 				{label}
 			</label>
 			<span class="value" data-muted={(stepped && !valueParts) || undefined}>
-				{valueParts ? valueParts.groups?.main : displayValue}{#if valueParts}{' '}<span class="note"
-						>{valueParts.groups?.note}</span
+				{valueParts ? valueParts.groups?.main : displayValue}{#if valueParts}{' '}<span
+						class="note"
 					>
+						{valueParts.groups?.note}
+					</span>
 				{/if}
 			</span>
 		</div>
@@ -142,8 +144,10 @@
 				data-visible={hovering || undefined}
 				data-edge={stopEdge}
 				style:--stop={max > min ? (hoveredStop * step) / (max - min) : 0}
-				class="tip">{stops[hoveredStop]}</span
+				class="tip"
 			>
+				{stops[hoveredStop]}
+			</span>
 		{/if}
 	</div>
 </div>

@@ -328,9 +328,9 @@
 						<CheckIcon class="size-2.5 text-success-foreground" strokeWidth={4} />
 					{/if}
 				</span>
-				<span class="sr-only"
-					>{rule.state === 'ok' ? 'Met: ' : rule.state === 'bad' ? 'Not met: ' : ''}</span
-				>
+				<span class="sr-only">
+					{rule.state === 'ok' ? 'Met: ' : rule.state === 'bad' ? 'Not met: ' : ''}
+				</span>
 				{rule.text}
 			</li>
 		{/each}

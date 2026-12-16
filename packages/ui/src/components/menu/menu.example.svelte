@@ -26,10 +26,9 @@
 
 <div class="space-y-4">
 	<Menu>
-		<MenuTrigger
-			>{#snippet child({ props })}<Button {...props} variant="outline">Open menu</Button
-				>{/snippet}</MenuTrigger
-		>
+		<MenuTrigger>
+			{#snippet child({ props })}<Button {...props} variant="outline">Open menu</Button>{/snippet}
+		</MenuTrigger>
 		<MenuContent {label} {layout}>
 			<MenuItem onSelect={() => (action = 'Saved')}>
 				{#snippet icon()}<BookmarkIcon />{/snippet}
@@ -46,13 +45,15 @@
 			<MenuSub label="Quality" title="Quality" hint={quality}>
 				{#each ['Auto', '720p', '1080p'] as option (option)}<MenuRadioItem
 						checked={quality === option}
-						onSelect={() => (quality = option)}>{option}</MenuRadioItem
-					>{/each}
+						onSelect={() => (quality = option)}
+					>
+						{option}
+					</MenuRadioItem>{/each}
 			</MenuSub>
 			<MenuSeparator />
-			<MenuItem variant="destructive" onSelect={() => (action = 'Deleted')}
-				><TrashIcon />Delete</MenuItem
-			>
+			<MenuItem variant="destructive" onSelect={() => (action = 'Deleted')}>
+				<TrashIcon />Delete
+			</MenuItem>
 		</MenuContent>
 	</Menu>
 	<p id="menu-target" role="status" class="text-body text-muted-foreground">
