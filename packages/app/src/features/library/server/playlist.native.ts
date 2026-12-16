@@ -15,8 +15,11 @@ type ImageOptions = Pick<VideoUrlOptions, 'origin' | 'now'>
 /** The head of a playlist: what `POST` and `PATCH` answer, and the top of `GET /api/playlists/:id`. */
 export type NativePlaylist = Omit<PlaylistHead, 'userId'>
 
-/** An entry of a library playlist. The rank stays on the server: a client moves a video by naming the one it goes after. */
-export interface NativePlaylistEntry extends Omit<PlaylistVideoRow, 'rank'> {
+/**
+ * An entry of a library playlist. The rank stays on the server: a client moves a video by naming
+ * the one it goes after. So does the Invidious `indexId`: this API names an entry by its video.
+ */
+export interface NativePlaylistEntry extends Omit<PlaylistVideoRow, 'rank' | 'indexId'> {
 	/** Signed 480x360 `hqdefault`; always loads. */
 	thumbnailUrl: string
 }

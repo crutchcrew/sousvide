@@ -49,6 +49,7 @@ describe('listPlaylistEntries', () => {
 			playlistId: mixes.id,
 			videoId: 'aaaaaaaaaaa',
 			rank: 'a1',
+			indexId: '0123456789ABCDEF',
 			addedAt: new Date(Date.UTC(2026, 0, 6)),
 			progress: 7,
 		})
@@ -68,6 +69,7 @@ describe('listPlaylistEntries', () => {
 				{
 					videoId: 'aaaaaaaaaaa',
 					rank: 'a1',
+					indexId: '0123456789ABCDEF',
 					title: 'First',
 					channelId: null,
 					channelTitle: null,
@@ -142,12 +144,16 @@ describe('listPlaylistEntries', () => {
 	})
 
 	describe('entryVideoId', () => {
-		it('finds the video at a rank', () => {
-			expect(entryVideoId(mixes.id, 'a1', db)).toBe('aaaaaaaaaaa')
+		it('finds the video of the entry with an index id', () => {
+			expect(entryVideoId(mixes.id, '0123456789ABCDEF', db)).toBe('aaaaaaaaaaa')
 		})
 
-		it('is null for a rank no entry has', () => {
-			expect(entryVideoId(mixes.id, 'a2', db)).toBeNull()
+		it('is null for an id no entry of the playlist has, its rank included', () => {
+			expect([
+				entryVideoId(mixes.id, 'FEDCBA9876543210', db),
+				entryVideoId(mixes.id, 'a1', db),
+				entryVideoId(historyId, '0123456789ABCDEF', db),
+			]).toEqual([null, null, null])
 		})
 	})
 })

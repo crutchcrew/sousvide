@@ -344,7 +344,7 @@ YouTube continuation token，都会返回 400 `INVALID_CURSOR`。频道内搜索
 - **附加：** `comments/:id`、`popular`、`trending`、`hashtag/:tag`、`storyboards/:id`、`stats`，以及
   `/feed/channel/:ucid` 和 `/feed/playlist/:plid` RSS 订阅源。`trending` 接受 `type`（`gaming`、
   `livestreams`；其他任何值都返回默认页面）和 `region`（两个字母，默认为 `US`）；每个地区缓存 30 分钟。
-- **媒体库（需登录）：** `auth/playlists` 及其视频、`auth/history`、`POST auth/notifications`。它们执行的命令与 `/api/playlists` 相同。条目的 `indexId` 是其排序键的十六进制形式。用户已有的标题返回 400，这里所有被拒绝的输入都是如此。与上游不同，播放列表的数量以及单个播放列表中的视频数量都没有上限。
+- **媒体库（需登录）：** `auth/playlists` 及其视频、`auth/history`、`POST auth/notifications`。它们执行的命令与 `/api/playlists` 相同。条目的 `indexId` 与上游一样是随机的：移动条目时保持不变，之后添加的条目也不会再得到它。用户已有的标题返回 400，这里所有被拒绝的输入都是如此。与上游不同，播放列表的数量以及单个播放列表中的视频数量都没有上限。
 - **有意省略（404）：** `auth/preferences`、`auth/tokens*`、`auth/export` 和 `import`、
   `GET auth/notifications`（SSE）、`annotations`、`clips`、`transcripts` 和 `mixes`。
 

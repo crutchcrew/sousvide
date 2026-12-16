@@ -15,21 +15,14 @@ const PRIVACY = { public: 'Public', unlisted: 'Unlisted', private: 'Private' } a
 const PRIVACY_KEYS: readonly Privacy[] = ['public', 'unlisted', 'private']
 
 /*
- * Upstream renders the index as the uppercase hex of a random int64; ours is the entry's rank,
- * which is unique within a playlist and survives restarts. It is hex-encoded so it stays URL-safe
- * whatever characters a key holds.
+ * An entry's `indexId` is its own random 64 bits in uppercase hex (`playlist_videos.indexId`), as
+ * upstream's random int64 is. Hex is case-free, so a lowercase copy names the same entry.
  */
-export function indexId(rank: string): string {
-	return new TextEncoder().encode(rank).toHex().toUpperCase()
-}
+const INDEX_ID = /^[0-9A-F]{16}$/iu
 
-/** The rank an `indexId` names; null for anything that is not the hex of a key. */
+/** The stored form of an `indexId`; null for anything that cannot be one. */
 export function parseIndexId(value: string | undefined): string | null {
-	if (value === undefined || !/^(?:[0-9A-F]{2})+$/iu.test(value)) {
-		return null
-	}
-
-	return new TextDecoder().decode(Uint8Array.fromHex(value))
+	return value !== undefined && INDEX_ID.test(value) ? value.toUpperCase() : null
 }
 
 export function parsePrivacy(value: string | undefined): Privacy | null {
@@ -66,7 +59,7 @@ export function playlistEntry(
 		authorUrl: `/channel/${authorId}`,
 		videoThumbnails: videoThumbnails(origin, entry.videoId),
 		index,
-		indexId: indexId(entry.rank),
+		indexId: entry.indexId,
 		lengthSeconds: entry.duration ?? 0,
 		liveNow: (entry.type === 'livestream' || entry.type === 'station') && entry.startedAt !== null,
 	}

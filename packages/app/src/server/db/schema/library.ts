@@ -115,7 +115,7 @@ export const playlistsTable = sqliteTable(
  * needs no separate primary key index. Drizzle can't declare that, nor the four triggers on this
  * table (`playlist_videos_insert` and `_delete` for `videoCount`, `liked_videos_insert` and
  * `_delete` for the ratings): a migration that recreates the table must write both back, as
- * `playlist_rank` does.
+ * `playlist_rank` and `playlist_index_id` do.
  */
 export const playlistVideosTable = sqliteTable(
 	'playlist_videos',
@@ -132,6 +132,14 @@ export const playlistVideosTable = sqliteTable(
 		 * neighbours, so no other row is ever renumbered (see `server/playlist-rank.ts`).
 		 */
 		rank: text().notNull(),
+		/**
+		 * The entry's own id, the Invidious `indexId`: 64 random bits as 16 uppercase hex digits, as
+		 * upstream's is a random int64 in hex. A move keeps it, and no later entry gets it back. SQLite
+		 * fills it in, so the raw-SQL writers get one too.
+		 */
+		indexId: text()
+			.notNull()
+			.default(sql`(upper(hex(randomblob(8))))`),
 		/** When the video was added: the last watch for history, the like for liked videos. */
 		addedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 		/** Seconds watched; only set in the history playlist. */
@@ -140,6 +148,7 @@ export const playlistVideosTable = sqliteTable(
 	(table) => [
 		primaryKey({ columns: [table.playlistId, table.videoId] }),
 		index('playlist_videos_rank').on(table.playlistId, table.rank),
+		uniqueIndex('playlist_videos_index_id').on(table.playlistId, table.indexId),
 	],
 )
 

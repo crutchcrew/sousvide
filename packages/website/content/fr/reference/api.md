@@ -460,7 +460,8 @@ paramètres de requête inconnus, `hl` compris, sont ignorés ; `region` n’es
   défaut ; chaque région est mise en cache 30 minutes.
 - **Bibliothèque (connecté) :** `auth/playlists` avec ses vidéos, `auth/history`,
   `POST auth/notifications`. Ces routes exécutent les mêmes commandes que `/api/playlists`. L’`indexId`
-  d’une entrée est l’hexadécimal de sa clé de tri. Un titre que l’utilisateur a déjà donne 400, comme
+  d’une entrée est aléatoire, comme en amont : un déplacement le conserve, et aucune entrée ajoutée
+  ensuite ne le reçoit. Un titre que l’utilisateur a déjà donne 400, comme
   toute entrée refusée ici. Contrairement à l’amont, il n’y a aucun plafond sur le nombre de playlists
   ni sur le nombre de vidéos dans une playlist.
 - **Volontairement omis (404) :** `auth/preferences`, `auth/tokens*`, `auth/export` et `import`,

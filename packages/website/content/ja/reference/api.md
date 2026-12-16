@@ -289,7 +289,7 @@ JSON、camelCase、数値は数値のまま返します。メディアの URL �
   - アップストリームにルートがないタブは、他の未知のパスと同様に 404 で応答します。
 - **メディア：** `/videoplayback`、`/api/manifest/dash/id/:id`、HLS、`/vi/*`、`/ggpht/*`、`/sb/*`。
 - **追加機能：** `comments/:id`、`popular`、`trending`、`hashtag/:tag`、`storyboards/:id`、`stats`、および RSS フィードの `/feed/channel/:ucid` と `/feed/playlist/:plid`。`trending` は `type`（`gaming`、`livestreams`。それ以外はデフォルトのページ）と `region`（2 文字、デフォルトは `US`）を受け取り、リージョンごとに 30 分間キャッシュされます。
-- **ライブラリ（サインイン必須）：** `auth/playlists` とその動画、`auth/history`、`POST auth/notifications`。これらは `/api/playlists` と同じコマンドを実行します。エントリーの `indexId` はソートキーの 16 進数表記です。ユーザーがすでに持っているタイトルは、ここで拒否されるすべての入力と同じく 400 です。アップストリームと異なり、プレイリストの数や 1 つのプレイリスト内の動画数に上限はありません。
+- **ライブラリ（サインイン必須）：** `auth/playlists` とその動画、`auth/history`、`POST auth/notifications`。これらは `/api/playlists` と同じコマンドを実行します。エントリーの `indexId` はアップストリームと同じくランダムな値です。移動しても変わらず、後から追加されたエントリーに再利用されることもありません。ユーザーがすでに持っているタイトルは、ここで拒否されるすべての入力と同じく 400 です。アップストリームと異なり、プレイリストの数や 1 つのプレイリスト内の動画数に上限はありません。
 - **意図的に省略（404）：** `auth/preferences`、`auth/tokens*`、`auth/export` と `import`、`GET auth/notifications`（SSE）、`annotations`、`clips`、`transcripts`、`mixes`。
 
 **レート制限。** 4 つのルートは対応するネイティブのルートとバケットを共有するので、クライアントが API を切り替えて許容量を倍にすることはできません。`search` は検索ページおよび `GET /api/search` と、`search/suggestions` は `GET /api/search/suggestions` と、`comments/:id` と `post/:id/comments` はネイティブのコメントルートと、`POST auth/history/:id` はネイティブの履歴と進捗の書き込みと共有します。バケットが空になると、`Retry-After` 付きの 429 `{"error": "Too many requests. Try again later"}` で応答します。
