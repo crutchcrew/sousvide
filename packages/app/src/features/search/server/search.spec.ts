@@ -29,6 +29,17 @@ async function loadVideoRenderer() {
 	)
 }
 
+const COLLABORATORS: { id: string; name: string; handle: string; avatarUrl?: string }[] = [
+	{ id: 'UCXuqSBlHAE6Xw-yeJA0Tunw', name: 'Linus Tech Tips', handle: 'LinusTechTips' },
+	{ id: 'UCBur6ZOAqhjRs9PadDArozQ', name: 'BocaBola', handle: 'BocaBola_' },
+]
+
+async function loadCollaboration(collaborators = COLLABORATORS) {
+	return Parser.parseItem(
+		youtubeSearchVideoFactory.transient({ id: '8xAdPqfRQa0', collaborators }).build(),
+	)
+}
+
 async function loadSearchChannel() {
 	return Parser.parseItem(
 		youtubeSearchChannelFactory
@@ -71,6 +82,41 @@ describe('search server', () => {
 			expect(result!.channel.id).toBe('UCBur6ZOAqhjRs9PadDArozQ')
 			// oxlint-disable-next-line typescript/no-non-null-assertion
 			expect(result!.channel.handle).toBe('BocaBola_')
+		})
+
+		describe('collaboration video', () => {
+			it('names the first channel in the dialog as the main channel', async () => {
+				const result = parseVideoRenderer(await loadCollaboration(), { now: NOW })
+				expect(result?.channel.id).toBe('UCXuqSBlHAE6Xw-yeJA0Tunw')
+				expect(result?.channel.handle).toBe('LinusTechTips')
+			})
+
+			it('keeps the byline as the display name', async () => {
+				const result = parseVideoRenderer(await loadCollaboration(), { now: NOW })
+				expect(result?.channel.displayName).toBe('Linus Tech Tips and 1 more')
+			})
+
+			it('takes the avatar from the main channel', async () => {
+				const result = parseVideoRenderer(
+					await loadCollaboration([
+						{ ...COLLABORATORS[0], avatarUrl: 'https://yt3.ggpht.com/linus' },
+						...COLLABORATORS.slice(1),
+					]),
+					{ now: NOW },
+				)
+
+				expect(result?.channel.avatarUrl).toContain('/img/usr/linus')
+			})
+
+			it('leaves the channel unresolved on a card with no author id and no collaborators', () => {
+				const result = parseVideoRenderer({
+					type: 'Video',
+					video_id: 'abc',
+					author: { name: 'Nobody' },
+				})
+
+				expect(result?.channel).toMatchObject({ id: null, handle: null, displayName: 'Nobody' })
+			})
 		})
 
 		it('returns null for a non-Video node type', () => {

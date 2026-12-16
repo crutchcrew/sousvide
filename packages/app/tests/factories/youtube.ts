@@ -162,6 +162,82 @@ interface YoutubeSearchVideoParams {
 	published?: string
 	duration?: string
 	views?: string
+	/** Makes a collaboration video: the byline reads "<first channel> and N more" and opens a dialog. */
+	collaborators?: YoutubeCollaborator[]
+}
+
+interface YoutubeCollaborator {
+	id: string
+	name: string
+	handle: string
+	avatarUrl?: string
+}
+
+function collaboratorItem(collaborator: YoutubeCollaborator) {
+	return {
+		listItemViewModel: {
+			title: { content: collaborator.name },
+			subtitle: { content: `@${collaborator.handle} • 1.2M subscribers` },
+			leadingAccessory: {
+				avatarViewModel: {
+					image: {
+						sources: [
+							{ url: collaborator.avatarUrl ?? `https://yt3.ggpht.com/${collaborator.handle}` },
+						],
+					},
+					avatarImageSize: 'AVATAR_SIZE_M',
+				},
+			},
+			rendererContext: {
+				commandContext: {
+					onTap: {
+						innertubeCommand: {
+							commandMetadata: {
+								webCommandMetadata: {
+									url: `/@${collaborator.handle}`,
+									webPageType: 'WEB_PAGE_TYPE_CHANNEL',
+									apiUrl: '/youtubei/v1/browse',
+								},
+							},
+							browseEndpoint: {
+								browseId: collaborator.id,
+								canonicalBaseUrl: `/@${collaborator.handle}`,
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+/** The byline of a collaboration video: its only endpoint is the dialog listing the channels. */
+function collaborationByline(collaborators: YoutubeCollaborator[]) {
+	const [first] = collaborators
+	const others = collaborators.length - 1
+
+	return {
+		runs: [
+			{
+				text: `${first.name} and ${others} more`,
+				navigationEndpoint: {
+					showDialogCommand: {
+						panelLoadingStrategy: {
+							inlineContent: {
+								dialogViewModel: {
+									customContent: {
+										listViewModel: {
+											listItems: collaborators.map((item) => collaboratorItem(item)),
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		],
+	}
 }
 
 export const youtubeSearchVideoFactory = Factory.define<
@@ -174,26 +250,30 @@ export const youtubeSearchVideoFactory = Factory.define<
 	const channelName = transientParams.channelName ?? `Channel ${sequence}`
 	const handle = transientParams.handle ?? `channel${sequence}`
 
-	const byline = {
-		runs: [
-			{
-				text: channelName,
-				navigationEndpoint: {
-					commandMetadata: {
-						webCommandMetadata: {
-							url: `/@${handle}`,
-							webPageType: 'WEB_PAGE_TYPE_CHANNEL',
-							apiUrl: '/youtubei/v1/browse',
+	const byline =
+		// oxlint-disable-next-line typescript/strict-boolean-expressions
+		transientParams.collaborators?.length
+			? collaborationByline(transientParams.collaborators)
+			: {
+					runs: [
+						{
+							text: channelName,
+							navigationEndpoint: {
+								commandMetadata: {
+									webCommandMetadata: {
+										url: `/@${handle}`,
+										webPageType: 'WEB_PAGE_TYPE_CHANNEL',
+										apiUrl: '/youtubei/v1/browse',
+									},
+								},
+								browseEndpoint: {
+									browseId: channelId,
+									canonicalBaseUrl: `/@${handle}`,
+								},
+							},
 						},
-					},
-					browseEndpoint: {
-						browseId: channelId,
-						canonicalBaseUrl: `/@${handle}`,
-					},
-				},
-			},
-		],
-	}
+					],
+				}
 
 	return {
 		videoRenderer: {

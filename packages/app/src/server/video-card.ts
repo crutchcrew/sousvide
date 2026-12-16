@@ -99,6 +99,44 @@ export function fromDbRow(video: VideoRow, channel?: ChannelRow): VideoCardData 
 	}
 }
 
+interface MainChannel {
+	id: string | null
+	handle: string | null
+	avatarUrl: string | null
+}
+
+/** Reads the handle from a channel path, e.g. "/@LinusTechTips" → "LinusTechTips". */
+function handleFromPath(path: string): string | null {
+	// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
+	return /^\/@([^/?#]+)/.exec(path)?.[1] ?? null
+}
+
+/**
+ * A collaboration video (byline "Linus Tech Tips and 4 more") has no single author: its byline opens
+ * a dialog listing the channels instead. The first one is the main channel.
+ */
+// oxlint-disable-next-line typescript/no-explicit-any
+function mainCollaborator(author: any): MainChannel | null {
+	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
+	const first = author?.collaborators?.[0]
+
+	if (first === undefined) {
+		return null
+	}
+
+	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
+	const onTap = first.renderer_context?.command_context?.on_tap
+
+	return {
+		// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+		id: (onTap?.payload?.browseId as string | null) ?? null,
+		// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+		handle: handleFromPath((onTap?.metadata?.url as string | undefined) ?? ''),
+		// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+		avatarUrl: (first.leading_accessory?.image?.[0]?.url as string | null) ?? null,
+	}
+}
+
 /**
  * Maps a search `Video` node (inline search result renderer) to the shared LockupVideo shape,
  * then converts it to VideoCardData. Returns null for unrecognised or invalid nodes.
@@ -128,11 +166,19 @@ export function parseVideoRenderer(
 	const upcoming: Date | undefined = node.upcoming instanceof Date ? node.upcoming : undefined
 	const scheduledAt = upcoming ? upcoming.getTime() : null
 
-	// Handle from author endpoint metadata URL, e.g. "/@LinusTechTips" → "LinusTechTips"
+	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
+	const authorId: string | null | undefined = node.author?.id
+
+	// Only a card with no author of its own falls back to its collaborators.
+	const main =
+		authorId === undefined || authorId === null || authorId === ''
+			? // oxlint-disable-next-line typescript/no-unsafe-member-access
+				mainCollaborator(node.author)
+			: null
+
 	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
 	const metaUrl: string = node.author?.endpoint?.metadata?.url ?? ''
-	// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-	const channelHandle = /^\/@([^/?#]+)/.exec(metaUrl)?.[1] ?? null
+	const channelHandle = handleFromPath(metaUrl) ?? main?.handle ?? null
 
 	const lockup: LockupVideo = {
 		id,
@@ -147,13 +193,13 @@ export function parseVideoRenderer(
 		views: parseViewCount(node.short_view_count?.text ?? node.short_view_count?.toString?.() ?? ''),
 		// oxlint-disable-next-line typescript/no-unsafe-argument, typescript/no-unsafe-call, typescript/no-unsafe-member-access
 		uploadedAt: parseRelativeDate(node.published?.text ?? node.published?.toString?.() ?? '', now),
-		// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-		channelId: (node.author?.id as string | null) ?? null,
+		channelId: main?.id ?? authorId ?? null,
 		// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
 		channelName: (node.author?.name as string | null) ?? null,
 		channelHandle,
-		// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-		avatarUrl: (node.author?.thumbnails?.[0]?.url as string | null) ?? null,
+		avatarUrl:
+			// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+			(node.author?.thumbnails?.[0]?.url as string | null) ?? main?.avatarUrl ?? null,
 	}
 
 	return fromLockupVideo(lockup)
