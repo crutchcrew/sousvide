@@ -62,6 +62,31 @@ describe('player network recovery', () => {
 		},
 	)
 
+	it('retries a playback lookup that failed after the probe', async () => {
+		const { video, player, fetchPlayback, load } = await expiringEngine()
+		video.currentTime = 42
+		Object.defineProperty(video, 'paused', { configurable: true, value: true })
+		player
+			.getConfiguration()
+			.streaming.failureCallback(
+				new shaka.util.Error(
+					shaka.util.Error.Severity.CRITICAL,
+					shaka.util.Error.Category.NETWORK,
+					shaka.util.Error.Code.HTTP_ERROR,
+				),
+			)
+		fetchPlayback
+			.mockResolvedValueOnce(new Response('ok'))
+			.mockResolvedValueOnce(new Response(null, { status: 502 }))
+		globalThis.dispatchEvent(new Event('online'))
+		await settleFetch()
+		expect(load).not.toHaveBeenCalled()
+
+		vi.advanceTimersByTime(2000)
+		await settleFetch()
+		expect(load.mock.calls.map(([, start]) => start)).toEqual([42])
+	})
+
 	it.each(['load', 'dispose'])('ignores a successful stale probe after %s', async (action) => {
 		const { engine, player, fetchPlayback, load } = await expiringEngine()
 		player

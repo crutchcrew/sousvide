@@ -3396,7 +3396,11 @@ export class Player {
 			const { protocol } = this.#playback
 			this.#clearNetworkRecovery()
 			this.#networkRecoveredAt = Date.now()
-			await this.#reload(protocol)
+			/*
+			 * Reload like a URL expiry: the pause state is read at unload and a transient lookup failure
+			 * is retried. Not awaited, so the probe lock covers only the health request.
+			 */
+			this.#reloadExpiredUrls(protocol)
 		} catch {
 			/* An unreachable server stays pending until the next wake or timer. */
 		}
