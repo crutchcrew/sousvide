@@ -87,6 +87,26 @@ describe('player network recovery', () => {
 		expect(load.mock.calls.map(([, start]) => start)).toEqual([42])
 	})
 
+	it('drops recovery once playback resumes on its own', async () => {
+		const { video, player, fetchPlayback, load } = await expiringEngine()
+		player
+			.getConfiguration()
+			.streaming.failureCallback(
+				new shaka.util.Error(
+					shaka.util.Error.Severity.CRITICAL,
+					shaka.util.Error.Category.NETWORK,
+					shaka.util.Error.Code.HTTP_ERROR,
+				),
+			)
+		video.dispatchEvent(new Event('playing'))
+		fetchPlayback.mockClear()
+		globalThis.dispatchEvent(new Event('online'))
+		vi.advanceTimersByTime(30_000)
+		await settleFetch()
+		expect(fetchPlayback.mock.calls.some(([url]) => url === '/healthz')).toBe(false)
+		expect(load).not.toHaveBeenCalled()
+	})
+
 	it.each(['load', 'dispose'])('ignores a successful stale probe after %s', async (action) => {
 		const { engine, player, fetchPlayback, load } = await expiringEngine()
 		player

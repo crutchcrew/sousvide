@@ -2009,6 +2009,8 @@ export class Player {
 			'playing',
 			() => {
 				this.#resetStreamingRetry()
+				// Streaming retries got through first; another fatal network error arms recovery again.
+				this.#clearNetworkRecovery()
 
 				if (!this.#qualityRecoveryAttempted) {
 					this.#qualityRecoveryAttempted = true
