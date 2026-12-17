@@ -169,6 +169,24 @@ describe('player engine', () => {
 		})
 	})
 
+	it('configures Shaka without a config warning', async () => {
+		const warn = spyOn(console, 'warn').mockImplementation(() => {
+			// Collected for the assertion below.
+		})
+
+		try {
+			await loadingEngine(false, playbackFactory.build())
+
+			const configWarnings = warn.mock.calls
+				.flat()
+				.filter((part) => /config|Unexpected number of arguments/u.test(`${part}`))
+
+			expect(configWarnings).toEqual([])
+		} finally {
+			warn.mockRestore()
+		}
+	})
+
 	it('publishes quality levels on streaming before trackschanged', async () => {
 		const { engine, player, onQualityLevels, onTracks } = await loadingEngine()
 		availableTracks(player)

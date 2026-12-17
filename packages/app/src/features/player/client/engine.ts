@@ -1851,9 +1851,11 @@ export class Player {
 			/*
 			 * The page draws the captions from the transcript route (captions.ts), so the engine shows no
 			 * text. Shaka's default displayer would add a `<track>` to the video for every caption track of
-			 * the manifest, which iPhone's native fullscreen then lists next to the page's own.
+			 * the manifest, which iPhone's native fullscreen then lists next to the page's own. The factory
+			 * takes the player as Shaka's default does: Shaka compares their arity and warns whenever it
+			 * merges the config when they differ.
 			 */
-			textDisplayFactory: () => new shaka.text.StubTextDisplayer(),
+			textDisplayFactory: (_player: shaka.Player) => new shaka.text.StubTextDisplayer(),
 			mediaSource: { transmuxWorkerUrl: workerUrl },
 			abr: DEFAULT_ABR_CONFIG,
 			/*
