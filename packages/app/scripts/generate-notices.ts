@@ -1,6 +1,6 @@
 /*
  * Generates THIRD_PARTY_NOTICES.md at the repository root from the production dependencies of the app
- * and the UI package. `bun run notices` writes the file; `--check` fails when it is stale.
+ * and of the UI and player packages. `bun run notices` writes the file; `--check` fails when it is stale.
  */
 
 import { argv, file, write } from 'bun'
@@ -17,7 +17,8 @@ const root = new URL('../../../', import.meta.url).pathname
 
 const webDir = join(root, 'packages', 'app')
 
-const uiDir = join(root, 'packages', 'ui')
+/* The workspace packages whose sources the app compiles into its build. */
+const sourceDirs = [join(root, 'packages', 'ui'), join(root, 'packages', 'player')]
 
 const outPath = join(root, 'THIRD_PARTY_NOTICES.md')
 
@@ -27,8 +28,6 @@ const packageJson = type({
 	'license?': 'string',
 	'dependencies?': type({ '[string]': 'string' }).narrow((value) => !type.Array.allows(value)),
 }).narrow((value) => !type.Array.allows(value))
-
-const projectPackageJson = packageJson.required()
 
 async function readPkg(dir: string) {
 	const pkg = packageJson(await file(join(dir, 'package.json')).json())
@@ -109,20 +108,24 @@ async function collectEntry(name: string, from: string): Promise<Entry | null> {
 	}
 }
 
-const webPkg = projectPackageJson.assert(await readPkg(webDir))
+/* Each direct dependency with the package it resolves from; a source package's own copy wins over the app's. */
+const directDeps = new Map<string, string>()
 
-const uiPkg = await readPkg(uiDir)
+const projectDirs = [webDir, ...sourceDirs]
 
-invariant(uiPkg.dependencies !== undefined, 'The UI package must declare its runtime dependencies')
+const projectPkgs = await Promise.all(projectDirs.map(async (dir) => readPkg(dir)))
 
-const uiDependencies = uiPkg.dependencies
+for (const [index, dir] of projectDirs.entries()) {
+	const dependencies = projectPkgs[index]?.dependencies
 
-const directDeps = new Map(
-	[...Object.entries(webPkg.dependencies), ...Object.entries(uiDependencies)].flatMap(
-		([name, version]) =>
-			version.startsWith('workspace:') ? [] : [[name, name in uiDependencies ? uiDir : webDir]],
-	),
-)
+	invariant(dependencies !== undefined, () => `${dir} must declare its runtime dependencies`)
+
+	for (const [name, version] of Object.entries(dependencies)) {
+		if (!version.startsWith('workspace:')) {
+			directDeps.set(name, dir)
+		}
+	}
+}
 
 const entries: Entry[] = []
 

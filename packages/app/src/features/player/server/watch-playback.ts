@@ -1,11 +1,12 @@
 import { invariant } from '@crutchcrew/invariant'
+import type { Playback, Protocol } from '@sousvide/player/playback'
 
 import { cachedFor } from '#/server/cache'
 import { videoplaybackUrl } from '#/server/invidious/media-urls'
 import type { DocumentFormat } from '#/server/video-document-types'
 import { YoutubeBlockedError } from '#/server/youtube'
 
-import type { Playback, Protocol, WatchPart, WatchPartError } from '../api'
+import type { WatchPart, WatchPartError } from '../api'
 import { resolvePlayback, UnplayableError } from './resolve'
 import type { WatchContext } from './watch-parts'
 

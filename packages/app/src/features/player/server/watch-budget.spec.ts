@@ -1,5 +1,7 @@
 import { describe, expect, it, spyOn } from 'bun:test'
 
+import type { ResolvedPlayback } from '@sousvide/player/playback'
+
 import * as channels from '#/server/channel'
 import * as dislikeCounts from '#/server/dislikes'
 import * as sponsorblock from '#/server/sponsorblock'
@@ -8,7 +10,6 @@ import * as documents from '#/server/video-document'
 import { userFactory } from '#tests/factories/user'
 import { videoInfoFactory } from '#tests/factories/video'
 
-import type { ResolvedPlayback } from '../api'
 import * as liveViewers from './live-viewers'
 import * as resolve from './resolve'
 import { deferred, playback, segment, setupWatchDocumentTests } from './watch-document-test-harness'

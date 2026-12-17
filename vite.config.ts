@@ -12,12 +12,20 @@ export default defineConfig({
 			// Drizzle generates the migrations, which must never change once shipped
 			'packages/app/src/db/migrations/**',
 		],
-		// The Astro packages format their markup, and sort Tailwind classes against their own stylesheet
+		// The Astro packages format their markup, and sort Tailwind classes against their own stylesheet.
+		// The player formats as the app does, which compiles its sources.
 		overrides: [
 			{
 				files: ['packages/app/**'],
 				options: fmt.client.with({
 					astro: true,
+					svelte: true,
+					sortTailwindcss: { functions: [], stylesheet: 'packages/app/src/main.css' },
+				}),
+			},
+			{
+				files: ['packages/player/**'],
+				options: fmt.client.with({
 					svelte: true,
 					sortTailwindcss: { functions: [], stylesheet: 'packages/app/src/main.css' },
 				}),

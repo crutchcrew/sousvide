@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { CopyIcon } from '@lucide/svelte'
+	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 	import { Button } from '@sousvide/ui/button'
 	import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@sousvide/ui/dialog'
 	import { formatDuration } from '@sousvide/ui/format'
@@ -13,7 +14,6 @@
 	import * as v from 'valibot'
 
 	import { ticketHeaders } from '#/lib/playback-ticket'
-	import type { TranscriptCue, TranscriptTrack } from '#/lib/transcript'
 
 	const track = v.object({ languageCode: v.string(), name: v.string(), kind: v.string() })
 

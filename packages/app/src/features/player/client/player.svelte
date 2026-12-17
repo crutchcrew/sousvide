@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { LoaderCircle } from '@lucide/svelte'
+	import type { Chapter } from '@sousvide/player/chapters'
 	import { untrack, type Snippet } from 'svelte'
 
-	import type { Chapter } from '#/lib/chapters'
 	import type { SponsorBlockPreferences } from '#/lib/sponsorblock'
 	import type { VideoType } from '#/lib/video-type'
 

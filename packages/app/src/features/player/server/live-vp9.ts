@@ -1,4 +1,5 @@
-import type { LiveVp9Format } from '../api'
+import type { LiveVp9Format } from '@sousvide/player/playback'
+
 import { fetchPlayer, playbackInnertube } from './innertube'
 import type { PlayerData } from './resolve'
 

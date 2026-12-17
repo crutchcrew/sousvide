@@ -1,12 +1,8 @@
+import type { Protocol } from '@sousvide/player/playback'
+
 import type { User } from '#/server/user'
 
-import {
-	WATCH_PARTS,
-	type Protocol,
-	type WatchDocument,
-	type WatchPart,
-	type WatchPartError,
-} from '../api'
+import { WATCH_PARTS, type WatchDocument, type WatchPart, type WatchPartError } from '../api'
 import { warmUpPoTokens } from './po-token'
 import { createDeadlines, WATCH_BUDGET_MS } from './watch-budget'
 import {

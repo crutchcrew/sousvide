@@ -1,4 +1,6 @@
-import { parseJson3, type TranscriptCue } from '#/lib/transcript'
+import type { TranscriptCue } from '@sousvide/player/transcript'
+
+import { parseJson3 } from '#/lib/transcript'
 import { recordYoutubeRequest } from '#/server/cache'
 import { guard, UpstreamHttpError } from '#/server/upstream'
 import { upstreamFetch } from '#/server/upstream-fetch'

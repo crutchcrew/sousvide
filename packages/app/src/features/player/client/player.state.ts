@@ -1,15 +1,17 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
+import type { Chapter } from '@sousvide/player/chapters'
+import type { Protocol } from '@sousvide/player/playback'
+import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 import { getContext, setContext } from 'svelte'
 
-import type { Chapter } from '#/lib/chapters'
 import { holdTicket, ticketHeaders } from '#/lib/playback-ticket'
 import { reactive } from '#/lib/reactive'
 import type { SponsorBlockSegment } from '#/lib/sponsorblock'
-import { fetchTranscript, type TranscriptCue, type TranscriptTrack } from '#/lib/transcript'
+import { fetchTranscript } from '#/lib/transcript'
 
-import type { Protocol, WatchVideo } from '../api'
+import type { WatchVideo } from '../api'
 import { takeAdvance } from './advance'
 import { isWirelessTarget } from './airplay'
 import {

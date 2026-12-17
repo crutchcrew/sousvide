@@ -2,6 +2,7 @@
 
 import { invariant } from '@crutchcrew/invariant'
 import shaka from '@crutchcrew/shaka'
+import { playerInvariant } from '@sousvide/player/errors'
 import { VideoPlaybackAbrRequest } from 'googlevideo/protos'
 import {
 	SabrUmpProcessor,
@@ -12,8 +13,6 @@ import {
 	type UmpProcessingResult,
 } from 'googlevideo/sabr-streaming-adapter'
 import type { SabrFormat } from 'googlevideo/shared-types'
-
-import { playerInvariant } from '#/features/player/errors'
 
 import {
 	createSegmentCacheKeyFromMetadata,

@@ -1,4 +1,5 @@
 import { invariant } from '@crutchcrew/invariant'
+import { readUmpVarInt, umpVarIntLength } from '@sousvide/player/ump'
 import {
 	MediaHeader,
 	NextRequestPolicy,
@@ -9,8 +10,6 @@ import {
 	StreamProtectionStatus,
 	VideoPlaybackAbrRequest,
 } from 'googlevideo/protos'
-
-import { readUmpVarInt, umpVarIntLength } from '#/lib/ump'
 
 import { reportIgnoredToken } from './po-token'
 

@@ -2,13 +2,12 @@
 
 import { afterAll, afterEach, mock, spyOn, type Mock } from 'bun:test'
 
+import type { Playback } from '@sousvide/player/playback'
 import { Factory } from 'fishery'
 import { SabrStreamingAdapter } from 'googlevideo/sabr-streaming-adapter'
 import { Window } from 'happy-dom'
 
 import { watchDocumentFactory } from '#tests/factories/watch-document'
-
-import type { Playback } from '../api'
 
 const page = new Window({ url: 'http://localhost' })
 

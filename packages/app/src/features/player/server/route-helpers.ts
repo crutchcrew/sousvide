@@ -1,10 +1,10 @@
 import { invariant } from '@crutchcrew/invariant'
+import type { PlaybackError } from '@sousvide/player/playback'
 
 import { logLimit } from '#/server/limit-log'
 import { subjectKey, tooManyRequests } from '#/server/limits'
 import { YoutubeBlockedError } from '#/server/youtube'
 
-import type { PlaybackError } from '../api'
 import { UnplayableError } from './resolve'
 import { playerRetryAfter, type Caller } from './ticket-gate'
 

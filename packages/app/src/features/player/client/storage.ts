@@ -1,6 +1,6 @@
+import type { Protocol } from '@sousvide/player/playback'
 import * as v from 'valibot'
 
-import type { Protocol } from '../api'
 import {
 	savedEstimate,
 	SHARED_CONNECTION,

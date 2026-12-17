@@ -1,7 +1,6 @@
 import { faker } from '@faker-js/faker'
+import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 import { Factory } from 'fishery'
-
-import type { TranscriptCue, TranscriptTrack } from '#/lib/transcript'
 
 /** A manual English caption track. */
 export const transcriptTrackFactory = Factory.define<TranscriptTrack>(() => ({

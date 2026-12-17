@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 
+import type { Playback } from '@sousvide/player/playback'
+
 import { playerTrackFactory } from '#tests/factories/player-track'
 
-import type { Playback } from '../api'
 import { loadingEngine, pending, setTracks, setupEngineTests, shaka } from './engine-test-harness'
 
 /* A 2.39:1 film: YouTube calls 2048x858 and 1920x804 "1080p", 1280x536 "720p". */

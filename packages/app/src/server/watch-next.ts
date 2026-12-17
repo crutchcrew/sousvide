@@ -1,7 +1,6 @@
 import { invariant } from '@crutchcrew/invariant'
+import type { Chapter } from '@sousvide/player/chapters'
 import { Parser, YTNodes } from 'youtubei.js'
-
-import type { Chapter } from '#/lib/chapters'
 
 import { cached, primeCached, recordYoutubeRequest } from './cache'
 import { guard } from './upstream'

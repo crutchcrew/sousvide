@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn, vi } from 'bun:test'
 
+import type { Playback } from '@sousvide/player/playback'
 import { Factory } from 'fishery'
 
 import { playbackFactory } from '#tests/factories/playback'
 import { playerTrackFactory } from '#tests/factories/player-track'
 import { watchDocumentFactory } from '#tests/factories/watch-document'
 
-import type { Playback } from '../api'
 import { PlaybackDiagnostics } from './diagnostics'
 import { loadingEngine, pending, setTracks, setupEngineTests, shaka } from './engine-test-harness'
 

@@ -3,11 +3,12 @@
 import { invariant } from '@crutchcrew/invariant'
 import shaka from '@crutchcrew/shaka'
 import workerUrl from '@crutchcrew/shaka/transmuxer-worker?url'
+import { PlayerError, playerInvariant } from '@sousvide/player/errors'
+import type { Playback, Protocol, SabrReload, SabrSession } from '@sousvide/player/playback'
 import { ReloadPlaybackContext } from 'googlevideo/protos'
 import { SabrStreamingAdapter } from 'googlevideo/sabr-streaming-adapter'
 import * as v from 'valibot'
 
-import { PlayerError, playerInvariant } from '#/features/player/errors'
 import { holdTicket, ticketHeaders } from '#/lib/playback-ticket'
 import type { SponsorBlockSegment } from '#/lib/sponsorblock'
 import { TICKET_HEADER, ticketExpiry, ticketVideoId } from '#/lib/ticket'
@@ -15,7 +16,7 @@ import { isNearEnd } from '#/lib/watch-progress'
 
 import { Logger, LogLevel } from 'googlevideo/utils'
 
-import type { Playback, Protocol, SabrReload, SabrSession, WatchPartError } from '../api'
+import type { WatchPartError } from '../api'
 import type { DiagnosticEvent } from '../diagnostics'
 import { UpgradeSpliceAbrManager } from './abr-manager'
 import {

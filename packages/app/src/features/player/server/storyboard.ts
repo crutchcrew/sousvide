@@ -1,7 +1,7 @@
+import type { PlayerStoryboard } from '@sousvide/player/storyboard'
+
 import { parseStoryboards, type Storyboard } from '#/server/invidious/storyboards'
 import type { VideoDocument } from '#/server/video-document-types'
-
-import type { PlayerStoryboard } from '../shared/storyboard'
 
 /** The widest frame the thumbnail shows, in pixels: a 320 px frame is sharp at twice its 160 px size. */
 const MAX_FRAME_WIDTH = 320

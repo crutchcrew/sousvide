@@ -1,6 +1,5 @@
+import { readUmpVarInt, umpVarIntLength } from '@sousvide/player/ump'
 import { FormatInitializationMetadata, MediaHeader } from 'googlevideo/protos'
-
-import { readUmpVarInt, umpVarIntLength } from '#/lib/ump'
 
 /** Tracks reply formats without retaining media, including formats the processor discards. */
 export class SabrItagScanner {

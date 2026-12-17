@@ -1,0 +1,27 @@
+{
+	"name": "@sousvide/player",
+	"version": "0.1.0",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"exports": {
+		"./chapters": "./src/chapters.ts",
+		"./errors": "./src/errors.ts",
+		"./playback": "./src/playback.ts",
+		"./storyboard": "./src/storyboard.ts",
+		"./transcript": "./src/transcript.ts",
+		"./ump": "./src/ump.ts"
+	},
+	"dependencies": {
+		"@crutchcrew/invariant": "^1.1.1",
+		"@crutchcrew/shaka": "5.3.8",
+		"@lucide/svelte": "^1.94.0",
+		"@sousvide/ui": "workspace:*",
+		"googlevideo": "^5.2.0",
+		"valibot": "^1.6.0"
+	},
+	"devDependencies": {
+		"happy-dom": "^21.0.4",
+		"svelte": "^5.61.1"
+	}
+}

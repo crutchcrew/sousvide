@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { PlayIcon } from '@lucide/svelte'
+	import { playerInvariant } from '@sousvide/player/errors'
 	import { onMount } from 'svelte'
-
-	import { playerInvariant } from '#/features/player/errors'
 
 	import { readAutoplay, writeAutoplay } from '../storage'
 
