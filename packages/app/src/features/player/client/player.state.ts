@@ -739,7 +739,8 @@ export class PlayerState {
 
 		Promise.all([
 			import('./engine'),
-			this.#playbackDiagnostics ? import('./diagnostics-upload') : null,
+			// Diagnostics never stop playback: without the upload, the engine plays without them.
+			this.#playbackDiagnostics ? import('./diagnostics-upload').catch(() => null) : null,
 		])
 			.then(async ([{ Player }, upload]) => {
 				if (cancelled) {

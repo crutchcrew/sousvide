@@ -236,6 +236,7 @@ describe('player engine stream URL expiry', () => {
 			}
 
 			expect(lookup).toHaveBeenCalledTimes(action === 'dispose' ? 1 : 2)
+			expect(lookup.mock.calls[0]?.[2].signal.aborted).toBe(true)
 			expect(load.mock.calls.map(([, start]) => start)).toEqual(action === 'dispose' ? [] : [13])
 			expect(onError).not.toHaveBeenCalled()
 		},

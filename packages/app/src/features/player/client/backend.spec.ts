@@ -145,6 +145,7 @@ describe('AppPlayerBackend', () => {
 			['an UPSTREAM part', () => refused('UPSTREAM', 'YouTube failed'), LOAD_FAILED],
 			['a 400', () => new Response(null, { status: 400 }), 'Invalid video ID'],
 			['a 403', () => new Response(null, { status: 403 }), LOAD_FAILED],
+			['a 302', () => new Response(null, { status: 302 }), LOAD_FAILED],
 		] as const)('refuses for good after %s, showing "%s"', async (_label, answer, shown) => {
 			fetchSpy.mockResolvedValueOnce(answer())
 			const error = await rejection(lookup(new AppPlayerBackend({ ticket: null })))

@@ -147,7 +147,8 @@ export class AppPlayerBackend implements PlayerBackend {
 				'Invalid video ID',
 			)
 
-			if (isRefusal(error)) {
+			// Only a rate limit or a server error is worth asking again for.
+			if (error instanceof WatchPartsError && error.status !== 429 && error.status < 500) {
 				throw new PlayerError(LOAD_FAILED, { cause: error })
 			}
 

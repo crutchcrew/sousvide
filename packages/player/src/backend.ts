@@ -51,7 +51,10 @@ export interface PlayerBackend {
 		protocol: Protocol | undefined,
 		request: PlaybackRequest,
 	) => Promise<Playback>
-	/** The access requests carry now, or null when the server needs none. */
+	/**
+	 * The access requests carry now, or null when the server needs none. The same object until the
+	 * access changes: the engine compares them to tell a renewal that came too late.
+	 */
 	access: () => PlayerAccess | null
 	/** Asks for a renewal of the access. */
 	renewAccess: (request: RenewalRequest) => Promise<AccessRenewal>
