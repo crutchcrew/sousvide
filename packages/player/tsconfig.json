@@ -1,0 +1,10 @@
+{
+	"extends": "@tsconfig/bases/svelte",
+	"include": ["src", "vite.config.ts"],
+	"compilerOptions": {
+		"target": "ESNext",
+		"types": ["bun"],
+		"noEmit": true,
+		"erasableSyntaxOnly": true
+	}
+}

@@ -1,6 +1,5 @@
 import { invariant } from '@crutchcrew/invariant'
-
-import type { TranscriptCue, TranscriptTrack } from '#/lib/transcript'
+import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 
 /*
  * Captions over the video, as the native client draws them (sousvide-swift, `CaptionsModel`). The

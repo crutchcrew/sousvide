@@ -1,4 +1,5 @@
-import type { LiveVp9Format } from '../api'
+import type { LiveVp9Format } from '@sousvide/player/playback'
+
 import type { TXmlNode } from './live-dvr'
 
 interface LiveVp9Opts {

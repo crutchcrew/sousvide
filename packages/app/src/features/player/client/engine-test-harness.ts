@@ -1,13 +1,13 @@
 import { afterAll, afterEach, beforeAll, mock, spyOn, vi, type Mock } from 'bun:test'
 
 import type Shaka from '@crutchcrew/shaka'
+import type { Playback } from '@sousvide/player/playback'
 import { Window } from 'happy-dom'
 
 import { playbackFactory } from '#tests/factories/playback'
 import { playerTrackFactory } from '#tests/factories/player-track'
 import { watchDocumentFactory } from '#tests/factories/watch-document'
 
-import type { Playback } from '../api'
 import type * as engineModule from './engine'
 
 const page = new Window({ url: 'http://localhost' })

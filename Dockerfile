@@ -9,6 +9,7 @@ WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY packages/aislist/package.json packages/aislist/package.json
 COPY packages/app/package.json packages/app/package.json
+COPY packages/player/package.json packages/player/package.json
 COPY packages/shaka/package.json packages/shaka/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/website/package.json packages/website/package.json
@@ -17,6 +18,7 @@ COPY packages/website/package.json packages/website/package.json
 RUN bun install --frozen-lockfile --ignore-scripts --filter sousvide --filter @sousvide/app
 
 COPY packages/ui packages/ui
+COPY packages/player packages/player
 COPY packages/aislist packages/aislist
 # The documentation: its Markdown is rendered at build time and ends up in the server bundle, so only the
 # build stage needs these, and the runtime image stays free of them.
@@ -38,6 +40,7 @@ WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY packages/aislist/package.json packages/aislist/package.json
 COPY packages/app/package.json packages/app/package.json
+COPY packages/player/package.json packages/player/package.json
 COPY packages/shaka/package.json packages/shaka/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/website/package.json packages/website/package.json

@@ -1,6 +1,5 @@
+import type { Playback } from '@sousvide/player/playback'
 import { Factory } from 'fishery'
-
-import type { Playback } from '#/features/player/api'
 
 /* A direct DASH VOD with its manifest inline: what `GET /api/watch/<id>` answers for most videos. */
 export const playbackFactory = Factory.define<Playback>(() => ({

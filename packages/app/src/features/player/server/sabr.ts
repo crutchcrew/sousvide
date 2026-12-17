@@ -1,9 +1,8 @@
+import { playerInvariant } from '@sousvide/player/errors'
+import type { SabrReload } from '@sousvide/player/playback'
 import { ReloadPlaybackContext } from 'googlevideo/protos'
 import { YT } from 'youtubei.js'
 
-import { playerInvariant } from '#/features/player/errors'
-
-import type { SabrReload } from '../api'
 import { playbackInnertube } from './innertube'
 import { mintPoToken } from './po-token'
 import { fetchWebPlayer, toUnplayable } from './resolve'

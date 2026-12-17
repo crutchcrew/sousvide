@@ -31,6 +31,7 @@
         "@floating-ui/dom": "^1.8.0",
         "@lucide/svelte": "^1.94.0",
         "@sousvide/aislist": "workspace:*",
+        "@sousvide/player": "workspace:*",
         "@sousvide/ui": "workspace:*",
         "@sousvide/website": "workspace:*",
         "arktype": "^3.0.10",
@@ -65,6 +66,22 @@
         "happy-dom": "^21.0.4",
         "svelte-check": "^4.8.1",
         "typescript": "^6.0.3",
+      },
+    },
+    "packages/player": {
+      "name": "@sousvide/player",
+      "version": "0.1.0",
+      "dependencies": {
+        "@crutchcrew/invariant": "^1.1.1",
+        "@crutchcrew/shaka": "5.3.8",
+        "@lucide/svelte": "^1.94.0",
+        "@sousvide/ui": "workspace:*",
+        "googlevideo": "^5.2.0",
+        "valibot": "^1.6.0",
+      },
+      "devDependencies": {
+        "happy-dom": "^21.0.4",
+        "svelte": "^5.61.1",
       },
     },
     "packages/shaka": {
@@ -539,6 +556,8 @@
     "@sousvide/aislist": ["@sousvide/aislist@workspace:packages/aislist"],
 
     "@sousvide/app": ["@sousvide/app@workspace:packages/app"],
+
+    "@sousvide/player": ["@sousvide/player@workspace:packages/player"],
 
     "@sousvide/shaka": ["@sousvide/shaka@workspace:packages/shaka"],
 

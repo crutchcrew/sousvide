@@ -60,7 +60,7 @@ export default defineConfig({
 	vite: {
 		plugins: [tailwindReference(`${import.meta.dirname}/src/main.css`), tailwindcss()],
 		// The Svelte dependency crawl otherwise externalizes these source packages.
-		ssr: { noExternal: ['astro', '@sousvide/ui', '@lucide/svelte'] },
+		ssr: { noExternal: ['astro', '@sousvide/player', '@sousvide/ui', '@lucide/svelte'] },
 		// Ship hoisted scripts as files, never inline: ClientRouter appends a `data:` sentinel script
 		// after inline module scripts, which the script CSP (no `data:`) blocks on every navigation.
 		build: {

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, mock, spyOn } from 'bun:test'
 
+import type { ResolvedPlayback } from '@sousvide/player/playback'
+
 import * as channels from '#/server/channel'
 import * as dislikeCounts from '#/server/dislikes'
 import * as library from '#/server/library'
@@ -12,7 +14,7 @@ import { channelInfoFactory } from '#tests/factories/channel'
 import { videoInfoFactory } from '#tests/factories/video'
 import { documentPlayerFactory, recommendedVideoFactory } from '#tests/factories/video-document'
 
-import type { ResolvedPlayback, WatchDocument } from '../api'
+import type { WatchDocument } from '../api'
 import * as liveViewers from './live-viewers'
 import * as poTokens from './po-token'
 import * as resolve from './resolve'

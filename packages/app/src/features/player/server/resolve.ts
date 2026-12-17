@@ -1,16 +1,16 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
+import { playerInvariant } from '@sousvide/player/errors'
+import type { LiveVp9Format, Protocol, ResolvedPlayback } from '@sousvide/player/playback'
 import { createColdStartToken } from 'bgutils-js/webpo'
 import type { ReloadPlaybackContext } from 'googlevideo/protos'
 import { Constants, YT, type ApiResponse, type Innertube } from 'youtubei.js'
 
-import { playerInvariant } from '#/features/player/errors'
 import { withTimeout, YoutubeBlockedError } from '#/server/youtube'
 
 import { buildSabrFormat } from 'googlevideo/utils'
 
-import type { LiveVp9Format, Protocol, ResolvedPlayback } from '../api'
 import { buildDirectMpd } from './direct-mpd'
 import { fetchPlayer, playbackInnertube } from './innertube'
 import { seedPool, vp9Formats } from './live-vp9'

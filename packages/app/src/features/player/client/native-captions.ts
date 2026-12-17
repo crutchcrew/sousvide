@@ -1,6 +1,5 @@
+import type { TranscriptCue } from '@sousvide/player/transcript'
 import type { Attachment } from 'svelte/attachments'
-
-import type { TranscriptCue } from '#/lib/transcript'
 
 import { captionSpans } from './captions'
 

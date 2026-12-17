@@ -1,7 +1,8 @@
 import { invariant } from '@crutchcrew/invariant'
+import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 import type { APIRoute } from 'astro'
 
-import type { TranscriptCue, TranscriptResponse, TranscriptTrack } from '#/lib/transcript'
+import type { TranscriptResponse } from '#/lib/transcript'
 import { cachedFor } from '#/server/cache'
 import { HttpError, route, videoIdParam } from '#/server/http'
 import { badRequest, youtubeRateLimited } from '#/server/native-api'

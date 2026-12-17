@@ -1,4 +1,4 @@
-import type { Playback } from '../api'
+import type { Playback } from '@sousvide/player/playback'
 
 function expirySeconds(value: string | null): number | null {
 	if (value === null || !/^\d+$/u.test(value)) {

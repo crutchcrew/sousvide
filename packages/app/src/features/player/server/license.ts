@@ -1,6 +1,5 @@
+import { playerInvariant } from '@sousvide/player/errors'
 import { type } from 'arktype'
-
-import { playerInvariant } from '#/features/player/errors'
 
 import { playbackInnertube } from './innertube'
 

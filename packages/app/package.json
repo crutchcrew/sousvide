@@ -30,6 +30,7 @@
 		"@floating-ui/dom": "^1.8.0",
 		"@lucide/svelte": "^1.94.0",
 		"@sousvide/aislist": "workspace:*",
+		"@sousvide/player": "workspace:*",
 		"@sousvide/ui": "workspace:*",
 		"@sousvide/website": "workspace:*",
 		"arktype": "^3.0.10",

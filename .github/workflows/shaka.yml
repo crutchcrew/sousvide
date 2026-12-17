@@ -171,8 +171,11 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          jq --tab --arg v "$VERSION" '.dependencies["@crutchcrew/shaka"] = $v' packages/app/package.json > packages/app/package.json.tmp
-          mv packages/app/package.json.tmp packages/app/package.json
+          # The player package pins the same version, so the build never holds two copies of Shaka
+          for manifest in packages/app/package.json packages/player/package.json; do
+            jq --tab --arg v "$VERSION" '.dependencies["@crutchcrew/shaka"] = $v' "$manifest" > "$manifest.tmp"
+            mv "$manifest.tmp" "$manifest"
+          done
           bun install
           (cd packages/app && bun run notices)
           echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -197,7 +200,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add packages/app/package.json bun.lock THIRD_PARTY_NOTICES.md
+          git add packages/app/package.json packages/player/package.json bun.lock THIRD_PARTY_NOTICES.md
           git commit -m "chore(player): move to @crutchcrew/shaka@$VERSION"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
           body="Moves the app to [\`@crutchcrew/shaka@$VERSION\`](https://www.npmjs.com/package/@crutchcrew/shaka/v/$VERSION), built and smoke-tested by the Shaka workflow.

@@ -1,8 +1,9 @@
 # @sousvide/app
 
 The sousvide server: an Astro app on the Node adapter, run with Bun, storing everything in one SQLite
-database. It compiles the sources of [@sousvide/ui](../ui/README.md), the documentation and Markdown
-pipeline of [@sousvide/website](../website/README.md) and the channel list of
+database. It compiles the sources of [@sousvide/ui](../ui/README.md) and
+[@sousvide/player](../player/README.md), the documentation and Markdown pipeline of
+[@sousvide/website](../website/README.md) and the channel list of
 [@sousvide/aislist](../aislist/README.md) into its build.
 
 Copy `.env.example` to `.env` for local settings. It covers the common ones; the

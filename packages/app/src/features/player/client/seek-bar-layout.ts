@@ -1,4 +1,5 @@
-import { currentChapterIndex } from '#/lib/chapters'
+import { currentChapterIndex } from '@sousvide/player/chapters'
+
 import { SPONSORBLOCK_CATEGORY_INFO, type SponsorBlockCategory } from '#/lib/sponsorblock'
 
 export interface LayoutChapter {

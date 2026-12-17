@@ -1,11 +1,11 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
+import { playerInvariant } from '@sousvide/player/errors'
 import { BotGuardClient } from 'bgutils-js/botguard'
 import type { WebPoSignalOutput } from 'bgutils-js/shared-types'
 import { JSDOM, type DOMWindow } from 'jsdom'
 
-import { playerInvariant } from '#/features/player/errors'
 import { captureResponse } from '#/server/canary-response'
 import { onShutdown } from '#/server/lifecycle'
 import { counter, histogram } from '#/server/metrics'

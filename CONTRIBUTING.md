@@ -13,6 +13,7 @@ A Bun workspace, one lockfile (`bun.lock`) at the root:
 | ------------------ | ----------------------------------------------------------------------------------- |
 | `packages/app`     | The sousvide server: Astro on the Node adapter, run with Bun, one SQLite database   |
 | `packages/ui`      | Shared Astro and Svelte components and the theme, with an Astrobook story site      |
+| `packages/player`  | The video player, apart from what the app does around it                            |
 | `packages/website` | The website and the documentation every instance serves at `/docs`                  |
 | `packages/aislist` | The list of AI-generated channels kept out of recommendations, and its loader       |
 | `packages/shaka`   | Builds and publishes `@crutchcrew/shaka`, the Shaka Player build the app plays with |

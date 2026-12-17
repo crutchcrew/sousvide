@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
 import { invariant } from '@crutchcrew/invariant'
+import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 
-import type { TranscriptCue, TranscriptTrack } from '#/lib/transcript'
 import { transcriptCueFactory, transcriptTrackFactory } from '#tests/factories/transcript'
 
 import { captionSelector, type CaptionState } from './captions'

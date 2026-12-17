@@ -1,3 +1,4 @@
+import type { Protocol } from '@sousvide/player/playback'
 import * as v from 'valibot'
 
 import { ticketHeaders } from '#/lib/playback-ticket'
@@ -7,7 +8,7 @@ import {
 	type SponsorBlockSegment,
 } from '#/lib/sponsorblock'
 
-import type { Protocol, WatchDocument, WatchPart, WatchPatch, WatchPatchResult } from '../api'
+import type { WatchDocument, WatchPart, WatchPatch, WatchPatchResult } from '../api'
 
 /** A request for parts that the server refused as a whole; `status` is its HTTP status. */
 export class WatchPartsError extends Error {

@@ -1,14 +1,10 @@
+import type { Protocol } from '@sousvide/player/playback'
 import { type } from 'arktype'
 import type { APIRoute } from 'astro'
 
 import { invalidateRecommendationPool } from '#/features/feed/server/feed'
 import { updateViewerState } from '#/features/library/server/viewer-state'
-import {
-	WATCH_PARTS,
-	type Protocol,
-	type WatchPart,
-	type WatchPatchResult,
-} from '#/features/player/api'
+import { WATCH_PARTS, type WatchPart, type WatchPatchResult } from '#/features/player/api'
 import { watchGate } from '#/features/player/server/ticket-gate'
 import { loadWatchDocument } from '#/features/player/server/watch-document'
 import { RATING_VALUES } from '#/lib/rating'
