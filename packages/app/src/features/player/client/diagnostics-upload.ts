@@ -1,19 +1,16 @@
-import type { DiagnosticEvent, DiagnosticProtocol } from '../diagnostics'
+import type { DiagnosticEvent } from '../diagnostics'
+import type { DiagnosticsContext, DiagnosticsSink } from './diagnostics'
 
 const ENDPOINT = '/player/diagnostics'
 
 const MAX_BYTES = 64 * 1024
 
-interface BatchContext {
-	sessionId: string
-	videoId: string
-	protocol: DiagnosticProtocol
-	userAgent: string
-}
-
-/** Bounded queue that acknowledges events only after a successful upload. */
-export class DiagnosticsUpload {
-	readonly #context: () => BatchContext
+/**
+ * Uploads a load's diagnostic events to `/player/diagnostics`: a bounded queue that acknowledges
+ * events only after a successful upload.
+ */
+export class DiagnosticsUpload implements DiagnosticsSink {
+	readonly #context: () => DiagnosticsContext
 	readonly #events: DiagnosticEvent[] = []
 	readonly #eventSizes: number[] = []
 	#eventBytes = 0
@@ -23,7 +20,7 @@ export class DiagnosticsUpload {
 	#disposed = false
 	#flushTimer: ReturnType<typeof setTimeout> | undefined
 
-	public constructor(context: () => BatchContext) {
+	public constructor(context: () => DiagnosticsContext) {
 		this.#context = context
 	}
 
@@ -36,7 +33,11 @@ export class DiagnosticsUpload {
 	}
 
 	#batch() {
-		return { ...this.#context(), events: this.#events }
+		return {
+			...this.#context(),
+			userAgent: navigator.userAgent.slice(0, 1024),
+			events: this.#events,
+		}
 	}
 
 	#trim(): void {

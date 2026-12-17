@@ -5,7 +5,6 @@ import { Factory } from 'fishery'
 
 import { playbackFactory } from '#tests/factories/playback'
 import { playerTrackFactory } from '#tests/factories/player-track'
-import { watchDocumentFactory } from '#tests/factories/watch-document'
 
 import { PlaybackDiagnostics } from './diagnostics'
 import { loadingEngine, pending, setTracks, setupEngineTests, shaka } from './engine-test-harness'
@@ -51,13 +50,13 @@ describe('player engine', () => {
 			'https://manifest.googlevideo.com/api/manifest/dash?expire=1794099600',
 		])('refreshes five minutes before the six-hour expiry in %s', async (url) => {
 			const playback = livePlaybackFactory.build({ manifest: { kind: 'url', url, format: 'dash' } })
-			const { fetchPlayback } = await loadingEngine(false, playback)
-			fetchPlayback.mockClear()
+			const { lookup } = await loadingEngine(false, playback)
+			lookup.mockClear()
 			vi.advanceTimersByTime(6 * 60 * 60_000 - 5 * 60_000 - 1)
-			expect(fetchPlayback).not.toHaveBeenCalled()
+			expect(lookup).not.toHaveBeenCalled()
 			vi.advanceTimersByTime(1)
 			await Promise.resolve()
-			expect(fetchPlayback).toHaveBeenCalledTimes(1)
+			expect(lookup).toHaveBeenCalledTimes(1)
 		})
 
 		it.each([
@@ -75,15 +74,15 @@ describe('player engine', () => {
 				},
 			})
 
-			const { fetchPlayback } = await loadingEngine(false, playback)
-			fetchPlayback.mockClear()
+			const { lookup } = await loadingEngine(false, playback)
+			lookup.mockClear()
 			vi.advanceTimersByTime(6 * 60 * 60_000)
 			await Promise.resolve()
-			expect(fetchPlayback).not.toHaveBeenCalled()
+			expect(lookup).not.toHaveBeenCalled()
 		})
 
 		it.each(['load', 'dispose'])('cancels the scheduled refresh on %s', async (action) => {
-			const { engine, fetchPlayback } = await loadingEngine(false, livePlaybackFactory.build())
+			const { engine, lookup } = await loadingEngine(false, livePlaybackFactory.build())
 
 			if (action === 'dispose') {
 				await engine.dispose()
@@ -96,20 +95,18 @@ describe('player engine', () => {
 					},
 				})
 
-				fetchPlayback.mockResolvedValue(
-					Response.json({ ...watchDocumentFactory.build(), playback }),
-				)
+				lookup.mockResolvedValue(playback)
 				await engine.load('lmnopqrstuv')
 			}
 
-			fetchPlayback.mockClear()
+			lookup.mockClear()
 			vi.advanceTimersByTime(6 * 60 * 60_000)
 			await Promise.resolve()
-			expect(fetchPlayback).not.toHaveBeenCalled()
+			expect(lookup).not.toHaveBeenCalled()
 		})
 
 		it.each([403, 503])('recovers a manifest %s after its outage window', async (status) => {
-			const { player, fetchPlayback } = await loadingEngine(false, livePlaybackFactory.build())
+			const { player, lookup } = await loadingEngine(false, livePlaybackFactory.build())
 			const now = spyOn(performance, 'now').mockReturnValue(0)
 			pending.push(() => {
 				now.mockRestore()
@@ -127,20 +124,20 @@ describe('player engine', () => {
 				player.dispatchEvent(new shaka.util.FakeEvent('error', new Map([['detail', error]])))
 			}
 
-			fetchPlayback.mockClear()
+			lookup.mockClear()
 			fail()
 
 			if (status === 503) {
 				now.mockReturnValue(29_999)
 				fail()
 				await Promise.resolve()
-				expect(fetchPlayback).not.toHaveBeenCalled()
+				expect(lookup).not.toHaveBeenCalled()
 				now.mockReturnValue(30_000)
 				fail()
 			}
 
 			await Promise.resolve()
-			expect(fetchPlayback).toHaveBeenCalledTimes(1)
+			expect(lookup).toHaveBeenCalledTimes(1)
 		})
 	})
 
@@ -159,13 +156,11 @@ describe('player engine', () => {
 		})
 
 		it('loads a video and the next one', async () => {
-			const { engine, fetchPlayback } = await loadingEngine(false, playbackFactory.build())
-			fetchPlayback.mockClear()
-			fetchPlayback.mockResolvedValueOnce(
-				Response.json({ ...watchDocumentFactory.build(), playback: playbackFactory.build() }),
-			)
+			const { engine, lookup } = await loadingEngine(false, playbackFactory.build())
+			lookup.mockClear()
+			lookup.mockResolvedValueOnce(playbackFactory.build())
 			await engine.load('lmnopqrstuv')
-			expect(fetchPlayback).toHaveBeenCalledTimes(1)
+			expect(lookup).toHaveBeenCalledTimes(1)
 		})
 	})
 

@@ -2,12 +2,11 @@
 
 import { afterAll, afterEach, mock, spyOn, type Mock } from 'bun:test'
 
+import type { PlayerAccess } from '@sousvide/player/backend'
 import type { Playback } from '@sousvide/player/playback'
 import { Factory } from 'fishery'
 import { SabrStreamingAdapter } from 'googlevideo/sabr-streaming-adapter'
 import { Window } from 'happy-dom'
-
-import { watchDocumentFactory } from '#tests/factories/watch-document'
 
 const page = new Window({ url: 'http://localhost' })
 
@@ -39,6 +38,8 @@ await mock.module('@crutchcrew/shaka/transmuxer-worker?url', () => ({
 }))
 
 const { Player } = await import('./engine')
+
+const { discardDiagnostics, fakeBackend } = await import('./engine-backend-test-harness')
 
 const supportedSpy = spyOn(shaka.Player, 'isBrowserSupported').mockReturnValue(true)
 
@@ -125,9 +126,11 @@ const playbackFactory = Factory.define<Playback>(() => ({
 async function sabrEngine(
 	diagnosticsEnabled = false,
 	playback = playbackFactory.build(),
-	ticket: string | null = null,
+	access: PlayerAccess | null = null,
 ): Promise<{
 	engine: InstanceType<typeof Player>
+	backend: ReturnType<typeof fakeBackend>
+	lookup: ReturnType<typeof fakeBackend>['playback']
 	player: InstanceType<typeof shaka.Player>
 	sabr: SabrStreamingAdapter
 	callback: Parameters<SabrStreamingAdapter['onReloadPlayerResponse']>[0]
@@ -138,11 +141,9 @@ async function sabrEngine(
 	loadSettings: boolean[]
 }> {
 	fetchSpy.mockClear()
+	const backend = fakeBackend(access)
 	/* The same `playback` object, so a spec can compare what the engine holds against it. */
-	const watch = { ...watchDocumentFactory.build(), playback }
-	const response = Response.json(watch)
-	spyOn(response, 'json').mockResolvedValue(watch)
-	fetchSpy.mockResolvedValue(response)
+	backend.playback.mockResolvedValue(playback)
 	const video = document.createElement('video')
 	const remote = new EventTarget()
 	Object.defineProperty(remote, 'state', { value: 'connecting' })
@@ -178,11 +179,11 @@ async function sabrEngine(
 
 	const engine = new Player(
 		video,
+		backend,
 		{ onError, onStatus },
 		undefined,
 		undefined,
-		ticket,
-		diagnosticsEnabled,
+		diagnosticsEnabled ? discardDiagnostics : undefined,
 	)
 
 	engines.push(engine)
@@ -201,7 +202,19 @@ async function sabrEngine(
 		onReload.mockRestore()
 	})
 
-	return { engine, player, sabr, callback, onError, onStatus, video, remote, loadSettings }
+	return {
+		engine,
+		backend,
+		lookup: backend.playback,
+		player,
+		sabr,
+		callback,
+		onError,
+		onStatus,
+		video,
+		remote,
+		loadSettings,
+	}
 }
 
 /** Fail on a Shaka upgrade that removes the runtime contract used by the workaround. */

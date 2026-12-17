@@ -16,7 +16,6 @@ function collector() {
 		sessionId: crypto.randomUUID(),
 		videoId: 'abcdefghijk',
 		protocol: 'sabr',
-		userAgent: 'Test browser',
 	}))
 
 	queues.push(upload)

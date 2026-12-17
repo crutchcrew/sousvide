@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, mock, spyOn, vi, type Mock } from 'bun:test'
 
 import type Shaka from '@crutchcrew/shaka'
+import type { PlayerBackend } from '@sousvide/player/backend'
 import type { Playback } from '@sousvide/player/playback'
 import { Window } from 'happy-dom'
 
@@ -9,6 +10,7 @@ import { playerTrackFactory } from '#tests/factories/player-track'
 import { watchDocumentFactory } from '#tests/factories/watch-document'
 
 import type * as engineModule from './engine'
+import { discardDiagnostics, fakeBackend, type FakeBackend } from './engine-backend-test-harness'
 
 const page = new Window({ url: 'http://localhost' })
 
@@ -126,12 +128,54 @@ export function setupEngineTests(): void {
 	})
 }
 
+/**
+ * Answers the playback lookups once `answer` settles: the fake backend's, and those the app's
+ * backend sends through `fetch`. `requested`: the first lookup was made.
+ */
+function answerLookups(backend: FakeBackend) {
+	const requested = Promise.withResolvers<boolean>()
+	const answer = Promise.withResolvers<Playback>()
+	// A load the spec never answers is failed in cleanup, after the engine awaited it.
+	answer.promise.catch(() => {
+		// The engine reports the failure.
+	})
+	backend.playback.mockImplementation(async () => {
+		requested.resolve(true)
+
+		return answer.promise
+	})
+	fetchSpy.mockImplementation(
+		Object.assign(
+			async () => {
+				requested.resolve(true)
+
+				try {
+					const answered = await answer.promise
+
+					return Response.json({ ...watchDocumentFactory.build(), playback: answered })
+				} catch {
+					return new Response('{}', { status: 500 })
+				}
+			},
+			{ preconnect: fetch.preconnect },
+		),
+	)
+
+	return { requested: requested.promise, answer }
+}
+
+/**
+ * Starts loading `abcdefghijk` and waits for its playback lookup. With `playback` the load finishes
+ * with it; otherwise `finishLoad` answers. The engine gets a fake backend unless one is passed, in
+ * which case the lookup is answered through `fetch` as the app's backend sends it.
+ */
 export async function loadingEngine(
 	diagnosticsEnabled = false,
 	playback?: Playback,
-	options?: engineModule.QualityPreferences | { ticket: string },
+	options?: engineModule.QualityPreferences | { backend: PlayerBackend },
 ): Promise<{
 	engine: InstanceType<typeof Player>
+	backend: FakeBackend
 	video: HTMLVideoElement
 	player: InstanceType<typeof shaka.Player>
 	remote: EventTarget
@@ -139,23 +183,15 @@ export async function loadingEngine(
 	onTracks: Mock<() => void>
 	onError: Mock<(message: string) => void>
 	onStatus: Mock<(status: engineModule.PlaybackStatus) => void>
-	fetchPlayback: ReturnType<typeof spyOnFetch>
+	/** The fake backend's playback lookup. */
+	lookup: FakeBackend['playback']
+	fetchSpy: ReturnType<typeof spyOnFetch>
 	/** Answers a load started without `playback` with this one, and waits for the load to finish. */
 	finishLoad: (finished: Playback) => Promise<void>
 }> {
-	const requested = Promise.withResolvers<boolean>()
-	const response = Promise.withResolvers<Response>()
-	fetchSpy.mockImplementation(
-		Object.assign(
-			async () => {
-				requested.resolve(true)
-				const resolvedResponse = await response.promise
-
-				return resolvedResponse.clone()
-			},
-			{ preconnect: fetch.preconnect },
-		),
-	)
+	const custom = options !== undefined && 'backend' in options
+	const backend = fakeBackend()
+	const { requested, answer } = answerLookups(backend)
 	const video = document.createElement('video')
 	const remote = new EventTarget()
 	Object.defineProperty(video, 'remote', { value: remote })
@@ -171,15 +207,13 @@ export async function loadingEngine(
 	const onError = mock<(message: string) => void>()
 	const onStatus = mock<(status: engineModule.PlaybackStatus) => void>()
 
-	const withTicket = options !== undefined && 'ticket' in options
-
 	const engine = new Player(
 		video,
+		custom ? options.backend : backend,
 		{ onQualityLevels, onTracks, onError, onStatus },
-		withTicket ? undefined : options,
+		custom ? undefined : options,
 		undefined,
-		withTicket ? options.ticket : undefined,
-		diagnosticsEnabled,
+		diagnosticsEnabled ? discardDiagnostics : undefined,
 	)
 
 	engines.push(engine)
@@ -199,9 +233,9 @@ export async function loadingEngine(
 	}
 
 	const loading = engine.load('abcdefghijk')
-	await requested.promise
+	await requested
 	pending.push(async () => {
-		response.resolve(new Response('{}', { status: 500 }))
+		answer.reject(new Error('Unanswered playback'))
 		await loading
 	})
 	// The attach spy captures the real Shaka instance; its fake events exercise the installed listeners.
@@ -213,7 +247,7 @@ export async function loadingEngine(
 
 	async function finishLoad(finished: Playback) {
 		spyOnLoad()
-		response.resolve(Response.json({ ...watchDocumentFactory.build(), playback: finished }))
+		answer.resolve(finished)
 		await loading
 	}
 
@@ -223,6 +257,7 @@ export async function loadingEngine(
 
 	return {
 		engine,
+		backend,
 		video,
 		player,
 		remote,
@@ -230,14 +265,10 @@ export async function loadingEngine(
 		onTracks,
 		onError,
 		onStatus,
-		fetchPlayback: fetchSpy,
+		lookup: backend.playback,
+		fetchSpy,
 		finishLoad,
 	}
-}
-
-/** The client reads the ticket fields without verifying the signature. */
-export function ticketFor(videoId: string, expSeconds: number): string {
-	return `${expSeconds - 900}.${expSeconds}.${videoId}.${'a'.repeat(43)}`
 }
 
 export function setTracks(tracks: Shaka.extern.Track[]): void {
@@ -262,13 +293,4 @@ export function expiringVod(): Playback {
 			mpd: `<MPD><BaseURL>https://example.googlevideo.com/videoplayback?id=video&amp;expire=${EXPIRES}</BaseURL></MPD>`,
 		},
 	})
-}
-
-export function delayPlaybackResponse(
-	fetchPlayback: ReturnType<typeof spyOnFetch>,
-): (response: Response) => void {
-	const response = Promise.withResolvers<Response>()
-	fetchPlayback.mockReturnValueOnce(response.promise)
-
-	return response.resolve
 }

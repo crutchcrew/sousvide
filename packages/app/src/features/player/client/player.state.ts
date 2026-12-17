@@ -14,6 +14,7 @@ import { fetchTranscript } from '#/lib/transcript'
 import type { WatchVideo } from '../api'
 import { takeAdvance } from './advance'
 import { isWirelessTarget } from './airplay'
+import { AppPlayerBackend } from './backend'
 import {
 	captionSelector,
 	DEFAULT_CAPTION_ANCHOR,
@@ -736,14 +737,38 @@ export class PlayerState {
 		document.addEventListener('astro:before-swap', onBeforeSwap)
 		sync()
 
-		import('./engine')
-			.then(async ({ Player }) => {
+		Promise.all([
+			import('./engine'),
+			this.#playbackDiagnostics ? import('./diagnostics-upload') : null,
+		])
+			.then(async ([{ Player }, upload]) => {
 				if (cancelled) {
 					return
 				}
 
+				const backend = new AppPlayerBackend({
+					ticket: this.#ticket,
+					...(this.#sponsorblock && {
+						onSegments: (segments, late) => {
+							this.#s.segments = segments
+
+							/* After playback starts, so the page still makes one request before it. */
+							if (late) {
+								video.addEventListener(
+									'playing',
+									() => {
+										this.#loadLateSegments(videoId, () => cancelled)
+									},
+									{ once: true },
+								)
+							}
+						},
+					}),
+				})
+
 				const engine = new Player(
 					video,
+					backend,
 					{
 						onStatus: (status) => {
 							this.#s.status = status
@@ -771,22 +796,6 @@ export class PlayerState {
 							this.#s.protocol = protocol
 							this.#s.sources = sources
 						},
-						...(this.#sponsorblock && {
-							onSegments: (segments, late) => {
-								this.#s.segments = segments
-
-								/* After playback starts, so the page still makes one request before it. */
-								if (late) {
-									video.addEventListener(
-										'playing',
-										() => {
-											this.#loadLateSegments(videoId, () => cancelled)
-										},
-										{ once: true },
-									)
-								}
-							},
-						}),
 					},
 					{
 						preferred: this.quality,
@@ -794,8 +803,7 @@ export class PlayerState {
 						minimum: this.minimumQuality,
 					},
 					{ local: this.localPosition, resume: this.resumePosition },
-					this.#ticket,
-					this.#playbackDiagnostics,
+					upload ? (context) => new upload.DiagnosticsUpload(context) : undefined,
 				)
 
 				this.#engine = engine

@@ -6,7 +6,13 @@ import { playbackFactory } from '#tests/factories/playback'
 import { watchDocumentFactory } from '#tests/factories/watch-document'
 
 import type { WatchDocument } from '../api'
-import { loadingEngine, pending, shaka, ticketFor } from './engine-test-harness'
+import { AppPlayerBackend } from './backend'
+import { loadingEngine, pending, shaka } from './engine-test-harness'
+
+/** The client reads the ticket fields without verifying the signature. */
+export function ticketFor(videoId: string, expSeconds: number): string {
+	return `${expSeconds - 900}.${expSeconds}.${videoId}.${'a'.repeat(43)}`
+}
 
 export const VIDEO_ID = 'abcdefghijk'
 
@@ -23,8 +29,6 @@ export const WAKE = START + 45 * 60
 export const OLD_TICKET = ticketFor(VIDEO_ID, START + 15 * 60)
 
 export const NEW_TICKET = ticketFor(VIDEO_ID, WAKE + 15 * 60)
-
-export const SESSION_EXPIRED = 'Your viewing session expired. Reload the page to keep watching.'
 
 export const REFUSED = {
 	code: 'TICKET_REQUIRED',
@@ -72,6 +76,8 @@ export function setOnline(value: boolean): void {
 type Answer = (signal: RequestInit['signal']) => Response | Promise<Response>
 
 interface TicketEngine extends Awaited<ReturnType<typeof loadingEngine>> {
+	/** The app's backend, which holds the ticket the engine keeps renewed. */
+	app: AppPlayerBackend
 	answers: Record<'renew' | 'mint' | 'playback', Answer>
 	requests: { url: string; ticket: string | null }[]
 	retry: Mock<InstanceType<typeof shaka.Player>['retryStreaming']>
@@ -86,13 +92,9 @@ export async function ticketEngine({
 }: { signedIn?: boolean; diagnostics?: boolean } = {}): Promise<TicketEngine> {
 	const playback = playbackFactory.build()
 
-	const loaded = await loadingEngine(
-		diagnostics,
-		playback,
-		signedIn ? undefined : { ticket: OLD_TICKET },
-	)
-
-	const { player, video, fetchPlayback } = loaded
+	const app = new AppPlayerBackend({ ticket: signedIn ? null : OLD_TICKET })
+	const loaded = await loadingEngine(diagnostics, playback, { backend: app })
+	const { player, video, fetchSpy } = loaded
 
 	const retry = spyOn(player, 'retryStreaming').mockReturnValue(true)
 
@@ -118,7 +120,7 @@ export async function ticketEngine({
 		return url === WATCH ? answers.mint(options?.signal) : answers.playback(options?.signal)
 	}
 
-	fetchPlayback.mockImplementation(Object.assign(fetchWatch, { preconnect: fetch.preconnect }))
+	fetchSpy.mockImplementation(Object.assign(fetchWatch, { preconnect: fetch.preconnect }))
 
 	pending.push(() => {
 		retry.mockRestore()
@@ -156,11 +158,11 @@ export async function ticketEngine({
 
 	setPaused(false)
 
-	return { ...loaded, answers, requests, retry, fail, setPaused, wake }
+	return { ...loaded, app, answers, requests, retry, fail, setPaused, wake }
 }
 
 export async function checkBackgroundPolling(state: 'hidden' | 'offline'): Promise<void> {
-	const { answers, engine, requests, wake } = await ticketEngine()
+	const { answers, app, requests, wake } = await ticketEngine()
 	answers.renew = () => new Response('', { status: 503 })
 	vi.advanceTimersByTime(13 * 60_000)
 	await settleFetch()
@@ -181,11 +183,11 @@ export async function checkBackgroundPolling(state: 'hidden' | 'offline'): Promi
 	await settleFetch()
 
 	expect(requests).toHaveLength(2)
-	expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: NEW_TICKET })
+	expect(app.headers()).toEqual({ [TICKET_HEADER]: NEW_TICKET })
 }
 
 export async function checkRateLimitedMint(part: 'ticket' | 'playback'): Promise<void> {
-	const { answers, engine, onError, requests, wake } = await ticketEngine()
+	const { answers, app, onError, requests, wake } = await ticketEngine()
 	answers.renew = () => watchResponse({ ticket: null, errors: { ticket: REFUSED } })
 	answers.mint = () =>
 		watchResponse({
@@ -201,12 +203,12 @@ export async function checkRateLimitedMint(part: 'ticket' | 'playback'): Promise
 	wake('play')
 	await settleFetch()
 	expect(requests).toHaveLength(4)
-	expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: NEW_TICKET })
+	expect(app.headers()).toEqual({ [TICKET_HEADER]: NEW_TICKET })
 	expect(onError).not.toHaveBeenCalled()
 }
 
 export async function checkStaleRenewal(): Promise<void> {
-	const { answers, engine, fail, onError, requests, retry } = await ticketEngine()
+	const { answers, app, engine, fail, onError, requests, retry } = await ticketEngine()
 	const previous = Promise.withResolvers<Response>()
 	const current = Promise.withResolvers<Response>()
 	answers.renew = async () => previous.promise
@@ -222,7 +224,7 @@ export async function checkStaleRenewal(): Promise<void> {
 		{ url: RENEW, ticket: OLD_TICKET },
 		{ url: RENEW, ticket: OLD_TICKET },
 	])
-	expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
+	expect(app.headers()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
 	current.resolve(watchResponse({ ticket: NEW_TICKET }))
 	await loading
 	vi.advanceTimersByTime(0)
@@ -233,7 +235,7 @@ export async function checkStaleRenewal(): Promise<void> {
 }
 
 export async function checkTransientRecovery(): Promise<void> {
-	const { answers, engine, fail, onError, requests, retry } = await ticketEngine()
+	const { answers, app, fail, onError, requests, retry } = await ticketEngine()
 	answers.renew = () => new Response('', { status: 503 })
 	jumpPastExpiry()
 	fail()
@@ -248,7 +250,7 @@ export async function checkTransientRecovery(): Promise<void> {
 		{ url: RENEW, ticket: OLD_TICKET },
 		{ url: RENEW, ticket: OLD_TICKET },
 	])
-	expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: NEW_TICKET })
+	expect(app.headers()).toEqual({ [TICKET_HEADER]: NEW_TICKET })
 	expect(retry.mock.calls).toEqual([[0]])
 	expect(onError).not.toHaveBeenCalled()
 
@@ -277,7 +279,7 @@ export async function hangUntilAbort(signal: RequestInit['signal']): Promise<nev
 }
 
 export async function checkMintAfterDispose(): Promise<void> {
-	const { answers, engine, fail, onError, requests, retry, wake } = await ticketEngine()
+	const { answers, app, engine, fail, onError, requests, retry, wake } = await ticketEngine()
 	const response = Promise.withResolvers<Response>()
 	answers.renew = () => watchResponse({ ticket: null, errors: { ticket: REFUSED } })
 	answers.mint = async () => response.promise
@@ -290,7 +292,7 @@ export async function checkMintAfterDispose(): Promise<void> {
 	wake('pageshow')
 	vi.advanceTimersByTime(60_000)
 
-	expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
+	expect(app.headers()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
 	expect(ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
 	expect(requests).toHaveLength(2)
 	expect(retry).not.toHaveBeenCalled()

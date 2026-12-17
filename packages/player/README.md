@@ -7,6 +7,7 @@ step; the consuming app compiles them.
 | Import                        | Holds                                                                        |
 | ----------------------------- | ---------------------------------------------------------------------------- |
 | `@sousvide/player/playback`   | The playback document a server resolves for a video, and its SABR session    |
+| `@sousvide/player/backend`    | `PlayerBackend`: everything the engine asks the server, which the app wires  |
 | `@sousvide/player/errors`     | `PlayerError` and `playerInvariant`, which every player failure goes through |
 | `@sousvide/player/chapters`   | The `Chapter` type and `currentChapterIndex`                                 |
 | `@sousvide/player/storyboard` | The `PlayerStoryboard` type: one level of a video's seek preview frames      |

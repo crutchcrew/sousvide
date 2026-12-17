@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime, vi } from 'bun:test'
 
+import { SESSION_EXPIRED } from '@sousvide/player/errors'
+
 import { ticketHeaders } from '#/lib/playback-ticket'
 import { TICKET_HEADER } from '#/lib/ticket'
 
@@ -12,7 +14,6 @@ import {
 	PLAYBACK,
 	REFUSED,
 	RENEW,
-	SESSION_EXPIRED,
 	setOnline,
 	settleFetch,
 	setVisibility,
@@ -64,7 +65,9 @@ describe('player engine ticket recovery', () => {
 	it.each([null, undefined])(
 		'reloads without a ticket when the whole document returns %s after sign-in',
 		async (ticket) => {
-			const { answers, engine, fail, onError, onStatus, requests, retry } = await ticketEngine()
+			const { answers, app, engine, fail, onError, onStatus, requests, retry } =
+				await ticketEngine()
+
 			answers.renew = () => watchResponse({ ticket: null, errors: { ticket: REFUSED } })
 			answers.mint = () =>
 				ticket === null ? watchResponse({ ticket, errors: {} }) : watchResponse()
@@ -79,7 +82,7 @@ describe('player engine ticket recovery', () => {
 				{ url: WATCH, ticket: null },
 				{ url: PLAYBACK, ticket: null },
 			])
-			expect(engine.ticketHeaders()).toEqual({})
+			expect(app.headers()).toEqual({})
 			expect(ticketHeaders()).toEqual({})
 			expect(retry.mock.calls).toEqual([[0]])
 			expect(onError).not.toHaveBeenCalled()
@@ -88,7 +91,7 @@ describe('player engine ticket recovery', () => {
 	)
 
 	it('can renew on play after the renewal fetch times out', async () => {
-		const { answers, engine, onError, onStatus, requests, wake } = await ticketEngine()
+		const { answers, app, engine, onError, onStatus, requests, wake } = await ticketEngine()
 		answers.renew = hangUntilAbort
 		jumpPastExpiry()
 		wake('pageshow')
@@ -98,7 +101,7 @@ describe('player engine ticket recovery', () => {
 
 		vi.advanceTimersByTime(1)
 		await settleFetch()
-		expect(engine.ticketHeaders()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
+		expect(app.headers()).toEqual({ [TICKET_HEADER]: OLD_TICKET })
 		answers.renew = () => watchResponse({ ticket: NEW_TICKET })
 		wake('play')
 		await settleFetch()

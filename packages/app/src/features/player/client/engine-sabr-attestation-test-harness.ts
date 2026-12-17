@@ -2,11 +2,9 @@ import { expect, mock, spyOn } from 'bun:test'
 
 import type Shaka from '@crutchcrew/shaka'
 
-import { watchDocumentFactory } from '#tests/factories/watch-document'
-
 import { PlaybackDiagnostics } from './diagnostics'
+import { DASH_LOOKUP, lookups } from './engine-backend-test-harness'
 import {
-	fetchSpy,
 	pending,
 	playbackFactory,
 	sabrEngine,
@@ -40,7 +38,7 @@ export async function attestationFallback(paused: boolean): Promise<void> {
 		record.mockRestore()
 	})
 
-	const { player, video, onError } = await sabrEngine(
+	const { lookup, player, video, onError } = await sabrEngine(
 		true,
 		playbackFactory.build({ sources: ['sabr', 'dash'] }),
 	)
@@ -56,14 +54,9 @@ export async function attestationFallback(paused: boolean): Promise<void> {
 		play.mockRestore()
 		retry.mockRestore()
 	})
-	fetchSpy.mockClear()
+	lookup.mockClear()
 	load.mockClear()
-	fetchSpy.mockResolvedValue(
-		Response.json({
-			...watchDocumentFactory.build(),
-			playback: playbackFactory.build({ mode: 'direct', protocol: 'dash', sabr: null }),
-		}),
-	)
+	lookup.mockResolvedValue(playbackFactory.build({ mode: 'direct', protocol: 'dash', sabr: null }))
 
 	const error = attestationStallError()
 	player.dispatchEvent(new shaka.util.FakeEvent('error', new Map([['detail', error]])))
@@ -71,12 +64,7 @@ export async function attestationFallback(paused: boolean): Promise<void> {
 	// A distinct error can arrive while the fallback playback is still being fetched.
 	player.getConfiguration().streaming.failureCallback(attestationStallError())
 	await settleReload()
-	expect(fetchSpy).toHaveBeenCalledTimes(1)
-	expect(fetchSpy).toHaveBeenNthCalledWith(
-		1,
-		'/api/watch/abcdefghijk?parts=playback&protocol=dash',
-		expect.any(Object),
-	)
+	expect(lookups(lookup)).toEqual([DASH_LOOKUP])
 	expect(load.mock.calls).toMatchObject([[expect.any(String), 42]])
 	expect(play).toHaveBeenCalledTimes(paused ? 0 : 1)
 	expect(record).toHaveBeenCalledWith('recovery', { action: 'sabr-attestation-fallback' })
@@ -85,7 +73,7 @@ export async function attestationFallback(paused: boolean): Promise<void> {
 }
 
 export async function attestationFailure(entry: string): Promise<void> {
-	const { player, onError, onStatus } = await sabrEngine()
+	const { lookup, player, onError, onStatus } = await sabrEngine()
 
 	const buffering = mock(() => {
 		expect(player.isBuffering()).toBe(false)
@@ -99,7 +87,7 @@ export async function attestationFailure(entry: string): Promise<void> {
 		retry.mockRestore()
 	})
 	unload.mockClear()
-	fetchSpy.mockClear()
+	lookup.mockClear()
 
 	const error = attestationStallError()
 
@@ -117,11 +105,11 @@ export async function attestationFailure(entry: string): Promise<void> {
 	expect(buffering).toHaveBeenCalledTimes(1)
 	expect(unload).toHaveBeenCalledTimes(1)
 	expect(retry).not.toHaveBeenCalled()
-	expect(fetchSpy).not.toHaveBeenCalled()
+	expect(lookup).not.toHaveBeenCalled()
 }
 
 export async function attestationLoadFailure(): Promise<void> {
-	const { engine, player, onError } = await sabrEngine(
+	const { engine, lookup, player, onError } = await sabrEngine(
 		false,
 		playbackFactory.build({ sources: ['sabr', 'dash'] }),
 	)
@@ -129,27 +117,13 @@ export async function attestationLoadFailure(): Promise<void> {
 	const load = spyOn(player, 'load').mockRejectedValueOnce(attestationStallError())
 
 	load.mockClear()
-	fetchSpy.mockClear()
-	fetchSpy.mockResolvedValueOnce(
-		Response.json({
-			...watchDocumentFactory.build(),
-			playback: playbackFactory.build({ sources: ['sabr', 'dash'] }),
-		}),
-	)
-	fetchSpy.mockResolvedValueOnce(
-		Response.json({
-			...watchDocumentFactory.build(),
-			playback: playbackFactory.build({ mode: 'direct', protocol: 'dash', sabr: null }),
-		}),
-	)
+	lookup.mockClear()
+	lookup
+		.mockResolvedValueOnce(playbackFactory.build({ sources: ['sabr', 'dash'] }))
+		.mockResolvedValueOnce(playbackFactory.build({ mode: 'direct', protocol: 'dash', sabr: null }))
 	await engine.load('abcdefghijk')
 	await settleReload()
-	expect(fetchSpy).toHaveBeenCalledTimes(2)
-	expect(fetchSpy).toHaveBeenNthCalledWith(
-		2,
-		'/api/watch/abcdefghijk?parts=playback&protocol=dash',
-		expect.any(Object),
-	)
+	expect(lookups(lookup)).toEqual([['abcdefghijk', undefined], DASH_LOOKUP])
 	expect(load).toHaveBeenCalledTimes(2)
 	expect(onError).not.toHaveBeenCalled()
 }
@@ -173,7 +147,7 @@ export async function attestationInterruptedLoad(): Promise<void> {
 }
 
 export async function attestationReplacementFailure(): Promise<void> {
-	const { player, onError, onStatus } = await sabrEngine(
+	const { lookup, player, onError, onStatus } = await sabrEngine(
 		false,
 		playbackFactory.build({ sources: ['sabr', 'dash'] }),
 	)
@@ -183,10 +157,10 @@ export async function attestationReplacementFailure(): Promise<void> {
 	pending.push(() => {
 		retry.mockRestore()
 	})
-	fetchSpy.mockClear()
+	lookup.mockClear()
 	player.getConfiguration().streaming.failureCallback(attestationStallError())
 	await settleReload()
-	expect(fetchSpy).toHaveBeenCalledTimes(1)
+	expect(lookup).toHaveBeenCalledTimes(1)
 	unload.mockClear()
 	const error = attestationStallError()
 	player.dispatchEvent(new shaka.util.FakeEvent('error', new Map([['detail', error]])))
@@ -198,7 +172,7 @@ export async function attestationReplacementFailure(): Promise<void> {
 	)
 	expect(onStatus).toHaveBeenLastCalledWith('error')
 	expect(unload).toHaveBeenCalledTimes(1)
-	expect(fetchSpy).toHaveBeenCalledTimes(1)
+	expect(lookup).toHaveBeenCalledTimes(1)
 	expect(retry).not.toHaveBeenCalled()
 }
 

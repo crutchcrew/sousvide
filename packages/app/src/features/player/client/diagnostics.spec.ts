@@ -7,6 +7,7 @@ import { Window } from 'happy-dom'
 
 import { diagnosticBatch } from '../diagnostics'
 import { PlaybackDiagnostics } from './diagnostics'
+import { DiagnosticsUpload } from './diagnostics-upload'
 import { SabrDiagnostics } from './sabr-diagnostics'
 
 const page = new Window({ url: 'http://localhost' })
@@ -39,6 +40,7 @@ function collector() {
 
 	const diagnostics = new PlaybackDiagnostics(video, 'abcdefghijk', {
 		protocol: 'sabr',
+		listener: (context) => new DiagnosticsUpload(context),
 		stallFlushDelayMs: 5,
 	})
 

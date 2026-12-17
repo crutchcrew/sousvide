@@ -16,6 +16,7 @@ import { Window } from 'happy-dom'
 import { CacheManager, RequestMetadataManager } from 'googlevideo/utils'
 
 import { PlaybackDiagnostics } from './diagnostics'
+import { discardDiagnostics } from './engine-backend-test-harness'
 
 // Shaka reads browser globals when its bundle loads; requests below use a fake networking engine.
 const page = new Window({ url: 'http://localhost' })
@@ -170,6 +171,7 @@ export async function emptyResponseDiagnostics(streaming: boolean): Promise<void
 
 	const diagnostics = new PlaybackDiagnostics(document.createElement('video'), 'abcdefghijk', {
 		protocol: 'sabr',
+		listener: discardDiagnostics,
 	})
 
 	const adapter = new ShakaPlayerAdapter(diagnostics)
