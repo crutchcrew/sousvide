@@ -7,8 +7,8 @@ import { HttpError } from '#/server/http'
 
 export const DELETE = invidiousAuthRoute(({ user, params }) => {
 	const head = resolvePlaylist(user, params.plid ?? '', { write: true })
-	const rank = parseIndexId(params.indexId)
-	const videoId = rank === null ? null : entryVideoId(head.id, rank)
+	const indexId = parseIndexId(params.indexId)
+	const videoId = indexId === null ? null : entryVideoId(head.id, indexId)
 
 	if (videoId === null) {
 		throw new HttpError(404, 'NOT_FOUND', 'Playlist does not contain index')

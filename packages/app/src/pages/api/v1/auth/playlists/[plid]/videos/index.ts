@@ -2,7 +2,7 @@ import { type } from 'arktype'
 
 import { addVideo, resolvePlaylist } from '#/features/library/server/library'
 import { entryIndex } from '#/features/library/server/playlist-entries'
-import { indexId, playlistEntry } from '#/features/library/server/playlist.invidious'
+import { playlistEntry } from '#/features/library/server/playlist.invidious'
 import { isVideoId } from '#/lib/video-query'
 import { likedPlaylistChanged } from '#/pages/api/playlists/_liked'
 import { invidiousAuthRoute } from '#/server/auth/invidious/route'
@@ -37,7 +37,7 @@ export const POST = invidiousAuthRoute(async ({ user, params, request }) => {
 
 	response.headers.set(
 		'Location',
-		`${origin}/api/v1/auth/playlists/${head.id}/videos/${indexId(written.entry.rank)}`,
+		`${origin}/api/v1/auth/playlists/${head.id}/videos/${written.entry.indexId}`,
 	)
 
 	return response

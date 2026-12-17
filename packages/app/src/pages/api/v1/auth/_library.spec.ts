@@ -58,6 +58,7 @@ const head = {
 const entry = {
 	videoId: 'dQw4w9WgXcQ',
 	rank: 'a1',
+	indexId: '0123456789ABCDEF',
 	title: 'First',
 	channelId: 'UC0000000000000000000001',
 	channelTitle: 'Channel',
@@ -157,10 +158,17 @@ describe('_library', () => {
 
 			const body: unknown = await response.json()
 			assertContract(playlistVideoContract, body)
-			expect([response.status, body.index, body.indexId, add.mock.calls[0]]).toEqual([
+			expect([
+				response.status,
+				body.index,
+				body.indexId,
+				response.headers.get('Location'),
+				add.mock.calls[0],
+			]).toEqual([
 				201,
 				2,
-				'6131',
+				'0123456789ABCDEF',
+				'https://local.test/api/v1/auth/playlists/mixes/videos/0123456789ABCDEF',
 				[user, { playlistId: 'mixes', videoId: 'dQw4w9WgXcQ' }],
 			])
 		})

@@ -455,9 +455,9 @@ query desconhecidos, incluindo `hl`, são ignorados; `region` só é lido por `t
   cada região fica em cache por 30 minutos.
 - **Biblioteca (com login):** `auth/playlists` com seus vídeos, `auth/history`,
   `POST auth/notifications`. Elas executam os mesmos comandos que `/api/playlists`. O `indexId` de
-  uma entrada é o hex da sua chave de ordenação. Um título que o usuário já tem dá 400, como toda
-  entrada recusada aqui. Diferente do upstream, não há limite para o número de playlists nem de
-  vídeos em uma delas.
+  uma entrada é aleatório, como no upstream, e mover a entrada o mantém. Um título que o usuário já
+  tem dá 400, como toda entrada recusada aqui. Diferente do upstream, não há limite para o número de
+  playlists nem de vídeos em uma delas.
 - **Omitidos de propósito (404):** `auth/preferences`, `auth/tokens*`, `auth/export` e `import`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` e `mixes`.
 

@@ -115,7 +115,7 @@ export const playlistsTable = sqliteTable(
  * needs no separate primary key index. Drizzle can't declare that, nor the four triggers on this
  * table (`playlist_videos_insert` and `_delete` for `videoCount`, `liked_videos_insert` and
  * `_delete` for the ratings): a migration that recreates the table must write both back, as
- * `playlist_rank` does.
+ * `playlist_rank` and `playlist_index_id` do.
  */
 export const playlistVideosTable = sqliteTable(
 	'playlist_videos',
@@ -132,6 +132,16 @@ export const playlistVideosTable = sqliteTable(
 		 * neighbours, so no other row is ever renumbered (see `server/playlist-rank.ts`).
 		 */
 		rank: text().notNull(),
+		/**
+		 * The entry's own id, the Invidious `indexId`: 63 random bits as 16 uppercase hex digits.
+		 * Upstream's is a random non-negative int64, so a client that parses one as such can parse
+		 * this too. A move keeps it, and a later entry gets it again only by a 2^-63 chance. The
+		 * default is SQL: drizzle writes it into its own inserts, and the raw-SQL writers get it from
+		 * the table.
+		 */
+		indexId: text()
+			.notNull()
+			.default(sql`(printf('%016X', random() & 0x7FFFFFFFFFFFFFFF))`),
 		/** When the video was added: the last watch for history, the like for liked videos. */
 		addedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 		/** Seconds watched; only set in the history playlist. */
@@ -140,8 +150,16 @@ export const playlistVideosTable = sqliteTable(
 	(table) => [
 		primaryKey({ columns: [table.playlistId, table.videoId] }),
 		index('playlist_videos_rank').on(table.playlistId, table.rank),
+		uniqueIndex('playlist_videos_index_id').on(table.playlistId, table.indexId),
 	],
 )
+
+/**
+ * The conflict an insert into `playlist_videos` may ignore: the video is already in the playlist.
+ * Left untargeted, `onConflictDoNothing` would also swallow an `indexId` collision and report the
+ * video as already there, so a collision throws instead and its transaction rolls back.
+ */
+export const PLAYLIST_ENTRY_KEY = [playlistVideosTable.playlistId, playlistVideosTable.videoId]
 
 /**
  * A user's local rating of a video; nothing is sent to YouTube. Unrating writes `0` and keeps the

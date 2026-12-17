@@ -89,6 +89,7 @@ function entrySelect(db: Db, viewer?: User | null) {
 			.select({
 				videoId: playlistVideosTable.videoId,
 				rank: playlistVideosTable.rank,
+				indexId: playlistVideosTable.indexId,
 				addedAt: playlistVideosTable.addedAt,
 				progress: sql<
 					number | null
@@ -216,12 +217,21 @@ export function entryIndex(playlistId: string, rank: string, db: Db = defaultDb)
 	return row?.above ?? 0
 }
 
-/** The video at a rank of a playlist, for the Invidious `indexId`; null when no entry has it. */
-export function entryVideoId(playlistId: string, rank: string, db: Db = defaultDb): string | null {
+/**
+ * The video of the entry with an Invidious `indexId`, on the `playlist_videos_index_id` index; null
+ * when no entry of the playlist has it.
+ */
+export function entryVideoId(
+	playlistId: string,
+	indexId: string,
+	db: Db = defaultDb,
+): string | null {
 	const row = db
 		.select({ videoId: playlistVideosTable.videoId })
 		.from(playlistVideosTable)
-		.where(and(eq(playlistVideosTable.playlistId, playlistId), eq(playlistVideosTable.rank, rank)))
+		.where(
+			and(eq(playlistVideosTable.playlistId, playlistId), eq(playlistVideosTable.indexId, indexId)),
+		)
 		.get()
 
 	return row?.videoId ?? null

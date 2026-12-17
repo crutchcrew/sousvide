@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm'
 
 import { db } from '#/server/db'
 import {
+	PLAYLIST_ENTRY_KEY,
 	PLAYLIST_KINDS,
 	playlistsTable,
 	playlistVideosTable,
@@ -167,12 +168,12 @@ export async function importHistory(
 					)
 
 					if (mergeMode === 'insert-only') {
-						insert.onConflictDoNothing().run()
+						insert.onConflictDoNothing({ target: PLAYLIST_ENTRY_KEY }).run()
 					} else {
 						// A known video keeps its key here; the re-rank below places it by its latest watch.
 						insert
 							.onConflictDoUpdate({
-								target: [playlistVideosTable.playlistId, playlistVideosTable.videoId],
+								target: PLAYLIST_ENTRY_KEY,
 								set: { addedAt: sql`max(${playlistVideosTable.addedAt}, excluded.addedAt)` },
 							})
 							.run()
@@ -235,7 +236,7 @@ export async function importPlaylists(
 								addedAt: new Date(addedAt),
 							})),
 						)
-						.onConflictDoNothing()
+						.onConflictDoNothing({ target: PLAYLIST_ENTRY_KEY })
 						.run()
 				}
 			})

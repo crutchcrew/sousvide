@@ -15,7 +15,6 @@ import { readPlaylistHead } from './playlist'
 import { listPlaylistEntries } from './playlist-entries'
 import {
 	cleanTitle,
-	indexId,
 	invidiousPlaylist,
 	invidiousTitleError,
 	parseIndexId,
@@ -36,9 +35,12 @@ describe('playlist.invidious', () => {
 			.transient({ db })
 			.create({ id: 'aaaaaaaaaaa', title: 'First', duration: 90, channelId: null })
 
-		await playlistVideoFactory
-			.transient({ db })
-			.create({ playlistId: mixes.id, videoId: 'aaaaaaaaaaa', rank: 'a1' })
+		await playlistVideoFactory.transient({ db }).create({
+			playlistId: mixes.id,
+			videoId: 'aaaaaaaaaaa',
+			rank: 'a1',
+			indexId: '0123456789ABCDEF',
+		})
 	})
 
 	describe('invidiousPlaylist', () => {
@@ -64,7 +66,7 @@ describe('playlist.invidious', () => {
 						videoId: 'aaaaaaaaaaa',
 						title: 'First',
 						index: 100,
-						indexId: '6131',
+						indexId: '0123456789ABCDEF',
 						lengthSeconds: 90,
 					},
 				],
@@ -75,18 +77,19 @@ describe('playlist.invidious', () => {
 	})
 
 	describe('index ids', () => {
-		it('are the hex of the rank, and round-trip in either case', () => {
-			expect([indexId('a1'), indexId('Zz'), parseIndexId('6131'), parseIndexId('5a7A')]).toEqual([
-				'6131',
-				'5A7A',
-				'a1',
-				'Zz',
+		it('read 16 hex digits in either case as the stored uppercase id', () => {
+			expect([parseIndexId('0123456789ABCDEF'), parseIndexId('0123456789abcdef')]).toEqual([
+				'0123456789ABCDEF',
+				'0123456789ABCDEF',
 			])
 		})
 
-		it.each(['zz', '613', '', undefined])('refuse %p, which is not the hex of a key', (value) => {
-			expect(parseIndexId(value)).toBeNull()
-		})
+		it.each(['6131', '6130', '0123456789ABCDEG', '0123456789ABCDEF0', '', undefined])(
+			'refuse %p, which no entry can have: a rank-based id from before is one',
+			(value) => {
+				expect(parseIndexId(value)).toBeNull()
+			},
+		)
 	})
 
 	describe('input', () => {

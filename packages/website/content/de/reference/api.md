@@ -459,10 +459,10 @@ Query-Parameter, einschließlich `hl`, werden ignoriert; `region` liest nur `tre
   `livestreams`; alles andere ist die Standardseite) und `region` entgegen, zwei Buchstaben, standardmäßig
   `US`; jede Region wird 30 Minuten lang gecacht.
 - **Bibliothek (angemeldet):** `auth/playlists` mit seinen Videos, `auth/history`,
-  `POST auth/notifications`. Sie führen dieselben Befehle aus wie `/api/playlists`. Das `indexId` eines
-  Eintrags ist das Hex seines Sortierschlüssels. Ein Titel, den der Nutzer schon hat, ergibt 400, wie
-  hier jede abgelehnte Eingabe. Anders als bei Upstream gibt es keine Obergrenze für die Zahl der
-  Playlists oder der Videos in einer.
+  `POST auth/notifications`. Sie führen dieselben Befehle aus wie `/api/playlists`. Das `indexId`
+  eines Eintrags ist zufällig, wie bei Upstream, und bleibt beim Verschieben erhalten. Ein Titel,
+  den der Nutzer schon hat, ergibt 400, wie hier jede abgelehnte Eingabe. Anders als bei Upstream
+  gibt es keine Obergrenze für die Zahl der Playlists oder der Videos in einer.
 - **Bewusst weggelassen (404):** `auth/preferences`, `auth/tokens*`, `auth/export` und `import`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` und `mixes`.
 

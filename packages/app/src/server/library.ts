@@ -64,6 +64,8 @@ export interface PlaylistVideoRow {
 	videoId: string
 	/** The sort key (`server/playlist-rank.ts`). No API document carries it. */
 	rank: string
+	/** The entry's own random id, which a move keeps: the Invidious `indexId`. */
+	indexId: string
 	addedAt: Date
 	progress: number | null
 	title: string | null

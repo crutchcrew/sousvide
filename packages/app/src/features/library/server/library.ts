@@ -5,7 +5,12 @@ import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 
 import { db as defaultDb } from '#/server/db'
 import { chunks, SQLITE_VAR_LIMIT } from '#/server/db/chunks'
-import { playlistsTable, playlistVideosTable, systemPlaylistId } from '#/server/db/schema/library'
+import {
+	PLAYLIST_ENTRY_KEY,
+	playlistsTable,
+	playlistVideosTable,
+	systemPlaylistId,
+} from '#/server/db/schema/library'
 import { videosTable } from '#/server/db/schema/youtube'
 import type { LibraryDb as Db } from '#/server/db/types'
 import { HttpError } from '#/server/http'
@@ -58,7 +63,7 @@ export function addToPlaylist(playlistId: string, videoId: string, db: Db = defa
 		const added = tx
 			.insert(playlistVideosTable)
 			.values({ playlistId, videoId, rank: rankAtTop(playlistId, tx), addedAt: new Date() })
-			.onConflictDoNothing()
+			.onConflictDoNothing({ target: PLAYLIST_ENTRY_KEY })
 			.returning({ videoId: playlistVideosTable.videoId })
 			.all()
 
@@ -98,7 +103,7 @@ export function recordWatch(user: User, videoId: string, db: Db = defaultDb): bo
 		const added = tx
 			.insert(playlistVideosTable)
 			.values({ playlistId, videoId, ...top })
-			.onConflictDoNothing()
+			.onConflictDoNothing({ target: PLAYLIST_ENTRY_KEY })
 			.returning({ videoId: playlistVideosTable.videoId })
 			.all()
 
@@ -488,7 +493,7 @@ export async function createPlaylist(
 		for (const [index, videoId] of videoIds.entries()) {
 			tx.insert(playlistVideosTable)
 				.values({ playlistId: row.id, videoId, rank: ranks[index], addedAt: now })
-				.onConflictDoNothing()
+				.onConflictDoNothing({ target: PLAYLIST_ENTRY_KEY })
 				.run()
 		}
 

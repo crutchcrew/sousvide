@@ -21,6 +21,11 @@ export function seedRank(order: number): string {
 	return `d${[238_328, 3844, 62, 1].map((divisor) => BASE_62[Math.floor(n / divisor) % 62]).join('')}`
 }
 
+/** A valid `playlist_videos.indexId` for a seeded row: 16 uppercase hex digits, distinct per order. */
+export function seedIndexId(order: number): string {
+	return order.toString(16).toUpperCase().padStart(16, '0')
+}
+
 export const playlistVideoFactory = Factory.define<
 	typeof playlistVideosTable.$inferSelect,
 	DbFactoryParams<typeof playlistVideosTable.$inferSelect>
@@ -39,6 +44,7 @@ export const playlistVideoFactory = Factory.define<
 		playlistId: `${sequence}`.padStart(16, '0'),
 		videoId: `${sequence}`.padStart(11, '0'),
 		rank: seedRank(sequence),
+		indexId: seedIndexId(sequence),
 		addedAt: new Date(Date.UTC(2026, 0, 1) + sequence),
 		progress: null,
 
@@ -49,6 +55,7 @@ export const playlistVideoFactory = Factory.define<
 export const playlistVideoRowFactory = Factory.define<PlaylistVideoRow>(({ sequence }) => ({
 	videoId: `${sequence}`.padStart(11, '0'),
 	rank: seedRank(sequence),
+	indexId: seedIndexId(sequence),
 	addedAt: new Date(Date.UTC(2026, 0, 1) + sequence),
 	progress: null,
 	title: null,
