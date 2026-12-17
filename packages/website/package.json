@@ -28,15 +28,15 @@
 	},
 	"dependencies": {
 		"@astrojs/markdown-remark": "^7.4.0",
-		"@astrojs/sitemap": "^3.7.7",
+		"@astrojs/sitemap": "^3.7.8",
 		"@astrojs/svelte": "^9.1.7",
-		"@lucide/svelte": "^1.89.0",
+		"@lucide/svelte": "^1.94.0",
 		"@sousvide/ui": "workspace:*",
 		"@tailwindcss/vite": "^4.3.5",
-		"astro": "^7.5.0",
+		"astro": "^7.5.2",
 		"github-slugger": "^2.0.0",
 		"shiki": "^4.6.1",
-		"svelte": "^5.60.2",
+		"svelte": "^5.61.1",
 		"tailwindcss": "^4.3.5",
 		"unist-util-visit": "^5.2.0"
 	},
@@ -48,7 +48,7 @@
 		"remark-parse": "^11.0.0",
 		"remark-rehype": "^11.1.2",
 		"sharp": "^0.35.6",
-		"svelte-check": "^4.7.9",
+		"svelte-check": "^4.8.1",
 		"typescript": "^6.0.3",
 		"unified": "^11.0.5",
 		"vfile": "^6.0.3"

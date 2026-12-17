@@ -23,17 +23,17 @@
 		"perf:js": "bun perf/js-size.ts"
 	},
 	"dependencies": {
-		"@astrojs/node": "^11.2.0",
+		"@astrojs/node": "^11.2.1",
 		"@astrojs/svelte": "^9.1.7",
 		"@crutchcrew/invariant": "^1.1.1",
 		"@crutchcrew/shaka": "5.3.8",
 		"@floating-ui/dom": "^1.8.0",
-		"@lucide/svelte": "^1.89.0",
+		"@lucide/svelte": "^1.94.0",
 		"@sousvide/aislist": "workspace:*",
 		"@sousvide/ui": "workspace:*",
 		"@sousvide/website": "workspace:*",
-		"arktype": "^3.0.5",
-		"astro": "^7.5.0",
+		"arktype": "^3.0.10",
+		"astro": "^7.5.2",
 		"bgutils-js": "^4.0.3",
 		"drizzle-orm": "1.0.0-rc.6",
 		"fast-xml-parser": "^5.12.1",
@@ -45,7 +45,7 @@
 		"jsdom": "~31.0.1",
 		"nope-id": "^1.4.2",
 		"sharp": "^0.35.6",
-		"svelte": "^5.60.2",
+		"svelte": "^5.61.1",
 		"tailwindcss": "^4.3.5",
 		"valibot": "^1.6.0",
 		"youtubei.js": "^18.3.0"
@@ -62,7 +62,7 @@
 		"drizzle-kit": "1.0.0-rc.6",
 		"fishery": "^2.4.0",
 		"happy-dom": "^21.0.4",
-		"svelte-check": "^4.7.9",
+		"svelte-check": "^4.8.1",
 		"typescript": "^6.0.3"
 	}
 }
