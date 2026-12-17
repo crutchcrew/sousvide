@@ -13,6 +13,8 @@ import type { SponsorBlockSegment } from '#/lib/sponsorblock'
 import { TICKET_HEADER, ticketExpiry, ticketVideoId } from '#/lib/ticket'
 import { isNearEnd } from '#/lib/watch-progress'
 
+import { Logger, LogLevel } from 'googlevideo/utils'
+
 import type { Playback, Protocol, SabrReload, SabrSession, WatchPartError } from '../api'
 import type { DiagnosticEvent } from '../diagnostics'
 import { UpgradeSpliceAbrManager } from './abr-manager'
@@ -79,6 +81,9 @@ import { ShakaPlayerAdapter } from './shaka-adapter'
 import { readBandwidth, readDecodeLimits, writeBandwidth, writeDecodeLimits } from './storage'
 import { playbackExpiry, urlExpiry } from './url-expiry'
 import { fetchWatchParts, fetchWatchTicket, segmentsOf, WatchPartsError } from './watch-parts'
+
+// The googlevideo library's shared logger prints routine SABR progress (delays, redirects) as info.
+Logger.getInstance().setLogLevels(LogLevel.ERROR)
 
 const PROXY_PATH = '/player/proxy'
 
