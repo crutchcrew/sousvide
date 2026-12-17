@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
+import { Parser } from 'youtubei.js'
+
 import { rssUploads } from '#/features/channel/canary'
+import { parseVideoRenderer } from '#/server/video-card'
+import { youtubeSearchVideoFactory } from '#tests/factories/youtube'
 
 import { assertSchema, searchVideoCards, videoCards } from './canary'
 
@@ -107,6 +111,34 @@ describe('parser canary', () => {
 			expect(
 				thrown(() => {
 					assertSchema(searchVideoCards, withoutChannel)
+				}).message,
+			).toContain('[0].channel.id')
+		})
+
+		it('accepts a parsed collaboration card, which names its main channel', () => {
+			const collaborators = [
+				{ id: 'UCXuqSBlHAE6Xw-yeJA0Tunw', name: 'Linus Tech Tips', handle: 'LinusTechTips' },
+				{ id: 'UCBur6ZOAqhjRs9PadDArozQ', name: 'BocaBola', handle: 'BocaBola_' },
+			]
+
+			const parsed = parseVideoRenderer(
+				Parser.parseItem(youtubeSearchVideoFactory.transient({ collaborators }).build()),
+			)
+
+			assertSchema(searchVideoCards, [parsed, card(), card()])
+		})
+
+		it('still rejects a parsed card with no channel at all', () => {
+			const parsed = parseVideoRenderer({
+				type: 'Video',
+				video_id: 'DLOQOUWmRpI',
+				title: { text: 'A video' },
+				author: { name: 'Nobody' },
+			})
+
+			expect(
+				thrown(() => {
+					assertSchema(searchVideoCards, [parsed, card(), card()])
 				}).message,
 			).toContain('[0].channel.id')
 		})

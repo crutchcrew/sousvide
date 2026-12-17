@@ -2,10 +2,12 @@ import { describe, expect, it } from 'bun:test'
 
 import { Parser, YTNodes } from 'youtubei.js'
 
+import { fromLockupVideo } from '#/server/video-card'
 import { channelInfoFactory } from '#tests/factories/channel'
+import { lockupVideoFactory } from '#tests/factories/video'
 import { youtubeLockupFactory } from '#tests/factories/youtube'
 
-import { channelTabItem } from './server/tab-items'
+import { channelTabItem, withTabAuthor } from './server/tab-items'
 
 describe('tab-items', () => {
 	it('preserves playlist counts from lockup metadata', () => {
@@ -280,4 +282,18 @@ describe('tab-items', () => {
 			expect(channelTabItem(node, false)).toMatchObject([{ item: { thumbnailUrl } }])
 		},
 	)
+
+	const owner = { id: 'UCowner', handle: 'owner', avatarUrl: 'owner.jpg' }
+	const other = { id: 'UCother', handle: null, avatarUrl: null }
+
+	it.each([
+		['takes the owner for a video with no channel', null, owner],
+		['fills in the owner on its own video', owner.id, owner],
+		["keeps the owner's handle and avatar off another channel's video", other.id, other],
+	])('%s', (_label, channelId, channel) => {
+		const item = fromLockupVideo(lockupVideoFactory.build({ channelId }))
+		const tabOwner = channelInfoFactory.build(owner)
+
+		expect(withTabAuthor({ kind: 'video', item }, tabOwner)).toMatchObject({ item: { channel } })
+	})
 })
