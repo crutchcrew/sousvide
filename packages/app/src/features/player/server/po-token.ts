@@ -4,8 +4,6 @@ import { invariant } from '@crutchcrew/invariant'
 import { BotGuardClient } from 'bgutils-js/botguard'
 import type { WebPoSignalOutput } from 'bgutils-js/shared-types'
 import { JSDOM, type DOMWindow } from 'jsdom'
-import EventTargetIdl from 'jsdom/lib/generated/idl/EventTarget.js'
-import idlUtils from 'jsdom/lib/generated/idl/utils.js'
 
 import { playerInvariant } from '#/features/player/errors'
 import { captureResponse } from '#/server/canary-response'
@@ -153,29 +151,21 @@ async function createMinter(): Promise<Minter> {
 	}
 }
 
-/* Bun's vm exposes both a global object and a global proxy, while Node exposes one object.
- * jsdom 30.1+ brands only the global object with a private field, which proxies do not forward.
- * Brand the proxy too so BotGuard's window listeners can call EventTarget methods on `this`. */
-function brandGlobalProxy(window: DOMWindow): void {
-	const globalObject: unknown = window.eval('globalThis')
-
-	if (globalObject === window || idlUtils.registerWrapper === undefined) {
-		return
-	}
-
-	idlUtils.registerWrapper(
-		window,
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion -- Evaluating globalThis always returns the realm's global object.
-		idlUtils.implForWrapper(globalObject as object),
-		EventTargetIdl.interfaceDescriptor,
+/* BotGuard's window listeners call EventTarget methods on `this`, so `window`, `globalThis` and `this`
+ * must be one object carrying jsdom's EventTarget brand. Older Bun releases gave the vm a separate global
+ * proxy that jsdom never branded; Bun 1.4.5 does not, and jsdom 31.3 drops its global proxy handling.
+ * Fail setup loudly if a runtime splits them again rather than mint tokens googlevideo ignores. */
+function assertSingleGlobal(window: DOMWindow): void {
+	playerInvariant(
+		window.eval('globalThis') === window && window.eval('this') === window,
+		'jsdom window and its vm global differ; BotGuard listeners would lose their EventTarget brand',
 	)
 }
 
 export function createBotGuardWindow(): DOMWindow {
 	/* `happy-dom` is fingerprinted by BotGuard since 2026-10-08: GenerateIT rejects it or issues tokens
-	 * that googlevideo ignores. jsdom 30.1+ needs the global proxy branded under Bun's vm.
-	 * runScripts 'outside-only' gives window.eval in jsdom's own realm, so the server process gets no
-	 * window/document globals. */
+	 * that googlevideo ignores. runScripts 'outside-only' gives window.eval in jsdom's own realm, so the
+	 * server process gets no window/document globals. */
 	const { window } = new JSDOM(
 		'<!DOCTYPE html><html lang="en"><head><title></title></head><body></body></html>',
 		{
@@ -188,7 +178,7 @@ export function createBotGuardWindow(): DOMWindow {
 	)
 
 	try {
-		brandGlobalProxy(window)
+		assertSingleGlobal(window)
 
 		return window
 	} catch (error) {
