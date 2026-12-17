@@ -614,6 +614,10 @@ export class Player {
 	#stallStart: number | null = null
 	#sabrStallTimer: ReturnType<typeof setTimeout> | undefined
 	#streamingRetryTimer: ReturnType<typeof setTimeout> | undefined
+	#networkRecoveryPending: number | null = null
+	#networkRecoveryTimer: ReturnType<typeof setInterval> | undefined
+	#networkRecoveryProbe: Promise<void> | null = null
+	#networkRecoveredAt = Number.NEGATIVE_INFINITY
 	#streamingRetryAttempts = 0
 	#streamingRetryPending = false
 	#sabrEnforcementRecoveryAttempted = false
@@ -1351,6 +1355,7 @@ export class Player {
 	}
 
 	#resetLoadState(switching: PlaybackReload | undefined) {
+		this.#clearNetworkRecovery()
 		// The retry delays can outlast the expiry cooldown. Keep their budget across expiry reloads
 		// so persistent 403s cannot start another round of automatic retries every minute.
 		this.#resetStreamingRetry(switching?.cause !== 'url-expiry')
@@ -1912,6 +1917,7 @@ export class Player {
 							JSON.stringify(error.data?.slice(1) ?? []).slice(0, 300),
 							error.message,
 						)
+						this.#markNetworkRecovery(error)
 						this.#setStatus('error')
 						this.#events.onError?.(errorMessage(error))
 					}
@@ -2104,6 +2110,7 @@ export class Player {
 					JSON.stringify(error.data?.slice(1) ?? []).slice(0, 300),
 					error.message,
 				)
+				this.#markNetworkRecovery(error)
 				this.#setStatus('error')
 				this.#events.onError?.(errorMessage(error))
 			}
@@ -2304,11 +2311,16 @@ export class Player {
 		)
 	}
 
-	async #unloadVideo(switching?: PlaybackReload) {
+	#resetLiveLatency() {
 		this.#latencyObserver?.disconnect()
 		this.#latencyObserver = null
 		this.#liveLatencies = []
 		this.#liveVp9Held = false
+	}
+
+	async #unloadVideo(switching?: PlaybackReload) {
+		this.#clearNetworkRecovery()
+		this.#resetLiveLatency()
 		this.#resetStreamingRetry(switching?.cause !== 'url-expiry')
 		this.#sabrProbeReloading = false
 		this.#sabrProbeAbort?.abort()
@@ -3117,6 +3129,11 @@ export class Player {
 						: grownBufferAhead(this.#playingClock.playedMs / 1000),
 				bufferBehind: BASE_BUFFER.behind,
 				rebufferingGoal: this.#rebufferingGoal,
+				/* SABR variants share one proxy: switching variants cannot fix an outage. */
+				maxDisabledTime:
+					protocol === 'sabr'
+						? 0
+						: shaka.util.PlayerConfiguration.createDefault().streaming.maxDisabledTime,
 				segmentPrefetchLimit: tuned ? 2 : VOD_CONFIG.segmentPrefetchLimit,
 			},
 			manifest: {
@@ -3317,8 +3334,78 @@ export class Player {
 		Object.assign(request.headers, this.#ticketHeaders())
 	}
 
+	#clearNetworkRecovery() {
+		this.#networkRecoveryPending = null
+		clearInterval(this.#networkRecoveryTimer)
+		this.#networkRecoveryTimer = undefined
+	}
+
+	#markNetworkRecovery(error: shaka.util.Error) {
+		if (
+			this.#disposed ||
+			this.#isLive ||
+			this.#loadingId !== null ||
+			error.severity !== shaka.util.Error.Severity.CRITICAL ||
+			error.category !== shaka.util.Error.Category.NETWORK ||
+			(error.code !== shaka.util.Error.Code.HTTP_ERROR &&
+				error.code !== shaka.util.Error.Code.TIMEOUT)
+		) {
+			return
+		}
+
+		this.#networkRecoveryPending = this.#loadId
+		this.#networkRecoveryTimer ??= setInterval(() => {
+			this.#probeNetworkRecovery()
+		}, 30_000)
+	}
+
+	#probeNetworkRecovery() {
+		const loadId = this.#networkRecoveryPending
+
+		if (
+			loadId === null ||
+			this.#networkRecoveryProbe !== null ||
+			this.#disposed ||
+			Date.now() - this.#networkRecoveredAt < ACCESS_RECOVERY_INTERVAL_MS
+		) {
+			return
+		}
+
+		this.#networkRecoveryProbe = this.#recoverNetwork(loadId).finally(() => {
+			this.#networkRecoveryProbe = null
+		})
+	}
+
+	async #recoverNetwork(loadId: number) {
+		try {
+			const response = await fetch('/healthz', {
+				cache: 'no-store',
+				signal: AbortSignal.timeout(5000),
+			})
+
+			if (
+				!response.ok ||
+				this.#disposed ||
+				loadId !== this.#loadId ||
+				this.#networkRecoveryPending !== loadId ||
+				this.#playback === null
+			) {
+				return
+			}
+
+			const { protocol } = this.#playback
+			this.#clearNetworkRecovery()
+			this.#networkRecoveredAt = Date.now()
+			await this.#reload(protocol)
+		} catch {
+			/* An unreachable server stays pending until the next wake or timer. */
+		}
+	}
+
 	#watchTicket(video: HTMLVideoElement, signal: AbortSignal) {
 		const wake = () => {
+			this.#probeNetworkRecovery()
+
 			if (navigator.onLine) {
 				this.#renewInBackground()
 			}

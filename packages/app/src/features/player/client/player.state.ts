@@ -746,7 +746,7 @@ export class PlayerState {
 						onStatus: (status) => {
 							this.#s.status = status
 
-							if (status === 'ready') {
+							if (status === 'ready' || status === 'loading') {
 								this.#s.error = null
 							}
 						},
