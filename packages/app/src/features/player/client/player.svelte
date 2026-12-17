@@ -350,9 +350,11 @@
 			<!-- Sized and placed like the rendered picture (the video's own aspect ratio, 16:9 until it is
 			     known), not the full player width. Below every in-flow element, so the glow lights the page
 			     without washing over its text. Hidden during picture-in-picture, when the picture is not on
-			     the page. -->
+			     the page. Clipped at the player's sides: the scaled bloom of a full-width picture reaches
+			     past the viewport, and iOS Safari zooms the page out to fit it (body's clip doesn't stop
+			     that), leaving an empty strip beside the page. Above and below it still spills. -->
 			<div
-				class="pointer-events-none absolute inset-x-0 top-0 hidden h-[calc(100%-var(--strip))] items-center justify-center dark:flex"
+				class="pointer-events-none absolute inset-x-0 top-0 hidden h-[calc(100%-var(--strip))] items-center justify-center overflow-x-clip dark:flex"
 			>
 				<div
 					aria-hidden="true"
