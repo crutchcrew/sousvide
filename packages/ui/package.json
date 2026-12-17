@@ -18,19 +18,19 @@
 	"dependencies": {
 		"@crutchcrew/invariant": "^1.1.1",
 		"@floating-ui/dom": "^1.8.0",
-		"@lucide/svelte": "^1.89.0",
+		"@lucide/svelte": "^1.94.0",
 		"valibot": "^1.6.0"
 	},
 	"devDependencies": {
 		"@astrojs/check": "^0.9.12",
 		"@astrojs/svelte": "^9.1.7",
 		"@tailwindcss/vite": "^4.3.5",
-		"astro": "^7.5.0",
+		"astro": "^7.5.2",
 		"astrobook": "https://github.com/crutchcrew/astrobook/releases/download/v0.14.0-crutchcrew.3/astrobook-0.14.0-crutchcrew.3.tgz",
-		"svelte": "^5.60.2",
-		"svelte-check": "^4.7.9",
+		"svelte": "^5.61.1",
+		"svelte-check": "^4.8.1",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^6.0.3",
-		"vite": "^8.4.2"
+		"vite": "^8.4.4"
 	}
 }
