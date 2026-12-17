@@ -283,18 +283,17 @@ describe('tab-items', () => {
 		},
 	)
 
-	it.each([
-		['takes the owner for a video with no channel', null, { id: 'UCowner', handle: 'owner' }],
-		["fills in the owner's handle on its own video", 'UCowner', { id: 'UCowner', handle: 'owner' }],
-		[
-			"keeps the owner's handle off another channel's video",
-			'UCother',
-			{ id: 'UCother', handle: null },
-		],
-	])('%s', (_label, channelId, channel) => {
-		const owner = channelInfoFactory.build({ id: 'UCowner', handle: 'owner' })
-		const item = fromLockupVideo(lockupVideoFactory.build({ channelId }))
+	const owner = { id: 'UCowner', handle: 'owner', avatarUrl: 'owner.jpg' }
+	const other = { id: 'UCother', handle: null, avatarUrl: null }
 
-		expect(withTabAuthor({ kind: 'video', item }, owner)).toMatchObject({ item: { channel } })
+	it.each([
+		['takes the owner for a video with no channel', null, owner],
+		['fills in the owner on its own video', owner.id, owner],
+		["keeps the owner's handle and avatar off another channel's video", other.id, other],
+	])('%s', (_label, channelId, channel) => {
+		const item = fromLockupVideo(lockupVideoFactory.build({ channelId }))
+		const tabOwner = channelInfoFactory.build(owner)
+
+		expect(withTabAuthor({ kind: 'video', item }, tabOwner)).toMatchObject({ item: { channel } })
 	})
 })

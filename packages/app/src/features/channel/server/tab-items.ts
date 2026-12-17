@@ -221,7 +221,7 @@ export function channelTabItem(
 export function withTabAuthor(entry: SearchItem, owner: ChannelInfo): SearchItem {
 	if (entry.kind === 'video' || entry.kind === 'shorts') {
 		const author = entry.item.channel
-		/* The owner's handle may only fill in for the owner: a collaborator keeps its own id and no handle. */
+		/* The owner's handle and avatar fill in only for the owner: a collaborator keeps its own id without them. */
 		const ownChannel = author.id === null || author.id === owner.id
 
 		return {
@@ -232,7 +232,7 @@ export function withTabAuthor(entry: SearchItem, owner: ChannelInfo): SearchItem
 					id: author.id ?? owner.id,
 					handle: author.handle ?? (ownChannel ? owner.handle : null),
 					displayName: author.displayName || owner.displayName,
-					avatarUrl: author.avatarUrl ?? owner.avatarUrl,
+					avatarUrl: author.avatarUrl ?? (ownChannel ? owner.avatarUrl : null),
 				},
 			},
 		}
