@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 
 import { and, asc, eq } from 'drizzle-orm'
 import { generateKeyBetween } from 'fractional-indexing'
 
-import { db } from '#/server/db'
+import { db, sqlite } from '#/server/db'
 import {
 	playlistsTable,
 	playlistVideosTable,
@@ -12,6 +12,7 @@ import {
 	videoRatingsTable,
 } from '#/server/db/schema/library'
 import { userRowFactory } from '#tests/factories/user'
+import { rejectedConstraint } from '#tests/helpers/constraint'
 
 import { historyEntry } from './formats/common'
 import { importHistory, importPlaylists } from './store'
@@ -180,6 +181,60 @@ describe('import store', () => {
 					.where(eq(videoRatingsTable.userId, userId))
 					.all(),
 			).toEqual([{ videoId: 'like0000001', value: 1 }])
+		})
+	})
+
+	// An `indexId` collision is a conflict on something other than the video being there. Nothing
+	// makes the random id collide on cue, so a unique index on this user's playlists stands in: a
+	// playlist's second entry always breaks it.
+	describe('on a conflict other than the video being there', () => {
+		const index = `one_entry_a_playlist_${crypto.randomUUID().replaceAll('-', '')}`
+
+		beforeEach(() => {
+			const playlists = (['history', 'watch_later'] as const)
+				.map((kind) => `'${systemPlaylistId(userId, kind)}'`)
+				.join(', ')
+
+			sqlite.run(`DROP INDEX IF EXISTS ${index}`)
+			sqlite.run(
+				`CREATE UNIQUE INDEX ${index} ON playlist_videos (playlistId, substr(indexId, 1, 0))
+					WHERE playlistId IN (${playlists})`,
+			)
+		})
+
+		afterAll(() => {
+			sqlite.run(`DROP INDEX IF EXISTS ${index}`)
+		})
+
+		it('importHistory throws instead of counting a new watch as one it had', async () => {
+			const task = importHistory(
+				userId,
+				[historyEntry('clash000001', 1000), historyEntry('clash000002', 2000)],
+				'insert-only',
+			)
+
+			expect([await rejectedConstraint(task), order(systemPlaylistId(userId, 'history'))]).toEqual([
+				`UNIQUE constraint failed: index '${index}'`,
+				[],
+			])
+		})
+
+		it('importPlaylists throws instead of counting a new video as one it had', async () => {
+			const task = importPlaylists(userId, [
+				{
+					title: 'Watch later',
+					kind: 'watch_later',
+					videos: [
+						{ videoId: 'clash000003', addedAt: 1000 },
+						{ videoId: 'clash000004', addedAt: 2000 },
+					],
+				},
+			])
+
+			expect([
+				await rejectedConstraint(task),
+				order(systemPlaylistId(userId, 'watch_later')),
+			]).toEqual([`UNIQUE constraint failed: index '${index}'`, []])
 		})
 	})
 })

@@ -124,11 +124,11 @@ describe('playlist_index_id migration', () => {
 	})
 
 	describe('ids', () => {
-		it('gives every existing entry 16 uppercase hex digits, and no two entries the same', () => {
+		it('gives every existing entry 16 uppercase hex digits that fit an int64, and no two the same', () => {
 			const ids = sqlite
 				.query<{ total: number; distinct: number; wellFormed: number }, []>(
 					`SELECT count(*) AS total, count(DISTINCT indexId) AS "distinct",
-						sum(indexId GLOB '[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]') AS wellFormed
+						sum(indexId GLOB '[0-7][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]') AS wellFormed
 					FROM playlist_videos`,
 				)
 				.get()

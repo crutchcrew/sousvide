@@ -1,15 +1,16 @@
 -- Hand-edited. drizzle-kit rebuilds the table, because SQLite adds no column whose default is an
--- expression, and `indexId` defaults to 64 random bits in 16 uppercase hex digits. The default
--- belongs to SQLite, so every writer gets an id, the raw-SQL ones included, and the copy below
--- gives each existing row its own: `randomblob` runs once a row. The unique index proves no two
--- entries of a playlist share one. A rebuild drops what drizzle can't declare, so this writes back
--- `WITHOUT ROWID` and the four triggers of `20261114220247_playlist_rank`, unchanged. The `PRAGMA
--- foreign_keys` lines drizzle-kit adds are gone: migrations run with foreign keys off already.
+-- expression, and `indexId` defaults to 63 random bits in 16 uppercase hex digits, as upstream's
+-- is a non-negative int64. The default is on the table, so every writer gets an id, the raw-SQL
+-- ones included, and the copy below gives each existing row its own: `random()` runs once a row.
+-- The unique index proves no two entries of a playlist share one. A rebuild drops what drizzle
+-- can't declare, so this writes back `WITHOUT ROWID` and the four triggers of
+-- `20261114220247_playlist_rank`, unchanged. The `PRAGMA foreign_keys` lines drizzle-kit adds are
+-- gone: migrations run with foreign keys off already.
 CREATE TABLE `__new_playlist_videos` (
 	`playlistId` text NOT NULL,
 	`videoId` text NOT NULL,
 	`rank` text NOT NULL,
-	`indexId` text DEFAULT (upper(hex(randomblob(8)))) NOT NULL,
+	`indexId` text DEFAULT (printf('%016X', random() & 0x7FFFFFFFFFFFFFFF)) NOT NULL,
 	`addedAt` integer NOT NULL,
 	`progress` integer,
 	CONSTRAINT `playlist_videos_pk` PRIMARY KEY(`playlistId`, `videoId`),

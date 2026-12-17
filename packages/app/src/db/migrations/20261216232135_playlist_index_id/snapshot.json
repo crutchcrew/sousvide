@@ -1296,7 +1296,7 @@
       "type": "text",
       "notNull": true,
       "autoincrement": false,
-      "default": "(upper(hex(randomblob(8))))",
+      "default": "(printf('%016X', random() & 0x7FFFFFFFFFFFFFFF))",
       "generated": null,
       "entityType": "columns"
     },

@@ -15,8 +15,9 @@ const PRIVACY = { public: 'Public', unlisted: 'Unlisted', private: 'Private' } a
 const PRIVACY_KEYS: readonly Privacy[] = ['public', 'unlisted', 'private']
 
 /*
- * An entry's `indexId` is its own random 64 bits in uppercase hex (`playlist_videos.indexId`), as
- * upstream's random int64 is. Hex is case-free, so a lowercase copy names the same entry.
+ * An entry's `indexId` is its own random 63 bits in uppercase hex (`playlist_videos.indexId`), as
+ * upstream's is a random non-negative int64. Hex is case-free, so a lowercase copy names the same
+ * entry.
  */
 const INDEX_ID = /^[0-9A-F]{16}$/iu
 
