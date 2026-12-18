@@ -1,11 +1,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test'
 
 import { LOAD_FAILED, PlayerError, SESSION_EXPIRED } from '@sousvide/player/errors'
+import { playbackFactory } from '@sousvide/player/testing/factories/playback'
 import { Window } from 'happy-dom'
 
 import { holdTicket, ticketHeaders } from '#/lib/playback-ticket'
 import { TICKET_HEADER } from '#/lib/ticket'
-import { playbackFactory } from '#tests/factories/playback'
 import { watchDocumentFactory } from '#tests/factories/watch-document'
 
 import type { WatchDocument, WatchPartError } from '../api'

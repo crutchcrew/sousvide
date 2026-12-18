@@ -1,13 +1,14 @@
 import { expect, setSystemTime, spyOn, vi, type Mock } from 'bun:test'
 
+import { loadingEngine, pending, settleFetch, shaka } from '@sousvide/player/testing/engine'
+import { playbackFactory } from '@sousvide/player/testing/factories/playback'
+
 import { ticketHeaders } from '#/lib/playback-ticket'
 import { TICKET_HEADER } from '#/lib/ticket'
-import { playbackFactory } from '#tests/factories/playback'
 import { watchDocumentFactory } from '#tests/factories/watch-document'
 
 import type { WatchDocument } from '../api'
 import { AppPlayerBackend } from './backend'
-import { loadingEngine, pending, shaka } from './engine-test-harness'
 
 /** The client reads the ticket fields without verifying the signature. */
 export function ticketFor(videoId: string, expSeconds: number): string {
@@ -39,25 +40,6 @@ type WakeEvent = 'pageshow' | 'online' | 'visibilitychange' | 'resume' | 'play'
 
 export function watchResponse(overrides: Partial<WatchDocument> = {}): Response {
 	return Response.json(watchDocumentFactory.build(overrides))
-}
-
-export async function settleFetch(): Promise<void> {
-	// Let the response body and renewal settle while the playback timers stay frozen.
-	const { port1, port2 } = new MessageChannel()
-
-	await new Promise<void>((resolve) => {
-		port1.addEventListener(
-			'message',
-			() => {
-				port1.close()
-				port2.close()
-				resolve()
-			},
-			{ once: true },
-		)
-		port1.start()
-		port2.postMessage(null)
-	})
 }
 
 export function jumpPastExpiry(): void {
@@ -93,7 +75,12 @@ export async function ticketEngine({
 	const playback = playbackFactory.build()
 
 	const app = new AppPlayerBackend({ ticket: signedIn ? null : OLD_TICKET })
-	const loaded = await loadingEngine(diagnostics, playback, { backend: app })
+
+	const loaded = await loadingEngine(diagnostics, playback, {
+		backend: app,
+		respond: (answered) => watchResponse({ playback: answered }),
+	})
+
 	const { player, video, fetchSpy } = loaded
 
 	const retry = spyOn(player, 'retryStreaming').mockReturnValue(true)

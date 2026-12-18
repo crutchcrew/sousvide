@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { LoaderCircle } from '@lucide/svelte'
 	import type { Chapter } from '@sousvide/player/chapters'
+	import { pictureBox } from '@sousvide/player/engine/captions'
+	import { nativeCaptions } from '@sousvide/player/engine/native-captions'
 	import { untrack, type Snippet } from 'svelte'
 
 	import type { SponsorBlockPreferences } from '#/lib/sponsorblock'
@@ -9,13 +11,11 @@
 	import type { WatchVideo } from '../api'
 	import { ambient as ambientGlow } from './ambient'
 	import { isCaptionTarget } from './caption-drag'
-	import { pictureBox } from './captions'
 	import ControlBar from './controls/control-bar.svelte'
 	import SeekBar from './controls/seek-bar.svelte'
 	import { holdSpeed } from './hold-speed'
 	import { keyboard } from './keyboard'
 	import { mediaSession } from './media-session'
-	import { nativeCaptions } from './native-captions'
 	import Captions from './overlays/captions.svelte'
 	import PlayPauseIndicator from './overlays/play-pause-indicator.svelte'
 	import SeekIndicator from './overlays/seek-indicator.svelte'

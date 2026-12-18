@@ -2,6 +2,32 @@
 
 import { invariant } from '@crutchcrew/invariant'
 import type { Chapter } from '@sousvide/player/chapters'
+import type {
+	AudioLanguage,
+	PlaybackStatus,
+	Player,
+	ResumePosition,
+	TimeRange,
+} from '@sousvide/player/engine'
+import { isWirelessTarget } from '@sousvide/player/engine/airplay'
+import {
+	captionSelector,
+	DEFAULT_CAPTION_ANCHOR,
+	linesAt,
+	trackLabel,
+	type CaptionAnchor,
+} from '@sousvide/player/engine/captions'
+import { isPresentedNatively } from '@sousvide/player/engine/native-captions'
+import type { QualityLevel, QualitySelection } from '@sousvide/player/engine/quality'
+import {
+	readAmbient,
+	readProtocol,
+	readVolume,
+	writeAmbient,
+	writeProtocol,
+	writeVolume,
+	type PlaybackKind,
+} from '@sousvide/player/engine/storage'
 import type { Protocol } from '@sousvide/player/playback'
 import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 import { getContext, setContext } from 'svelte'
@@ -13,29 +39,9 @@ import { fetchTranscript } from '#/lib/transcript'
 
 import type { WatchVideo } from '../api'
 import { takeAdvance } from './advance'
-import { isWirelessTarget } from './airplay'
 import { AppPlayerBackend } from './backend'
-import {
-	captionSelector,
-	DEFAULT_CAPTION_ANCHOR,
-	linesAt,
-	trackLabel,
-	type CaptionAnchor,
-} from './captions'
-import type { AudioLanguage, PlaybackStatus, Player, ResumePosition, TimeRange } from './engine'
 import { chooseFullscreen, type FullscreenChoice } from './fullscreen'
-import { isPresentedNatively } from './native-captions'
-import type { QualityLevel, QualitySelection } from './quality'
 import { nextSkipRun, type SkipRun, type SkipSide } from './skip-run'
-import {
-	readAmbient,
-	readProtocol,
-	readVolume,
-	writeAmbient,
-	writeProtocol,
-	writeVolume,
-	type PlaybackKind,
-} from './storage'
 import { fetchWatchParts, segmentsOf } from './watch-parts'
 
 /** How long after the last arrow press the skip indicator fades and the running total resets. */
@@ -738,7 +744,7 @@ export class PlayerState {
 		sync()
 
 		Promise.all([
-			import('./engine'),
+			import('@sousvide/player/engine'),
 			// Diagnostics never stop playback: without the upload, the engine plays without them.
 			this.#playbackDiagnostics ? import('./diagnostics-upload').catch(() => null) : null,
 		])

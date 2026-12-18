@@ -65,7 +65,7 @@ export default defineConfig({
 				rules: { 'eslint/max-lines-per-function': 'off' },
 			},
 			{
-				files: ['**/client/**', '**/*.svelte', '**/*.svelte.ts'],
+				files: ['**/client/**', 'packages/player/src/engine/**', '**/*.svelte', '**/*.svelte.ts'],
 				rules: {
 					'eslint/no-restricted-imports': [
 						'error',

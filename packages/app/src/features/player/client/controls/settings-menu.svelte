@@ -11,6 +11,7 @@
 		Repeat1Icon,
 		SettingsIcon,
 	} from '@lucide/svelte'
+	import { qualityLabel, sameQuality, type QualitySelection } from '@sousvide/player/engine/quality'
 	import {
 		Menu,
 		MenuCheckboxItem,
@@ -26,7 +27,6 @@
 	import { MediaQuery } from 'svelte/reactivity'
 
 	import { getPlayerContext } from '../player.state'
-	import { qualityLabel, sameQuality, type QualitySelection } from '../quality'
 	import QualityBadge from './quality-badge.svelte'
 
 	/* Kit rows: 8px radius, 10px inset (the menu sets the height: 36px in the popover, 44px in the sheet); icons 18px and muted. */

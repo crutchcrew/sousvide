@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn, vi } from 'bun:test'
 
+import { PlaybackDiagnostics } from '@sousvide/player/engine/diagnostics'
 import { SESSION_EXPIRED } from '@sousvide/player/errors'
+import { pending, settleFetch, setupEngineTests } from '@sousvide/player/testing/engine'
 
 import { ticketHeaders } from '#/lib/playback-ticket'
 import { TICKET_HEADER } from '#/lib/ticket'
 
-import { PlaybackDiagnostics } from './diagnostics'
-import { pending, setupEngineTests } from './engine-test-harness'
 import {
 	checkBackgroundPolling,
 	checkMintAfterDispose,
@@ -20,7 +20,6 @@ import {
 	REFUSED,
 	RENEW,
 	setOnline,
-	settleFetch,
 	setVisibility,
 	START,
 	ticketEngine,

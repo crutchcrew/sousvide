@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
-import { transcriptCueFactory, transcriptTrackFactory } from '#tests/factories/transcript'
+import {
+	transcriptCueFactory,
+	transcriptTrackFactory,
+} from '@sousvide/player/testing/factories/transcript'
 
 import { fetchTranscript } from './transcript'
 

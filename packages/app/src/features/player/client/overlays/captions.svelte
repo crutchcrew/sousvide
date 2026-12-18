@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { captionPlacement, type Box } from '@sousvide/player/engine/captions'
+
 	import { captionDrag } from '../caption-drag'
-	import { captionPlacement, type Box } from '../captions'
 	import { getPlayerContext } from '../player.state'
 
 	interface Props {
