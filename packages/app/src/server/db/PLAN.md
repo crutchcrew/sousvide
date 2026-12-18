@@ -230,7 +230,7 @@ Updating `progress` touches none of the indexes, so saving it often is cheap.
   - `addToPlaylist`, `removeFromPlaylist`, `hasVideos(playlistId, videoIds)` and `listPlaylistVideos(playlistId, cursor)`.
   - `recordWatch(user, video)`, which checks the `watch_history` preference first.
   - `saveProgress(user, videoId, seconds)`, one upsert statement per heartbeat, and `getVideoState(user, videoId, channelId)`, which runs read 2 from the watch-page section as one `SELECT` of scalar subqueries.
-  - `getHistoryProgress(user, videoIds)`, one primary-key range read of the user's history rows (`videoId -> progress`), with `isWatched` in `lib/watch-progress.ts` deciding "watched" (80% of the duration; resuming stops within the last 5%, `isNearEnd`).
+  - `getHistoryProgress(user, videoIds)`, one primary-key range read of the user's history rows (`videoId -> progress`), with `isWatched` in `lib/watch-progress.ts` deciding "watched" (80% of the duration; resuming stops within the last 5%, in the player engine).
   - `upsertVideo(info)`.
 - `server/import/takeout.ts`: `parsePlaylist` maps `Watch later` and `Liked videos` to their `kind`s. Add a `Liked videos` case to `takeout.spec.ts`.
 - `server/import/store.ts`:

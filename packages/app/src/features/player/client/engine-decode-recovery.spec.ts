@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { PROBE_AFTER_MS, RECOVERY_MS } from './decode-recovery'
 import {
 	decodingEngine,
-	laterWatch,
+	laterPlayback,
 	play,
 	setupDecodeTests,
 	showFrames,
@@ -62,9 +62,9 @@ describe('player engine at a kept decode cap', () => {
 	})
 
 	it('counts smooth time at the cap across loads toward the try', async () => {
-		const { engine, player, video, frames, fetchPlayback } = await decodingEngine(1080)
+		const { engine, player, video, frames, lookup } = await decodingEngine(1080)
 		play(frames, PROBE_AFTER_MS / 4000)
-		fetchPlayback.mockResolvedValueOnce(Response.json(laterWatch))
+		lookup.mockResolvedValueOnce(laterPlayback)
 		await engine.load('lmnopqrstuv')
 		video.dispatchEvent(new Event('playing'))
 		play(frames, PROBE_AFTER_MS / 4000)

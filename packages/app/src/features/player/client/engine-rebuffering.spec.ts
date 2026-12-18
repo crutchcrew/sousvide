@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, spyOn } from 'bun:test'
 
 import { playbackFactory } from '#tests/factories/playback'
-import { watchDocumentFactory } from '#tests/factories/watch-document'
 
 import { loadingEngine, pending, setupEngineTests, shaka } from './engine-test-harness'
 import { FAST_GOAL_SECS, PATIENT_GOAL_SECS } from './rebuffering'
@@ -101,40 +100,28 @@ describe('player engine rebuffering goal', () => {
 		})
 
 		it('starts a VOD after a live stream on the first append', async () => {
-			const { engine, player, fetchPlayback } = await loadingEngine(false, livePlayback.build())
-			fetchPlayback.mockResolvedValue(
-				Response.json({ ...watchDocumentFactory.build(), playback: playbackFactory.build() }),
-			)
+			const { engine, player, lookup } = await loadingEngine(false, livePlayback.build())
+			lookup.mockResolvedValue(playbackFactory.build())
 			await engine.load('lmnopqrstuv')
 			expect(rebufferingGoal(player)).toBe(FAST_GOAL_SECS)
 		})
 
 		it('sets the live goal after a VOD stall', async () => {
-			const { engine, player, video, fetchPlayback } = await loadingEngine(
-				false,
-				playbackFactory.build(),
-			)
+			const { engine, player, video, lookup } = await loadingEngine(false, playbackFactory.build())
 
 			video.dispatchEvent(new Event('playing'))
 			buffer(player, true)
-			fetchPlayback.mockResolvedValue(
-				Response.json({ ...watchDocumentFactory.build(), playback: livePlayback.build() }),
-			)
+			lookup.mockResolvedValue(livePlayback.build())
 			await engine.load('lmnopqrstuv')
 			expect(rebufferingGoal(player)).toBe(5)
 		})
 
 		it('starts the next VOD on the first append after a stall', async () => {
-			const { engine, player, video, fetchPlayback } = await loadingEngine(
-				false,
-				playbackFactory.build(),
-			)
+			const { engine, player, video, lookup } = await loadingEngine(false, playbackFactory.build())
 
 			video.dispatchEvent(new Event('playing'))
 			buffer(player, true)
-			fetchPlayback.mockResolvedValue(
-				Response.json({ ...watchDocumentFactory.build(), playback: playbackFactory.build() }),
-			)
+			lookup.mockResolvedValue(playbackFactory.build())
 			await engine.load('lmnopqrstuv')
 			buffer(player, true)
 			expect(rebufferingGoal(player)).toBe(FAST_GOAL_SECS)

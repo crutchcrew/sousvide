@@ -13,7 +13,6 @@ import {
 import { Window } from 'happy-dom'
 
 import { playbackFactory } from '#tests/factories/playback'
-import { watchDocumentFactory } from '#tests/factories/watch-document'
 
 import { BANDWIDTH_SAVE_INTERVAL_MS, LIVE_DEFAULT_ESTIMATE } from './bandwidth-memory'
 import { loadingEngine, pending, setupEngineTests, type shaka } from './engine-test-harness'
@@ -195,7 +194,7 @@ describe('player engine bandwidth estimate', () => {
 		it('stops saving on a tick once unloaded for the next video', async () => {
 			vi.useFakeTimers()
 
-			const { engine, player, fetchPlayback } = await loadingEngine(false, playbackFactory.build())
+			const { engine, player, lookup } = await loadingEngine(false, playbackFactory.build())
 
 			const stats = spyOn(player, 'getStats').mockReturnValue({
 				...player.getStats(),
@@ -206,9 +205,7 @@ describe('player engine bandwidth estimate', () => {
 				stats.mockRestore()
 			})
 
-			fetchPlayback.mockResolvedValueOnce(
-				Response.json({ ...watchDocumentFactory.build(), playback: livePlaybackFactory.build() }),
-			)
+			lookup.mockResolvedValueOnce(livePlaybackFactory.build())
 			await engine.load('lmnopqrstuv')
 			const saved = readBandwidth('shared')
 			localStorage.clear()
@@ -220,7 +217,7 @@ describe('player engine bandwidth estimate', () => {
 		it("doesn't save an unmeasured seed when the next load seeds from another estimate", async () => {
 			writeBandwidth('shared', 20_000_000)
 
-			const { engine, player, fetchPlayback } = await loadingEngine(false, playbackFactory.build())
+			const { engine, player, lookup } = await loadingEngine(false, playbackFactory.build())
 
 			// No samples yet: Shaka still reports this load's seed.
 			const stats = spyOn(player, 'getStats').mockReturnValue({
@@ -234,9 +231,7 @@ describe('player engine bandwidth estimate', () => {
 
 			// Another tab measured the connection meanwhile.
 			writeBandwidth('shared', 8_000_000)
-			fetchPlayback.mockResolvedValueOnce(
-				Response.json({ ...watchDocumentFactory.build(), playback: playbackFactory.build() }),
-			)
+			lookup.mockResolvedValueOnce(playbackFactory.build())
 			await engine.load('lmnopqrstuv')
 
 			expect([readBandwidth('shared'), seed(player)]).toEqual([8_000_000, 8_000_000])

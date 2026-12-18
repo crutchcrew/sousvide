@@ -37,6 +37,8 @@ const { SabrDiagnostics } = await import('./sabr-diagnostics')
 
 const { PlaybackDiagnostics } = await import('./diagnostics')
 
+const { discardDiagnostics } = await import('./engine-backend-test-harness')
+
 function formatRequest() {
 	const player = new shaka.Player()
 	const networking = player.getNetworkingEngine()
@@ -176,7 +178,11 @@ describe('Shaka formats', () => {
 	it('request diagnostics keep the formats used before tracks and remote state change', async () => {
 		const video = document.createElement('video')
 		Object.defineProperty(video, 'remote', { value: { state: 'connecting' } })
-		const diagnostics = new PlaybackDiagnostics(video, 'abcdefghijk', { protocol: 'sabr' })
+
+		const diagnostics = new PlaybackDiagnostics(video, 'abcdefghijk', {
+			protocol: 'sabr',
+			listener: discardDiagnostics,
+		})
 
 		const record = spyOn(diagnostics, 'record').mockImplementation(() => {
 			// Capture events without uploading them.

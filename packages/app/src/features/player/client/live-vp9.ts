@@ -3,8 +3,9 @@ import type { LiveVp9Format } from '@sousvide/player/playback'
 import type { TXmlNode } from './live-dvr'
 
 interface LiveVp9Opts {
-	videoId: string
 	formats: LiveVp9Format[]
+	/** Where a level's segments are, by itag; the segment number follows it. */
+	segmentUrl: (itag: number) => string
 }
 
 function children(node: TXmlNode, tagName: string): TXmlNode[] {
@@ -60,7 +61,7 @@ function keepOriginalInitialization(periodTemplate: TXmlNode | undefined, sets: 
 }
 
 /** Add one WebM AdaptationSet per level, sharing the already extended DASH segment numbering. */
-export function addLiveVp9(mpd: TXmlNode, { videoId, formats }: LiveVp9Opts): void {
+export function addLiveVp9(mpd: TXmlNode, { formats, segmentUrl }: LiveVp9Opts): void {
 	if (formats.length === 0) {
 		return
 	}
@@ -102,7 +103,7 @@ export function addLiveVp9(mpd: TXmlNode, { videoId, formats }: LiveVp9Opts): vo
 			const template = cloneNode(source, set)
 			template.attributes = { ...periodTemplate?.attributes, ...template.attributes }
 			delete template.attributes.initialization
-			template.attributes.media = `/player/${videoId}/live/${format.itag}/$Number$`
+			template.attributes.media = `${segmentUrl(format.itag)}$Number$`
 
 			// A local template can override just attributes while inheriting the Period's timeline.
 			const inheritedTimeline = periodTemplate && findChild(periodTemplate, 'SegmentTimeline')

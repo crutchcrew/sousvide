@@ -12,3 +12,9 @@ export class PlayerError extends Error {
 // The explicit type is required: TypeScript only narrows through assertion functions whose
 // declaration has a type annotation (TS2775).
 export const playerInvariant: Invariant = createInvariant(PlayerError)
+
+/** A playback lookup failed, or was refused for a reason the viewer can't act on. */
+export const LOAD_FAILED = 'Could not load the video. Try again.'
+
+/** The server stopped granting the page access to the video. */
+export const SESSION_EXPIRED = 'Your viewing session expired. Reload the page to keep watching.'

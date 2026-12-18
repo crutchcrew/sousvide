@@ -14,7 +14,6 @@ import {
 import { sabrReloadFailure, sabrTicketRecovery } from './engine-sabr-reload-test-harness'
 import {
 	attachedRemoteSettings,
-	fetchSpy,
 	pending,
 	sabrEngine,
 	settleReload,
@@ -50,7 +49,7 @@ describe('player engine SABR', () => {
 	it('stops a replacement SABR session after a second stall', attestationReplacementFailure)
 
 	it('concurrent session reloads share one fetch and clear old SABR state on success', async () => {
-		const { sabr, callback } = await sabrEngine()
+		const { backend, sabr, callback } = await sabrEngine()
 		const states = [new Map([[1, 'context']]), new Set([1]), new Map([[1, 'format']])]
 
 		for (const [index, key] of [
@@ -63,10 +62,9 @@ describe('player engine SABR', () => {
 
 		Reflect.set(sabr, 'lastPlaybackCookie', { field1: 1 })
 		const response = Promise.withResolvers<Response>()
-		fetchSpy.mockClear()
-		fetchSpy.mockReturnValue(response.promise)
+		backend.reloadSabr.mockReturnValue(response.promise)
 		const reloads = [callback({}), callback({}), callback({})]
-		expect(fetchSpy).toHaveBeenCalledTimes(1)
+		expect(backend.reloadSabr).toHaveBeenCalledTimes(1)
 		expect(states.map((state) => state.size)).toEqual([1, 1, 1])
 		response.resolve(
 			Response.json({ streamingUrl: 'https://example.googlevideo.com/new', ustreamerConfig: '' }),
@@ -75,17 +73,17 @@ describe('player engine SABR', () => {
 		expect(states.map((state) => state.size)).toEqual([0, 0, 0])
 		expect(sabr).toHaveProperty('lastPlaybackCookie')
 
-		fetchSpy.mockResolvedValueOnce(
+		backend.reloadSabr.mockResolvedValueOnce(
 			Response.json({ streamingUrl: 'https://example.googlevideo.com/new', ustreamerConfig: '' }),
 		)
 		await callback({})
-		expect(fetchSpy).toHaveBeenCalledTimes(2)
+		expect(backend.reloadSabr).toHaveBeenCalledTimes(2)
 	})
 
 	it('renews and repeats a SABR reload refused with 401', sabrTicketRecovery)
 
 	it('enforcement errors reload once until the viewer starts a new load', async () => {
-		const { engine, player, onError } = await sabrEngine()
+		const { engine, lookup, player, onError } = await sabrEngine()
 
 		function failure() {
 			const inner = createRecoverableError('Server streaming error', {
@@ -104,19 +102,19 @@ describe('player engine SABR', () => {
 			player.getConfiguration().streaming.failureCallback(error)
 		}
 
-		fetchSpy.mockClear()
+		lookup.mockClear()
 		failure()
 		await settleReload()
-		expect(fetchSpy).toHaveBeenCalledTimes(1)
+		expect(lookup).toHaveBeenCalledTimes(1)
 		failure()
 		await settleReload()
-		expect(fetchSpy).toHaveBeenCalledTimes(1)
+		expect(lookup).toHaveBeenCalledTimes(1)
 		expect(onError).toHaveBeenCalledTimes(1)
 		await engine.load('lmnopqrstuv')
-		fetchSpy.mockClear()
+		lookup.mockClear()
 		failure()
 		await settleReload()
-		expect(fetchSpy).toHaveBeenCalledTimes(1)
+		expect(lookup).toHaveBeenCalledTimes(1)
 	})
 
 	it.each([

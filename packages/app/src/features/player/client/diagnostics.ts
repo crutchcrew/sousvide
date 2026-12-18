@@ -3,7 +3,6 @@ import * as v from 'valibot'
 
 import type { DiagnosticEvent, DiagnosticProtocol, DiagnosticType } from '../diagnostics'
 import { observePlayback } from './diagnostics-events'
-import { DiagnosticsUpload } from './diagnostics-upload'
 
 const numericDatum = v.pipe(v.number(), v.finite())
 
@@ -29,6 +28,26 @@ function createSessionId(): string {
 	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+/** What a load's events belong to: its session, video and current protocol. */
+export interface DiagnosticsContext {
+	sessionId: string
+	videoId: string
+	protocol: DiagnosticProtocol
+}
+
+/**
+ * Takes one load's events as they happen. `flush` asks for what it holds to be sent; `beacon` when
+ * the page may be going away. Disposed with the load.
+ */
+export interface DiagnosticsSink {
+	record: (event: DiagnosticEvent) => void
+	flush: (beacon: boolean) => void
+	dispose: () => void
+}
+
+/** Opens a load's sink; `context` reads the load's context when the sink needs it. */
+export type DiagnosticsListener = (context: () => DiagnosticsContext) => DiagnosticsSink
+
 /** Created only for opted-in playback, and replaced for every load. */
 export class PlaybackDiagnostics {
 	readonly #sessionId = createSessionId()
@@ -40,7 +59,7 @@ export class PlaybackDiagnostics {
 	#disposed = false
 	#protocol: DiagnosticProtocol
 	readonly #stallFlushDelayMs: number
-	readonly #upload: DiagnosticsUpload
+	readonly #sink: DiagnosticsSink
 	readonly #interval: ReturnType<typeof setInterval>
 	#stallTimer: ReturnType<typeof setTimeout> | undefined
 	#stallStarted: number | null = null
@@ -52,18 +71,18 @@ export class PlaybackDiagnostics {
 		videoId: string,
 		{
 			protocol,
+			listener,
 			stallFlushDelayMs = 3001,
-		}: { protocol: DiagnosticProtocol; stallFlushDelayMs?: number },
+		}: { protocol: DiagnosticProtocol; listener: DiagnosticsListener; stallFlushDelayMs?: number },
 	) {
 		this.#stallFlushDelayMs = stallFlushDelayMs
 		this.#video = video
 		this.#videoId = videoId
 		this.#protocol = protocol
-		this.#upload = new DiagnosticsUpload(() => ({
+		this.#sink = listener(() => ({
 			sessionId: this.#sessionId,
 			videoId: this.#videoId,
 			protocol: this.#protocol,
-			userAgent: navigator.userAgent.slice(0, 1024),
 		}))
 		this.#interval = setInterval(() => {
 			this.flush()
@@ -201,7 +220,7 @@ export class PlaybackDiagnostics {
 		)
 
 		const event = { ...finiteFields, t: performance.now() - this.#started, type }
-		this.#upload.record(event)
+		this.#sink.record(event)
 	}
 
 	public stall(buffering: boolean): void {
@@ -226,11 +245,11 @@ export class PlaybackDiagnostics {
 	}
 
 	public flush(beacon = false): void {
-		this.#upload.flush(beacon)
+		this.#sink.flush(beacon)
 	}
 
 	public dispose(): void {
-		this.#upload.dispose()
+		this.#sink.dispose()
 		clearInterval(this.#interval)
 		clearTimeout(this.#stallTimer)
 		this.#listeners.abort()

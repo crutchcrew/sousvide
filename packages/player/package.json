@@ -5,6 +5,7 @@
 	"license": "AGPL-3.0-only",
 	"type": "module",
 	"exports": {
+		"./backend": "./src/backend.ts",
 		"./chapters": "./src/chapters.ts",
 		"./errors": "./src/errors.ts",
 		"./playback": "./src/playback.ts",

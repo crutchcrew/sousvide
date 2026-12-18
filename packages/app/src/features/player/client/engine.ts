@@ -3,20 +3,15 @@
 import { invariant } from '@crutchcrew/invariant'
 import shaka from '@crutchcrew/shaka'
 import workerUrl from '@crutchcrew/shaka/transmuxer-worker?url'
-import { PlayerError, playerInvariant } from '@sousvide/player/errors'
+import type { PlayerAccess, PlayerBackend } from '@sousvide/player/backend'
+import { LOAD_FAILED, PlayerError, playerInvariant, SESSION_EXPIRED } from '@sousvide/player/errors'
 import type { Playback, Protocol, SabrReload, SabrSession } from '@sousvide/player/playback'
 import { ReloadPlaybackContext } from 'googlevideo/protos'
 import { SabrStreamingAdapter } from 'googlevideo/sabr-streaming-adapter'
 import * as v from 'valibot'
 
-import { holdTicket, ticketHeaders } from '#/lib/playback-ticket'
-import type { SponsorBlockSegment } from '#/lib/sponsorblock'
-import { TICKET_HEADER, ticketExpiry, ticketVideoId } from '#/lib/ticket'
-import { isNearEnd } from '#/lib/watch-progress'
-
 import { Logger, LogLevel } from 'googlevideo/utils'
 
-import type { WatchPartError } from '../api'
 import type { DiagnosticEvent } from '../diagnostics'
 import { UpgradeSpliceAbrManager } from './abr-manager'
 import {
@@ -58,7 +53,7 @@ import {
 	recoveredDecodeLimits,
 	type SmoothRun,
 } from './decode-recovery'
-import { PlaybackDiagnostics } from './diagnostics'
+import { PlaybackDiagnostics, type DiagnosticsListener } from './diagnostics'
 import { frameVerdict, type FrameSample, type FrameVerdict } from './dropped-frames'
 import { extendLiveDvrTimeline, type TXmlNode } from './live-dvr'
 import { addLiveVp9 } from './live-vp9'
@@ -81,12 +76,9 @@ import { isSabrAttestationStall, isSabrEnforcementError, resetSabrSession } from
 import { ShakaPlayerAdapter } from './shaka-adapter'
 import { readBandwidth, readDecodeLimits, writeBandwidth, writeDecodeLimits } from './storage'
 import { playbackExpiry, urlExpiry } from './url-expiry'
-import { fetchWatchParts, fetchWatchTicket, segmentsOf, WatchPartsError } from './watch-parts'
 
 // The googlevideo library's shared logger prints routine SABR progress (delays, redirects) as info.
 Logger.getInstance().setLogLevels(LogLevel.ERROR)
-
-const PROXY_PATH = '/player/proxy'
 
 let remotePlaybackWrapped = false
 
@@ -167,38 +159,14 @@ const SABR_COLD_START_STALL_MS = 15_000
 const SABR_ATTESTATION_ERROR =
 	"YouTube stopped this stream because the server couldn't verify itself. Try again later."
 
-/** Renew a playback ticket this long before it expires, and retry this often when that fails. */
-const TICKET_RENEW_LEAD_MS = 120_000
+/** Renew the backend's access this long before it runs out, and retry this often when that fails. */
+const ACCESS_RENEW_LEAD_MS = 120_000
 
-const TICKET_RETRY_MS = 15_000
-
-const TICKET_REQUEST_TIMEOUT_MS = 15_000
+const ACCESS_RETRY_MS = 15_000
 
 const ACCESS_RECOVERY_INTERVAL_MS = 60_000
 
 const URL_EXPIRY_RETRY_DELAYS_MS = [2000, 5000, 15_000] as const
-
-const SESSION_EXPIRED = 'Your viewing session expired. Reload the page to keep watching.'
-
-type TicketRefresh = { ticket: string | null } | { retry: boolean }
-
-async function withTicketRequestDeadline<T>(
-	disposeSignal: AbortSignal,
-	request: (signal: AbortSignal) => Promise<T>,
-): Promise<T> {
-	const deadline = new AbortController()
-	const signal = AbortSignal.any([disposeSignal, deadline.signal])
-
-	const timer = setTimeout(() => {
-		deadline.abort()
-	}, TICKET_REQUEST_TIMEOUT_MS)
-
-	try {
-		return await request(signal)
-	} finally {
-		clearTimeout(timer)
-	}
-}
 
 const PLAYBACK_POSITION_KEY = 'youtube_playback_positions'
 
@@ -320,21 +288,15 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1
 /** Live manifest refreshes failing for this long (Shaka retries each one) mean the URL is dead. */
 const LIVE_MANIFEST_OUTAGE_MS = 30_000
 
-/** The media routes: proxied googlevideo segments and the IOS VP9 segments of a live stream. */
-const MEDIA_REQUEST_PATH = /^\/player\/(?:proxy\/videoplayback|[^/]+\/live)(?:\/|$)/u
-
-/** The proxied live manifest. */
-const MANIFEST_REQUEST_PREFIX = '/player/proxy/api/manifest/'
-
 const requestUriData = v.tuple([v.string()])
 
 const httpStatusData = v.tuple([v.unknown(), v.number()])
 
 /**
- * The path of a request that failed for good (a bad status, no response, a timeout) after Shaka's
+ * The URL of a request that failed for good (a bad status, no response, a timeout) after Shaka's
  * retries; null for any other error. Every network error carries the request URI as its first datum.
  */
-function failedRequestPath(error: shaka.util.Error): string | null {
+function failedRequestUrl(error: shaka.util.Error): URL | null {
 	if (error.category !== shaka.util.Error.Category.NETWORK) {
 		return null
 	}
@@ -346,7 +308,7 @@ function failedRequestPath(error: shaka.util.Error): string | null {
 	}
 
 	try {
-		return new URL(parsed.output[0], location.origin).pathname
+		return new URL(parsed.output[0], location.origin)
 	} catch {
 		return null
 	}
@@ -406,11 +368,6 @@ export interface PlayerEvents {
 	onPlaybackRate?: (rate: number) => void
 	/** The protocol in use and every one the video can be played over. */
 	onProtocol?: (protocol: Protocol, sources: Protocol[]) => void
-	/**
-	 * The video's SponsorBlock segments, which a listener makes the first load ask for in the same
-	 * request as its playback. `late`: the lookup missed the server's time budget; ask again.
-	 */
-	onSegments?: (segments: SponsorBlockSegment[], late: boolean) => void
 }
 
 export interface AudioLanguage {
@@ -473,85 +430,24 @@ function savePlaybackPosition(videoId: string, time: number) {
 	writeStorage(PLAYBACK_POSITION_KEY, positions)
 }
 
-/** Routes requests to Google through our own `/player/proxy`: `https://<host>/<path>?<query>` becomes
- *  `/player/proxy/<path>?<query>&__host=<host>`, so the browser only ever talks to sousvide. */
-function proxyUrl(input: string | URL): URL {
-	const url = new URL(input)
-	const proxied = new URL(`${PROXY_PATH}${url.pathname}`, location.origin)
-	url.searchParams.forEach((value, key) => {
-		proxied.searchParams.append(key, value)
-	})
-	proxied.searchParams.set('__host', url.host)
-
-	return proxied
-}
-
-const LOAD_FAILED = 'Could not load the video. Try again.'
-
-/** What to show for a `playback` part that came back null. `UNPLAYABLE` and `UPCOMING` carry YouTube's wording. */
-function playbackFailure(error: WatchPartError | undefined): string {
-	if (error?.code === 'TICKET_REQUIRED') {
-		return SESSION_EXPIRED
-	}
-
-	if (error?.code === 'UNPLAYABLE' || error?.code === 'UPCOMING') {
-		return error.message === '' ? 'Unplayable video' : error.message
-	}
-
-	return error?.code === 'BLOCKED' ? error.message : LOAD_FAILED
-}
+/** Playback doesn't resume within the last share of a video: the viewer has all but finished it. */
+const RESUME_CUTOFF_RATIO = 0.95
 
 /**
- * `GET /api/watch/<id>?parts=playback`: the server resolves the streams; a failure carries a
- * message to show. With `withSegments` the same request brings the SponsorBlock segments.
- */
-async function fetchPlayback(
-	videoId: string,
-	protocol: Protocol | undefined,
-	{ headers, withSegments }: { headers: Record<string, string>; withSegments: boolean },
-) {
-	const parts = withSegments ? (['playback', 'segments'] as const) : (['playback'] as const)
-
-	try {
-		const document = await fetchWatchParts(videoId, parts, { protocol, headers })
-		const { playback } = document
-		playerInvariant(playback, () => playbackFailure(document.errors.playback))
-
-		return { playback, document }
-	} catch (error) {
-		if (error instanceof PlayerError) {
-			throw error
-		}
-
-		playerInvariant(!(error instanceof WatchPartsError && error.status === 400), 'Invalid video ID')
-		throw new Error(LOAD_FAILED, { cause: error })
-	}
-}
-
-function isTransientPlaybackLookupError(error: Error): boolean {
-	if (error instanceof PlayerError || error.message !== LOAD_FAILED) {
-		return false
-	}
-
-	const cause: unknown = error.cause
-
-	return !(cause instanceof WatchPartsError) || cause.status === 429 || cause.status >= 500
-}
-
-/**
- * Plays a YouTube video with Shaka Player. The server resolves the streams (the `playback` part:
- * direct, SABR, live or post-live); this configures Shaka for that mode. Everything that would talk
- * to Google goes through the `/player/proxy` route.
+ * Plays a YouTube video with Shaka Player. The server resolves the streams (direct, SABR, live or
+ * post-live); this configures Shaka for that mode. Everything the engine asks the server goes
+ * through its `PlayerBackend`, which also routes the requests that would talk to Google.
  */
 export class Player {
 	readonly #events: PlayerEvents
 	readonly #video: HTMLVideoElement
+	readonly #backend: PlayerBackend
 
 	#player: shaka.Player | null = null
 	/** The ABR manager Shaka last built (`abrFactory`), to clear the buffer on a decode trip. */
 	#abr: UpgradeSpliceAbrManager | null = null
 	#sabr: SabrStreamingAdapter | null = null
-	readonly #diagnosticsEnabled: boolean
+	readonly #diagnosticsListener: DiagnosticsListener | undefined
 	#diagnostics: PlaybackDiagnostics | null = null
 	readonly #position: PlaybackPosition
 	#savePositionTimer: ReturnType<typeof setInterval> | null = null
@@ -573,12 +469,13 @@ export class Player {
 	/** Aborted on dispose: the video element outlives the engine. */
 	readonly #listeners = new AbortController()
 	#disposed = false
-	/** Public mode, anonymous: the signed ticket every `/player/*` request carries, renewed before it expires. */
-	#ticket: string | null
-	#ticketTimer: ReturnType<typeof setTimeout> | undefined
-	#ticketRenewal: { loadId: number; promise: Promise<boolean> } | null = null
-	#ticketLost = false
-	#ticketRecoveredAt = Number.NEGATIVE_INFINITY
+	/** Aborted when the load that asked for a playback is replaced, or on dispose. */
+	#loadAbort: AbortController | null = null
+	/** The backend's access, renewed before it runs out (`PlayerAccess`). */
+	#accessTimer: ReturnType<typeof setTimeout> | undefined
+	#accessRenewal: { loadId: number; promise: Promise<boolean> } | null = null
+	#accessLost = false
+	#accessRecoveredAt = Number.NEGATIVE_INFINITY
 	#urlsRecoveredAt = Number.NEGATIVE_INFINITY
 	#urlExpiryRetryTimer: ReturnType<typeof setTimeout> | undefined
 	#urlExpiryRetryAttempts = 0
@@ -664,20 +561,22 @@ export class Player {
 	/** The `rebufferingGoal` last configured, so an unchanged one costs no `configure()` call. */
 	#rebufferingGoal = FAST_GOAL_SECS
 
-	/** Plays into `video`, which the caller owns: no DOM is created here. */
+	/**
+	 * Plays into `video`, which the caller owns: no DOM is created here. `diagnostics`: playback is
+	 * opted into diagnostics, which it hands each load's events to.
+	 */
 	// oxlint-disable-next-line eslint/max-params
 	public constructor(
 		video: HTMLVideoElement,
+		backend: PlayerBackend,
 		events: PlayerEvents = {},
 		quality: QualityPreferences = DEFAULT_QUALITY,
 		position: PlaybackPosition = DEFAULT_POSITION,
-		ticket: string | null = null,
-		diagnosticsEnabled = false,
+		diagnostics?: DiagnosticsListener,
 	) {
-		this.#diagnosticsEnabled = diagnosticsEnabled
-		this.#ticket = ticket
-		holdTicket(ticket)
-		this.#scheduleTicketRenewal()
+		this.#backend = backend
+		this.#diagnosticsListener = diagnostics
+		this.#scheduleAccessRenewal()
 		this.#position = position
 		this.#video = video
 		this.#events = events
@@ -685,7 +584,7 @@ export class Player {
 		const minimum = preferenceHeight(quality.minimum)
 		this.#minimumHeight = Number.isFinite(minimum) ? minimum : 144
 		this.#watchViewing(video, this.#listeners.signal)
-		this.#watchTicket(video, this.#listeners.signal)
+		this.#watchWake(video, this.#listeners.signal)
 	}
 
 	/**
@@ -1427,10 +1326,11 @@ export class Player {
 		this.#diagnostics?.dispose()
 		this.#diagnostics = null
 
-		if (this.#diagnosticsEnabled) {
+		if (this.#diagnosticsListener) {
 			try {
 				this.#diagnostics = new PlaybackDiagnostics(this.#video, videoId, {
 					protocol: protocol ?? 'sabr',
+					listener: this.#diagnosticsListener,
 				})
 			} catch {
 				this.#diagnostics = null
@@ -1444,58 +1344,52 @@ export class Player {
 	}
 
 	/**
-	 * The playback of a load. The first load of a video brings its SponsorBlock segments in the same
-	 * request, for whoever listens (`onSegments`); a switch or a recovery asks for the playback alone.
+	 * The playback of a load, from the backend. A `PlayerError` carries what to show; any other
+	 * failure of the lookup is worth another attempt.
 	 */
 	async #resolve(
 		videoId: string,
 		protocol: Protocol | undefined,
-		{ switching, isStale }: { switching: PlaybackReload | undefined; isStale: () => boolean },
+		{
+			switching,
+			isStale,
+			signal,
+		}: { switching: PlaybackReload | undefined; isStale: () => boolean; signal: AbortSignal },
 	): Promise<Playback | null> {
 		if (isStale()) {
 			return null
 		}
 
-		const ticket = this.#ticket
+		const access = this.#backend.access()
 
-		if (ticket !== null) {
-			const ticketReady = await this.#ensureTicket()
+		if (access !== null) {
+			const accessReady = await this.#ensureAccess()
 
 			if (isStale()) {
 				return null
 			}
 
-			playerInvariant(!this.#ticketLost, SESSION_EXPIRED)
-			// Sending an expired ticket after a transient failure would mask it as a refusal.
-			playerInvariant(ticketReady || ticketExpiry(ticket) * 1000 > Date.now(), LOAD_FAILED)
+			playerInvariant(!this.#accessLost, SESSION_EXPIRED)
+			// Sending expired access after a transient failure would mask it as a refusal.
+			playerInvariant(accessReady || access.expiresAt > Date.now(), LOAD_FAILED)
 		}
 
-		const withSegments = switching === undefined && this.#events.onSegments !== undefined
-
 		try {
-			const { playback, document } = await fetchPlayback(videoId, protocol, {
-				headers: this.#ticketHeaders(),
-				withSegments,
+			return await this.#backend.playback(videoId, protocol, {
+				reload: switching !== undefined,
+				signal,
 			})
-
-			if (withSegments && !isStale()) {
-				const { segments, late } = segmentsOf(document)
-				this.#events.onSegments?.(segments, late)
+		} catch (error) {
+			if (error instanceof PlayerError) {
+				throw error
 			}
 
-			return playback
-		} catch (error) {
 			// Retry only the lookup, while the old stream is still installed.
-			if (
-				switching?.cause === 'url-expiry' &&
-				!isStale() &&
-				error instanceof Error &&
-				isTransientPlaybackLookupError(error)
-			) {
+			if (switching?.cause === 'url-expiry' && !isStale()) {
 				this.#scheduleUrlExpiryRetry(this.#loadId)
 			}
 
-			throw error
+			throw new Error(LOAD_FAILED, { cause: error })
 		}
 	}
 
@@ -1523,6 +1417,9 @@ export class Player {
 		// oxlint-disable-next-line eslint/no-plusplus
 		const loadId = ++this.#loadId
 		const isStale = () => !this.#isCurrentLoad(loadId)
+		this.#loadAbort?.abort()
+		this.#loadAbort = new AbortController()
+		const { signal } = this.#loadAbort
 		let unloaded = false
 		this.#loadingId = loadId
 		this.#videoId = videoId
@@ -1546,7 +1443,7 @@ export class Player {
 				this.#applyQualityMode(false)
 			}
 
-			const playback = await this.#resolve(videoId, protocol, { switching, isStale })
+			const playback = await this.#resolve(videoId, protocol, { switching, isStale, signal })
 
 			if (isStale() || playback === null) {
 				return true
@@ -1643,11 +1540,12 @@ export class Player {
 		}
 
 		this.#disposed = true
+		this.#loadAbort?.abort()
 		this.#resetStreamingRetry()
 		this.#resetUrlExpiryRetry()
 		this.#diagnostics?.dispose()
 		this.#diagnostics = null
-		clearTimeout(this.#ticketTimer)
+		clearTimeout(this.#accessTimer)
 		clearTimeout(this.#airplayReturnTimer)
 		clearTimeout(this.#liveRecoveryTimer)
 		clearTimeout(this.#liveRefreshTimer)
@@ -1699,8 +1597,8 @@ export class Player {
 		this.#cancelStreamingRetry()
 		this.#streamingRetryPending = false
 
-		if (this.#ticketDue()) {
-			this.#retryWithTicket().catch((error) => {
+		if (this.#accessDue()) {
+			this.#retryWithAccess().catch((error) => {
 				invariant.warn('[player]', 'streaming retry failed', error)
 			})
 
@@ -1710,15 +1608,15 @@ export class Player {
 		this.#retryPlayer()
 	}
 
-	async #retryWithTicket() {
+	async #retryWithAccess() {
 		const loadId = this.#loadId
-		await this.#ensureTicket()
+		await this.#ensureAccess()
 
 		if (!this.#isCurrentLoad(loadId)) {
 			return
 		}
 
-		if (this.#ticketLost) {
+		if (this.#accessLost) {
 			this.#setStatus('error')
 			this.#events.onError?.(SESSION_EXPIRED)
 
@@ -2519,17 +2417,14 @@ export class Player {
 
 	/** Whether a failed request shows the playback's URLs to be dead (see the error listener). */
 	#urlsDead(error: shaka.util.Error): boolean {
-		const path = failedRequestPath(error)
+		const url = failedRequestUrl(error)
+		const kind = url && this.#backend.requestKind(url)
 
-		if (path === null) {
-			return false
-		}
-
-		if (MEDIA_REQUEST_PATH.test(path)) {
+		if (kind === 'media') {
 			return true
 		}
 
-		if (!path.startsWith(MANIFEST_REQUEST_PREFIX)) {
+		if (kind !== 'manifest') {
 			return false
 		}
 
@@ -2555,9 +2450,9 @@ export class Player {
 		const status = httpStatus(error)
 
 		if (status === 403 && !this.#isLive) {
-			const path = failedRequestPath(error)
+			const url = failedRequestUrl(error)
 
-			if (path === null || !MEDIA_REQUEST_PATH.test(path)) {
+			if (url === null || this.#backend.requestKind(url) !== 'media') {
 				return false
 			}
 
@@ -2574,7 +2469,9 @@ export class Player {
 			return true
 		}
 
-		if (status !== 401 || failedRequestPath(error)?.startsWith('/player/') !== true) {
+		const url = failedRequestUrl(error)
+
+		if (status !== 401 || url === null || this.#backend.requestKind(url) === null) {
 			return false
 		}
 
@@ -2582,7 +2479,7 @@ export class Player {
 			return true
 		}
 
-		const renewal = this.#recoverTicket()
+		const renewal = this.#renewRefusedAccess()
 
 		if (!renewal) {
 			return false
@@ -2592,7 +2489,7 @@ export class Player {
 		this.#cancelStreamingRetry()
 		this.#streamingRetryPending = false
 		this.#retryAfterAccessRecovery(renewal).catch((error_) => {
-			invariant.warn('[player]', 'ticket recovery failed', error_)
+			invariant.warn('[player]', 'access recovery failed', error_)
 		})
 
 		return true
@@ -2678,7 +2575,7 @@ export class Player {
 
 		if (renewed) {
 			this.#scheduleStreamingRetry(0)
-		} else if (this.#ticketLost) {
+		} else if (this.#accessLost) {
 			this.#setStatus('error')
 			this.#events.onError?.(SESSION_EXPIRED)
 		} else {
@@ -3018,7 +2915,7 @@ export class Player {
 
 		const resumeAt =
 			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			durationSecs && saved > 0 && !isNearEnd(saved, durationSecs) ? saved : undefined
+			durationSecs && saved > 0 && saved < durationSecs * RESUME_CUTOFF_RATIO ? saved : undefined
 
 		if (isStale()) {
 			return
@@ -3066,7 +2963,7 @@ export class Player {
 				for (const entry of list.getEntries()) {
 					if (
 						!(entry instanceof PerformanceResourceTiming) ||
-						!MEDIA_REQUEST_PATH.test(new URL(entry.name).pathname) ||
+						this.#backend.requestKind(new URL(entry.name)) !== 'media' ||
 						entry.responseStart <= 0 ||
 						entry.requestStart <= 0
 					) {
@@ -3164,7 +3061,10 @@ export class Player {
 						}
 
 						if (formats.length > 0) {
-							addLiveVp9(mpd, { videoId, formats })
+							addLiveVp9(mpd, {
+								formats,
+								segmentUrl: (itag) => this.#backend.liveSegmentUrl(videoId, itag),
+							})
 						}
 					},
 				},
@@ -3246,26 +3146,16 @@ export class Player {
 
 			diagnostics?.record('recovery', { action: 'sabr-context-reload' })
 
-			const bytes = ReloadPlaybackContext.encode(reloadPlaybackContext).finish()
+			const context = ReloadPlaybackContext.encode(reloadPlaybackContext).finish()
 
-			const body = JSON.stringify({
-				reloadPlaybackContext: shaka.util.Uint8ArrayUtils.toBase64(bytes),
-			})
-
-			const post = async () =>
-				fetch(`/player/${encodeURIComponent(videoId)}/sabr`, {
-					method: 'POST',
-					headers: { 'content-type': 'application/json', ...this.#ticketHeaders() },
-					body,
-					signal: controller.signal,
-				})
+			const post = async () => this.#backend.reloadSabr(videoId, context, controller.signal)
 
 			let response = await post()
 
 			if (
 				!isStale() &&
 				response.status === 401 &&
-				(await this.#recoverTicket()) === true &&
+				(await this.#renewRefusedAccess()) === true &&
 				!isStale()
 			) {
 				response = await post()
@@ -3308,13 +3198,9 @@ export class Player {
 
 	async #probeSabrMint(playback: Playback, loadId: number, signal: AbortSignal) {
 		try {
-			const response = await fetch(`/player/${encodeURIComponent(playback.videoId)}/po-token`, {
-				method: 'POST',
-				headers: this.#ticketHeaders(),
-				signal,
-			})
+			const mintable = await this.#backend.canMintPoToken(playback.videoId, signal)
 
-			if (response.status !== 204) {
+			if (!mintable) {
 				return
 			}
 
@@ -3331,17 +3217,8 @@ export class Player {
 	//#endregion
 
 	//#region Networking
-	/** The headers a `/player/*` request carries: the current ticket, none in private mode or signed in. */
-	public ticketHeaders(): Record<string, string> {
-		return this.#ticketHeaders()
-	}
-
-	#ticketHeaders(): Record<string, string> {
-		return this.#ticket === null ? {} : { [TICKET_HEADER]: this.#ticket }
-	}
-
-	#addTicket(request: shaka.extern.Request) {
-		Object.assign(request.headers, this.#ticketHeaders())
+	#addHeaders(request: shaka.extern.Request) {
+		Object.assign(request.headers, this.#backend.headers())
 	}
 
 	#clearNetworkRecovery() {
@@ -3388,13 +3265,10 @@ export class Player {
 
 	async #recoverNetwork(loadId: number) {
 		try {
-			const response = await fetch('/healthz', {
-				cache: 'no-store',
-				signal: AbortSignal.timeout(5000),
-			})
+			const reachable = await this.#backend.reachable(AbortSignal.timeout(5000))
 
 			if (
-				!response.ok ||
+				!reachable ||
 				this.#disposed ||
 				loadId !== this.#loadId ||
 				this.#networkRecoveryPending !== loadId ||
@@ -3416,7 +3290,7 @@ export class Player {
 		}
 	}
 
-	#watchTicket(video: HTMLVideoElement, signal: AbortSignal) {
+	#watchWake(video: HTMLVideoElement, signal: AbortSignal) {
 		const wake = () => {
 			this.#probeNetworkRecovery()
 
@@ -3441,18 +3315,18 @@ export class Player {
 	}
 
 	#renewInBackground(force = false) {
-		this.#ensureTicket(force).catch((error) => {
-			invariant.warn('[player]', 'ticket renewal failed', error)
+		this.#ensureAccess(force).catch((error) => {
+			invariant.warn('[player]', 'access renewal failed', error)
 		})
 	}
 
-	#scheduleTicketCheck(delay: number, retry = false) {
-		clearTimeout(this.#ticketTimer)
-		this.#ticketTimer = setTimeout(() => {
+	#scheduleAccessCheck(delay: number, retry = false) {
+		clearTimeout(this.#accessTimer)
+		this.#accessTimer = setTimeout(() => {
 			if (
 				document.visibilityState === 'visible' &&
 				navigator.onLine &&
-				(!retry || ticketExpiry(this.#ticket ?? '') * 1000 > Date.now())
+				(!retry || (this.#backend.access()?.expiresAt ?? 0) > Date.now())
 			) {
 				this.#renewInBackground(true)
 			}
@@ -3460,57 +3334,56 @@ export class Player {
 	}
 
 	/** Schedule at expiry near the six-hour cap, where a renewal may return the same expiry. */
-	#scheduleTicketRenewal(renewed = false) {
-		const ticket = this.#ticket
+	#scheduleAccessRenewal(renewed = false) {
+		const access = this.#backend.access()
 
-		if (ticket === null || this.#disposed) {
+		if (access === null || this.#disposed) {
 			return
 		}
 
-		const remaining = ticketExpiry(ticket) * 1000 - Date.now()
+		const remaining = access.expiresAt - Date.now()
 
 		const delay =
-			renewed && remaining <= TICKET_RENEW_LEAD_MS
-				? Math.max(TICKET_RETRY_MS, remaining)
-				: remaining - TICKET_RENEW_LEAD_MS
+			renewed && remaining <= ACCESS_RENEW_LEAD_MS
+				? Math.max(ACCESS_RETRY_MS, remaining)
+				: remaining - ACCESS_RENEW_LEAD_MS
 
-		this.#scheduleTicketCheck(Math.max(0, delay))
+		this.#scheduleAccessCheck(Math.max(0, delay))
 	}
 
-	#ticketDue(): boolean {
-		return (
-			this.#ticket !== null &&
-			ticketExpiry(this.#ticket) * 1000 - TICKET_RENEW_LEAD_MS <= Date.now()
-		)
+	#accessDue(): boolean {
+		const access = this.#backend.access()
+
+		return access !== null && access.expiresAt - ACCESS_RENEW_LEAD_MS <= Date.now()
 	}
 
-	#recoverTicket(): Promise<boolean> | null {
+	#renewRefusedAccess(): Promise<boolean> | null {
 		const now = Date.now()
 
 		if (
-			this.#ticket === null ||
+			this.#backend.access() === null ||
 			this.#disposed ||
-			now - this.#ticketRecoveredAt < ACCESS_RECOVERY_INTERVAL_MS
+			now - this.#accessRecoveredAt < ACCESS_RECOVERY_INTERVAL_MS
 		) {
 			return null
 		}
 
-		this.#ticketRecoveredAt = now
+		this.#accessRecoveredAt = now
 		this.#diagnostics?.record('recovery', { action: 'ticket-renew' })
 
-		return this.#ensureTicket(true)
+		return this.#ensureAccess(true)
 	}
 
-	async #ensureTicket(force = false): Promise<boolean> {
+	async #ensureAccess(force = false): Promise<boolean> {
 		const loadId = this.#loadId
-		const flight = this.#ticketRenewal
-		const due = this.#ticketDue()
+		const flight = this.#accessRenewal
+		const due = this.#accessDue()
 
-		if (this.#disposed || this.#ticketLost) {
+		if (this.#disposed || this.#accessLost) {
 			return false
 		}
 
-		// A previous load's renewal settles as stale, so a ticket that is not due need not wait for it.
+		// A previous load's renewal settles as stale, so access that is not due need not wait for it.
 		if (flight !== null && (flight.loadId === loadId || force || due)) {
 			const renewed = await flight.promise
 
@@ -3519,16 +3392,16 @@ export class Player {
 			}
 
 			// The previous load still owns its request; give this load its own attempt once it settles.
-			return flight.loadId === loadId ? renewed : this.#ensureTicket(force)
+			return flight.loadId === loadId ? renewed : this.#ensureAccess(force)
 		}
 
-		const ticket = this.#ticket
+		const access = this.#backend.access()
 
-		if (ticket === null) {
+		if (access === null) {
 			return true
 		}
 
-		if (this.#videoId !== '' && ticketVideoId(ticket) !== this.#videoId) {
+		if (this.#videoId !== '' && access.videoId !== this.#videoId) {
 			return false
 		}
 
@@ -3536,85 +3409,49 @@ export class Player {
 			return true
 		}
 
-		const promise = this.#refreshTicket(ticket, loadId).finally(() => {
-			this.#ticketRenewal = null
+		const promise = this.#refreshAccess(access, loadId).finally(() => {
+			this.#accessRenewal = null
 		})
 
-		this.#ticketRenewal = { loadId, promise }
+		this.#accessRenewal = { loadId, promise }
 
 		return promise
 	}
 
-	async #requestTicket(ticket: string, isStale: () => boolean): Promise<TicketRefresh> {
-		try {
-			const videoId = ticketVideoId(ticket)
+	async #refreshAccess(access: PlayerAccess, loadId: number): Promise<boolean> {
+		const isStale = () => !this.#isCurrentLoad(loadId) || this.#backend.access() !== access
 
-			const document = await withTicketRequestDeadline(this.#listeners.signal, async (signal) =>
-				fetchWatchParts(videoId, ['ticket'], { headers: { [TICKET_HEADER]: ticket }, signal }),
-			)
-
-			const failure = document.errors.ticket
-
-			if (failure?.code !== 'TICKET_REQUIRED' || isStale()) {
-				// A viewer who signed in since the page loaded can now play without a ticket.
-				return document.ticket !== undefined && failure === undefined
-					? { ticket: document.ticket }
-					: { retry: true }
-			}
-
-			const result = await withTicketRequestDeadline(this.#listeners.signal, async (signal) =>
-				fetchWatchTicket(videoId, signal),
-			)
-
-			return 'ticket' in result ? result : { retry: result.limited }
-		} catch (error) {
-			const refused =
-				error instanceof WatchPartsError &&
-				error.status >= 400 &&
-				error.status < 500 &&
-				error.status !== 429
-
-			return { retry: !refused }
-		}
-	}
-
-	async #refreshTicket(ticket: string, loadId: number): Promise<boolean> {
-		const isStale = () => !this.#isCurrentLoad(loadId) || this.#ticket !== ticket
-
-		const result = await this.#requestTicket(ticket, isStale)
+		const result = await this.#backend.renewAccess({
+			signal: this.#listeners.signal,
+			wanted: () => !isStale(),
+		})
 
 		if (isStale()) {
 			return false
 		}
 
-		clearTimeout(this.#ticketTimer)
+		clearTimeout(this.#accessTimer)
 
-		if ('ticket' in result) {
-			this.#ticket = result.ticket
-
-			// The page may already hold a ticket from a replacement player.
-			if (ticketHeaders()[TICKET_HEADER] === ticket) {
-				holdTicket(result.ticket)
-			}
-
-			this.#scheduleTicketRenewal(true)
+		if ('hold' in result) {
+			result.hold()
+			this.#scheduleAccessRenewal(true)
 
 			return true
 		}
 
 		if (!result.retry) {
-			this.#ticketLost = true
-		} else if (ticketExpiry(ticket) * 1000 > Date.now()) {
-			this.#scheduleTicketCheck(TICKET_RETRY_MS, true)
+			this.#accessLost = true
+		} else if (access.expiresAt > Date.now()) {
+			this.#scheduleAccessCheck(ACCESS_RETRY_MS, true)
 		}
 
 		return false
 	}
 
 	/**
-	 * Sends every request to Google through `/player/proxy` (the streaming URLs are bound to the
-	 * server's IP), points license requests at our own license route, and resets the manifest outage
-	 * clock on every manifest response. Registered per load: `#unloadVideo` clears the filters.
+	 * Routes every request through the backend (the streaming URLs are bound to the server's IP),
+	 * points license requests at the playback's license URL, and resets the manifest outage clock on
+	 * every manifest response. Registered per load: `#unloadVideo` clears the filters.
 	 */
 	#registerRequestFilters(player: shaka.Player) {
 		const networking = player.getNetworkingEngine()
@@ -3638,28 +3475,19 @@ export class Player {
 						request.uris[0] = absoluteUrl(playback.drm.licenseUrl)
 					}
 
-					this.#addTicket(request)
+					this.#addHeaders(request)
 
 					return
 				}
 
-				let url = new URL(request.uris[0])
+				const url = new URL(request.uris[0])
 
 				if (url.protocol !== 'https:' && url.protocol !== 'http:') {
 					return
 				}
 
-				// Root-relative DASH media templates resolve against the remote MPD's origin.
-				if (url.pathname.startsWith(`/player/${playback.videoId}/live/`)) {
-					url = new URL(url.pathname, location.origin)
-				}
-
-				if (url.origin !== location.origin) {
-					url = proxyUrl(url)
-				}
-
-				request.uris[0] = url.toString()
-				this.#addTicket(request)
+				request.uris[0] = this.#backend.requestUrl(url).toString()
+				this.#addHeaders(request)
 			},
 		)
 

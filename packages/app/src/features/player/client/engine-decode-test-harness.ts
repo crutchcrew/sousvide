@@ -4,7 +4,6 @@ import { Window } from 'happy-dom'
 
 import { playbackFactory } from '#tests/factories/playback'
 import { playerTrackFactory } from '#tests/factories/player-track'
-import { watchDocumentFactory } from '#tests/factories/watch-document'
 
 import { loadingEngine, setTracks, setupEngineTests, shaka } from './engine-test-harness'
 
@@ -24,7 +23,7 @@ const vp9p60Ladder = [480, 1080, 2160].map((height) =>
 )
 
 /** What `GET /api/watch/<id>` answers for a later load. */
-export const laterWatch = { ...watchDocumentFactory.build(), playback: playbackFactory.build() }
+export const laterPlayback = playbackFactory.build()
 
 /** The engine hooks, plus fake timers, a visible page and a localStorage emptied after each spec. */
 export function setupDecodeTests(): void {

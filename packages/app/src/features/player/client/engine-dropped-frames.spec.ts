@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn, vi, type Mock } from 'bun:test'
 
+import type { Playback } from '@sousvide/player/playback'
+
 import { UpgradeSpliceAbrManager } from './abr-manager'
-import { decodingEngine, laterWatch, play, setupDecodeTests } from './engine-decode-test-harness'
+import { decodingEngine, laterPlayback, play, setupDecodeTests } from './engine-decode-test-harness'
 import { readDecodeLimits } from './storage'
 
 describe('player engine when decoding falls behind', () => {
@@ -101,11 +103,9 @@ describe('player engine when decoding falls behind', () => {
 	)
 
 	it('counts two falls behind of one player on two loads, and starts the third below', async () => {
-		const { engine, player, video, frames, fetchPlayback } = await decodingEngine()
+		const { engine, player, video, frames, lookup } = await decodingEngine()
 
-		fetchPlayback
-			.mockResolvedValueOnce(Response.json(laterWatch))
-			.mockResolvedValueOnce(Response.json(laterWatch))
+		lookup.mockResolvedValueOnce(laterPlayback).mockResolvedValueOnce(laterPlayback)
 
 		async function tripThenLoad(videoId: string) {
 			play(frames, 3, 40)
@@ -134,12 +134,12 @@ describe('player engine when decoding falls behind', () => {
 	})
 
 	it('checks no frames while a load is in progress', async () => {
-		const { engine, player, video, frames, fetchPlayback } = await decodingEngine()
-		const answer = Promise.withResolvers<Response>()
-		fetchPlayback.mockReturnValue(answer.promise)
+		const { engine, player, video, frames, lookup } = await decodingEngine()
+		const answer = Promise.withResolvers<Playback>()
+		lookup.mockReturnValue(answer.promise)
 		const loading = engine.load('lmnopqrstuv')
 		play(frames, 3, 40)
-		answer.resolve(Response.json(laterWatch))
+		answer.resolve(laterPlayback)
 		await loading
 		video.dispatchEvent(new Event('playing'))
 		expect(player.getConfiguration().abr.restrictions).toMatchObject({ maxHeight: 2160 })

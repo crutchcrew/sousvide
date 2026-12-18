@@ -1,7 +1,7 @@
 import { spyOn, vi, type Mock } from 'bun:test'
 
 import { expiringVod, loadingEngine, pending, shaka } from './engine-test-harness'
-import { settleFetch, watchResponse } from './engine-ticket-test-harness'
+import { settleFetch } from './engine-ticket-test-harness'
 
 export const VOD_SEGMENT = '/player/proxy/videoplayback?id=video'
 
@@ -17,17 +17,13 @@ export async function expiringEngine(
 	diagnosticsEnabled = false,
 ): Promise<ExpiringEngine> {
 	const loaded = await loadingEngine(diagnosticsEnabled, playback)
-	const { player, video, fetchPlayback } = loaded
+	const { player, video, lookup } = loaded
 	const { failureCallback } = player.getConfiguration().streaming
 	const load = spyOn(player, 'load').mockClear()
 	const play = spyOn(video, 'play').mockResolvedValue()
 
-	fetchPlayback.mockClear()
-	fetchPlayback.mockImplementation(
-		Object.assign(async () => watchResponse({ playback }), {
-			preconnect: fetch.preconnect,
-		}),
-	)
+	lookup.mockClear()
+	lookup.mockResolvedValue(playback)
 
 	pending.push(() => {
 		load.mockRestore()
