@@ -216,6 +216,7 @@ describe('Bonjour', () => {
 				['PTR', 0],
 				['SRV', 0],
 				['TXT', 0],
+				['A', 0],
 			])
 		} finally {
 			await Promise.all([

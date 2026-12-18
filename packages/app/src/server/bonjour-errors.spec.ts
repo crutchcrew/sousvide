@@ -28,7 +28,7 @@ function capture() {
 
 describe('Bonjour errors', () => {
 	it('logs each distinct message once and stops after the limit', () => {
-		const { warn } = capture()
+		const { log: info, warn } = capture()
 		const log = limitedWarn(2)
 
 		try {
@@ -38,6 +38,7 @@ describe('Bonjour errors', () => {
 			log('third')
 			expect(warn.mock.calls).toEqual([['[bonjour] first'], ['[bonjour] bad  [2Jname']])
 		} finally {
+			info.mockRestore()
 			warn.mockRestore()
 		}
 	})
@@ -102,7 +103,7 @@ describe('Bonjour errors', () => {
 		}
 	}, 5000)
 
-	it('ignores a send that finishes after stop', async () => {
+	it('says goodbye when stopped during the first send and ignores that send afterwards', async () => {
 		const socket = fakeSocket()
 		const callbacks: ((error?: Error | null) => void)[] = []
 
@@ -120,6 +121,20 @@ describe('Bonjour errors', () => {
 			await responder.ready
 			expect(callbacks).toHaveLength(1)
 			await responder.stop()
+			expect(socket.respond).toHaveBeenCalledTimes(2)
+
+			const goodbye = socket.respond.mock.calls[1]?.[0]
+
+			expect(
+				Array.isArray(goodbye)
+					? goodbye.map((record) => [record.type, record.type === 'OPT' ? undefined : record.ttl])
+					: [],
+			).toEqual([
+				['PTR', 0],
+				['SRV', 0],
+				['TXT', 0],
+				['A', 0],
+			])
 
 			for (const callback of callbacks) {
 				callback(new Error('late'))

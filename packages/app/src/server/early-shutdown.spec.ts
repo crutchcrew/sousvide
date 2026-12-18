@@ -44,6 +44,26 @@ describe('early shutdown', () => {
 		expect(exit).not.toHaveBeenCalled()
 	})
 
+	it('does not start a shutdown that is already under way', async () => {
+		const release = Promise.withResolvers<true>()
+
+		const hook = mock(async () => {
+			await release.promise
+		})
+
+		const exit = mock<() => void>()
+		const shutdown = mock<(signal: string) => Promise<void>>()
+		onProcessShutdown(hook)
+		createEarlyShutdown(exit)('SIGTERM')
+		globalThis.sousvideLifecycle = { draining: true, inFlight: 0, shutdown }
+		release.resolve(true)
+		await new Promise((resolve) => {
+			setTimeout(resolve, 10)
+		})
+		expect(shutdown).not.toHaveBeenCalled()
+		expect(exit).not.toHaveBeenCalled()
+	})
+
 	it('leaves signals to a lifecycle that is already loaded', async () => {
 		const hook = mock<() => void>()
 		const exit = mock<() => void>()

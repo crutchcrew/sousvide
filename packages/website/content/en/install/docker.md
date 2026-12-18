@@ -134,6 +134,8 @@ the certificate must be valid for that name and trusted by the TV. Set `SOUSVIDE
 choose a display name. Bonjour defaults to off and runs only with `bun run start` or the image.
 See [environment variables](../reference/environment-variables.md).
 
+The repository's `compose.yaml` forwards no Bonjour setting, so `SOUSVIDE_ENABLE_BONJOUR=on` in `.env` alone announces nothing. Add `SOUSVIDE_ENABLE_BONJOUR: 'on'` and, optionally, `SOUSVIDE_BONJOUR_NAME` under the service's `environment:` block, then recreate the container with `docker compose up -d`.
+
 Bonjour advertises `_sousvide._tcp` over IPv4 link-local multicast (`224.0.0.251`, UDP 5353).
 Devices must share the local network. Guest networks, Wi-Fi client isolation and separate VLANs
 block discovery. On hosts with multiple interfaces, the OS picks the outgoing multicast interface. The announcement carries only the server's IPv4 address on that interface, so a host on several networks (for example a LAN, a VPN and Docker bridges) announces just that one. If the OS cannot determine it, no address record is sent. Avoid running

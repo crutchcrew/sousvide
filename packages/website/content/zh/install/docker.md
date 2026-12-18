@@ -111,6 +111,8 @@ ssh -N -L 7676:127.0.0.1:7676 user@your-server
 并且受到电视信任。可通过 `SOUSVIDE_BONJOUR_NAME` 设置显示名称。Bonjour 默认关闭，仅在
 使用 `bun run start` 或镜像启动时运行。参见[环境变量](../reference/environment-variables.md)。
 
+仓库里的 `compose.yaml` 不会传递任何 Bonjour 设置，因此只在 `.env` 中写 `SOUSVIDE_ENABLE_BONJOUR=on` 不会通告任何内容。请在服务的 `environment:` 块中添加 `SOUSVIDE_ENABLE_BONJOUR: 'on'`，需要时再加 `SOUSVIDE_BONJOUR_NAME`，然后用 `docker compose up -d` 重新创建容器。
+
 Bonjour 使用 IPv4 链路本地组播（`224.0.0.251`，UDP 5353）通告 `_sousvide._tcp`。
 设备必须位于同一局域网。访客网络、Wi-Fi 客户端隔离和不同 VLAN 会阻止发现。主机有多个接口时，操作系统选择发出组播的接口。通告只包含服务器在该接口上的 IPv4 地址，因此接入多个网络（例如局域网、VPN 和 Docker 桥接网络）的主机只会通告这一个地址。如果操作系统无法确定该地址，则不发送地址记录。
 如果容器内的 VPN 控制默认组播路由，请避免在该容器内运行 Bonjour。[RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)

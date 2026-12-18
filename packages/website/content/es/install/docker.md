@@ -140,6 +140,8 @@ Con HTTPS, el certificado debe ser válido para ese nombre y el televisor debe c
 Usa `SOUSVIDE_BONJOUR_NAME` para elegir el nombre visible. Bonjour está desactivado por defecto
 y solo se ejecuta con `bun run start` o con la imagen. Consulta las [variables de entorno](../reference/environment-variables.md).
 
+El `compose.yaml` del repositorio no transmite ningún ajuste de Bonjour, así que `SOUSVIDE_ENABLE_BONJOUR=on` solo en `.env` no anuncia nada. Añade `SOUSVIDE_ENABLE_BONJOUR: 'on'` y, si quieres, `SOUSVIDE_BONJOUR_NAME` en el bloque `environment:` del servicio y recrea el contenedor con `docker compose up -d`.
+
 Bonjour anuncia `_sousvide._tcp` mediante multidifusión IPv4 de enlace local (`224.0.0.251`,
 UDP 5353). Los dispositivos deben compartir la red local. Las redes de invitados, el aislamiento
 de clientes Wi-Fi y las VLAN separadas bloquean el descubrimiento. Si el servidor tiene varias interfaces, el sistema elige la interfaz de multidifusión saliente. El anuncio incluye solo la dirección IPv4 del servidor en esa interfaz, de modo que un anfitrión conectado a varias redes (por ejemplo, la red local, un VPN y puentes de Docker) anuncia únicamente esa dirección. Si el sistema no puede determinarla, no se envía ningún registro de dirección. Evita usar Bonjour en un

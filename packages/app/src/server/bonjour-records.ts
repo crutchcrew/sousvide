@@ -83,10 +83,8 @@ export function bonjourRecords(
 	]
 }
 
-export function bonjourAddresses(host: string, address?: string): Answer[] {
-	return address === undefined
-		? []
-		: [{ name: host, type: 'A', ttl: ADDRESS_TTL, flush: true, data: address }]
+export function bonjourAddresses(host: string, address?: string, ttl = ADDRESS_TTL): Answer[] {
+	return address === undefined ? [] : [{ name: host, type: 'A', ttl, flush: true, data: address }]
 }
 
 export function conflictsWithInstance(record: Answer, [, srv, txt]: ServiceRecords): boolean {

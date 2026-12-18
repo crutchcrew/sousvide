@@ -120,6 +120,8 @@ Compose で LAN からアクセスできるようにするには、`SOUSVIDE_BIN
 `SOUSVIDE_BONJOUR_NAME` で設定します。Bonjour はデフォルトで無効で、`bun run start`
 またはイメージからの起動時のみ動作します。[環境変数](../reference/environment-variables.md)
 
+リポジトリの `compose.yaml` は Bonjour の設定を渡さないため、`.env` に `SOUSVIDE_ENABLE_BONJOUR=on` と書くだけでは何も通知されません。サービスの `environment:` に `SOUSVIDE_ENABLE_BONJOUR: 'on'` と、必要に応じて `SOUSVIDE_BONJOUR_NAME` を追加し、`docker compose up -d` でコンテナを作り直します。
+
 Bonjour はリンクローカルの IPv4 マルチキャスト（`224.0.0.251`、UDP 5353）で
 `_sousvide._tcp` を通知します。機器は同じ LAN に接続する必要があります。ゲストネットワーク、
 Wi-Fi のクライアント分離、別々の VLAN は検出を妨げます。複数のインターフェースがある場合、送信に使うマルチキャストインターフェースは OS が選択します。通知に含まれるのは、そのインターフェース上のサーバーの IPv4 アドレスだけです。複数のネットワークに接続しているホスト（たとえば LAN、VPN、Docker ブリッジ）は、このアドレスだけを通知します。OS がアドレスを特定できない場合、アドレスレコードは送信されません。VPN がデフォルトのマルチキャストルートを

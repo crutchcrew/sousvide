@@ -140,6 +140,8 @@ HTTPS certyfikat musi być prawidłowy dla tej nazwy i zaufany przez telewizor.
 `SOUSVIDE_BONJOUR_NAME` ustawia nazwę wyświetlaną. Bonjour jest domyślnie wyłączone i działa
 tylko po uruchomieniu przez `bun run start` lub z obrazu. Zobacz [zmienne środowiskowe](../reference/environment-variables.md).
 
+Plik `compose.yaml` z repozytorium nie przekazuje żadnego ustawienia Bonjour, więc samo `SOUSVIDE_ENABLE_BONJOUR=on` w `.env` niczego nie ogłasza. Dodaj `SOUSVIDE_ENABLE_BONJOUR: 'on'` i opcjonalnie `SOUSVIDE_BONJOUR_NAME` w bloku `environment:` usługi, a potem utwórz kontener ponownie poleceniem `docker compose up -d`.
+
 Bonjour ogłasza `_sousvide._tcp` przez multicast IPv4 ograniczony do łącza lokalnego
 (`224.0.0.251`, UDP 5353). Urządzenia muszą być w tej samej sieci lokalnej. Sieci gościnne,
 izolacja klientów Wi-Fi i oddzielne sieci VLAN blokują wykrywanie. Jeżeli host ma kilka interfejsów, system wybiera interfejs wychodzący dla multicastu. Ogłoszenie zawiera tylko adres IPv4 serwera na tym interfejsie, więc host w kilku sieciach (na przykład w sieci lokalnej, VPN i mostach Dockera) ogłasza wyłącznie ten adres. Jeśli system nie potrafi go ustalić, rekord adresu nie jest wysyłany. Unikaj Bonjour w kontenerze, którego VPN

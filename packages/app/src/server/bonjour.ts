@@ -8,6 +8,7 @@ import { OutgoingAddress, outgoingAddress, type FindAddress } from './bonjour-ad
 import { sendGoodbye } from './bonjour-goodbye'
 import { errorCode, limitedWarn } from './bonjour-log'
 import {
+	bonjourAddresses,
 	bonjourLabel,
 	bonjourRecords,
 	conflictsWithInstance,
@@ -153,7 +154,8 @@ class BonjourResponder {
 		return bonjourRecords({ ...this.options, label: this.label, host: this.host }, ttl)
 	}
 
-	// The first send that works makes the instance announced: it answers queries and says goodbye.
+	// The first send that works makes the instance announced and lets it answer queries. Once probing
+	// ended, stopping sends a goodbye even if that first send is still in flight.
 	private announce(): void {
 		this.send(this.records(), () => {
 			if (!this.announced) {
@@ -243,7 +245,7 @@ class BonjourResponder {
 	}
 
 	public async stop(): Promise<void> {
-		await this.close(this.announced)
+		await this.close(this.probed)
 	}
 
 	private async close(goodbye: boolean): Promise<void> {
@@ -254,7 +256,10 @@ class BonjourResponder {
 
 			try {
 				if (goodbye) {
-					await sendGoodbye(this.socket, this.records(0))
+					await sendGoodbye(this.socket, [
+						...this.records(0),
+						...bonjourAddresses(this.host, this.address.current, 0),
+					])
 				}
 			} finally {
 				await new Promise<void>((resolve) => {

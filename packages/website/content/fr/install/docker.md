@@ -141,6 +141,8 @@ En HTTPS, le certificat doit être valide pour ce nom et reconnu par le télévi
 `SOUSVIDE_BONJOUR_NAME` définit le nom affiché. Bonjour est désactivé par défaut et fonctionne
 uniquement avec `bun run start` ou dans l’image. Voir les [variables d’environnement](../reference/environment-variables.md).
 
+Le `compose.yaml` du dépôt ne transmet aucun réglage Bonjour : `SOUSVIDE_ENABLE_BONJOUR=on` dans `.env` seul n’annonce donc rien. Ajoutez `SOUSVIDE_ENABLE_BONJOUR: 'on'` et, au besoin, `SOUSVIDE_BONJOUR_NAME` dans le bloc `environment:` du service, puis recréez le conteneur avec `docker compose up -d`.
+
 Bonjour annonce `_sousvide._tcp` par multidiffusion IPv4 locale au lien (`224.0.0.251`, UDP 5353).
 Les appareils doivent partager le réseau local. Les réseaux invités, l’isolation des clients
 Wi-Fi et les VLAN distincts empêchent la découverte. Sur un hôte à plusieurs interfaces, le système choisit l’interface de multidiffusion sortante. L’annonce ne contient que l’adresse IPv4 du serveur sur cette interface : un hôte relié à plusieurs réseaux (par exemple le réseau local, un VPN et des ponts Docker) n’annonce que cette adresse. Si le système ne peut pas la déterminer, aucun enregistrement d’adresse n’est envoyé. Évitez Bonjour dans un

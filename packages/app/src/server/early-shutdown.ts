@@ -27,7 +27,10 @@ export function createEarlyShutdown(exitCleanly: () => void): (signal: string) =
 					return
 				}
 
-				lifecycle.shutdown(signal).catch(exitCleanly)
+				// A second signal can have started the lifecycle's shutdown while the hooks ran.
+				if (!lifecycle.draining) {
+					lifecycle.shutdown(signal).catch(exitCleanly)
+				}
 			})
 			.catch(exitCleanly)
 	}
