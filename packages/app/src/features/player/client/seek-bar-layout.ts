@@ -1,28 +1,32 @@
 import { currentChapterIndex } from '@sousvide/player/chapters'
 
-import { SPONSORBLOCK_CATEGORY_INFO, type SponsorBlockCategory } from '#/lib/sponsorblock'
-
 export interface LayoutChapter {
 	start: number
 	title: string
 }
 
+/** A range drawn over the bar, such as a SponsorBlock segment. */
 export interface LayoutSegment {
-	category: SponsorBlockCategory
 	start: number
 	end: number
+	/** What the hover pill names over the segment. */
+	label?: string
+	/** What the run starting with the segment is drawn in. */
+	color?: string
 }
 
 /** The part of a run that belongs to one segment; the pieces tile their run. */
 interface SegmentPiece {
 	start: number
 	end: number
-	category: SponsorBlockCategory
+	label: string | undefined
 }
 
 export interface SegmentRun {
 	start: number
 	end: number
+	/** The color of the segment the run starts with. */
+	color?: string | undefined
 	/** Inner boundaries between neighbouring segments, each drawn as a straight cut. */
 	joins: number[]
 }
@@ -45,12 +49,12 @@ export function snapDistance(duration: number): number {
  */
 function clip(segments: readonly LayoutSegment[], duration: number, snap: number): LayoutSegment[] {
 	return segments
-		.flatMap(({ category, start, end }) => {
-			const clippedStart = Math.max(start, 0)
-			const clippedEnd = Math.min(end, duration)
+		.flatMap((segment) => {
+			const clippedStart = Math.max(segment.start, 0)
+			const clippedEnd = Math.min(segment.end, duration)
 
 			const clipped = {
-				category,
+				...segment,
 				start: clippedStart < snap ? 0 : clippedStart,
 				end: clippedEnd > duration - snap ? duration : clippedEnd,
 			}
@@ -69,7 +73,7 @@ function buildRuns(segments: readonly LayoutSegment[], snap: number) {
 	const runs: SegmentRun[] = []
 	const pieces: SegmentPiece[] = []
 
-	for (const { category, start, end } of segments) {
+	for (const { start, end, label, color } of segments) {
 		const run = runs.at(-1)
 		const piece = pieces.at(-1)
 
@@ -82,11 +86,11 @@ function buildRuns(segments: readonly LayoutSegment[], snap: number) {
 				piece.end = join
 				run.joins.push(join)
 				run.end = end
-				pieces.push({ start: join, end, category })
+				pieces.push({ start: join, end, label })
 			}
 		} else {
-			runs.push({ start, end, joins: [] })
-			pieces.push({ start, end, category })
+			runs.push({ start, end, color, joins: [] })
+			pieces.push({ start, end, label })
 		}
 	}
 
@@ -130,7 +134,7 @@ export function layoutSeekBar({
 	return { runs, gaps, pieces }
 }
 
-/** What the hover pill names: the category of the segment piece under `time`, else the native chapter. */
+/** What the hover pill names: the label of the segment piece under `time`, else the native chapter. */
 export function pieceTitle(
 	layout: SeekBarLayout,
 	chapters: readonly LayoutChapter[],
@@ -138,7 +142,5 @@ export function pieceTitle(
 ): string | undefined {
 	const piece = layout.pieces.find(({ start, end }) => time >= start && time < end)
 
-	return piece
-		? SPONSORBLOCK_CATEGORY_INFO[piece.category].label
-		: chapters[currentChapterIndex(chapters, time)]?.title
+	return piece ? piece.label : chapters[currentChapterIndex(chapters, time)]?.title
 }

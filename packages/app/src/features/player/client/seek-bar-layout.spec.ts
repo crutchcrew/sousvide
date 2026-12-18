@@ -24,8 +24,8 @@ describe('seek bar layout', () => {
 					duration: 100,
 					chapters: [],
 					segments: [
-						{ category: 'sponsor', start: 10, end: 30 },
-						{ category: 'intro', start: 25, end: 40 },
+						{ label: 'Sponsor', start: 10, end: 30 },
+						{ label: 'Intro', start: 25, end: 40 },
 					],
 				})
 
@@ -37,8 +37,8 @@ describe('seek bar layout', () => {
 					duration: 100,
 					chapters: [],
 					segments: [
-						{ category: 'sponsor', start: 10, end: 30 },
-						{ category: 'intro', start: 30, end: 40 },
+						{ label: 'Sponsor', start: 10, end: 30 },
+						{ label: 'Intro', start: 30, end: 40 },
 					],
 				})
 
@@ -50,8 +50,8 @@ describe('seek bar layout', () => {
 					duration: 100,
 					chapters: [],
 					segments: [
-						{ category: 'sponsor', start: 10, end: 30 },
-						{ category: 'intro', start: 30.8, end: 40 },
+						{ label: 'Sponsor', start: 10, end: 30 },
+						{ label: 'Intro', start: 30.8, end: 40 },
 					],
 				})
 
@@ -63,8 +63,8 @@ describe('seek bar layout', () => {
 					duration: 100,
 					chapters: [],
 					segments: [
-						{ category: 'sponsor', start: 10, end: 30 },
-						{ category: 'intro', start: 32, end: 40 },
+						{ label: 'Sponsor', start: 10, end: 30 },
+						{ label: 'Intro', start: 32, end: 40 },
 					],
 				})
 
@@ -79,8 +79,8 @@ describe('seek bar layout', () => {
 					duration: 100,
 					chapters: [],
 					segments: [
-						{ category: 'sponsor', start: 10, end: 40 },
-						{ category: 'intro', start: 20, end: 30 },
+						{ label: 'Sponsor', start: 10, end: 40 },
+						{ label: 'Intro', start: 20, end: 30 },
 					],
 				})
 
@@ -91,7 +91,7 @@ describe('seek bar layout', () => {
 				const { runs } = layoutSeekBar({
 					duration: 100,
 					chapters: [],
-					segments: [{ category: 'outro', start: 90, end: 120 }],
+					segments: [{ label: 'Outro', start: 90, end: 120 }],
 				})
 
 				expect(runs).toEqual([{ start: 90, end: 100, joins: [] }])
@@ -101,7 +101,7 @@ describe('seek bar layout', () => {
 				const { runs } = layoutSeekBar({
 					duration: 100,
 					chapters: [],
-					segments: [{ category: 'intro', start: 0.5, end: 20 }],
+					segments: [{ label: 'Intro', start: 0.5, end: 20 }],
 				})
 
 				expect(runs).toEqual([{ start: 0, end: 20, joins: [] }])
@@ -111,7 +111,7 @@ describe('seek bar layout', () => {
 				const { runs } = layoutSeekBar({
 					duration: 100,
 					chapters: [],
-					segments: [{ category: 'outro', start: 80, end: 99.6 }],
+					segments: [{ label: 'Outro', start: 80, end: 99.6 }],
 				})
 
 				expect(runs).toEqual([{ start: 80, end: 100, joins: [] }])
@@ -129,7 +129,7 @@ describe('seek bar layout', () => {
 				const { gaps } = layoutSeekBar({
 					duration: 100,
 					chapters,
-					segments: [{ category: 'sponsor', start: 10, end: 20 }],
+					segments: [{ label: 'Sponsor', start: 10, end: 20 }],
 				})
 
 				expect(gaps).toEqual([10, 20, 50, 80])
@@ -139,7 +139,7 @@ describe('seek bar layout', () => {
 				const { gaps } = layoutSeekBar({
 					duration: 100,
 					chapters,
-					segments: [{ category: 'sponsor', start: 40, end: 60 }],
+					segments: [{ label: 'Sponsor', start: 40, end: 60 }],
 				})
 
 				expect(gaps).toEqual([40, 60, 80])
@@ -149,7 +149,7 @@ describe('seek bar layout', () => {
 				const { gaps } = layoutSeekBar({
 					duration: 100,
 					chapters,
-					segments: [{ category: 'sponsor', start: 10, end: 49.5 }],
+					segments: [{ label: 'Sponsor', start: 10, end: 49.5 }],
 				})
 
 				expect(gaps).toEqual([10, 49.5, 80])
@@ -159,7 +159,7 @@ describe('seek bar layout', () => {
 				const { gaps } = layoutSeekBar({
 					duration: 100,
 					chapters,
-					segments: [{ category: 'sponsor', start: 10, end: 48.5 }],
+					segments: [{ label: 'Sponsor', start: 10, end: 48.5 }],
 				})
 
 				expect(gaps).toEqual([10, 48.5, 50, 80])
@@ -170,8 +170,8 @@ describe('seek bar layout', () => {
 					duration: 100,
 					chapters: [],
 					segments: [
-						{ category: 'intro', start: 0, end: 10 },
-						{ category: 'outro', start: 90, end: 100 },
+						{ label: 'Intro', start: 0, end: 10 },
+						{ label: 'Outro', start: 90, end: 100 },
 					],
 				})
 
@@ -182,7 +182,7 @@ describe('seek bar layout', () => {
 				const { gaps } = layoutSeekBar({
 					duration: 100,
 					chapters: [],
-					segments: [{ category: 'intro', start: 0.5, end: 20 }],
+					segments: [{ label: 'Intro', start: 0.5, end: 20 }],
 				})
 
 				expect(gaps).toEqual([20])
@@ -192,7 +192,7 @@ describe('seek bar layout', () => {
 				const { gaps } = layoutSeekBar({
 					duration: 100,
 					chapters: [],
-					segments: [{ category: 'outro', start: 80, end: 99.6 }],
+					segments: [{ label: 'Outro', start: 80, end: 99.6 }],
 				})
 
 				expect(gaps).toEqual([80])
@@ -205,7 +205,7 @@ describe('seek bar layout', () => {
 						{ start: 0, title: 'Start' },
 						{ start: 99.5, title: 'Outro' },
 					],
-					segments: [{ category: 'sponsor', start: 10, end: 20 }],
+					segments: [{ label: 'Sponsor', start: 10, end: 20 }],
 				})
 
 				expect(gaps).toEqual([10, 20])
@@ -216,8 +216,8 @@ describe('seek bar layout', () => {
 					duration: 100,
 					chapters: [],
 					segments: [
-						{ category: 'sponsor', start: 10, end: 30 },
-						{ category: 'intro', start: 30, end: 40 },
+						{ label: 'Sponsor', start: 10, end: 30 },
+						{ label: 'Intro', start: 30, end: 40 },
 					],
 				})
 
@@ -233,8 +233,8 @@ describe('seek bar layout', () => {
 			]
 
 			const segments = [
-				{ category: 'sponsor', start: 60.717, end: 82.128 },
-				{ category: 'intro', start: 81.98, end: 90.976 },
+				{ label: 'Sponsor', start: 60.717, end: 82.128 },
+				{ label: 'Intro', start: 81.98, end: 90.976 },
 			] as const
 
 			it('draws one run joined at the sponsor end and collapses the nearby chapter', () => {
@@ -262,8 +262,8 @@ describe('seek bar layout', () => {
 			duration: 100,
 			chapters,
 			segments: [
-				{ category: 'sponsor', start: 10, end: 30 },
-				{ category: 'intro', start: 25, end: 40 },
+				{ label: 'Sponsor', start: 10, end: 30 },
+				{ label: 'Intro', start: 25, end: 40 },
 			],
 		})
 
@@ -272,7 +272,7 @@ describe('seek bar layout', () => {
 		})
 
 		it('names the second piece from the join on', () => {
-			expect(pieceTitle(layout, chapters, 30)).toBe('Intermission and intro')
+			expect(pieceTitle(layout, chapters, 30)).toBe('Intro')
 		})
 
 		it('names the native chapter outside every run', () => {
@@ -288,8 +288,8 @@ describe('seek bar layout', () => {
 		})
 
 		it('names the earlier segment in a gap shorter than a snap inside a run', () => {
-			const sponsor = { category: 'sponsor', start: 10, end: 30 } as const
-			const intro = { category: 'intro', start: 30.8, end: 40 } as const
+			const sponsor = { label: 'Sponsor', start: 10, end: 30 } as const
+			const intro = { label: 'Intro', start: 30.8, end: 40 } as const
 			const gapped = layoutSeekBar({ duration: 100, chapters, segments: [sponsor, intro] })
 
 			expect(pieceTitle(gapped, chapters, 30.4)).toBe('Sponsor')

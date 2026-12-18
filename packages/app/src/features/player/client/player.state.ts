@@ -1,7 +1,7 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
-import type { Chapter } from '@sousvide/player/chapters'
+import type { PlayerBackend } from '@sousvide/player/backend'
 import type {
 	AudioLanguage,
 	PlaybackStatus,
@@ -17,6 +17,7 @@ import {
 	trackLabel,
 	type CaptionAnchor,
 } from '@sousvide/player/engine/captions'
+import type { DiagnosticsListener } from '@sousvide/player/engine/diagnostics'
 import { isPresentedNatively } from '@sousvide/player/engine/native-captions'
 import type { QualityLevel, QualitySelection } from '@sousvide/player/engine/quality'
 import {
@@ -29,20 +30,13 @@ import {
 	type PlaybackKind,
 } from '@sousvide/player/engine/storage'
 import type { Protocol } from '@sousvide/player/playback'
+import type { PlayerStoryboard } from '@sousvide/player/storyboard'
 import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
+import { reactive } from '@sousvide/ui/reactive'
 import { getContext, setContext } from 'svelte'
 
-import { holdTicket, ticketHeaders } from '#/lib/playback-ticket'
-import { reactive } from '#/lib/reactive'
-import type { SponsorBlockSegment } from '#/lib/sponsorblock'
-import { fetchTranscript } from '#/lib/transcript'
-
-import type { WatchVideo } from '../api'
-import { takeAdvance } from './advance'
-import { AppPlayerBackend } from './backend'
 import { chooseFullscreen, type FullscreenChoice } from './fullscreen'
 import { nextSkipRun, type SkipRun, type SkipSide } from './skip-run'
-import { fetchWatchParts, segmentsOf } from './watch-parts'
 
 /** How long after the last arrow press the skip indicator fades and the running total resets. */
 const SKIP_IDLE_MS = 800
@@ -58,6 +52,9 @@ const NATIVE_EXIT_PAUSE_MS = 500
 
 /** How long the volume range stays out after a keyboard change. */
 const VOLUME_REVEAL_MS = 1500
+
+/** How often a position is offered for saving while the video plays. */
+const POSITION_INTERVAL_MS = 10_000
 
 /** Whether the video is in its native fullscreen (iPhone only). */
 function isNativeFullscreen(video: HTMLVideoElement | null): boolean {
@@ -147,6 +144,43 @@ async function exitFullscreen(video: HTMLVideoElement | null): Promise<void> {
 /** `paused` shows the pause icon, `playing` sends it off; null shows nothing. */
 export type PlayPauseState = 'paused' | 'playing' | null
 
+/** The frames the seek bar previews, and where their sheets load from. */
+export interface StoryboardSource extends PlayerStoryboard {
+	/** A sheet's URL, with `{sheet}` in place of its index. */
+	sheetUrl: string
+}
+
+/**
+ * A range the seek bar draws, registered by whatever declares it: a chapter without `color`, a
+ * marked range (a SponsorBlock segment) with it. A marked range with no length is a point.
+ */
+export interface ProgressSegment {
+	start: number
+	end: number
+	/** What the hover pill names there. */
+	label?: string | undefined
+	/** A CSS color. */
+	color?: string | undefined
+}
+
+/** What the player tells the features around it. */
+export interface PlayerEventMap {
+	/** A video starts loading. */
+	videochange: { videoId: string }
+	/** The video plays for the first time. */
+	firstplaying: { videoId: string }
+	/**
+	 * A moment to save the position at: every few seconds of playback, a pause, the end. `leaving`:
+	 * the page is being hidden or closed, so a save can't wait for one still on its way.
+	 */
+	position: { videoId: string; seconds: number; leaving: boolean }
+	ended: { videoId: string }
+}
+
+type PlayerListeners = {
+	[Name in keyof PlayerEventMap]: Set<(event: PlayerEventMap[Name]) => void>
+}
+
 interface State {
 	currentTime: number
 	paused: boolean
@@ -197,8 +231,10 @@ interface State {
 	menuOpen: boolean
 	skip: SkipRun | null
 	playPause: PlayPauseState
-	/** The video's SponsorBlock segments, once they are in; empty without SponsorBlock. */
-	segments: SponsorBlockSegment[]
+	/** What the seek bar draws, as its declarations register. */
+	segments: readonly ProgressSegment[]
+	video: HTMLVideoElement | null
+	root: HTMLElement | null
 }
 
 export class PlayerState {
@@ -243,17 +279,73 @@ export class PlayerState {
 		skip: null,
 		playPause: null,
 		segments: [],
+		video: null,
+		root: null,
 	})
 
-	/** The headers a `/player/*` request carries: the ticket the engine keeps renewed, or the page's until it loads. */
-	// oxlint-disable-next-line typescript/class-methods-use-this -- Read through the player like its other state.
-	public ticketHeaders(): Record<string, string> {
-		return ticketHeaders()
+	readonly #listeners: PlayerListeners = {
+		videochange: new Set(),
+		firstplaying: new Set(),
+		position: new Set(),
+		ended: new Set(),
 	}
 
-	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	get segments(): SponsorBlockSegment[] {
+	/** The headers a request to the server carries: the backend's access. */
+	public requestHeaders(): Record<string, string> {
+		return this.#backend.headers()
+	}
+
+	/** What the seek bar draws: every registered segment, in no order. */
+	public get segments(): readonly ProgressSegment[] {
 		return this.#s.segments
+	}
+
+	/** Draws `segment` on the seek bar until the returned function removes it. */
+	public addSegment(segment: ProgressSegment): () => void {
+		this.#s.segments = [...this.#s.segments, segment]
+
+		return () => {
+			this.#s.segments = this.#s.segments.filter((other) => other !== segment)
+		}
+	}
+
+	/** Calls `handler` on every `name` event until the returned function removes it. */
+	public on<Name extends keyof PlayerEventMap>(
+		name: Name,
+		handler: (event: PlayerEventMap[Name]) => void,
+	): () => void {
+		const listeners: Set<(event: PlayerEventMap[Name]) => void> = this.#listeners[name]
+
+		listeners.add(handler)
+
+		return () => {
+			listeners.delete(handler)
+		}
+	}
+
+	#emit<Name extends keyof PlayerEventMap>(name: Name, event: PlayerEventMap[Name]): void {
+		const listeners: Set<(event: PlayerEventMap[Name]) => void> = this.#listeners[name]
+
+		for (const handler of listeners) {
+			handler(event)
+		}
+	}
+
+	/** The mounted `<video>`; null while nothing is mounted. */
+	public get video(): HTMLVideoElement | null {
+		return this.#s.video
+	}
+
+	/** The player's root element; null while nothing is mounted. */
+	public get root(): HTMLElement | null {
+		return this.#s.root
+	}
+
+	/** Where the video is, to save: null before it first plays, while live, or without a time. */
+	public position(): number | null {
+		const time = this.#video?.currentTime ?? this.#s.currentTime
+
+		return this.#played && !this.live && Number.isFinite(time) ? Math.max(0, time) : null
 	}
 
 	// <video> bindings
@@ -478,25 +570,24 @@ export class PlayerState {
 	readonly localPosition: boolean
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly resumePosition: ResumePosition | null
-	/** Chapters of the VOD in ascending order; empty when there are none. */
+	/** The frames the seek bar previews; null when the video has none. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly chapters: readonly Chapter[]
-	/** The frames the seek bar previews, from the watch document; null when the video has none. */
-	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly storyboard: WatchVideo['storyboard']
-	/** The caption tracks the settings menu lists; `id` is the track's place in the watch document. */
+	readonly storyboard: StoryboardSource | null
+	/** The caption tracks the settings menu lists; `id` is the track's place in `captions`. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly textTracks: readonly { id: number; label: string }[]
 	readonly #captionTracks: readonly TranscriptTrack[]
+	readonly #loadCues: (track: TranscriptTrack) => Promise<TranscriptCue[]>
 	/** Selects a caption track of the mounted video; null while nothing is mounted. */
 	#selectCaptions: ((track: TranscriptTrack | null) => Promise<void>) | null = null
-	readonly #sponsorblock: boolean
 
 	#video: HTMLVideoElement | null = null
 	#root: HTMLElement | null = null
 	#engine: Player | null = null
-	readonly #ticket: string | null
-	readonly #playbackDiagnostics: boolean
+	readonly #backend: PlayerBackend
+	readonly #diagnostics: (() => Promise<DiagnosticsListener>) | undefined
+	/** The mounted video has played. */
+	#played = false
 	#skipTimer: ReturnType<typeof setTimeout> | undefined
 	#forwardHandler: (() => boolean) | null = null
 	#idleTimer: ReturnType<typeof setTimeout> | undefined
@@ -513,6 +604,8 @@ export class PlayerState {
 
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	constructor(options: {
+		/** Everything the engine asks the server. */
+		backend: PlayerBackend
 		seekStep: number
 		station?: boolean
 		/** Expected from the page before the engine knows, so a live stream never flashes a timer. */
@@ -521,25 +614,23 @@ export class PlayerState {
 		quality: string
 		cellularQuality: string
 		minimumQuality: string
-		playbackDiagnostics?: boolean
+		/** Loads what the engine reports playback diagnostics to; it plays without them if this fails. */
+		diagnostics?: () => Promise<DiagnosticsListener>
 		localPosition?: boolean
 		resumePosition?: ResumePosition | null
-		chapters?: readonly Chapter[]
-		storyboard?: WatchVideo['storyboard']
-		/** The video's caption tracks, from the watch document. */
+		storyboard?: StoryboardSource | null
+		/** The video's caption tracks; none without `loadCues`. */
 		captions?: readonly TranscriptTrack[]
-		/** Ask for the video's SponsorBlock segments with its playback. */
-		sponsorblock?: boolean
-		/** Public mode, anonymous: the signed ticket `/player/*` requires. */
-		ticket?: string | null
+		/** The cues of one of `captions`. */
+		loadCues?: (track: TranscriptTrack) => Promise<TranscriptCue[]>
 	}) {
-		this.#ticket = options.ticket ?? null
-		holdTicket(this.#ticket)
+		this.#backend = options.backend
 		this.storyboard = options.storyboard ?? null
-		this.#captionTracks = options.captions ?? []
+		const { loadCues } = options
+		this.#captionTracks = loadCues === undefined ? [] : (options.captions ?? [])
+		this.#loadCues = loadCues ?? (async () => [])
 		this.textTracks = this.#captionTracks.map((track, id) => ({ id, label: trackLabel(track) }))
-		this.#sponsorblock = options.sponsorblock ?? false
-		this.#playbackDiagnostics = options.playbackDiagnostics ?? false
+		this.#diagnostics = options.diagnostics
 		this.seekStep = options.seekStep
 		this.station = options.station ?? false
 		this.#liveHint = options.live ?? false
@@ -552,17 +643,30 @@ export class PlayerState {
 		this.minimumQuality = options.minimumQuality
 		this.localPosition = options.localPosition ?? true
 		this.resumePosition = options.resumePosition ?? null
-		this.chapters = options.chapters ?? []
 		const saved = readVolume()
 		this.#s.volume = saved.level
 		this.#s.muted = saved.muted
 	}
 
-	/** Lazy-imports the engine and plays `videoId`; returns the teardown. */
+	/**
+	 * Lazy-imports the engine and plays `videoId`; returns the teardown. `autoplayed`: nobody chose
+	 * this start (a queue or Autoplay advance), which the engine's quality caps tell apart.
+	 */
 	// oxlint-disable-next-line eslint/max-lines-per-function, eslint/max-params, typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types, eslint/max-statements
-	mount(video: HTMLVideoElement, root: HTMLElement, videoId: string, startTime?: number) {
+	mount(
+		video: HTMLVideoElement,
+		root: HTMLElement,
+		videoId: string,
+		{
+			startTime,
+			autoplayed = false,
+		}: { startTime?: number | undefined; autoplayed?: boolean } = {},
+	) {
 		this.#video = video
 		this.#root = root
+		this.#s.video = video
+		this.#s.root = root
+		this.#played = false
 		let cancelled = false
 
 		this.#s.status = 'loading'
@@ -572,15 +676,11 @@ export class PlayerState {
 		this.#s.sources = []
 		this.#s.qualityLevels = []
 		this.#s.selectedQuality = null
-		this.#s.segments = []
 		this.#resetTracks()
+		this.#emit('videochange', { videoId })
 
 		const selectCaptions = captionSelector(
-			async (track) => {
-				const { cues } = await fetchTranscript(videoId, track)
-
-				return cues
-			},
+			async (track) => this.#loadCues(track),
 			({ track, cues }) => {
 				this.#s.captionTrack = track
 				this.#s.cues = cues
@@ -589,7 +689,6 @@ export class PlayerState {
 
 		this.#selectCaptions = selectCaptions
 		this.#readFullscreenChoice(video)
-		const advanced = takeAdvance(videoId)
 		this.#s.pipAvailable = document.pictureInPictureEnabled
 		this.#s.pip = document.pictureInPictureElement === video
 		this.#s.presentedNatively = isPresentedNatively(video)
@@ -643,6 +742,11 @@ export class PlayerState {
 		const onPlaying = () => {
 			sync()
 
+			if (!this.#played) {
+				this.#played = true
+				this.#emit('firstplaying', { videoId })
+			}
+
 			if (!this.#s.idle) {
 				this.wake()
 			}
@@ -657,8 +761,9 @@ export class PlayerState {
 		 * Safari's PiP "back to tab" button does nothing once the video has ended (a WebKit bug),
 		 * so the window would stay stuck open.
 		 */
-		function onEnded() {
+		const onEnded = () => {
 			sync()
+			this.#emit('ended', { videoId })
 
 			if (document.pictureInPictureElement === video) {
 				document.exitPictureInPicture().catch(invariant.error)
@@ -741,41 +846,22 @@ export class PlayerState {
 
 		document.addEventListener('fullscreenchange', onFullscreen)
 		document.addEventListener('astro:before-swap', onBeforeSwap)
+		const stopOffering = this.#offerPositions(video, videoId)
 		sync()
 
 		Promise.all([
 			import('@sousvide/player/engine'),
-			// Diagnostics never stop playback: without the upload, the engine plays without them.
-			this.#playbackDiagnostics ? import('./diagnostics-upload').catch(() => null) : null,
+			// Diagnostics never stop playback: without them, the engine plays on.
+			this.#diagnostics?.().catch(() => null),
 		])
-			.then(async ([{ Player }, upload]) => {
+			.then(async ([{ Player }, diagnostics]) => {
 				if (cancelled) {
 					return
 				}
 
-				const backend = new AppPlayerBackend({
-					ticket: this.#ticket,
-					...(this.#sponsorblock && {
-						onSegments: (segments, late) => {
-							this.#s.segments = segments
-
-							/* After playback starts, so the page still makes one request before it. */
-							if (late) {
-								video.addEventListener(
-									'playing',
-									() => {
-										this.#loadLateSegments(videoId, () => cancelled)
-									},
-									{ once: true },
-								)
-							}
-						},
-					}),
-				})
-
 				const engine = new Player(
 					video,
-					backend,
+					this.#backend,
 					{
 						onStatus: (status) => {
 							this.#s.status = status
@@ -810,12 +896,12 @@ export class PlayerState {
 						minimum: this.minimumQuality,
 					},
 					{ local: this.localPosition, resume: this.resumePosition },
-					upload ? (context) => new upload.DiagnosticsUpload(context) : undefined,
+					diagnostics ?? undefined,
 				)
 
 				this.#engine = engine
 
-				if (advanced) {
+				if (autoplayed) {
 					engine.markAutoplayed()
 				}
 
@@ -841,6 +927,7 @@ export class PlayerState {
 
 			document.removeEventListener('fullscreenchange', onFullscreen)
 			document.removeEventListener('astro:before-swap', onBeforeSwap)
+			stopOffering()
 			clearTimeout(this.#skipTimer)
 			clearTimeout(this.#idleTimer)
 			clearTimeout(this.#volumeTimer)
@@ -851,6 +938,8 @@ export class PlayerState {
 			this.#engine = null
 			this.#video = null
 			this.#root = null
+			this.#s.video = null
+			this.#s.root = null
 			this.#s.skip = null
 			this.#s.playPause = null
 			this.#s.qualityLevels = []
@@ -871,21 +960,57 @@ export class PlayerState {
 	}
 
 	/**
-	 * SponsorBlock missed the server's time budget on the first request. Asking for `segments` alone
-	 * waits for the lookup, which kept running; any failure leaves the player without segments.
+	 * Offers the position for saving: every few seconds of steady playback, at a pause or the end,
+	 * and as the page is hidden or closed. Returns the remover.
 	 */
-	#loadLateSegments(videoId: string, cancelled: () => boolean) {
-		if (cancelled()) {
-			return
+	#offerPositions(video: HTMLVideoElement, videoId: string): () => void {
+		const offer = (leaving: boolean) => {
+			const seconds = this.position()
+
+			if (seconds !== null) {
+				this.#emit('position', { videoId, seconds, leaving })
+			}
 		}
 
-		fetchWatchParts(videoId, ['segments'])
-			.then((document) => {
-				if (!cancelled()) {
-					this.#s.segments = segmentsOf(document).segments
-				}
-			})
-			.catch(() => null)
+		function onStop() {
+			offer(false)
+		}
+
+		/* The page is going away. Mobile browsers often skip `pagehide` when the tab is backgrounded or killed. */
+		function onPageHide() {
+			offer(true)
+		}
+
+		function onVisibilityChange() {
+			if (document.visibilityState === 'hidden') {
+				offer(true)
+			}
+		}
+
+		const timer = setInterval(() => {
+			if (
+				!video.paused &&
+				!video.ended &&
+				video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA &&
+				video.playbackRate > 0 &&
+				!this.busy
+			) {
+				offer(false)
+			}
+		}, POSITION_INTERVAL_MS)
+
+		video.addEventListener('pause', onStop)
+		video.addEventListener('ended', onStop)
+		window.addEventListener('pagehide', onPageHide)
+		document.addEventListener('visibilitychange', onVisibilityChange)
+
+		return () => {
+			clearInterval(timer)
+			video.removeEventListener('pause', onStop)
+			video.removeEventListener('ended', onStop)
+			window.removeEventListener('pagehide', onPageHide)
+			document.removeEventListener('visibilitychange', onVisibilityChange)
+		}
 	}
 
 	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types

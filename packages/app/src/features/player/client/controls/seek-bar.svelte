@@ -3,16 +3,14 @@
 
 	import { getPlayerContext } from '../player.state'
 	import { layoutSeekBar, pieceTitle } from '../seek-bar-layout'
-	import type { SeekBarMarker } from '../sponsorblock-segments'
 	import { storyboardFrame } from '../storyboard-frame'
 
 	let {
 		seekHover = false,
-		markers = [],
 		segmentsOnHover = false,
 	}: {
 		seekHover?: boolean
-		markers?: SeekBarMarker[]
+		/** Keep the marked ranges off the bar until it is hovered, focused or dragged. */
 		segmentsOnHover?: boolean
 	} = $props()
 
@@ -47,13 +45,29 @@
 
 	const labelTime = $derived(min + (labelAt / 100) * span)
 
-	// Segments become chapters of their own and swallow the native boundaries they cover.
+	// A live bar is a moving window: what was declared for the video's times has no place on it.
+	const segments = $derived(player.live ? [] : player.segments)
+
+	// Chapters are the segments without a color, in order.
+	const chapters = $derived(
+		segments
+			.filter(({ color }) => color === undefined)
+			.map(({ start, label }) => ({ start, title: label ?? '' }))
+			.toSorted((a, b) => a.start - b.start),
+	)
+
+	// Marked ranges become chapters of their own and swallow the native boundaries they cover.
 	const layout = $derived(
 		layoutSeekBar({
 			duration: max,
-			chapters: player.live ? [] : player.chapters,
-			segments: markers.filter(({ point }) => !point),
+			chapters,
+			segments: segments.filter(({ start, end, color }) => color !== undefined && start < end),
 		}),
+	)
+
+	// Marked points (a SponsorBlock highlight) are ticks rather than ranges.
+	const points = $derived(
+		segments.filter(({ start, end, color }) => color !== undefined && start === end),
 	)
 
 	/*
@@ -63,10 +77,7 @@
 	 * whenever the controls do.
 	 */
 	const chapterGaps = $derived(
-		segmentsOnHover
-			? layoutSeekBar({ duration: max, chapters: player.live ? [] : player.chapters, segments: [] })
-					.gaps
-			: [],
+		segmentsOnHover ? layoutSeekBar({ duration: max, chapters, segments: [] }).gaps : [],
 	)
 
 	const reveal =
@@ -76,9 +87,7 @@
 		'transition-opacity duration-hover group-has-focus-visible/seek:opacity-0 group-data-dragging/seek:opacity-0 group-data-hover/seek:opacity-0 pointer-coarse:opacity-0 motion-reduce:transition-none'
 
 	// The title under the pointer; VODs only, so live never shows one.
-	const hoverTitle = $derived(
-		player.live ? undefined : pieceTitle(layout, player.chapters, labelTime),
-	)
+	const hoverTitle = $derived(player.live ? undefined : pieceTitle(layout, chapters, labelTime))
 
 	// Live shows how far behind the edge the pointer is; a video shows the time itself.
 	// oxlint-disable-next-line eslint/func-style
@@ -101,7 +110,7 @@
 			: formatDuration(player.currentTime),
 	)
 
-	/* The thumbnails' geometry, from the watch document the page rendered with; null when the video has none. */
+	/* The thumbnails' geometry; null when the video has none. */
 	const { storyboard } = player
 
 	// The frame under the pointer; none without a storyboard.
@@ -146,7 +155,7 @@
 		requestedSheets.add(sheet)
 
 		try {
-			const response = await fetch(sheetPath(sheet), { headers: player.ticketHeaders() })
+			const response = await fetch(sheetPath(sheet), { headers: player.requestHeaders() })
 
 			if (!response.ok) {
 				throw new Error(`storyboard sheet ${sheet}: ${response.status}`)
@@ -254,16 +263,17 @@
 				style:--width="{percent(range.end) - percent(range.start)}%"
 			></div>
 		{/each}
-		<!-- SponsorBlock runs lie under the played part, so only the unwatched part of a run shows the tint; joins are cut by the gaps below. -->
+		<!-- Marked runs lie under the played part, so only the unwatched part of a run shows the tint; joins are cut by the gaps below. -->
 		{#each layout.runs as run (run.start)}
 			<div
 				aria-hidden="true"
 				class={[
-					'absolute inset-y-0 left-(--from) w-(--width) rounded-full bg-segment',
+					'absolute inset-y-0 left-(--from) w-(--width) rounded-full bg-(--color)',
 					segmentsOnHover && reveal,
 				]}
 				style:--from="{percent(run.start)}%"
 				style:--width="{percent(run.end) - percent(run.start)}%"
+				style:--color={run.color}
 			></div>
 		{/each}
 		<div
@@ -289,17 +299,16 @@
 		{/each}
 	</div>
 	<!-- Highlights are ticks taller than the track, so they sit outside its clipping box. -->
-	{#each markers as marker (marker.id)}
-		{#if marker.point}
-			<span
-				aria-hidden="true"
-				class={[
-					'pointer-events-none absolute -top-1 left-(--at) h-[11px] w-[3px] -translate-x-px rounded-full bg-segment',
-					segmentsOnHover && reveal,
-				]}
-				style:--at="{percent(marker.start)}%"
-			></span>
-		{/if}
+	{#each points as point, index (index)}
+		<span
+			aria-hidden="true"
+			class={[
+				'pointer-events-none absolute -top-1 left-(--at) h-[11px] w-[3px] -translate-x-px rounded-full bg-(--color)',
+				segmentsOnHover && reveal,
+			]}
+			style:--at="{percent(point.start)}%"
+			style:--color={point.color}
+		></span>
 	{/each}
 	<!-- The thumb comes after the track and the segment tint, so it paints over both; keep it after them. Touch has no hover, so it shows with the controls there. -->
 	<span

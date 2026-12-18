@@ -1,13 +1,19 @@
 <!--
-  SponsorBlock in the player: takes the video's segments from the player (they arrive with its playback), drives the prompt engine from the
-  video's events, and shows the one notice slot above the control bar (skip or mute button, jump to
-  highlight) and the exclusive-access badge. It lives inside the player root, so it works in fullscreen.
+  SponsorBlock in the player: takes the video's segments (they arrive with its playback), draws them on
+  the seek bar, drives the prompt engine from the video's events, and shows the one notice slot above
+  the control bar (skip or mute button, jump to highlight) and the exclusive-access badge. It lives
+  inside the player root, so it works in fullscreen.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte'
 
-	import type { SponsorBlockPreferences } from '#/lib/sponsorblock'
+	import {
+		SPONSORBLOCK_CATEGORY_INFO,
+		type SponsorBlockPreferences,
+		type SponsorBlockSegment,
+	} from '#/lib/sponsorblock'
 
+	import ProgressSegment from './controls/progress-segment.svelte'
 	import { getPlayerContext } from './player.state'
 	import SponsorBlockNotice from './sponsorblock-notice.svelte'
 	import {
@@ -16,7 +22,6 @@
 		readDuration,
 		seekBarMarkers,
 		type PreparedSegment,
-		type SeekBarMarker,
 	} from './sponsorblock-segments'
 	import {
 		acceptMute,
@@ -24,24 +29,31 @@
 		INITIAL_SKIP_STATE,
 		type SkipResult,
 	} from './sponsorblock-skip'
+	import { fetchWatchParts, segmentsOf } from './watch-parts'
 
 	interface Props {
 		videoId: string
-		video: HTMLVideoElement | undefined
+		/** The video's segments, as they came with its playback. */
+		segments: SponsorBlockSegment[]
+		/** The lookup missed the server's time budget, so the segments are asked for again once the video plays. */
+		late: boolean
 		choices: SponsorBlockPreferences
-		/** What the seek bar draws, for the parent to hand to it. */
-		markers?: SeekBarMarker[]
 	}
 
-	let { videoId, video, choices, markers = $bindable([]) }: Props = $props()
+	let { videoId, segments: given, late, choices }: Props = $props()
 
 	const player = getPlayerContext()
+
+	const video = $derived(player.video)
 
 	/** How long the exclusive-access badge stays. */
 	const BADGE_MS = 5000
 
+	/** The segments asked for again after a late lookup; null until they come. */
+	let asked = $state.raw<SponsorBlockSegment[] | null>(null)
+
 	/* Never for live: a live bar is a moving window, and its segments would be for another time. */
-	const segments = $derived(player.live ? [] : player.segments)
+	const segments = $derived(player.live ? [] : (asked ?? given))
 
 	let duration = $state(0)
 
@@ -53,8 +65,34 @@
 
 	const prepared = $derived(prepareSegments(segments, choices, duration))
 
+	const markers = $derived(seekBarMarkers(prepared))
+
+	/*
+	 * After playback starts, so the page still makes one request before it. Asking for `segments`
+	 * alone waits for the lookup, which kept running; any failure leaves the video without segments.
+	 */
 	$effect(() => {
-		markers = seekBarMarkers(prepared)
+		if (!late) {
+			return
+		}
+
+		const id = videoId
+		let cancelled = false
+
+		const off = player.on('firstplaying', () => {
+			fetchWatchParts(id, ['segments'])
+				.then((document) => {
+					if (!cancelled) {
+						asked = segmentsOf(document).segments
+					}
+				})
+				.catch(() => null)
+		})
+
+		return () => {
+			cancelled = true
+			off()
+		}
 	})
 
 	/* Engine state lives outside reactivity: it changes on every tick and nothing renders from it. */
@@ -185,6 +223,15 @@
 		}
 	})
 </script>
+
+{#each markers as marker (marker.id)}
+	<ProgressSegment
+		start={marker.start}
+		end={marker.point ? marker.start : marker.end}
+		label={SPONSORBLOCK_CATEGORY_INFO[marker.category].label}
+		color="var(--segment)"
+	/>
+{/each}
 
 <SponsorBlockNotice
 	{prompt}

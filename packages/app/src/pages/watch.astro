@@ -8,11 +8,11 @@ import { PlayerNotice } from '@sousvide/ui/player-notice'
 
 import CommentsSection from '#/features/comments/client/comments-section.astro'
 import { loadQueue } from '#/features/library/server/queue'
-import Player from '#/features/player/client/player.svelte'
 import QueuePanel from '#/features/player/client/queue-panel.svelte'
 import WatchActions from '#/features/player/client/watch-actions.astro'
 import WatchDescription from '#/features/player/client/watch-description.astro'
 import WatchHeader from '#/features/player/client/watch-header.astro'
+import WatchPlayer from '#/features/player/client/watch-player.svelte'
 import { watchShareMeta } from '#/features/player/server/share-meta'
 import { mintTicket } from '#/features/player/server/ticket-gate'
 import { loadWatchDocument } from '#/features/player/server/watch-document'
@@ -205,7 +205,7 @@ const ticket = plays
 				) : (
 					<div class="relative h-[min(calc(100vh-200px),calc(56.25vw+3px))] w-full shrink-0">
 						{/* The client-only player renders nothing on the server, so this wrapper reserves its box. */}
-						<Player
+						<WatchPlayer
 							client:only="svelte"
 							videoId={watch.id}
 							type={video.type}

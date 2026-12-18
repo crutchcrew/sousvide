@@ -6,6 +6,7 @@
 	"type": "module",
 	"exports": {
 		"./format": "./src/format.ts",
+		"./reactive": "./src/lib/reactive.ts",
 		"./theme.css": "./src/theme.css",
 		"./tailwind-reference": "./build/tailwind-reference.ts",
 		"./*": "./src/components/*/index.ts"

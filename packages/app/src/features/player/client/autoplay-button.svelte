@@ -3,7 +3,7 @@
 	import { playerInvariant } from '@sousvide/player/errors'
 	import { onMount } from 'svelte'
 
-	import { readAutoplay, writeAutoplay } from '../autoplay'
+	import { readAutoplay, writeAutoplay } from './autoplay'
 
 	/*
 	 * A signed-in viewer's switch follows the saved preference; a guest's lives in the browser.
@@ -11,34 +11,31 @@
 	 */
 	let {
 		autoplay,
-		isAuthenticated,
+		save,
 	}: {
 		/** The saved preference, used as the initial state of a signed-in viewer. */
 		autoplay: boolean
-		isAuthenticated: boolean
+		/** Saves the switch to a signed-in viewer's account; a guest has none. */
+		save?: ((autoplay: boolean) => Promise<void>) | undefined
 	} = $props()
 
 	// The prop is only the initial value; the switch owns the state afterwards.
 	// svelte-ignore state_referenced_locally
-	let on = $state(isAuthenticated && autoplay)
+	let on = $state(save !== undefined && autoplay)
 
 	onMount(() => {
-		if (!isAuthenticated) {
+		if (!save) {
 			on = readAutoplay()
 		}
 	})
 
-	async function save(next: boolean) {
-		try {
-			const response = await fetch('/api/account/preferences', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ autoplay: next }),
-			})
+	async function persist(next: boolean) {
+		if (!save) {
+			return
+		}
 
-			if (!response.ok) {
-				throw new Error(`Could not save autoplay (${response.status})`)
-			}
+		try {
+			await save(next)
 		} catch (error) {
 			playerInvariant.warn('[player]', 'could not save autoplay', error)
 			on = !next
@@ -49,12 +46,7 @@
 	function toggle() {
 		on = !on
 		writeAutoplay(on)
-
-		if (!isAuthenticated) {
-			return
-		}
-
-		save(on)
+		persist(on)
 	}
 </script>
 
