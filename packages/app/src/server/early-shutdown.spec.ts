@@ -1,13 +1,18 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 
 import { createEarlyShutdown } from './early-shutdown'
 import { onProcessShutdown, runProcessShutdownHooks } from './shutdown-hooks'
 
+// Other specs of the same run leave a lifecycle on globalThis, which would make the handler stand down.
+function resetGlobals(): void {
+	globalThis.sousvideLifecycle = undefined
+	globalThis.sousvideShutdownHooks = undefined
+	globalThis.sousvideRunningShutdownHooks = undefined
+}
+
 describe('early shutdown', () => {
-	afterEach(() => {
-		globalThis.sousvideLifecycle = undefined
-		globalThis.sousvideShutdownHooks = undefined
-	})
+	beforeEach(resetGlobals)
+	afterEach(resetGlobals)
 
 	it('runs the hooks once and exits when no lifecycle is loaded', async () => {
 		const hook = mock<() => void>()
