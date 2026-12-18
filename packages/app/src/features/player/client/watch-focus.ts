@@ -47,6 +47,7 @@ export function classifyFocusDrag(
 /** Progress toward committing the pull, from 0 to 1. */
 export function focusProgress(dy: number, direction: 'down' | 'up'): number {
 	const travel = direction === 'down' ? dy : -dy
+	const progress = (travel - DRAG_SLOP_PX) / (FOCUS_PULL_PX - DRAG_SLOP_PX)
 
-	return Math.min(1, Math.max(0, (travel - DRAG_SLOP_PX) / FOCUS_PULL_PX))
+	return Math.min(1, Math.max(0, progress))
 }

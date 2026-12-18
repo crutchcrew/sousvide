@@ -57,11 +57,12 @@ describe('watch-focus', () => {
 	it.each([
 		['down', 1],
 		['up', -1],
-	] as const)('clamps progress for a %s pull', (direction, sign) => {
+	] as const)('reaches full progress at the travel threshold for a %s pull', (direction, sign) => {
 		expect(focusProgress(-sign * 20, direction)).toBe(0)
 		expect(focusProgress(sign * DRAG_SLOP_PX, direction)).toBe(0)
-		expect(focusProgress(sign * (DRAG_SLOP_PX + FOCUS_PULL_PX / 2), direction)).toBe(0.5)
-		expect(focusProgress(sign * (DRAG_SLOP_PX + FOCUS_PULL_PX), direction)).toBe(1)
-		expect(focusProgress(sign * (DRAG_SLOP_PX + FOCUS_PULL_PX + 1), direction)).toBe(1)
+		expect(focusProgress((sign * (DRAG_SLOP_PX + FOCUS_PULL_PX)) / 2, direction)).toBe(0.5)
+		expect(focusProgress(sign * (FOCUS_PULL_PX - 1), direction)).toBeLessThan(1)
+		expect(focusProgress(sign * FOCUS_PULL_PX, direction)).toBe(1)
+		expect(focusProgress(sign * (FOCUS_PULL_PX + 1), direction)).toBe(1)
 	})
 })

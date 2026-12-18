@@ -75,7 +75,7 @@ function hasSelection(): boolean {
 
 function isFullscreen(): boolean {
 	return (
-		document.fullscreenElement !== null ||
+		Boolean(document.fullscreenElement) ||
 		document.querySelector('[data-inpage="true"], [data-watch-player] [data-fullscreen="true"]') !==
 			null
 	)

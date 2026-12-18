@@ -49,8 +49,8 @@ async function openWatch(page: Page): Promise<void> {
 	await expect(page.locator('video')).toBeVisible()
 }
 
-async function enterFocus(page: Page): Promise<void> {
-	await pull(page, await centreOf(page.locator('h1')), 160)
+async function enterFocus(page: Page, distance = 160): Promise<void> {
+	await pull(page, await centreOf(page.locator('h1')), distance)
 	await expect(page.locator('[data-watch-focus]')).toHaveAttribute('data-watch-focus', 'on')
 }
 
@@ -59,7 +59,7 @@ test.describe('Watch focus', () => {
 		page,
 	}) => {
 		await openWatch(page)
-		await enterFocus(page)
+		await enterFocus(page, 100)
 
 		const header = page.locator(siteHeader)
 		const exit = page.getByRole('button', { name: 'Show the page' })
@@ -73,6 +73,14 @@ test.describe('Watch focus', () => {
 		await exit.tap()
 		await expect(page.locator('[data-watch-focus]')).toHaveAttribute('data-watch-focus', 'off')
 		await expect(header).toBeVisible()
+	})
+
+	test('a pull down enters focus without the Fullscreen API @youtube', async ({ page }) => {
+		await page.addInitScript(() => {
+			Object.defineProperty(document, 'fullscreenElement', { value: undefined })
+		})
+		await openWatch(page)
+		await enterFocus(page)
 	})
 
 	test('a drag on the player or a short pull leaves the page as it is @youtube', async ({
