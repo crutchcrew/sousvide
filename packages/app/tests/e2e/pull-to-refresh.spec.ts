@@ -77,4 +77,36 @@ test.describe('pull to refresh', () => {
 		await expect(page.locator('#pull-to-refresh')).toHaveAttribute('data-state', 'idle')
 		expect(fetches).toHaveLength(0)
 	})
+
+	test('a second finger touching and lifting does not complete the first finger’s pull', async ({
+		page,
+	}) => {
+		const fetches = await openWatching(page)
+		const client = await page.context().newCDPSession(page)
+		const first = { x: 195, y: 200, id: 1 }
+
+		await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] })
+
+		for (let travelled = 10; travelled <= 200; travelled += 10) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- the finger moves one step after another
+			await client.send('Input.dispatchTouchEvent', {
+				type: 'touchMove',
+				touchPoints: [{ ...first, y: first.y + travelled }],
+			})
+		}
+
+		const held = { ...first, y: first.y + 200 }
+		const second = { x: 300, y: 500, id: 2 }
+		await client.send('Input.dispatchTouchEvent', {
+			type: 'touchStart',
+			touchPoints: [held, second],
+		})
+		await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [held] })
+
+		await expect(page.locator('#pull-to-refresh')).toHaveAttribute('data-state', 'idle')
+		expect(fetches).toHaveLength(0)
+
+		await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+		expect(fetches).toHaveLength(0)
+	})
 })

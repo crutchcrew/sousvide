@@ -30,7 +30,7 @@ export function reachesRefresh(offset: number): boolean {
 	return offset >= REFRESH_AT_PX
 }
 
-/** The watch page leaves the gesture to the player, where the same swipe hides the interface. */
+/** The watch page, with or without a trailing slash, leaves the gesture to the player, where the same swipe hides the interface. */
 export function refreshesOn(pathname: string): boolean {
-	return pathname !== '/watch'
+	return !/^\/watch\/?$/u.test(pathname)
 }

@@ -83,11 +83,19 @@ export function trackPullToRefresh(): void {
 	}
 
 	function onTouchStart(event: TouchEvent) {
+		// A second finger turns the gesture into something else (a pinch, a two-finger scroll): drop it.
+		if (event.touches.length > 1) {
+			if (gesture) {
+				release()
+			}
+
+			return
+		}
+
 		const touch = event.touches.item(0)
 
 		if (
 			touch === null ||
-			event.touches.length > 1 ||
 			refreshing ||
 			gesture !== null ||
 			!refreshesOn(location.pathname) ||
@@ -158,8 +166,12 @@ export function trackPullToRefresh(): void {
 		show(gesture.offset, reachesRefresh(gesture.offset) ? 'armed' : 'pulling')
 	}
 
-	function onTouchEnd() {
-		if (!gesture) {
+	function onTouchEnd(event: TouchEvent) {
+		// Another finger lifting must not complete the gesture of the one still down.
+		if (
+			!gesture ||
+			![...event.changedTouches].some(({ identifier }) => identifier === gesture?.id)
+		) {
 			return
 		}
 

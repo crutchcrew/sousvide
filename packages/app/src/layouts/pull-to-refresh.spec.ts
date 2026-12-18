@@ -59,6 +59,8 @@ describe('pull-to-refresh', () => {
 			expect(refreshesOn('/')).toBe(true)
 			expect(refreshesOn('/feed/history')).toBe(true)
 			expect(refreshesOn('/watch')).toBe(false)
+			expect(refreshesOn('/watch/')).toBe(false)
+			expect(refreshesOn('/watchlist')).toBe(true)
 		})
 	})
 })
