@@ -7,10 +7,7 @@ import type { PlayerState } from './player.state'
  * plays if paused, and scrolls the player into view when part of it is off screen. Returns the
  * remover.
  */
-export function listenForSeek(
-	player: PlayerState,
-	root: () => HTMLElement | undefined,
-): () => void {
+export function listenForSeek(player: PlayerState): () => void {
 	return onPlayerSeek((seconds) => {
 		player.seekTo(seconds)
 
@@ -18,7 +15,7 @@ export function listenForSeek(
 			player.togglePlay()
 		}
 
-		const element = root()
+		const element = player.root
 		const box = element?.getBoundingClientRect()
 
 		if (box && (box.top < 0 || box.bottom > innerHeight)) {

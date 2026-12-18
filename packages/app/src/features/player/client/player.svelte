@@ -1,14 +1,13 @@
 <script lang="ts">
 	import { LoaderCircle } from '@lucide/svelte'
-	import type { Chapter } from '@sousvide/player/chapters'
+	import type { PlayerBackend } from '@sousvide/player/backend'
+	import type { ResumePosition } from '@sousvide/player/engine'
 	import { pictureBox } from '@sousvide/player/engine/captions'
+	import type { DiagnosticsListener } from '@sousvide/player/engine/diagnostics'
 	import { nativeCaptions } from '@sousvide/player/engine/native-captions'
+	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 	import { untrack, type Snippet } from 'svelte'
 
-	import type { SponsorBlockPreferences } from '#/lib/sponsorblock'
-	import type { VideoType } from '#/lib/video-type'
-
-	import type { WatchVideo } from '../api'
 	import { ambient as ambientGlow } from './ambient'
 	import { isCaptionTarget } from './caption-drag'
 	import ControlBar from './controls/control-bar.svelte'
@@ -20,101 +19,97 @@
 	import PlayPauseIndicator from './overlays/play-pause-indicator.svelte'
 	import SeekIndicator from './overlays/seek-indicator.svelte'
 	import SpeedIndicator from './overlays/speed-indicator.svelte'
-	import { PlayerState, setPlayerContext } from './player.state'
+	import { PlayerState, setPlayerContext, type StoryboardSource } from './player.state'
 	import { lockPageScroll } from './scroll-lock'
-	import { listenForSeek } from './seek-request'
-	import type { SeekBarMarker } from './sponsorblock-segments'
-	import SponsorBlock from './sponsorblock.svelte'
 	import { swipeDown } from './swipe-down'
 	import { tapSeek } from './tap-seek'
-	import { patchWatch } from './watch-parts'
 
 	interface Props {
 		videoId: string
-		type: VideoType
 		title: string
 		poster: string
+		/** Everything the engine asks the server. */
+		backend: PlayerBackend
+		/** Expected before the engine knows, so a live stream never flashes a timer. */
+		live?: boolean
+		/** A 24/7 stream: nothing to seek, so no seek bar. */
+		station?: boolean
 		/** Light the page around the player with color sampled from the video. */
 		ambient?: boolean
-		/**
-		 * When true, sends `PATCH /api/watch/<videoId>` with `played` once when the video first starts
-		 * playing. False for a signed-out viewer, who would only get a 401.
-		 */
-		recordHistory?: boolean
-		/** Account users persist to the server; guests keep browser positions. */
-		isAuthenticated?: boolean
-		savePosition?: boolean
-		progress?: number | null
+		/** Keep the viewer's positions in this browser and resume from them. */
+		localPosition?: boolean
+		/** Where to resume the video, unless the viewer had all but finished it. */
+		resumePosition?: ResumePosition | null
+		/** Where to start, in seconds; a live stream takes a negative offset from the edge. */
+		startTime?: number | undefined
+		/** Nobody chose this start: a queue or Autoplay advance. */
+		autoplayed?: boolean
 		/** Seconds the left/right arrow keys skip. */
 		seekStep?: number
-		/** The saved autoplay preference of a signed-in viewer; guests keep theirs in the browser. */
-		autoplay?: boolean
 		quality?: string
 		cellularQuality?: string
 		minimumQuality?: string
-		playbackDiagnostics?: boolean
-		/** What to draw and prompt for per SponsorBlock category; null turns SponsorBlock off (instance or viewer). */
-		sponsorblock?: SponsorBlockPreferences | null
-		/** Keep SponsorBlock segments off the seek bar until it is hovered, focused or dragged. */
+		/** Loads what the engine reports playback diagnostics to. */
+		diagnostics?: (() => Promise<DiagnosticsListener>) | undefined
+		/** Keep the marked ranges off the seek bar until it is hovered, focused or dragged. */
 		segmentsOnHover?: boolean
-		/** Public mode, anonymous: the signed ticket `/player/*` requires. */
-		ticket?: string | null
-		chapters?: readonly Chapter[]
-		/** The frames the seek bar previews, from the watch document. */
-		storyboard?: WatchVideo['storyboard']
-		/** The video's caption tracks, from the watch document. */
-		captions?: WatchVideo['captions']
+		/** The frames the seek bar previews. */
+		storyboard?: StoryboardSource | null
+		/** The video's caption tracks; none without `loadCues`. */
+		captions?: readonly TranscriptTrack[]
+		/** The cues of one of `captions`. */
+		loadCues?: ((track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
 		class?: string
-		/** Extra overlays above the control bar. */
+		/** Controls the page adds to the control bar, before the settings. */
+		controls?: Snippet
+		/** What sits inside the player: overlays, and features that read its context. */
 		children?: Snippet
 	}
 
 	let {
 		videoId,
-		type,
 		title,
 		poster,
+		backend,
+		live = false,
+		station = false,
 		ambient = true,
-		recordHistory = false,
-		isAuthenticated = false,
-		savePosition = true,
-		progress = null,
+		localPosition = true,
+		resumePosition = null,
+		startTime,
+		autoplayed = false,
 		seekStep = 10,
-		autoplay = false,
 		quality = 'auto',
 		cellularQuality = 'auto',
 		minimumQuality = '144p',
-		playbackDiagnostics = false,
-		sponsorblock = null,
+		diagnostics,
 		segmentsOnHover = false,
-		ticket = null,
-		chapters = [],
 		storyboard = null,
 		captions = [],
+		loadCues,
 		class: className,
+		controls,
 		children,
 	}: Props = $props()
 
-	// The step is fixed for the player's lifetime.
+	// The options are fixed for the player's lifetime.
 	// svelte-ignore state_referenced_locally
 	const player = setPlayerContext(
 		new PlayerState({
+			backend,
 			seekStep,
-			station: type === 'station',
-			live: type === 'livestream',
+			station,
+			live,
 			ambient,
 			quality,
 			cellularQuality,
 			minimumQuality,
-			playbackDiagnostics,
-			localPosition: !isAuthenticated && savePosition,
-			ticket,
-			chapters,
+			diagnostics,
+			localPosition,
+			resumePosition,
 			storyboard,
-			// A live stream's cues are still being written and its clock is not the transcript's.
-			captions: type === 'livestream' || type === 'station' ? [] : captions,
-			sponsorblock: sponsorblock !== null && type !== 'livestream' && type !== 'station',
-			resumePosition: savePosition && progress !== null ? { videoId, seconds: progress } : null,
+			captions,
+			loadCues,
 		}),
 	)
 
@@ -133,164 +128,11 @@
 
 	let areaHeight = $state(0)
 
-	// SponsorBlock ranges for the seek bar, filled in by the SponsorBlock layer once segments arrive.
-	let sponsorblockMarkers = $state.raw<SeekBarMarker[]>([])
-
 	const glowWidth = $derived(Math.min(areaWidth, areaHeight * ratio))
 
 	const picture = $derived(pictureBox(areaWidth, areaHeight, ratio))
 
 	$effect(() => (player.inPageFullscreen ? lockPageScroll() : undefined))
-
-	// Comment timestamps jump the player from elsewhere on the page.
-	$effect(() => listenForSeek(player, () => root))
-
-	// oxlint-disable-next-line eslint/func-style
-	const startTime = () => {
-		const value = new URLSearchParams(location.search).get('t')
-
-		if (value === null || value.trim() === '') {
-			return
-		}
-
-		const seconds = Number(value)
-
-		return Number.isFinite(seconds) ? seconds : undefined
-	}
-
-	function persistProgress(element: HTMLVideoElement) {
-		if (!isAuthenticated || !savePosition || type === 'livestream' || type === 'station') {
-			return
-		}
-
-		const id = videoId
-		let started = false
-		let disposed = false
-		let sending = false
-		let lastSent = -Infinity
-		let pending: number | null = null
-
-		// Null when nothing worth sending: not started, live, or within a second of the last send
-		// (repeated pause/hidden events).
-		// oxlint-disable-next-line eslint/func-style
-		const snapshot = () => {
-			if (!started || player.live || !Number.isFinite(element.currentTime)) {
-				return null
-			}
-
-			const seconds = Math.max(0, element.currentTime)
-
-			return Math.abs(seconds - lastSent) < 1 ? null : seconds
-		}
-
-		async function drain() {
-			if (sending || disposed) {
-				return
-			}
-
-			sending = true
-
-			try {
-				while (pending !== null) {
-					if (disposed) {
-						break
-					}
-
-					const seconds = pending
-					pending = null
-					// oxlint-disable-next-line eslint/no-await-in-loop
-					await patchWatch(id, { progress: seconds })
-				}
-			} finally {
-				sending = false
-			}
-		}
-
-		function save() {
-			const seconds = snapshot()
-
-			if (seconds === null) {
-				return
-			}
-
-			lastSent = seconds
-			pending = seconds
-			// oxlint-disable-next-line eslint/no-void
-			void drain()
-		}
-
-		function onPlaying() {
-			started = true
-		}
-
-		/* The page is going away: send now, without waiting for a request in flight. */
-		function beacon() {
-			const seconds = snapshot()
-
-			if (seconds === null) {
-				return
-			}
-
-			lastSent = seconds
-			pending = null
-			// oxlint-disable-next-line eslint/no-void
-			void patchWatch(id, { progress: seconds })
-		}
-
-		// Mobile browsers often skip `pagehide` when the tab is backgrounded or killed.
-		function onVisibilityChange() {
-			if (document.visibilityState === 'hidden') {
-				beacon()
-			}
-		}
-
-		const timer = setInterval(() => {
-			if (
-				!element.paused &&
-				!element.ended &&
-				element.readyState >= 3 &&
-				element.playbackRate > 0 &&
-				!player.busy
-			) {
-				save()
-			}
-		}, 10_000)
-
-		element.addEventListener('playing', onPlaying)
-		element.addEventListener('pause', save)
-		element.addEventListener('ended', save)
-		window.addEventListener('pagehide', beacon)
-		document.addEventListener('visibilitychange', onVisibilityChange)
-
-		return () => {
-			beacon()
-			disposed = true
-			clearInterval(timer)
-			element.removeEventListener('playing', onPlaying)
-			element.removeEventListener('pause', save)
-			element.removeEventListener('ended', save)
-			window.removeEventListener('pagehide', beacon)
-			document.removeEventListener('visibilitychange', onVisibilityChange)
-		}
-	}
-
-	// Fires at most once per video: the listener goes away with the first `playing`.
-	function recordOnFirstPlay(element: HTMLVideoElement) {
-		if (!recordHistory) {
-			return
-		}
-
-		const id = videoId
-
-		function onPlaying() {
-			// oxlint-disable-next-line eslint/no-void
-			void patchWatch(id, { played: true })
-		}
-
-		element.addEventListener('playing', onPlaying, { once: true })
-
-		return () => element.removeEventListener('playing', onPlaying)
-	}
 </script>
 
 <div class={['relative h-full w-full', className]}>
@@ -333,14 +175,16 @@
 			 */
 			'[--strip:3px]',
 			// The lift and rest make room for the seek strip's hit area, which a station doesn't have.
-			type !== 'station' &&
+			!station &&
 				'pointer-coarse:[--lift:8px] pointer-coarse:data-[fullscreen=true]:[--rest:max(17px,env(safe-area-inset-bottom))]',
 		]}
 		{@attach (element) => {
 			// Remount only for a new element or video: `mount` reads state (the seek range moves on every
 			// tick while live), which must not tear the engine down.
 			const [el, id] = [video, videoId]
-			return el ? untrack(() => player.mount(el, element, id, startTime())) : undefined
+			return el
+				? untrack(() => player.mount(el, element, id, { startTime, autoplayed }))
+				: undefined
 		}}
 		style:--ar={ratio}
 		{@attach keyboard(player)}
@@ -402,8 +246,6 @@
 				const { videoWidth, videoHeight } = event.currentTarget
 				if (videoWidth && videoHeight) ratio = videoWidth / videoHeight
 			}}
-			{@attach recordOnFirstPlay}
-			{@attach persistProgress}
 			{@attach nativeCaptions(player)}
 		></video>
 
@@ -427,9 +269,7 @@
 		<PlayPauseIndicator />
 		<SpeedIndicator />
 
-		{#if sponsorblock && type !== 'livestream' && type !== 'station'}
-			<SponsorBlock {videoId} {video} choices={sponsorblock} bind:markers={sponsorblockMarkers} />
-		{/if}
+		{@render children?.()}
 
 		{#if player.busy}
 			<div
@@ -448,10 +288,8 @@
 			</div>
 		{/if}
 
-		<ControlBar {autoplay} {isAuthenticated}>
-			{#if type !== 'station'}<SeekBar markers={sponsorblockMarkers} {segmentsOnHover} />{/if}
+		<ControlBar extra={controls}>
+			{#if !station}<SeekBar {segmentsOnHover} />{/if}
 		</ControlBar>
-
-		{@render children?.()}
 	</div>
 </div>

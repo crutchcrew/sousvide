@@ -3,7 +3,6 @@
 
 	import { getPlayerContext } from '../player.state'
 	import AirplayButton from './airplay-button.svelte'
-	import AutoplayButton from './autoplay-button.svelte'
 	import FullscreenButton from './fullscreen-button.svelte'
 	import LiveButton from './live-button.svelte'
 	import PipButton from './pip-button.svelte'
@@ -13,10 +12,13 @@
 	import VolumeControl from './volume-control.svelte'
 
 	let {
-		autoplay,
-		isAuthenticated,
+		extra,
 		children,
-	}: { autoplay: boolean; isAuthenticated: boolean; children?: Snippet } = $props()
+	}: {
+		/** Controls the page adds to the row, before the settings. */
+		extra?: Snippet | undefined
+		children?: Snippet
+	} = $props()
 
 	const player = getPlayerContext()
 
@@ -96,7 +98,7 @@
 			<LiveButton />
 			<TimeDisplay />
 			<div class="flex-1"></div>
-			<AutoplayButton {autoplay} {isAuthenticated} />
+			{@render extra?.()}
 			<SettingsMenu bind:open={menuOpen} anchor={menuAnchor} />
 			<PipButton />
 			<AirplayButton />

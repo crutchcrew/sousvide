@@ -4,6 +4,7 @@
   same command: each checkbox posts a hidden 'false' before its 'true', and each slider, which needs script to move, gives way to a select.
 -->
 <script lang="ts">
+	import { qualityBadge } from '@sousvide/player/engine/quality'
 	import { Button } from '@sousvide/ui/button'
 	import { Checkbox } from '@sousvide/ui/checkbox'
 	import { Select } from '@sousvide/ui/select'
@@ -12,7 +13,6 @@
 	import {
 		MINIMUM_QUALITIES,
 		QUALITY_PREFERENCES,
-		qualityBadge,
 		qualityLabel,
 		type MinimumQuality,
 		type QualityPreference,

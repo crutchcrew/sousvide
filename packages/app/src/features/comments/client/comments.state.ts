@@ -1,4 +1,4 @@
-import { reactive } from '#/lib/reactive'
+import { reactive } from '@sousvide/ui/reactive'
 
 import type { NativeComment, NativeCommentsSummary } from '../shared/comments'
 import { fetchComments, type CommentSort } from './comments-api'
