@@ -1,5 +1,5 @@
 ---
-import { Clock4Icon, ImageIcon, RadioIcon } from '@lucide/svelte'
+import { Clock4Icon, ImageIcon, RadioIcon, UserRoundPlusIcon } from '@lucide/svelte'
 import { Image } from 'astro:assets'
 
 import { SHORT_THUMBNAIL_WIDTHS, THUMBNAIL_WIDTHS } from '#/lib/image-widths'
@@ -11,7 +11,8 @@ interface Props {
 	href?: string | null
 	seed?: string | null
 	duration?: string | null
-	badge?: 'live' | 'upcoming' | 'premiere' | null
+	/** `members` replaces the duration: the video can't be watched here, so its length matters less. */
+	badge?: 'members' | 'live' | 'upcoming' | 'premiere' | null
 	badgeText?: string | null
 	progress?: number | null
 	eager?: boolean
@@ -113,7 +114,12 @@ const percentage = Math.max(0, Math.min(100, Number(progress) || 0))
 			</span>
 			<span class="pointer-events-none absolute right-(--badge-inset) bottom-(--badge-inset) flex">
 				<slot name="right">
-					{kind === 'live' ? (
+					{kind === 'members' ? (
+						<span class="badge badge-pill badge-green font-semibold">
+							<UserRoundPlusIcon />
+							{badgeText || 'Members only'}
+						</span>
+					) : kind === 'live' ? (
 						<span class="badge badge-pill badge-red font-semibold uppercase">
 							<RadioIcon />
 							{badgeText || 'Live'}

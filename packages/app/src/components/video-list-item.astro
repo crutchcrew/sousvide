@@ -5,7 +5,7 @@ import { formatDuration, formatShortAge } from '@sousvide/ui/format'
 import { Skeleton } from '@sousvide/ui/skeleton'
 import { TrashIcon } from '@sousvide/ui/trash-icon'
 
-import type { VideoCardData } from '#/lib/video-card'
+import { hasViewCount, thumbnailBadge, type VideoCardData } from '#/lib/video-card'
 import { watchUrl } from '#/lib/video-query'
 import { getThumbnailUrl } from '#/server/image'
 
@@ -92,9 +92,11 @@ const thumbnailSrc = video
 
 const isLive = video?.type === 'livestream' || video?.type === 'station'
 
-const isPremiere = video?.type === 'video' && video.scheduledAt !== null
+const showViews = video ? hasViewCount(video) : true
 
-const isUpcoming = video?.type === 'livestream' && video.scheduledAt !== null
+const age = video?.publishedAt ? formatShortAge(video.publishedAt) : null
+
+const badge = video ? thumbnailBadge(video) : null
 
 const progress =
 	!isLive && video?.duration && Number.isFinite(video.progress)
@@ -134,7 +136,7 @@ const progress =
 				seed={video.id}
 				sizes={`(min-width: 600px) ${thumbWidth ?? 168}px, ${narrowThumbWidth ?? 120}px`}
 				duration={video.duration ? formatDuration(video.duration) : null}
-				badge={isUpcoming ? 'upcoming' : isLive ? 'live' : isPremiere ? 'premiere' : null}
+				badge={badge}
 				progress={progress}
 			/>
 		</div>
@@ -170,8 +172,9 @@ const progress =
 					<span class="block truncate">{channel.displayName}</span>
 				)}
 				<p>
-					<ViewCount count={video.views} />
-					{video.publishedAt ? ` · ${formatShortAge(video.publishedAt)}` : ''}
+					{showViews && <ViewCount count={video.views} />}
+					{showViews && age ? ' · ' : ''}
+					{age}
 				</p>
 			</div>
 		</div>
