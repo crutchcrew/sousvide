@@ -61,7 +61,7 @@
 		layoutSeekBar({
 			duration: max,
 			chapters,
-			segments: segments.filter(({ color }) => color !== undefined),
+			segments: segments.filter(({ start, end, color }) => color !== undefined && start < end),
 		}),
 	)
 
