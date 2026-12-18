@@ -10,6 +10,7 @@ interface Gesture {
 	page: HTMLElement
 	direction: 'down' | 'up'
 	id: number
+	target: EventTarget
 	x: number
 	y: number
 	progress: number
@@ -121,9 +122,12 @@ function leave(page: HTMLElement): void {
 }
 
 function onTouchStart(event: TouchEvent): void {
-	if (event.touches.length !== 1) {
+	// A detached touch target can keep the previous touchend from reaching the document.
+	if (gesture) {
 		drop()
+	}
 
+	if (event.touches.length !== 1) {
 		return
 	}
 
@@ -131,7 +135,7 @@ function onTouchStart(event: TouchEvent): void {
 	const state = page?.dataset.watchFocus
 	const touch = event.touches.item(0)
 
-	if (!page || (state !== 'off' && state !== 'on') || !touch || gesture) {
+	if (!page || (state !== 'off' && state !== 'on') || !touch) {
 		return
 	}
 
@@ -151,6 +155,7 @@ function onTouchStart(event: TouchEvent): void {
 			page,
 			direction,
 			id: touch.identifier,
+			target: touch.target,
 			x: touch.clientX,
 			y: touch.clientY,
 			progress: 0,
@@ -171,6 +176,7 @@ function onTouchMove(event: TouchEvent): void {
 		page !== gesture.page ||
 		event.touches.length !== 1 ||
 		touch?.identifier !== gesture.id ||
+		touch.target !== gesture.target ||
 		(gesture.direction === 'down' && scrollY > 0) ||
 		hasSelection() ||
 		isFullscreen()
@@ -211,11 +217,13 @@ function onTouchMove(event: TouchEvent): void {
 
 function onTouchEnd(event: TouchEvent): void {
 	const page = watchPage()
+	const touch = event.changedTouches.item(0)
 
 	if (
 		page === gesture?.page &&
 		event.touches.length === 0 &&
-		event.changedTouches.item(0)?.identifier === gesture.id &&
+		touch?.identifier === gesture.id &&
+		touch.target === gesture.target &&
 		gesture.progress === 1 &&
 		!isFullscreen()
 	) {

@@ -99,6 +99,72 @@ test.describe('Watch focus', () => {
 		await expect(watch).toHaveAttribute('data-watch-focus', 'off')
 	})
 
+	test('a pull whose target unmounts leaves the next player touch alone @youtube', async ({
+		page,
+	}) => {
+		await openWatch(page)
+
+		const watch = page.locator('[data-watch-focus]')
+		const title = page.locator('h1')
+		const start = { ...(await centreOf(title)), id: 0 }
+		const session = await page.context().newCDPSession(page)
+
+		try {
+			await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+			await session.send('Input.dispatchTouchEvent', {
+				type: 'touchMove',
+				touchPoints: [{ ...start, y: start.y + 50 }],
+			})
+			await expect(watch).toHaveAttribute('data-watch-focus', 'pulling')
+
+			// Touch events keep their original target, which can unmount before touchend.
+			await title.evaluate((element) => {
+				element.replaceWith(element.cloneNode(true))
+			})
+			await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+
+			const player = { ...(await centreOf(page.locator('[data-watch-player]'))), id: start.id }
+
+			await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [player] })
+			await session.send('Input.dispatchTouchEvent', {
+				type: 'touchMove',
+				touchPoints: [{ ...player, y: player.y + 40 }],
+			})
+			await expect(watch).toHaveAttribute('data-watch-focus', 'off')
+			await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+			await expect(watch).toHaveAttribute('data-watch-focus', 'off')
+			await expect(watch).not.toHaveAttribute('style', /--watch-focus-progress/u)
+		} finally {
+			await session.detach()
+		}
+	})
+
+	test('the Up next countdown can be cancelled in focus view @youtube', async ({ page }) => {
+		await page.addInitScript(() => {
+			sessionStorage.setItem(
+				'sousvide_queue',
+				JSON.stringify([
+					{ id: 'dQw4w9WgXcQ', title: 'Queued video', channel: 'Channel', duration: null },
+				]),
+			)
+		})
+		await openWatch(page)
+		await expect(page.getByRole('link', { name: /Queued video/u })).toBeVisible()
+		await enterFocus(page)
+		await expect(page.locator('h1')).toBeHidden()
+
+		// Drive the queue's real end-of-video handler without depending on media buffering.
+		await page.locator('video').dispatchEvent('ended')
+
+		const card = page.locator('[popover]:popover-open[aria-label="Up next"]')
+
+		await expect(card).toHaveCSS('visibility', 'visible', { timeout: 3000 })
+		await expect(card.getByRole('status')).toContainText('Playing in')
+		await card.getByRole('button', { name: 'Cancel' }).tap()
+		await expect(card).toHaveCount(0)
+		await expect(page.locator('[data-watch-focus]')).toHaveAttribute('data-watch-focus', 'on')
+	})
+
 	test('a drag up on the black area or Esc brings the page back @youtube', async ({ page }) => {
 		await openWatch(page)
 		await enterFocus(page)
