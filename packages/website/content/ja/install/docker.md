@@ -126,8 +126,8 @@ Wi-Fi のクライアント分離、別々の VLAN は検出を妨げます。�
 制御するコンテナでは、Bonjour の使用を避けてください。[RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
 
 - **デフォルトの Docker ブリッジ。** リンクローカルマルチキャストは Docker のネットワーク内に留まると考えられます。実際の LAN では未検証です。
-- **Linux のホストネットワーク。** コンテナを LAN に接続するには `network_mode: host` を設定し、このモードで Docker が無視する `ports:` を削除します。アプリはホストで直接待ち受けます。Compose のデフォルトの `127.0.0.1` へのポート割り当ては適用されなくなるため、`SOUSVIDE_HOST` で待ち受けアドレスを制限します。この構成は未検証です。Mac と Windows の Docker Desktop では、ホストネットワークは 4.34 以降で任意に有効化でき、ホストのインターフェースへ直接アクセスせずにレイヤー 4 で動作します。この環境で Bonjour による検出は期待できません。[Docker のホストネットワーク](https://docs.docker.com/engine/network/drivers/host/)
-- **mDNS リフレクター。** Linux の Docker ホストでは、Avahi の `enable-reflector=yes` で Docker ブリッジと LAN の間の mDNS を中継できます。同じネットワーク間ではリフレクターを 1 つだけ使用します。この構成は未検証です。リフレクターを使っても、通知されるのはホスト自身の送信側アドレスで、中継先のネットワーク上のアドレスではありません。この点は未検証です。[Avahi デーモンの設定](https://linux.die.net/man/5/avahi-daemon.conf)
+- **Linux のホストネットワーク。** コンテナを LAN に接続するには `network_mode: host` を設定し、このモードで Docker が無視する `ports:` を削除します。アプリはホストで直接待ち受けます。イメージは `SOUSVIDE_HOST=0.0.0.0` を設定しているため、ポート割り当てがないとアプリはホストのすべてのインターフェースで待ち受けます。アクセスはホストのファイアウォールで制限します。`SOUSVIDE_HOST` を単一のアドレスにしないでください。イメージのヘルスチェックは `localhost` に要求するため、コンテナが unhealthy になり、`docker compose up -d --wait` が失敗します。それでも設定する場合は、`healthcheck.test` を上書きしてそのアドレスに要求するようにします。例: `["CMD", "bun", "-e", "const r = await fetch('http://192.168.1.10:7676/healthz'); process.exit(r.ok ? 0 : 1)"]`。この上書きは未検証で、TLS では変更が必要です。この構成は未検証です。Mac と Windows の Docker Desktop では、ホストネットワークは 4.34 以降で任意に有効化でき、ホストのインターフェースへ直接アクセスせずにレイヤー 4 で動作します。この環境で Bonjour による検出は期待できません。[Docker のホストネットワーク](https://docs.docker.com/engine/network/drivers/host/)
+- **mDNS リフレクター。** Linux の Docker ホストでは、Avahi の `enable-reflector=yes` で Docker ブリッジと LAN の間の mDNS を中継できますが、これでインスタンスに到達できるようになるわけではありません。アプリが Docker ブリッジ上にある場合、アドレスはコンテナ内で調べられるため、通知される A レコードはコンテナのブリッジ上のアドレスで、LAN からは到達できません。リフレクターはパケットを転送するだけで、このアドレスは変わりません。Linux ではホストネットワークを使うか、ホスト上の Avahi 静的サービスファイルを使います。後者はホスト自身のアドレスを通知します。この構成は未検証です。[Avahi デーモンの設定](https://linux.die.net/man/5/avahi-daemon.conf)
 - **ホスト上、またはホストネットワークのコンテナ上の Avahi。** `SOUSVIDE_ENABLE_BONJOUR=off` のままにし、`/etc/avahi/services/` の静的ファイルから `_sousvide._tcp` を公開します。ポートと TXT の値を自分のインスタンスに合わせます。この例は未検証です。[Avahi の静的サービスファイル](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
 
 ```xml
@@ -145,7 +145,7 @@ Wi-Fi のクライアント分離、別々の VLAN は検出を妨げます。�
 同じホスト上の Avahi との共存は、試作時に分離されたネットワーク名前空間でのみ確認しました。
 Apple TV、macOS の mDNSResponder、実際の LAN は未検証です。起動時に同じ名前が既に使われて
 いる場合、DNS ラベルには番号が付き、表示名はそのままです。同時に名前を確認した場合の
-競合解決には対応していません。通知後の競合では警告だけが出ます。
+競合解決には対応していません。通知後の競合では警告だけが出ます。UDP ポート 5353 から送られた問い合わせにだけ応答し、ほかのポートからのレガシーユニキャストの問い合わせには応答しません。サーバーが OS の選んだポート（`PORT=0`）で待ち受ける場合、何も通知しません。
 
 Bonjour を有効にすると、LAN 内の機器にオリジン、表示名、サーバーのアドレスが伝わります。
 DNS ターゲットには生成した名前を使います。システムのホスト名やソフトウェアのバージョンは

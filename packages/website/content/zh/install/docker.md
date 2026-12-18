@@ -116,8 +116,8 @@ Bonjour 使用 IPv4 链路本地组播（`224.0.0.251`，UDP 5353）通告 `_sou
 如果容器内的 VPN 控制默认组播路由，请避免在该容器内运行 Bonjour。[RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
 
 - **Docker 默认桥接网络。** 链路本地组播预计会留在 Docker 网络内。此配置未在实际局域网中测试。
-- **Linux 主机网络。** 使用 `network_mode: host` 让容器接入局域网，并移除 Docker 在此模式下忽略的 `ports:`。应用直接在主机上监听。Compose 默认绑定到 `127.0.0.1` 的端口映射不再生效，请用 `SOUSVIDE_HOST` 限制监听地址。此配置未测试。Mac 和 Windows 版 Docker Desktop 从 4.34 起可选择启用主机网络。它工作在第 4 层，无法直接访问主机接口，因此预计无法使用 Bonjour 发现实例。[Docker 主机网络](https://docs.docker.com/engine/network/drivers/host/)
-- **mDNS 反射器。** 在 Linux Docker 主机上，Avahi 的 `enable-reflector=yes` 可在 Docker 桥接网络和局域网之间转发 mDNS。同一组网络之间只使用一个反射器。此配置未测试。使用反射器时，通告的仍是主机自己的出站地址，而不是被转发网络中的地址。此点未测试。[Avahi 守护进程配置](https://linux.die.net/man/5/avahi-daemon.conf)
+- **Linux 主机网络。** 使用 `network_mode: host` 让容器接入局域网，并移除 Docker 在此模式下忽略的 `ports:`。应用直接在主机上监听。镜像设置了 `SOUSVIDE_HOST=0.0.0.0`，因此没有端口映射时应用会监听主机的所有接口：请用主机防火墙限制访问。不要把 `SOUSVIDE_HOST` 设为单个地址：镜像的健康检查请求的是 `localhost`，容器会变为 unhealthy，`docker compose up -d --wait` 会失败。如果仍要这样做，请覆盖 `healthcheck.test`，让它请求该地址，例如 `["CMD", "bun", "-e", "const r = await fetch('http://192.168.1.10:7676/healthz'); process.exit(r.ok ? 0 : 1)"]`。此覆盖未经测试，使用 TLS 时需要调整。此配置未测试。Mac 和 Windows 版 Docker Desktop 从 4.34 起可选择启用主机网络。它工作在第 4 层，无法直接访问主机接口，因此预计无法使用 Bonjour 发现实例。[Docker 主机网络](https://docs.docker.com/engine/network/drivers/host/)
+- **mDNS 反射器。** 在 Linux Docker 主机上，Avahi 的 `enable-reflector=yes` 可在 Docker 桥接网络和局域网之间转发 mDNS，但这并不能让实例变得可访问：应用位于 Docker 桥接网络时，地址是在容器内查找的，因此通告的 A 记录是容器在桥接网络上的地址，局域网无法访问。反射器会转发数据包，但不会改变这个地址。请在 Linux 上使用主机网络，或在主机上使用 Avahi 静态服务文件，它会通告主机自己的地址。此配置未测试。[Avahi 守护进程配置](https://linux.die.net/man/5/avahi-daemon.conf)
 - **在主机上或使用主机网络的容器中运行 Avahi。** 保持 `SOUSVIDE_ENABLE_BONJOUR=off`，并通过 `/etc/avahi/services/` 下的静态文件发布 `_sousvide._tcp`。请填入相应实例的端口和 TXT 值。此示例未测试。[Avahi 静态服务文件](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
 
 ```xml
@@ -134,7 +134,7 @@ Bonjour 使用 IPv4 链路本地组播（`224.0.0.251`，UDP 5353）通告 `_sou
 
 仅在原型阶段的隔离网络命名空间中检查过与同一主机上的 Avahi 共存。未测试 Apple TV、
 macOS mDNSResponder 或实际局域网。如果启动时名称已被占用，DNS 标签会加上数字后缀，
-显示名称保持原样。同时探测时不会仲裁冲突。通告后发生冲突只会发出警告。
+显示名称保持原样。同时探测时不会仲裁冲突。通告后发生冲突只会发出警告。只响应从 UDP 端口 5353 发出的查询；来自其他端口的传统单播查询不会得到回复。如果服务器监听的是由操作系统选择的端口（`PORT=0`），则不会通告任何内容。
 
 启用 Bonjour 会向局域网设备公开源地址、显示名称和服务器地址。DNS 目标使用生成的名称，
 不会发送系统主机名或软件版本。局域网中的任何人都可以通告伪造实例。客户端对待发现的地址

@@ -1,11 +1,11 @@
-import { describe, expect, it, mock, spyOn } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
 import { Buffer } from 'node:buffer'
 import { randomInt } from 'node:crypto'
-import { EventEmitter } from 'node:events'
 
 import multicastDns from 'multicast-dns'
 
 import { bonjourLabel, bonjourRecords, startBonjour } from './bonjour'
+import { fakeSocket } from './bonjour-fakes'
 
 const service = '_sousvide._tcp.local'
 
@@ -20,17 +20,6 @@ const port = 7676
 const instance = `${name}.${service}`
 
 const settings = { name, origin, port }
-
-function fakeSocket() {
-	// oxlint-disable-next-line unicorn/prefer-event-target -- The multicast-dns transport uses Node's EventEmitter API.
-	return Object.assign(new EventEmitter(), {
-		query: mock(),
-		respond: mock(),
-		destroy: mock((done?: () => void) => {
-			done?.()
-		}),
-	})
-}
 
 async function receive(
 	browser: multicastDns.MulticastDNS,

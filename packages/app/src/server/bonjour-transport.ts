@@ -2,6 +2,14 @@ import type { RemoteInfo } from 'node:dgram'
 
 import type multicastDns from 'multicast-dns'
 
+import type { BonjourService } from './bonjour-records'
+
+// SAFETY: dns-packet's wire codec accepts ANY (255), which its RecordType declaration omits.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The codec supports this question type.
+export const ANY = 'ANY' as multicastDns.QueryOutgoingPacket['questions'][number]['type']
+
+type MdnsOptions = Required<Pick<multicastDns.Options, 'port' | 'ip' | 'interface'>>
+
 export type Answer = multicastDns.ResponseOutgoingPacket['answers'][number]
 
 interface TransportEvents {
@@ -10,6 +18,7 @@ interface TransportEvents {
 	query: [multicastDns.QueryPacket, RemoteInfo]
 	response: [multicastDns.ResponsePacket]
 	networkInterface: []
+	warning: [Error]
 }
 
 export interface Transport {
@@ -18,6 +27,18 @@ export interface Transport {
 		listener: (...args: TransportEvents[Event]) => void,
 	) => void
 	query: (packet: multicastDns.QueryOutgoingPacket) => void
-	respond: (packet: Answer[] | multicastDns.ResponseOutgoingPacket, callback?: () => void) => void
+	respond: (
+		packet: Answer[] | multicastDns.ResponseOutgoingPacket,
+		callback?: (error?: Error | null) => void,
+	) => void
 	destroy: (callback: () => void) => void
+}
+
+export interface BonjourOptions extends BonjourService {
+	mdns?: MdnsOptions
+}
+
+export interface BonjourInstance {
+	ready: Promise<string>
+	stop: () => Promise<void>
 }

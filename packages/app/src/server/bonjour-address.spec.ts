@@ -1,9 +1,8 @@
-import { describe, expect, it, mock, spyOn } from 'bun:test'
-import { EventEmitter } from 'node:events'
+import { describe, expect, it, spyOn } from 'bun:test'
 
 import { bonjourAddresses, startBonjour } from './bonjour'
-import { bonjourRecords, replyToQuestions } from './bonjour-records'
-import type { Transport } from './bonjour-transport'
+import { fakeSocket } from './bonjour-fakes'
+import { bonjourRecords, isAnnouncablePort, replyToQuestions } from './bonjour-records'
 
 const service = '_sousvide._tcp.local'
 
@@ -12,17 +11,6 @@ const host = 'sousvide-deadbeef.local'
 const settings = { name: 'Living Room', origin: 'https://sousvide.home.arpa', port: 7676 }
 
 const { name } = settings
-
-function fakeSocket() {
-	// oxlint-disable-next-line unicorn/prefer-event-target -- The multicast-dns transport uses Node's EventEmitter API.
-	return Object.assign(new EventEmitter(), {
-		query: mock(),
-		respond: mock<Transport['respond']>(),
-		destroy: mock((done?: () => void) => {
-			done?.()
-		}),
-	})
-}
 
 describe('Bonjour address record', () => {
 	it('answers an address query with the single outgoing address only', () => {
@@ -115,4 +103,18 @@ describe('Bonjour address record', () => {
 		},
 		5000,
 	)
+
+	describe('Bonjour port', () => {
+		it.each([
+			[7676, true],
+			[1, true],
+			[65_535, true],
+			[0, false],
+			[65_536, false],
+			[1.5, false],
+			[Number.NaN, false],
+		])('announces port %p: %p', (port, expected) => {
+			expect(isAnnouncablePort(port)).toBe(expected)
+		})
+	})
 })

@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { randomBytes } from 'node:crypto'
 
 import type multicastDns from 'multicast-dns'
 
@@ -24,6 +25,15 @@ export interface BonjourService {
 	name: string
 	origin: string
 	port: number
+}
+
+export function randomHost(): string {
+	return `sousvide-${randomBytes(4).toString('hex')}.local`
+}
+
+/** A port the instance can be found on: not 0, which means the OS picks one when it listens. */
+export function isAnnouncablePort(port: number): boolean {
+	return Number.isInteger(port) && port >= 1 && port <= 65_535
 }
 
 export function instanceDomain(label: string): string {

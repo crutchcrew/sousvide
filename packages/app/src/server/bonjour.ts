@@ -1,45 +1,37 @@
-import { randomBytes, randomInt } from 'node:crypto'
+import { randomInt } from 'node:crypto'
 import type { RemoteInfo } from 'node:dgram'
 
 import { invariant } from '@crutchcrew/invariant'
 import multicastDns from 'multicast-dns'
 
 import { OutgoingAddress, outgoingAddress, type FindAddress } from './bonjour-address'
+import { sendGoodbye } from './bonjour-goodbye'
+import { errorCode, limitedWarn } from './bonjour-log'
 import {
 	bonjourLabel,
 	bonjourRecords,
 	conflictsWithInstance,
 	dnsName,
 	instanceDomain,
+	randomHost,
 	replyToQuestions,
-	type BonjourService,
 } from './bonjour-records'
-import type { Answer, Transport } from './bonjour-transport'
+import {
+	ANY,
+	type Answer,
+	type BonjourInstance,
+	type BonjourOptions,
+	type Transport,
+} from './bonjour-transport'
 
 export { bonjourAddresses, bonjourLabel, bonjourRecords } from './bonjour-records'
+
+// Warnings come from the network, so they are capped for the life of the process.
+const warn = limitedWarn(5)
 
 const MDNS_PORT = 5353
 
 const PROBE_INTERVAL_MS = 250
-
-// SAFETY: dns-packet's wire codec accepts ANY (255), which its RecordType declaration omits.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The codec supports this question type.
-const ANY = 'ANY' as multicastDns.QueryOutgoingPacket['questions'][number]['type']
-
-type MdnsOptions = Required<Pick<multicastDns.Options, 'port' | 'ip' | 'interface'>>
-
-interface BonjourOptions extends BonjourService {
-	mdns?: MdnsOptions
-}
-
-interface BonjourInstance {
-	ready: Promise<string>
-	stop: () => Promise<void>
-}
-
-function randomHost(): string {
-	return `sousvide-${randomBytes(4).toString('hex')}.local`
-}
 
 class BonjourResponder {
 	public readonly ready = Promise.withResolvers<string>()
@@ -52,6 +44,8 @@ class BonjourResponder {
 	private attempt = 1
 	private probes = 0
 	private timer: ReturnType<typeof setTimeout> | undefined
+	private readonly warnAboutSend = limitedWarn(5)
+	private probed = false
 	private announced = false
 	private warned = false
 	private closing: Promise<void> | undefined
@@ -74,6 +68,9 @@ class BonjourResponder {
 		this.socket.on('error', (error) => {
 			this.fail(error instanceof Error ? error : new Error('unexpected transport error'))
 		})
+		this.socket.on('warning', (error) => {
+			warn(error.message)
+		})
 		this.socket.on(
 			'ready',
 			this.guarded(() => {
@@ -88,7 +85,7 @@ class BonjourResponder {
 			this.guarded(() => {
 				this.address.refresh()
 
-				if (this.announced) {
+				if (this.probed) {
 					this.announce()
 				}
 			}),
@@ -134,12 +131,9 @@ class BonjourResponder {
 
 	private probe(): void {
 		if (this.probes === 3) {
+			this.probed = true
 			this.announce()
-			this.announced = true
 			this.schedule(this.announce.bind(this), 1000)
-			invariant.log(
-				`[bonjour] announcing "${this.label}" on port ${this.options.port} for ${this.options.origin}`,
-			)
 			this.ready.resolve(this.label)
 
 			return
@@ -159,8 +153,32 @@ class BonjourResponder {
 		return bonjourRecords({ ...this.options, label: this.label, host: this.host }, ttl)
 	}
 
+	// The first send that works makes the instance announced: it answers queries and says goodbye.
 	private announce(): void {
-		this.socket.respond(this.records())
+		this.send(this.records(), () => {
+			if (!this.announced) {
+				this.announced = true
+				invariant.log(
+					`[bonjour] announcing "${this.label}" on port ${this.options.port} for ${this.options.origin}`,
+				)
+			}
+		})
+	}
+
+	private send(packet: Answer[] | multicastDns.ResponseOutgoingPacket, sent?: () => void): void {
+		this.socket.respond(packet, (error) => {
+			if (this.closing !== undefined) {
+				return
+			}
+
+			if (error) {
+				this.warnAboutSend(`announcement send failed: ${errorCode(error)}`)
+
+				return
+			}
+
+			sent?.()
+		})
 	}
 
 	private checkConflicts(response: multicastDns.ResponsePacket): void {
@@ -168,7 +186,7 @@ class BonjourResponder {
 		const domain = dnsName(instanceDomain(this.label))
 		const instanceRecords = records.filter((record) => dnsName(record.name) === domain)
 
-		if (this.announced) {
+		if (this.probed) {
 			this.warnAboutConflict(instanceRecords)
 
 			return
@@ -220,7 +238,7 @@ class BonjourResponder {
 		)
 
 		if (reply.answers.length > 0) {
-			this.socket.respond(reply)
+			this.send(reply)
 		}
 	}
 
@@ -236,7 +254,7 @@ class BonjourResponder {
 
 			try {
 				if (goodbye) {
-					await this.sendGoodbye()
+					await sendGoodbye(this.socket, this.records(0))
 				}
 			} finally {
 				await new Promise<void>((resolve) => {
@@ -246,25 +264,6 @@ class BonjourResponder {
 		})
 
 		await this.closing
-	}
-
-	private async sendGoodbye(): Promise<void> {
-		const sent = Promise.withResolvers<true>()
-
-		const timer = setTimeout(() => {
-			sent.resolve(true)
-		}, PROBE_INTERVAL_MS)
-
-		try {
-			this.socket.respond(this.records(0), () => {
-				sent.resolve(true)
-			})
-			await sent.promise
-		} catch {
-			// Shutdown still closes the socket when sending fails.
-		} finally {
-			clearTimeout(timer)
-		}
 	}
 }
 

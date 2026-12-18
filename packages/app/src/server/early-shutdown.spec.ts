@@ -1,0 +1,63 @@
+import { afterEach, describe, expect, it, mock } from 'bun:test'
+
+import { createEarlyShutdown } from './early-shutdown'
+import { onProcessShutdown, runProcessShutdownHooks } from './shutdown-hooks'
+
+describe('early shutdown', () => {
+	afterEach(() => {
+		globalThis.sousvideLifecycle = undefined
+		globalThis.sousvideShutdownHooks = undefined
+	})
+
+	it('runs the hooks once and exits when no lifecycle is loaded', async () => {
+		const hook = mock<() => void>()
+		const exit = mock<() => void>()
+		onProcessShutdown(hook)
+		const stop = createEarlyShutdown(exit)
+		stop('SIGTERM')
+		stop('SIGINT')
+		await new Promise((resolve) => {
+			setTimeout(resolve, 10)
+		})
+		expect(hook).toHaveBeenCalledTimes(1)
+		expect(exit).toHaveBeenCalledTimes(1)
+	})
+
+	it('hands over to a lifecycle that loaded while the hooks ran', async () => {
+		const release = Promise.withResolvers<true>()
+
+		const hook = mock(async () => {
+			await release.promise
+		})
+
+		const exit = mock<() => void>()
+		const shutdown = mock(async (_signal: string) => runProcessShutdownHooks())
+		onProcessShutdown(hook)
+		createEarlyShutdown(exit)('SIGINT')
+		globalThis.sousvideLifecycle = { draining: false, inFlight: 0, shutdown }
+		release.resolve(true)
+		await new Promise((resolve) => {
+			setTimeout(resolve, 10)
+		})
+		expect(shutdown.mock.calls).toEqual([['SIGINT']])
+		expect(hook).toHaveBeenCalledTimes(1)
+		expect(exit).not.toHaveBeenCalled()
+	})
+
+	it('leaves signals to a lifecycle that is already loaded', async () => {
+		const hook = mock<() => void>()
+		const exit = mock<() => void>()
+		globalThis.sousvideLifecycle = {
+			draining: false,
+			inFlight: 0,
+			shutdown: mock<(signal: string) => Promise<void>>(),
+		}
+		onProcessShutdown(hook)
+		createEarlyShutdown(exit)('SIGTERM')
+		await new Promise((resolve) => {
+			setTimeout(resolve, 10)
+		})
+		expect(hook).not.toHaveBeenCalled()
+		expect(exit).not.toHaveBeenCalled()
+	})
+})
