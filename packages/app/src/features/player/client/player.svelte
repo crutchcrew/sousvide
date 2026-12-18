@@ -198,7 +198,7 @@
 			     past the viewport, and iOS Safari zooms the page out to fit it (body's clip doesn't stop
 			     that), leaving an empty strip beside the page. Above and below it still spills. -->
 			<div
-				class="pointer-events-none absolute inset-x-0 top-0 hidden h-[calc(100%-var(--strip))] items-center justify-center overflow-x-clip dark:flex"
+				class="pointer-events-none absolute inset-x-0 top-0 hidden h-[calc(100%-var(--strip))] items-center justify-center overflow-x-clip dark:flex [[data-watch-focus=on]_&]:invisible"
 			>
 				<div
 					aria-hidden="true"

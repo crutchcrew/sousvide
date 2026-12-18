@@ -57,7 +57,12 @@ const { scheme } = resolveAppearance(Astro.locals.user, Astro.cookies)
 const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 ---
 
-<html lang="en" data-scheme={scheme}>
+{/* The focus view locks scrolling only while its page is present, without changing the player's inline fullscreen lock. */}
+<html
+	lang="en"
+	data-scheme={scheme}
+	class="has-data-watch-focus:overscroll-y-contain has-data-[watch-focus=on]:overflow-hidden"
+>
 	<head>
 		<meta charset="utf-8" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -118,13 +123,13 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 		)}
 		{failingChecks.length > 0 && <template data-parser-alert={failingChecks.join(', ')}></template>}
 		{/* A column, not a centred row: a row shrinks `Page` to its content and stretches it to the full height. */}
-		{/* The player's in-page fullscreen is `fixed` and must cover the header: while it is on, `main` stops being a 3D-transformed, isolated containing block. */}
+		{/* The player's in-page fullscreen and focus view are `fixed` and must cover the header: while either is on, `main` stops being a 3D-transformed, isolated containing block. */}
 		{/* `body` clips sideways overflow; `main` clips only while the pushed sidebar narrows it. Inside a clipping `main` Safari draws the layers a hover transition creates a pixel too high, and the seek bar jumped. The watch page never pushes the sidebar. */}
-		<main class="backface-visibility-hidden isolate flex grow flex-col transition-[margin-left] duration-normal ease-in-out transform-3d has-data-[inpage=true]:isolation-auto has-data-[inpage=true]:transform-flat motion-reduce:transition-none desktop:[body:has(#app-sidebar[data-sidebar-mode='push']:is([data-sidebar-open='true'],[data-sidebar-saved='true']))_&]:ml-64 desktop:[body:has(#app-sidebar[data-sidebar-mode='push']:is([data-sidebar-open='true'],[data-sidebar-saved='true']))_&]:overflow-x-clip">
+		<main class="backface-visibility-hidden isolate flex grow flex-col transition-[margin-left] duration-normal ease-in-out transform-3d has-data-[inpage=true]:isolation-auto has-data-[inpage=true]:transform-flat has-data-[watch-focus=on]:isolation-auto has-data-[watch-focus=on]:transform-flat motion-reduce:transition-none desktop:[body:has(#app-sidebar[data-sidebar-mode='push']:is([data-sidebar-open='true'],[data-sidebar-saved='true']))_&]:ml-64 desktop:[body:has(#app-sidebar[data-sidebar-mode='push']:is([data-sidebar-open='true'],[data-sidebar-saved='true']))_&]:overflow-x-clip">
 			<slot />
 		</main>
 		{!isAuthenticated && (
-			<footer class="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-muted-foreground">
+			<footer class="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-muted-foreground transition-[visibility] duration-normal motion-reduce:transition-none [body:has([data-watch-focus=on])_&]:invisible">
 				<div class="flex min-w-0 flex-col items-start gap-2">
 					<SourceLink />
 					{showDocsLink && (
