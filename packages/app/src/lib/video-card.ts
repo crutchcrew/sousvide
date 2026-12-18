@@ -27,3 +27,29 @@ export interface VideoCardData {
 		avatarUrl: string | null
 	}
 }
+
+/** The badge on a video's thumbnail. Members-only comes first: it decides whether the video plays here at all. */
+export function thumbnailBadge(
+	video: VideoCardData,
+): 'members' | 'live' | 'upcoming' | 'premiere' | null {
+	if (video.membersOnly) {
+		return 'members'
+	}
+
+	if (video.scheduledAt !== null) {
+		if (video.type === 'livestream') {
+			return 'upcoming'
+		}
+
+		if (video.type === 'video') {
+			return 'premiere'
+		}
+	}
+
+	return video.type === 'livestream' || video.type === 'station' ? 'live' : null
+}
+
+/** YouTube lists a members-only video without a view count, so its 0 means unknown, not unwatched. */
+export function hasViewCount(video: VideoCardData): boolean {
+	return !(video.membersOnly && video.views === 0)
+}
