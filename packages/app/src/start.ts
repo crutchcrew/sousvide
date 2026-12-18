@@ -16,12 +16,13 @@
  */
 
 import { env, file } from 'bun'
-import { exit } from 'node:process'
+import process, { exit } from 'node:process'
 
 import { invariant } from '@crutchcrew/invariant'
 
 import { config } from './server/config'
 import { adapterPort, startHttpRedirect } from './server/http-redirect'
+import { onProcessShutdown, runProcessShutdownHooks } from './server/shutdown-hooks'
 
 // Process entry (`bun src/start.ts`).
 // The Node adapter reads SERVER_CERT_PATH/SERVER_KEY_PATH when dist/server/entry.mjs is first evaluated.
@@ -84,3 +85,34 @@ if (config.port !== undefined) {
 }
 
 await import(new URL('../dist/server/entry.mjs', import.meta.url).href)
+
+// Astro loads the request lifecycle lazily. The wrapper owns signals until then.
+let stopping = false
+
+function exitCleanly(): never {
+	exit(0)
+}
+
+function stopBeforeFirstRequest(): void {
+	if (stopping || globalThis.sousvideLifecycle !== undefined) {
+		return
+	}
+
+	stopping = true
+
+	runProcessShutdownHooks().then(exitCleanly, exitCleanly)
+}
+
+if (config.bonjour !== undefined) {
+	const { startBonjour } = await import('./server/bonjour')
+
+	const bonjour = startBonjour({
+		...config.bonjour,
+		port: adapterPort({ sousvidePort: config.port, port: env.PORT }),
+	})
+
+	onProcessShutdown(bonjour.stop)
+
+	process.on('SIGTERM', stopBeforeFirstRequest)
+	process.on('SIGINT', stopBeforeFirstRequest)
+}

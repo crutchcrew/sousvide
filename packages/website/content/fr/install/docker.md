@@ -132,3 +132,47 @@ Passez à HTTPS avant d'envoyer des identifiants sur Internet. Si vous ajoutez u
 configurez `SOUSVIDE_TRUST_PROXY` avec uniquement les IP ou CIDR depuis lesquels il se connecte, et
 transmettez `Host`, `X-Forwarded-Proto` et `X-Forwarded-For`. Le
 [guide reverse proxy et HTTPS](reverse-proxy.md) contient les détails du déploiement.
+
+## Annonce sur le réseau local (Bonjour)
+
+Définissez `SOUSVIDE_ENABLE_BONJOUR=on` dans l’environnement du conteneur et choisissez un
+`SOUSVIDE_PUBLIC_ORIGIN` accessible depuis le téléviseur, par exemple `https://sousvide.home.arpa`.
+En HTTPS, le certificat doit être valide pour ce nom et reconnu par le téléviseur.
+`SOUSVIDE_BONJOUR_NAME` définit le nom affiché. Bonjour est désactivé par défaut et fonctionne
+uniquement avec `bun run start` ou dans l’image. Voir les [variables d’environnement](../reference/environment-variables.md).
+
+Bonjour annonce `_sousvide._tcp` par multidiffusion IPv4 locale au lien (`224.0.0.251`, UDP 5353).
+Les appareils doivent partager le réseau local. Les réseaux invités, l’isolation des clients
+Wi-Fi et les VLAN distincts empêchent la découverte. Sur un hôte à plusieurs interfaces,
+le système choisit l’interface de multidiffusion sortante et le serveur fournit des adresses IPv4
+uniquement pour les sous-réseaux correspondant à la source de la requête. Évitez Bonjour dans un
+conteneur dont le VPN contrôle la route de multidiffusion par défaut. [RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
+
+- **Réseau bridge Docker par défaut.** La multidiffusion locale au lien devrait rester dans le réseau Docker. Cette configuration n’a pas été testée sur un réseau local réel.
+- **Réseau de l’hôte sous Linux.** Pour placer le conteneur sur le réseau local, utilisez `network_mode: host` et retirez `ports:`, que Docker ignore dans ce mode. L’application écoute directement sur l’hôte. Limitez cette écoute avec `SOUSVIDE_HOST`, car le mappage Compose par défaut sur `127.0.0.1` ne s’applique plus. Cette configuration n’a pas été testée. Sous Docker Desktop pour Mac et Windows, ce mode est facultatif à partir de la version 4.34 et fonctionne en couche 4 sans accès direct aux interfaces de l’hôte. La découverte Bonjour devrait y échouer. [Réseau de l’hôte Docker](https://docs.docker.com/engine/network/drivers/host/)
+- **Réflecteur mDNS.** Sur un hôte Docker Linux, l’option Avahi `enable-reflector=yes` permet de relayer le mDNS entre le pont Docker et le réseau local. Utilisez un seul réflecteur entre les mêmes réseaux. Cette configuration n’a pas été testée. [Configuration du démon Avahi](https://linux.die.net/man/5/avahi-daemon.conf)
+- **Avahi sur l’hôte ou dans un conteneur en réseau hôte.** Gardez `SOUSVIDE_ENABLE_BONJOUR=off` et publiez `_sousvide._tcp` avec un fichier statique dans `/etc/avahi/services/`. Indiquez le port et les valeurs TXT de votre instance. Cet exemple n’a pas été testé. [Services statiques Avahi](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
+
+```xml
+<service-group>
+  <name>Living Room</name>
+  <service>
+    <type>_sousvide._tcp</type>
+    <port>7676</port>
+    <txt-record>origin=https://sousvide.home.arpa</txt-record>
+    <txt-record>name=Living Room</txt-record>
+  </service>
+</service-group>
+```
+
+La coexistence avec Avahi sur le même hôte a été vérifiée uniquement pendant le prototypage dans
+un espace de noms réseau isolé. Apple TV, macOS mDNSResponder et un réseau local réel n’ont pas
+été testés. Si le nom est déjà pris au démarrage, le libellé DNS reçoit un suffixe numérique
+et le nom affiché reste identique. Les sondes simultanées ne départagent pas les instances.
+Après l’annonce, un conflit déclenche uniquement un avertissement.
+
+Activer Bonjour communique l’origine, le nom affiché et l’adresse du serveur aux appareils du
+réseau local. La cible DNS utilise un nom généré. Le nom d’hôte du système et la version du logiciel
+ne sont pas transmis. Tout appareil du réseau local peut annoncer une fausse instance. Les clients
+traitent une adresse découverte comme une adresse saisie à la main et effectuent
+`GET /api/instance` avant le jumelage.

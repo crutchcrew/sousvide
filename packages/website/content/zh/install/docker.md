@@ -103,3 +103,40 @@ ssh -N -L 7676:127.0.0.1:7676 user@your-server
 注册完成后，把 `SOUSVIDE_PUBLIC_ORIGIN` 设置为浏览器将要使用的确切 URL，包括协议和端口。表单提交会以它为准进行校验；在反向代理之后，这项设置是必需的。如果要在 Compose 下通过局域网访问，请把 `SOUSVIDE_BIND_IP` 设置为服务器的局域网 IP，然后用 `docker compose up -d` 重新创建服务。如果使用 `docker run`，请停止并删除容器，然后带上局域网绑定和 origin 重新执行 run 命令，并继续使用同一个命名卷。
 
 在通过互联网发送凭据之前，请先启用 HTTPS。如果你添加了反向代理，请在 `SOUSVIDE_TRUST_PROXY` 中只配置它用于连接的 IP 或 CIDR，并转发 `Host`、`X-Forwarded-Proto` 和 `X-Forwarded-For`。[反向代理与 HTTPS 指南](reverse-proxy.md)包含了部署细节。
+
+## 局域网通告（Bonjour）
+
+在容器环境中设置 `SOUSVIDE_ENABLE_BONJOUR=on`，并将 `SOUSVIDE_PUBLIC_ORIGIN` 设为电视
+可访问的地址，例如 `https://sousvide.home.arpa`。使用 HTTPS 时，证书必须对该名称有效，
+并且受到电视信任。可通过 `SOUSVIDE_BONJOUR_NAME` 设置显示名称。Bonjour 默认关闭，仅在
+使用 `bun run start` 或镜像启动时运行。参见[环境变量](../reference/environment-variables.md)。
+
+Bonjour 使用 IPv4 链路本地组播（`224.0.0.251`，UDP 5353）通告 `_sousvide._tcp`。
+设备必须位于同一局域网。访客网络、Wi-Fi 客户端隔离和不同 VLAN 会阻止发现。主机有多个
+接口时，操作系统选择发出组播的接口，服务器仅返回与查询方地址同一子网的 IPv4 地址。
+如果容器内的 VPN 控制默认组播路由，请避免在该容器内运行 Bonjour。[RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
+
+- **Docker 默认桥接网络。** 链路本地组播预计会留在 Docker 网络内。此配置未在实际局域网中测试。
+- **Linux 主机网络。** 使用 `network_mode: host` 让容器接入局域网，并移除 Docker 在此模式下忽略的 `ports:`。应用直接在主机上监听。Compose 默认绑定到 `127.0.0.1` 的端口映射不再生效，请用 `SOUSVIDE_HOST` 限制监听地址。此配置未测试。Mac 和 Windows 版 Docker Desktop 从 4.34 起可选择启用主机网络。它工作在第 4 层，无法直接访问主机接口，因此预计无法使用 Bonjour 发现实例。[Docker 主机网络](https://docs.docker.com/engine/network/drivers/host/)
+- **mDNS 反射器。** 在 Linux Docker 主机上，Avahi 的 `enable-reflector=yes` 可在 Docker 桥接网络和局域网之间转发 mDNS。同一组网络之间只使用一个反射器。此配置未测试。[Avahi 守护进程配置](https://linux.die.net/man/5/avahi-daemon.conf)
+- **在主机上或使用主机网络的容器中运行 Avahi。** 保持 `SOUSVIDE_ENABLE_BONJOUR=off`，并通过 `/etc/avahi/services/` 下的静态文件发布 `_sousvide._tcp`。请填入相应实例的端口和 TXT 值。此示例未测试。[Avahi 静态服务文件](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
+
+```xml
+<service-group>
+  <name>Living Room</name>
+  <service>
+    <type>_sousvide._tcp</type>
+    <port>7676</port>
+    <txt-record>origin=https://sousvide.home.arpa</txt-record>
+    <txt-record>name=Living Room</txt-record>
+  </service>
+</service-group>
+```
+
+仅在原型阶段的隔离网络命名空间中检查过与同一主机上的 Avahi 共存。未测试 Apple TV、
+macOS mDNSResponder 或实际局域网。如果启动时名称已被占用，DNS 标签会加上数字后缀，
+显示名称保持原样。同时探测时不会仲裁冲突。通告后发生冲突只会发出警告。
+
+启用 Bonjour 会向局域网设备公开源地址、显示名称和服务器地址。DNS 目标使用生成的名称，
+不会发送系统主机名或软件版本。局域网中的任何人都可以通告伪造实例。客户端对待发现的地址
+与手动输入的地址相同，先执行 `GET /api/instance`，再进行配对。

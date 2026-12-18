@@ -57,9 +57,9 @@ COPY --from=build /app/packages/app/dist ./dist
 # The license and the notices of the bundled third-party code ship with the image
 COPY LICENSE THIRD_PARTY_NOTICES.md /app/
 COPY packages/app/src/db/migrations ./src/db/migrations
-# Start wrapper (bridges SOUSVIDE_TLS_*, SOUSVIDE_HOST and SOUSVIDE_PORT to the Node adapter), its config and the HTTP redirect listener
+# Start wrapper, its config, the HTTP redirect listener and the Bonjour responder with its shutdown hooks
 COPY packages/app/src/start.ts ./src/start.ts
-COPY packages/app/src/server/config.ts packages/app/src/server/config-renamed.ts packages/app/src/server/validation.ts packages/app/src/server/http-redirect.ts ./src/server/
+COPY packages/app/src/server/config.ts packages/app/src/server/config-renamed.ts packages/app/src/server/validation.ts packages/app/src/server/http-redirect.ts packages/app/src/server/bonjour.ts packages/app/src/server/bonjour-records.ts packages/app/src/server/shutdown-hooks.ts ./src/server/
 
 # Non-root user for security; create /data before VOLUME so Docker sets the
 # right ownership on first mount (volumes inherit the directory's owner/mode).

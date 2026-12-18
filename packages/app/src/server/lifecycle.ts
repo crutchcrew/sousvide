@@ -1,7 +1,10 @@
+import process, { exit } from 'node:process'
+
 import { invariant } from '@crutchcrew/invariant'
 
 import { closeDb } from './db'
 import { stopJobs } from './jobs/runner'
+import { runProcessShutdownHooks } from './shutdown-hooks'
 
 interface Lifecycle {
 	draining: boolean
@@ -21,6 +24,8 @@ const previous = globalThis.sousvideLifecycle
 globalThis.sousvideLifecycle ??= { draining: false, inFlight: 0, shutdown }
 
 const state = globalThis.sousvideLifecycle
+
+let awaitingProcessHooks = false
 
 state.shutdown = shutdown
 
@@ -65,6 +70,9 @@ async function waitForRequests(): Promise<void> {
 
 async function shutdown(signal: string): Promise<void> {
 	state.draining = true
+	awaitingProcessHooks = true
+	await runProcessShutdownHooks()
+	awaitingProcessHooks = false
 	invariant.log(`[lifecycle] ${signal} received — draining requests and stopping jobs`)
 
 	try {
@@ -89,27 +97,27 @@ async function shutdown(signal: string): Promise<void> {
 		invariant.error('[lifecycle] database close failed:', error)
 	}
 
-	// oxlint-disable-next-line eslint/no-undef
-	process.exit(0)
+	exit(0)
 }
 
 if (!previous) {
 	// oxlint-disable-next-line eslint/func-style
 	const handleSignal = (signal: string) => {
 		if (state.draining) {
-			// oxlint-disable-next-line eslint/no-undef
-			process.exit(0)
+			if (!awaitingProcessHooks) {
+				exit(0)
+			}
+
+			return
 		}
 
 		// oxlint-disable-next-line eslint/no-void
 		void state.shutdown(signal)
 	}
 
-	// oxlint-disable-next-line eslint/no-undef
 	process.on('SIGTERM', () => {
 		handleSignal('SIGTERM')
 	})
-	// oxlint-disable-next-line eslint/no-undef
 	process.on('SIGINT', () => {
 		handleSignal('SIGINT')
 	})

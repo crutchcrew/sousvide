@@ -61,6 +61,13 @@ base de données et l'intégralité du répertoire de données.
 
 Voir [reverse proxys et HTTPS](../install/reverse-proxy.md) pour des exemples de déploiement complets.
 
+## Annonce sur le réseau local (Bonjour)
+
+| Variable                  | Valeur par défaut | Rôle et quand la modifier                                                                                                                                                                                           |
+| ------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_ENABLE_BONJOUR` | `off`             | Annonce l’instance par mDNS sur IPv4. Choisissez `on` uniquement avec une adresse HTTP(S) `SOUSVIDE_PUBLIC_ORIGIN` accessible depuis le réseau local. L’entrée TXT `origin=` normalisée doit tenir dans 255 octets. |
+| `SOUSVIDE_BONJOUR_NAME`   | `sousvide`        | Nom annoncé sur le réseau local, de 1 à 63 octets UTF-8. Les points et les caractères de contrôle sont interdits même si Bonjour est désactivé.                                                                     |
+
 ## Limites et supervision
 
 | Variable                        | Valeur par défaut      | Rôle et quand la modifier                                                                                                                                                                                                                                                                                                                                                                                                    |

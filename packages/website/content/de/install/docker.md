@@ -129,3 +129,47 @@ Nutze HTTPS, bevor du Zugangsdaten über das Internet schickst. Wenn du einen Re
 davorsetzt, konfiguriere `SOUSVIDE_TRUST_PROXY` nur mit dessen verbindenden IPs oder CIDRs und leite
 `Host`, `X-Forwarded-Proto` und `X-Forwarded-For` weiter. Die
 [Anleitung zu Reverse Proxy und HTTPS](reverse-proxy.md) enthält die Details zum Deployment.
+
+## Ankündigung im lokalen Netzwerk (Bonjour)
+
+Setze `SOUSVIDE_ENABLE_BONJOUR=on` in der Container-Umgebung und wähle einen
+`SOUSVIDE_PUBLIC_ORIGIN`, den der Fernseher erreichen kann, etwa `https://sousvide.home.arpa`.
+Bei HTTPS muss das Zertifikat für diesen Namen gültig sein und der Fernseher muss ihm vertrauen.
+Mit `SOUSVIDE_BONJOUR_NAME` legst du den Anzeigenamen fest. Bonjour ist standardmäßig deaktiviert
+und läuft nur mit `bun run start` oder im Image. Siehe [Umgebungsvariablen](../reference/environment-variables.md).
+
+Bonjour kündigt `_sousvide._tcp` per linklokalem IPv4-Multicast an (`224.0.0.251`, UDP 5353).
+Die Geräte müssen im selben lokalen Netzwerk sein. Gastnetze, WLAN-Client-Isolation und getrennte
+VLANs verhindern die Erkennung. Bei mehreren Schnittstellen wählt das Betriebssystem die
+ausgehende Multicast-Schnittstelle. Der Server liefert IPv4-Adresseinträge nur für Subnetze,
+die zur Quelladresse der Anfrage passen. Vermeide Bonjour in einem Container, dessen VPN die
+Standard-Multicast-Route steuert. [RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
+
+- **Docker-Bridge im Standardbetrieb.** Der linklokale Multicast bleibt voraussichtlich im Docker-Netzwerk. Dieser Aufbau wurde in keinem realen LAN getestet.
+- **Host-Netzwerk auf Linux.** Setze `network_mode: host`, um den Container ins LAN zu bringen, und entferne `ports:`, da Docker diese Einstellung in diesem Modus ignoriert. Die Anwendung bindet direkt auf dem Host. Beschränke die Bindung mit `SOUSVIDE_HOST`, da die standardmäßige Compose-Portzuordnung an `127.0.0.1` entfällt. Dieser Aufbau wurde nicht getestet. Bei Docker Desktop für Mac und Windows ist Host-Netzwerk ab 4.34 optional und arbeitet auf Schicht 4 ohne direkten Zugriff auf Host-Schnittstellen. Dort ist keine Bonjour-Erkennung zu erwarten. [Docker-Host-Netzwerk](https://docs.docker.com/engine/network/drivers/host/)
+- **mDNS-Reflektor.** Auf einem Linux-Docker-Host kann Avahi mit `enable-reflector=yes` mDNS zwischen der Docker-Bridge und dem LAN weiterleiten. Verwende nur einen Reflektor zwischen denselben Netzen. Dieser Aufbau wurde nicht getestet. [Avahi-Daemon-Konfiguration](https://linux.die.net/man/5/avahi-daemon.conf)
+- **Avahi auf dem Host oder in einem Container mit Host-Netzwerk.** Lass `SOUSVIDE_ENABLE_BONJOUR=off` und veröffentliche `_sousvide._tcp` über eine statische Datei unter `/etc/avahi/services/`. Setze Port und TXT-Werte für deine Instanz. Dieses Beispiel wurde nicht getestet. [Statische Avahi-Dienste](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
+
+```xml
+<service-group>
+  <name>Living Room</name>
+  <service>
+    <type>_sousvide._tcp</type>
+    <port>7676</port>
+    <txt-record>origin=https://sousvide.home.arpa</txt-record>
+    <txt-record>name=Living Room</txt-record>
+  </service>
+</service-group>
+```
+
+Das Zusammenspiel mit Avahi auf demselben Host wurde beim Prototyp nur in einem isolierten
+Netzwerk-Namensraum geprüft. Für Apple TV, macOS mDNSResponder und ein reales LAN gibt es keine
+Tests. Ist der Name beim Start bereits belegt, erhält das DNS-Label eine Nummer. Der Anzeigename
+bleibt gleich. Gleichzeitige Namensprüfungen lösen Konflikte nicht auf. Nach der Ankündigung
+erzeugen Konflikte nur eine Warnung.
+
+Bonjour gibt die Origin, den Anzeigenamen und die Serveradresse an Geräte im LAN weiter.
+Das DNS-Ziel erhält einen generierten Namen. System-Hostname und Softwareversion werden nicht
+übermittelt. Jeder im LAN kann eine gefälschte Instanz ankündigen. Clients behandeln eine
+gefundene Adresse wie eine manuell eingegebene und führen `GET /api/instance` und danach die
+Kopplung aus.

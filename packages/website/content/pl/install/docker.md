@@ -131,3 +131,47 @@ Zanim zaczniesz wysyłać dane logowania przez internet, włącz HTTPS. Jeśli d
 skonfiguruj `SOUSVIDE_TRUST_PROXY` wyłącznie z jego łączącymi się adresami IP lub zakresami CIDR
 i przekazuj nagłówki `Host`, `X-Forwarded-Proto` i `X-Forwarded-For`.
 [Przewodnik po reverse proxy i HTTPS](reverse-proxy.md) zawiera szczegóły wdrożenia.
+
+## Ogłaszanie w sieci lokalnej (Bonjour)
+
+Ustaw `SOUSVIDE_ENABLE_BONJOUR=on` w środowisku kontenera i podaj
+`SOUSVIDE_PUBLIC_ORIGIN` osiągalny z telewizora, np. `https://sousvide.home.arpa`. W przypadku
+HTTPS certyfikat musi być prawidłowy dla tej nazwy i zaufany przez telewizor.
+`SOUSVIDE_BONJOUR_NAME` ustawia nazwę wyświetlaną. Bonjour jest domyślnie wyłączone i działa
+tylko po uruchomieniu przez `bun run start` lub z obrazu. Zobacz [zmienne środowiskowe](../reference/environment-variables.md).
+
+Bonjour ogłasza `_sousvide._tcp` przez multicast IPv4 ograniczony do łącza lokalnego
+(`224.0.0.251`, UDP 5353). Urządzenia muszą być w tej samej sieci lokalnej. Sieci gościnne,
+izolacja klientów Wi-Fi i oddzielne sieci VLAN blokują wykrywanie. Jeżeli host ma kilka
+interfejsów, system wybiera interfejs wychodzący dla multicastu, a serwer zwraca rekordy IPv4
+tylko dla podsieci pasujących do źródła zapytania. Unikaj Bonjour w kontenerze, którego VPN
+zarządza domyślną trasą multicast. [RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
+
+- **Domyślna sieć bridge Dockera.** Multicast lokalny dla łącza powinien pozostać wewnątrz sieci Dockera. Tej konfiguracji nie sprawdzono w rzeczywistej sieci lokalnej.
+- **Sieć hosta w Linuksie.** Aby umieścić kontener w sieci lokalnej, ustaw `network_mode: host` i usuń `ports:`, ponieważ Docker ignoruje je w tym trybie. Aplikacja nasłuchuje bezpośrednio na hoście. Ogranicz adres nasłuchu przez `SOUSVIDE_HOST`, ponieważ domyślne mapowanie portu Compose na `127.0.0.1` przestaje obowiązywać. Tej konfiguracji nie sprawdzono. W Docker Desktop na Macu i Windows sieć hosta jest opcjonalna od wersji 4.34 i działa w warstwie 4 bez bezpośredniego dostępu do interfejsów hosta. Wykrywanie Bonjour prawdopodobnie tam nie zadziała. [Sieć hosta w Dockerze](https://docs.docker.com/engine/network/drivers/host/)
+- **Reflektor mDNS.** Na linuksowym hoście Dockera opcja Avahi `enable-reflector=yes` pozwala przekazywać mDNS między mostem Dockera a siecią lokalną. Używaj jednego reflektora między tymi samymi sieciami. Tej konfiguracji nie sprawdzono. [Konfiguracja demona Avahi](https://linux.die.net/man/5/avahi-daemon.conf)
+- **Avahi na hoście lub w kontenerze z siecią hosta.** Pozostaw `SOUSVIDE_ENABLE_BONJOUR=off` i opublikuj `_sousvide._tcp` za pomocą statycznego pliku w `/etc/avahi/services/`. Podaj port i wartości TXT swojej instancji. Tego przykładu nie sprawdzono. [Statyczne usługi Avahi](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
+
+```xml
+<service-group>
+  <name>Living Room</name>
+  <service>
+    <type>_sousvide._tcp</type>
+    <port>7676</port>
+    <txt-record>origin=https://sousvide.home.arpa</txt-record>
+    <txt-record>name=Living Room</txt-record>
+  </service>
+</service-group>
+```
+
+Współpracę z Avahi na tym samym hoście sprawdzono tylko podczas prototypowania w izolowanej
+przestrzeni nazw sieci. Nie testowano Apple TV, macOS mDNSResponder ani rzeczywistej sieci lokalnej.
+Jeśli nazwa jest zajęta przy uruchamianiu, etykieta DNS otrzymuje liczbowy przyrostek, a nazwa
+wyświetlana zostaje bez zmian. Jednoczesne sondy nie rozstrzygają konfliktu. Konflikt po
+ogłoszeniu skutkuje wyłącznie ostrzeżeniem.
+
+Włączenie Bonjour udostępnia urządzeniom w sieci lokalnej adres instancji, nazwę wyświetlaną i
+adres IP serwera. Cel DNS otrzymuje wygenerowaną nazwę. Systemowa nazwa hosta i wersja
+oprogramowania nie są wysyłane. Każdy w sieci lokalnej może ogłosić fałszywą instancję. Klienci
+traktują wykryty adres tak samo jak wpisany ręcznie i wykonują `GET /api/instance`, a następnie
+parowanie.

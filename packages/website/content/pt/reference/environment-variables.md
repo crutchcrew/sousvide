@@ -61,6 +61,13 @@ banco de dados quanto do diretório de dados completo.
 
 Veja [proxies reversos e HTTPS](../install/reverse-proxy.md) para exemplos completos de implantação.
 
+## Anúncio na rede local (Bonjour)
+
+| Variável                  | Padrão     | Finalidade e quando alterar                                                                                                                                                               |
+| ------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_ENABLE_BONJOUR` | `off`      | Anuncia a instância via mDNS sobre IPv4. Use `on` somente com um `SOUSVIDE_PUBLIC_ORIGIN` HTTP(S) acessível pela rede local. A entrada TXT normalizada `origin=` deve caber em 255 bytes. |
+| `SOUSVIDE_BONJOUR_NAME`   | `sousvide` | Nome anunciado na rede local, de 1 a 63 bytes UTF-8. Pontos e caracteres de controle são rejeitados mesmo com o Bonjour desativado.                                                       |
+
 ## Limites e monitoramento
 
 | Variável                        | Padrão                 | Finalidade e quando alterar                                                                                                                                                                                                                                                                                                               |
