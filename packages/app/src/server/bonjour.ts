@@ -4,6 +4,7 @@ import type { RemoteInfo } from 'node:dgram'
 import { invariant } from '@crutchcrew/invariant'
 import multicastDns from 'multicast-dns'
 
+import { OutgoingAddress, outgoingAddress, type FindAddress } from './bonjour-address'
 import {
 	bonjourLabel,
 	bonjourRecords,
@@ -13,6 +14,7 @@ import {
 	replyToQuestions,
 	type BonjourService,
 } from './bonjour-records'
+import type { Answer, Transport } from './bonjour-transport'
 
 export { bonjourAddresses, bonjourLabel, bonjourRecords } from './bonjour-records'
 
@@ -24,27 +26,7 @@ const PROBE_INTERVAL_MS = 250
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The codec supports this question type.
 const ANY = 'ANY' as multicastDns.QueryOutgoingPacket['questions'][number]['type']
 
-type Answer = multicastDns.ResponseOutgoingPacket['answers'][number]
-
 type MdnsOptions = Required<Pick<multicastDns.Options, 'port' | 'ip' | 'interface'>>
-
-interface TransportEvents {
-	error: [NodeJS.ErrnoException]
-	ready: []
-	query: [multicastDns.QueryPacket, RemoteInfo]
-	response: [multicastDns.ResponsePacket]
-	networkInterface: []
-}
-
-interface Transport {
-	on: <Event extends keyof TransportEvents>(
-		event: Event,
-		listener: (...args: TransportEvents[Event]) => void,
-	) => void
-	query: (packet: multicastDns.QueryOutgoingPacket) => void
-	respond: (packet: Answer[] | multicastDns.ResponseOutgoingPacket, callback?: () => void) => void
-	destroy: (callback: () => void) => void
-}
 
 interface BonjourOptions extends BonjourService {
 	mdns?: MdnsOptions
@@ -62,6 +44,7 @@ function randomHost(): string {
 class BonjourResponder {
 	public readonly ready = Promise.withResolvers<string>()
 	private readonly options: BonjourOptions
+	private readonly address: OutgoingAddress
 	private readonly socket: Transport
 	private readonly questionTimes = new Map<string, number>()
 	private host = randomHost()
@@ -76,8 +59,10 @@ class BonjourResponder {
 	public constructor(
 		options: BonjourOptions,
 		createMdns: (options: multicastDns.Options) => Transport,
+		findAddress: FindAddress,
 	) {
 		this.options = options
+		this.address = new OutgoingAddress(findAddress, options.mdns?.interface)
 		this.label = options.name
 		this.socket = createMdns({
 			bind: '0.0.0.0',
@@ -89,12 +74,20 @@ class BonjourResponder {
 		this.socket.on('error', (error) => {
 			this.fail(error instanceof Error ? error : new Error('unexpected transport error'))
 		})
-		this.socket.on('ready', this.guarded(this.scheduleProbe.bind(this)))
+		this.socket.on(
+			'ready',
+			this.guarded(() => {
+				this.address.refresh()
+				this.scheduleProbe()
+			}),
+		)
 		this.socket.on('query', this.guarded(this.answer.bind(this)))
 		this.socket.on('response', this.guarded(this.checkConflicts.bind(this)))
 		this.socket.on(
 			'networkInterface',
 			this.guarded(() => {
+				this.address.refresh()
+
 				if (this.announced) {
 					this.announce()
 				}
@@ -102,6 +95,9 @@ class BonjourResponder {
 		)
 	}
 
+	// Covers exceptions thrown synchronously by a handler. An exception from encoding a packet is
+	// thrown later inside multicast-dns and is not caught here. The announced names are validated in
+	// config, so encoding does not fail on them.
 	private guarded<Args extends unknown[]>(
 		action: (...args: Args) => void,
 	): (...args: Args) => void {
@@ -219,7 +215,7 @@ class BonjourResponder {
 
 		const reply = replyToQuestions(
 			query.questions,
-			{ records: this.records(), source: source.address },
+			{ records: this.records(), address: this.address.current },
 			this.questionTimes,
 		)
 
@@ -235,6 +231,7 @@ class BonjourResponder {
 	private async close(goodbye: boolean): Promise<void> {
 		this.closing ??= Promise.resolve().then(async () => {
 			clearTimeout(this.timer)
+			this.address.stop()
 			this.ready.reject(new Error('Bonjour stopped before announcing'))
 
 			try {
@@ -274,9 +271,10 @@ class BonjourResponder {
 export function startBonjour(
 	options: BonjourOptions,
 	createMdns: (options: multicastDns.Options) => Transport = multicastDns,
+	findAddress: FindAddress = outgoingAddress,
 ): BonjourInstance {
 	try {
-		const responder = new BonjourResponder(options, createMdns)
+		const responder = new BonjourResponder(options, createMdns, findAddress)
 
 		return { ready: responder.ready.promise, stop: async () => responder.stop() }
 	} catch (error) {

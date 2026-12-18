@@ -142,14 +142,12 @@ y solo se ejecuta con `bun run start` o con la imagen. Consulta las [variables d
 
 Bonjour anuncia `_sousvide._tcp` mediante multidifusión IPv4 de enlace local (`224.0.0.251`,
 UDP 5353). Los dispositivos deben compartir la red local. Las redes de invitados, el aislamiento
-de clientes Wi-Fi y las VLAN separadas bloquean el descubrimiento. Si el servidor tiene varias
-interfaces, el sistema elige la interfaz de multidifusión saliente y el servidor solo devuelve
-direcciones IPv4 de subredes que coinciden con el origen de la consulta. Evita usar Bonjour en un
+de clientes Wi-Fi y las VLAN separadas bloquean el descubrimiento. Si el servidor tiene varias interfaces, el sistema elige la interfaz de multidifusión saliente. El anuncio incluye solo la dirección IPv4 del servidor en esa interfaz, de modo que un anfitrión conectado a varias redes (por ejemplo, la red local, un VPN y puentes de Docker) anuncia únicamente esa dirección. Si el sistema no puede determinarla, no se envía ningún registro de dirección. Evita usar Bonjour en un
 contenedor cuyo VPN controle la ruta de multidifusión predeterminada. [RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
 
 - **Red bridge de Docker predeterminada.** Se espera que la multidifusión de enlace local permanezca dentro de la red Docker. Esta configuración no se ha probado en una red local real.
 - **Red del anfitrión en Linux.** Usa `network_mode: host` para poner el contenedor en la red local y elimina `ports:`, que Docker ignora en este modo. La aplicación escucha directamente en el anfitrión. Limita la dirección de escucha con `SOUSVIDE_HOST`, porque el mapeo predeterminado de Compose a `127.0.0.1` deja de aplicarse. Esta configuración no se ha probado. En Docker Desktop para Mac y Windows, la red del anfitrión es opcional desde la versión 4.34 y funciona en la capa 4 sin acceso directo a las interfaces del anfitrión. Es de esperar que el descubrimiento Bonjour falle allí. [Red del anfitrión en Docker](https://docs.docker.com/engine/network/drivers/host/)
-- **Reflector mDNS.** En un anfitrión Docker con Linux, `enable-reflector=yes` de Avahi permite retransmitir mDNS entre el puente de Docker y la red local. Usa un único reflector entre las mismas redes. Esta configuración no se ha probado. [Configuración del demonio Avahi](https://linux.die.net/man/5/avahi-daemon.conf)
+- **Reflector mDNS.** En un anfitrión Docker con Linux, `enable-reflector=yes` de Avahi permite retransmitir mDNS entre el puente de Docker y la red local. Usa un único reflector entre las mismas redes. Esta configuración no se ha probado. Con un reflector, la dirección anunciada sigue siendo la dirección saliente del propio anfitrión, no una dirección de la red reflejada. Esto no se ha probado. [Configuración del demonio Avahi](https://linux.die.net/man/5/avahi-daemon.conf)
 - **Avahi en el anfitrión o en un contenedor con su red.** Mantén `SOUSVIDE_ENABLE_BONJOUR=off` y publica `_sousvide._tcp` con un archivo estático en `/etc/avahi/services/`. Indica el puerto y los valores TXT de tu instancia. Este ejemplo no se ha probado. [Servicios estáticos de Avahi](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
 
 ```xml

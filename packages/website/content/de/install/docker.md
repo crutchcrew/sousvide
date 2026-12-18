@@ -140,14 +140,12 @@ und läuft nur mit `bun run start` oder im Image. Siehe [Umgebungsvariablen](../
 
 Bonjour kündigt `_sousvide._tcp` per linklokalem IPv4-Multicast an (`224.0.0.251`, UDP 5353).
 Die Geräte müssen im selben lokalen Netzwerk sein. Gastnetze, WLAN-Client-Isolation und getrennte
-VLANs verhindern die Erkennung. Bei mehreren Schnittstellen wählt das Betriebssystem die
-ausgehende Multicast-Schnittstelle. Der Server liefert IPv4-Adresseinträge nur für Subnetze,
-die zur Quelladresse der Anfrage passen. Vermeide Bonjour in einem Container, dessen VPN die
+VLANs verhindern die Erkennung. Bei mehreren Schnittstellen wählt das Betriebssystem die ausgehende Multicast-Schnittstelle. Die Ankündigung enthält nur die IPv4-Adresse des Servers an dieser Schnittstelle. Ein Host in mehreren Netzen (etwa LAN, VPN und Docker-Bridges) kündigt daher nur diese eine Adresse an. Kann das Betriebssystem sie nicht bestimmen, wird kein Adresseintrag gesendet. Vermeide Bonjour in einem Container, dessen VPN die
 Standard-Multicast-Route steuert. [RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
 
 - **Docker-Bridge im Standardbetrieb.** Der linklokale Multicast bleibt voraussichtlich im Docker-Netzwerk. Dieser Aufbau wurde in keinem realen LAN getestet.
 - **Host-Netzwerk auf Linux.** Setze `network_mode: host`, um den Container ins LAN zu bringen, und entferne `ports:`, da Docker diese Einstellung in diesem Modus ignoriert. Die Anwendung bindet direkt auf dem Host. Beschränke die Bindung mit `SOUSVIDE_HOST`, da die standardmäßige Compose-Portzuordnung an `127.0.0.1` entfällt. Dieser Aufbau wurde nicht getestet. Bei Docker Desktop für Mac und Windows ist Host-Netzwerk ab 4.34 optional und arbeitet auf Schicht 4 ohne direkten Zugriff auf Host-Schnittstellen. Dort ist keine Bonjour-Erkennung zu erwarten. [Docker-Host-Netzwerk](https://docs.docker.com/engine/network/drivers/host/)
-- **mDNS-Reflektor.** Auf einem Linux-Docker-Host kann Avahi mit `enable-reflector=yes` mDNS zwischen der Docker-Bridge und dem LAN weiterleiten. Verwende nur einen Reflektor zwischen denselben Netzen. Dieser Aufbau wurde nicht getestet. [Avahi-Daemon-Konfiguration](https://linux.die.net/man/5/avahi-daemon.conf)
+- **mDNS-Reflektor.** Auf einem Linux-Docker-Host kann Avahi mit `enable-reflector=yes` mDNS zwischen der Docker-Bridge und dem LAN weiterleiten. Verwende nur einen Reflektor zwischen denselben Netzen. Dieser Aufbau wurde nicht getestet. Mit einem Reflektor ist die angekündigte Adresse weiterhin die eigene ausgehende Adresse des Hosts, nicht eine Adresse im reflektierten Netz. Das wurde nicht getestet. [Avahi-Daemon-Konfiguration](https://linux.die.net/man/5/avahi-daemon.conf)
 - **Avahi auf dem Host oder in einem Container mit Host-Netzwerk.** Lass `SOUSVIDE_ENABLE_BONJOUR=off` und veröffentliche `_sousvide._tcp` über eine statische Datei unter `/etc/avahi/services/`. Setze Port und TXT-Werte für deine Instanz. Dieses Beispiel wurde nicht getestet. [Statische Avahi-Dienste](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
 
 ```xml

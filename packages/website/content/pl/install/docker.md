@@ -142,14 +142,12 @@ tylko po uruchomieniu przez `bun run start` lub z obrazu. Zobacz [zmienne środo
 
 Bonjour ogłasza `_sousvide._tcp` przez multicast IPv4 ograniczony do łącza lokalnego
 (`224.0.0.251`, UDP 5353). Urządzenia muszą być w tej samej sieci lokalnej. Sieci gościnne,
-izolacja klientów Wi-Fi i oddzielne sieci VLAN blokują wykrywanie. Jeżeli host ma kilka
-interfejsów, system wybiera interfejs wychodzący dla multicastu, a serwer zwraca rekordy IPv4
-tylko dla podsieci pasujących do źródła zapytania. Unikaj Bonjour w kontenerze, którego VPN
+izolacja klientów Wi-Fi i oddzielne sieci VLAN blokują wykrywanie. Jeżeli host ma kilka interfejsów, system wybiera interfejs wychodzący dla multicastu. Ogłoszenie zawiera tylko adres IPv4 serwera na tym interfejsie, więc host w kilku sieciach (na przykład w sieci lokalnej, VPN i mostach Dockera) ogłasza wyłącznie ten adres. Jeśli system nie potrafi go ustalić, rekord adresu nie jest wysyłany. Unikaj Bonjour w kontenerze, którego VPN
 zarządza domyślną trasą multicast. [RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
 
 - **Domyślna sieć bridge Dockera.** Multicast lokalny dla łącza powinien pozostać wewnątrz sieci Dockera. Tej konfiguracji nie sprawdzono w rzeczywistej sieci lokalnej.
 - **Sieć hosta w Linuksie.** Aby umieścić kontener w sieci lokalnej, ustaw `network_mode: host` i usuń `ports:`, ponieważ Docker ignoruje je w tym trybie. Aplikacja nasłuchuje bezpośrednio na hoście. Ogranicz adres nasłuchu przez `SOUSVIDE_HOST`, ponieważ domyślne mapowanie portu Compose na `127.0.0.1` przestaje obowiązywać. Tej konfiguracji nie sprawdzono. W Docker Desktop na Macu i Windows sieć hosta jest opcjonalna od wersji 4.34 i działa w warstwie 4 bez bezpośredniego dostępu do interfejsów hosta. Wykrywanie Bonjour prawdopodobnie tam nie zadziała. [Sieć hosta w Dockerze](https://docs.docker.com/engine/network/drivers/host/)
-- **Reflektor mDNS.** Na linuksowym hoście Dockera opcja Avahi `enable-reflector=yes` pozwala przekazywać mDNS między mostem Dockera a siecią lokalną. Używaj jednego reflektora między tymi samymi sieciami. Tej konfiguracji nie sprawdzono. [Konfiguracja demona Avahi](https://linux.die.net/man/5/avahi-daemon.conf)
+- **Reflektor mDNS.** Na linuksowym hoście Dockera opcja Avahi `enable-reflector=yes` pozwala przekazywać mDNS między mostem Dockera a siecią lokalną. Używaj jednego reflektora między tymi samymi sieciami. Tej konfiguracji nie sprawdzono. Z reflektorem ogłaszany jest nadal własny adres wychodzący hosta, a nie adres w sieci po drugiej stronie. Tego nie sprawdzono. [Konfiguracja demona Avahi](https://linux.die.net/man/5/avahi-daemon.conf)
 - **Avahi na hoście lub w kontenerze z siecią hosta.** Pozostaw `SOUSVIDE_ENABLE_BONJOUR=off` i opublikuj `_sousvide._tcp` za pomocą statycznego pliku w `/etc/avahi/services/`. Podaj port i wartości TXT swojej instancji. Tego przykładu nie sprawdzono. [Statyczne usługi Avahi](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
 
 ```xml

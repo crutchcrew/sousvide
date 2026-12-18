@@ -122,14 +122,12 @@ Compose で LAN からアクセスできるようにするには、`SOUSVIDE_BIN
 
 Bonjour はリンクローカルの IPv4 マルチキャスト（`224.0.0.251`、UDP 5353）で
 `_sousvide._tcp` を通知します。機器は同じ LAN に接続する必要があります。ゲストネットワーク、
-Wi-Fi のクライアント分離、別々の VLAN は検出を妨げます。複数のインターフェースがある場合、
-送信に使うマルチキャストインターフェースは OS が選択し、サーバーは問い合わせ元と同じ
-サブネットの IPv4 アドレスだけを応答します。VPN がデフォルトのマルチキャストルートを
+Wi-Fi のクライアント分離、別々の VLAN は検出を妨げます。複数のインターフェースがある場合、送信に使うマルチキャストインターフェースは OS が選択します。通知に含まれるのは、そのインターフェース上のサーバーの IPv4 アドレスだけです。複数のネットワークに接続しているホスト（たとえば LAN、VPN、Docker ブリッジ）は、このアドレスだけを通知します。OS がアドレスを特定できない場合、アドレスレコードは送信されません。VPN がデフォルトのマルチキャストルートを
 制御するコンテナでは、Bonjour の使用を避けてください。[RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
 
 - **デフォルトの Docker ブリッジ。** リンクローカルマルチキャストは Docker のネットワーク内に留まると考えられます。実際の LAN では未検証です。
 - **Linux のホストネットワーク。** コンテナを LAN に接続するには `network_mode: host` を設定し、このモードで Docker が無視する `ports:` を削除します。アプリはホストで直接待ち受けます。Compose のデフォルトの `127.0.0.1` へのポート割り当ては適用されなくなるため、`SOUSVIDE_HOST` で待ち受けアドレスを制限します。この構成は未検証です。Mac と Windows の Docker Desktop では、ホストネットワークは 4.34 以降で任意に有効化でき、ホストのインターフェースへ直接アクセスせずにレイヤー 4 で動作します。この環境で Bonjour による検出は期待できません。[Docker のホストネットワーク](https://docs.docker.com/engine/network/drivers/host/)
-- **mDNS リフレクター。** Linux の Docker ホストでは、Avahi の `enable-reflector=yes` で Docker ブリッジと LAN の間の mDNS を中継できます。同じネットワーク間ではリフレクターを 1 つだけ使用します。この構成は未検証です。[Avahi デーモンの設定](https://linux.die.net/man/5/avahi-daemon.conf)
+- **mDNS リフレクター。** Linux の Docker ホストでは、Avahi の `enable-reflector=yes` で Docker ブリッジと LAN の間の mDNS を中継できます。同じネットワーク間ではリフレクターを 1 つだけ使用します。この構成は未検証です。リフレクターを使っても、通知されるのはホスト自身の送信側アドレスで、中継先のネットワーク上のアドレスではありません。この点は未検証です。[Avahi デーモンの設定](https://linux.die.net/man/5/avahi-daemon.conf)
 - **ホスト上、またはホストネットワークのコンテナ上の Avahi。** `SOUSVIDE_ENABLE_BONJOUR=off` のままにし、`/etc/avahi/services/` の静的ファイルから `_sousvide._tcp` を公開します。ポートと TXT の値を自分のインスタンスに合わせます。この例は未検証です。[Avahi の静的サービスファイル](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
 
 ```xml

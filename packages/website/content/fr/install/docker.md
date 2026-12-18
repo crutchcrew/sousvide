@@ -143,14 +143,12 @@ uniquement avec `bun run start` ou dans l’image. Voir les [variables d’envir
 
 Bonjour annonce `_sousvide._tcp` par multidiffusion IPv4 locale au lien (`224.0.0.251`, UDP 5353).
 Les appareils doivent partager le réseau local. Les réseaux invités, l’isolation des clients
-Wi-Fi et les VLAN distincts empêchent la découverte. Sur un hôte à plusieurs interfaces,
-le système choisit l’interface de multidiffusion sortante et le serveur fournit des adresses IPv4
-uniquement pour les sous-réseaux correspondant à la source de la requête. Évitez Bonjour dans un
+Wi-Fi et les VLAN distincts empêchent la découverte. Sur un hôte à plusieurs interfaces, le système choisit l’interface de multidiffusion sortante. L’annonce ne contient que l’adresse IPv4 du serveur sur cette interface : un hôte relié à plusieurs réseaux (par exemple le réseau local, un VPN et des ponts Docker) n’annonce que cette adresse. Si le système ne peut pas la déterminer, aucun enregistrement d’adresse n’est envoyé. Évitez Bonjour dans un
 conteneur dont le VPN contrôle la route de multidiffusion par défaut. [RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
 
 - **Réseau bridge Docker par défaut.** La multidiffusion locale au lien devrait rester dans le réseau Docker. Cette configuration n’a pas été testée sur un réseau local réel.
 - **Réseau de l’hôte sous Linux.** Pour placer le conteneur sur le réseau local, utilisez `network_mode: host` et retirez `ports:`, que Docker ignore dans ce mode. L’application écoute directement sur l’hôte. Limitez cette écoute avec `SOUSVIDE_HOST`, car le mappage Compose par défaut sur `127.0.0.1` ne s’applique plus. Cette configuration n’a pas été testée. Sous Docker Desktop pour Mac et Windows, ce mode est facultatif à partir de la version 4.34 et fonctionne en couche 4 sans accès direct aux interfaces de l’hôte. La découverte Bonjour devrait y échouer. [Réseau de l’hôte Docker](https://docs.docker.com/engine/network/drivers/host/)
-- **Réflecteur mDNS.** Sur un hôte Docker Linux, l’option Avahi `enable-reflector=yes` permet de relayer le mDNS entre le pont Docker et le réseau local. Utilisez un seul réflecteur entre les mêmes réseaux. Cette configuration n’a pas été testée. [Configuration du démon Avahi](https://linux.die.net/man/5/avahi-daemon.conf)
+- **Réflecteur mDNS.** Sur un hôte Docker Linux, l’option Avahi `enable-reflector=yes` permet de relayer le mDNS entre le pont Docker et le réseau local. Utilisez un seul réflecteur entre les mêmes réseaux. Cette configuration n’a pas été testée. Avec un réflecteur, l’adresse annoncée reste l’adresse sortante de l’hôte lui-même, et non une adresse du réseau relayé. Cela n’a pas été testé. [Configuration du démon Avahi](https://linux.die.net/man/5/avahi-daemon.conf)
 - **Avahi sur l’hôte ou dans un conteneur en réseau hôte.** Gardez `SOUSVIDE_ENABLE_BONJOUR=off` et publiez `_sousvide._tcp` avec un fichier statique dans `/etc/avahi/services/`. Indiquez le port et les valeurs TXT de votre instance. Cet exemple n’a pas été testé. [Services statiques Avahi](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
 
 ```xml

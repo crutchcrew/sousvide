@@ -1,5 +1,4 @@
 import { Buffer } from 'node:buffer'
-import { networkInterfaces } from 'node:os'
 
 import type multicastDns from 'multicast-dns'
 
@@ -74,40 +73,10 @@ export function bonjourRecords(
 	]
 }
 
-function ipv4Number(address: string): number {
-	return address.split('.').reduce((value, octet) => value * 256 + Number(octet), 0)
-}
-
-export function bonjourAddresses(
-	host: string,
-	source: string,
-	interfaces = networkInterfaces(),
-): Answer[] {
-	const sourceIp = ipv4Number(source)
-	const addresses = new Set<string>()
-
-	for (const address of Object.values(interfaces).flat()) {
-		if (address?.family !== 'IPv4' || address.internal) {
-			continue
-		}
-
-		// An IPv4 subnet mask is a contiguous prefix of ones followed by zeros.
-		const subnetSize = 2 ** 32 - ipv4Number(address.netmask)
-
-		if (
-			Math.floor(sourceIp / subnetSize) === Math.floor(ipv4Number(address.address) / subnetSize)
-		) {
-			addresses.add(address.address)
-		}
-	}
-
-	return Array.from(addresses, (data) => ({
-		name: host,
-		type: 'A',
-		ttl: ADDRESS_TTL,
-		flush: true,
-		data,
-	}))
+export function bonjourAddresses(host: string, address?: string): Answer[] {
+	return address === undefined
+		? []
+		: [{ name: host, type: 'A', ttl: ADDRESS_TTL, flush: true, data: address }]
 }
 
 export function conflictsWithInstance(record: Answer, [, srv, txt]: ServiceRecords): boolean {
@@ -129,7 +98,7 @@ export function conflictsWithInstance(record: Answer, [, srv, txt]: ServiceRecor
 
 export function replyToQuestions(
 	questions: Question[],
-	{ records, source }: { records: ServiceRecords; source: string },
+	{ records, address }: { records: ServiceRecords; address: string | undefined },
 	questionTimes: Map<string, number>,
 ): multicastDns.ResponseOutgoingPacket {
 	const [ptr, srv, txt] = records
@@ -150,7 +119,7 @@ export function replyToQuestions(
 		const any = question.type === 'ANY'
 
 		if (name === host && (any || question.type === 'A')) {
-			addresses ??= bonjourAddresses(host, source)
+			addresses ??= bonjourAddresses(host, address)
 
 			for (const record of addresses) {
 				answers.add(record)
@@ -167,7 +136,7 @@ export function replyToQuestions(
 	}
 
 	const additionals = answers.has(ptr)
-		? [srv, txt, ...(addresses ?? bonjourAddresses(host, source))]
+		? [srv, txt, ...(addresses ?? bonjourAddresses(host, address))]
 		: []
 
 	return {

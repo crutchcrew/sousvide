@@ -112,13 +112,12 @@ ssh -N -L 7676:127.0.0.1:7676 user@your-server
 使用 `bun run start` 或镜像启动时运行。参见[环境变量](../reference/environment-variables.md)。
 
 Bonjour 使用 IPv4 链路本地组播（`224.0.0.251`，UDP 5353）通告 `_sousvide._tcp`。
-设备必须位于同一局域网。访客网络、Wi-Fi 客户端隔离和不同 VLAN 会阻止发现。主机有多个
-接口时，操作系统选择发出组播的接口，服务器仅返回与查询方地址同一子网的 IPv4 地址。
+设备必须位于同一局域网。访客网络、Wi-Fi 客户端隔离和不同 VLAN 会阻止发现。主机有多个接口时，操作系统选择发出组播的接口。通告只包含服务器在该接口上的 IPv4 地址，因此接入多个网络（例如局域网、VPN 和 Docker 桥接网络）的主机只会通告这一个地址。如果操作系统无法确定该地址，则不发送地址记录。
 如果容器内的 VPN 控制默认组播路由，请避免在该容器内运行 Bonjour。[RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
 
 - **Docker 默认桥接网络。** 链路本地组播预计会留在 Docker 网络内。此配置未在实际局域网中测试。
 - **Linux 主机网络。** 使用 `network_mode: host` 让容器接入局域网，并移除 Docker 在此模式下忽略的 `ports:`。应用直接在主机上监听。Compose 默认绑定到 `127.0.0.1` 的端口映射不再生效，请用 `SOUSVIDE_HOST` 限制监听地址。此配置未测试。Mac 和 Windows 版 Docker Desktop 从 4.34 起可选择启用主机网络。它工作在第 4 层，无法直接访问主机接口，因此预计无法使用 Bonjour 发现实例。[Docker 主机网络](https://docs.docker.com/engine/network/drivers/host/)
-- **mDNS 反射器。** 在 Linux Docker 主机上，Avahi 的 `enable-reflector=yes` 可在 Docker 桥接网络和局域网之间转发 mDNS。同一组网络之间只使用一个反射器。此配置未测试。[Avahi 守护进程配置](https://linux.die.net/man/5/avahi-daemon.conf)
+- **mDNS 反射器。** 在 Linux Docker 主机上，Avahi 的 `enable-reflector=yes` 可在 Docker 桥接网络和局域网之间转发 mDNS。同一组网络之间只使用一个反射器。此配置未测试。使用反射器时，通告的仍是主机自己的出站地址，而不是被转发网络中的地址。此点未测试。[Avahi 守护进程配置](https://linux.die.net/man/5/avahi-daemon.conf)
 - **在主机上或使用主机网络的容器中运行 Avahi。** 保持 `SOUSVIDE_ENABLE_BONJOUR=off`，并通过 `/etc/avahi/services/` 下的静态文件发布 `_sousvide._tcp`。请填入相应实例的端口和 TXT 值。此示例未测试。[Avahi 静态服务文件](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
 
 ```xml
