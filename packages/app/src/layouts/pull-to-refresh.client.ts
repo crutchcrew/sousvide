@@ -55,6 +55,58 @@ function startsInScroller(target: EventTarget | null): boolean {
 	return false
 }
 
+/** Whether a touch that just landed may start a pull: the page is at its very top and nothing else claims the touch. */
+function canPullFrom(event: TouchEvent): boolean {
+	return (
+		refreshesOn(location.pathname) &&
+		window.scrollY <= 0 &&
+		!event.defaultPrevented &&
+		// The drawer makes the page behind it inert.
+		document.querySelector('main[inert]') === null &&
+		!(event.target instanceof Element && event.target.closest(OWN_TOUCHES) !== null) &&
+		!startsInScroller(event.target)
+	)
+}
+
+/** Calls `onChange` whenever the top of the page comes on screen or leaves it (and once at the start), if the page has its mark there. */
+function watchTop(onChange: (visible: boolean) => void): void {
+	const mark = document.querySelector('#pull-to-refresh-top')
+
+	if (mark) {
+		onChange(window.scrollY <= 0)
+		new IntersectionObserver((entries) => {
+			onChange(entries.at(-1)?.isIntersecting ?? true)
+		}).observe(mark)
+	}
+}
+
+/*
+ * The `touchmove` listener cancels scrolling, so the browser waits for it before it scrolls anywhere.
+ * It is attached only while a pull can happen: with the top of the page on screen, or a gesture in
+ * progress. The browser decides at `touchstart` whether a touch can be cancelled, so the listener
+ * has to be on before the finger lands, not added by `touchstart`. Not passive for the same reason.
+ */
+function toggleMoveListener(on: boolean, handler: (event: TouchEvent) => void): void {
+	if (on) {
+		document.addEventListener('touchmove', handler, { passive: false })
+	} else {
+		document.removeEventListener('touchmove', handler)
+	}
+}
+
+/** Holds the indicator while the router refetches the current page, then lets it go and calls `settled`. */
+async function reload(settled: () => void): Promise<void> {
+	show(REFRESH_AT_PX, 'refreshing')
+
+	try {
+		// Without the hash: the router only scrolls to a fragment on the current page and fetches nothing.
+		await navigate(location.pathname + location.search, { history: 'replace' })
+	} finally {
+		show(0, 'idle')
+		settled()
+	}
+}
+
 /**
  * Pull-to-refresh for the installed web app, where the browser's own is off: pulling down from the
  * very top of the page refreshes its content, not the whole app. The refresh is a navigation to the
@@ -63,23 +115,24 @@ function startsInScroller(target: EventTarget | null): boolean {
 export function trackPullToRefresh(): void {
 	let gesture: Gesture | null = null
 	let refreshing = false
+	// Whether the top of the page is on screen. Assumed until the observer says otherwise.
+	let atTop = true
+	let listeningToMoves = false
+
+	// Attached only while a pull can happen; see `toggleMoveListener`.
+	function syncMoveListener() {
+		const wanted = atTop || gesture !== null
+
+		if (wanted !== listeningToMoves) {
+			listeningToMoves = wanted
+			toggleMoveListener(wanted, onTouchMove)
+		}
+	}
 
 	function release() {
 		gesture = null
 		show(0, 'idle')
-	}
-
-	async function refresh() {
-		refreshing = true
-		show(REFRESH_AT_PX, 'refreshing')
-
-		try {
-			// Without the hash: the router only scrolls to a fragment on the current page and fetches nothing.
-			await navigate(location.pathname + location.search, { history: 'replace' })
-		} finally {
-			refreshing = false
-			show(0, 'idle')
-		}
+		syncMoveListener()
 	}
 
 	function onTouchStart(event: TouchEvent) {
@@ -94,18 +147,7 @@ export function trackPullToRefresh(): void {
 
 		const touch = event.touches.item(0)
 
-		if (
-			touch === null ||
-			refreshing ||
-			gesture !== null ||
-			!refreshesOn(location.pathname) ||
-			window.scrollY > 0 ||
-			event.defaultPrevented ||
-			// The drawer makes the page behind it inert.
-			document.querySelector('main[inert]') !== null ||
-			(event.target instanceof Element && event.target.closest(OWN_TOUCHES) !== null) ||
-			startsInScroller(event.target)
-		) {
+		if (touch === null || refreshing || gesture !== null || !canPullFrom(event)) {
 			return
 		}
 
@@ -116,6 +158,7 @@ export function trackPullToRefresh(): void {
 			pulling: false,
 			offset: 0,
 		}
+		syncMoveListener()
 	}
 
 	function onTouchMove(event: TouchEvent) {
@@ -142,7 +185,7 @@ export function trackPullToRefresh(): void {
 			}
 
 			if (verdict === 'ignore') {
-				gesture = null
+				release()
 
 				return
 			}
@@ -178,18 +221,28 @@ export function trackPullToRefresh(): void {
 		const { pulling, offset } = gesture
 
 		gesture = null
+		syncMoveListener()
 
 		if (pulling && reachesRefresh(offset)) {
+			refreshing = true
 			// oxlint-disable-next-line eslint/no-void -- A failed refresh falls back to a full page load, and the indicator is reset in `finally`.
-			void refresh()
+			void reload(() => {
+				refreshing = false
+			})
 		} else {
 			show(0, 'idle')
 		}
 	}
 
 	document.addEventListener('touchstart', onTouchStart, { passive: true })
-	// Not passive: the pull cancels the page's own scrolling.
-	document.addEventListener('touchmove', onTouchMove, { passive: false })
 	document.addEventListener('touchend', onTouchEnd)
 	document.addEventListener('touchcancel', release)
+
+	// `scrollY` stays the source of truth in the handlers; the mark only decides whether to listen.
+	watchTop((visible) => {
+		atTop = visible
+		syncMoveListener()
+	})
+
+	syncMoveListener()
 }
