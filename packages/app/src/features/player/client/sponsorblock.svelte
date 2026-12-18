@@ -229,7 +229,7 @@
 		start={marker.start}
 		end={marker.point ? marker.start : marker.end}
 		label={SPONSORBLOCK_CATEGORY_INFO[marker.category].label}
-		color="var(--color-segment)"
+		color="var(--segment)"
 	/>
 {/each}
 
