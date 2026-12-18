@@ -38,7 +38,7 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 	transition:persist="header"
 	data-slot="header"
 	data-transparent={Astro.url.pathname === '/watch' ? '' : undefined}
-	class="group/header sticky top-0 z-1 grid h-(--header-h) w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-1.5 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:glass before:transition-opacity before:duration-fast before:ease-out before:content-[''] has-[>[data-scheme=dark]]:scheme-dark motion-reduce:before:transition-none max-xs:px-2 dark:data-transparent:before:opacity-0"
+	class="group/header sticky top-0 z-1 grid h-(--header-h) w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-1.5 transition-[visibility] duration-normal before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:glass before:transition-opacity before:duration-fast before:ease-out before:content-[''] has-[>[data-scheme=dark]]:scheme-dark motion-reduce:transition-none motion-reduce:before:transition-none max-xs:px-2 dark:data-transparent:before:opacity-0 [body:has([data-watch-focus=on])_&]:invisible"
 >
 	{/*
 	 * The watch page forces a dark scheme on the content only: the header itself keeps reflecting the page scheme for `dark:`,

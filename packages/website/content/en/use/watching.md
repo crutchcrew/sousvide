@@ -37,6 +37,10 @@ Press and hold on the video while it plays to run at 2x speed until you let go. 
 live stream's edge.
 Change the skip distance in [player settings](settings.md#player).
 
+On a phone, with the page at the top, drag down on the title or anything below the video to hide the
+rest of the page: the video moves to the middle of the screen, in either orientation. Drag up on the
+black area, press Esc or use the close button to bring the page back.
+
 ## The settings menu
 
 - **Quality** is a slider over the available resolutions, ending in Auto.

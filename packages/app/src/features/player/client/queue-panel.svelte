@@ -147,7 +147,8 @@
 	/*
 	 * The layout's `main` is the containing block of its fixed descendants (it is `transform-3d`), which
 	 * put the card at the bottom of the page, out of sight. In the top layer it stays in the corner of
-	 * the screen, over a fullscreen player too.
+	 * the screen, over a fullscreen player too. The card sets its own visibility so viewers can cancel
+	 * the countdown in focus view, where the rest of the watch content is hidden.
 	 */
 	function showOnTop(card: HTMLElement) {
 		card.showPopover()
@@ -371,7 +372,7 @@
 		popover="manual"
 		aria-label="Up next"
 		{@attach showOnTop}
-		class="fixed top-auto right-4 bottom-4 left-auto z-50 m-0 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 overflow-hidden rounded-2xl border bg-surface-raised p-3 text-foreground shadow-md"
+		class="visible fixed top-auto right-4 bottom-4 left-auto z-50 m-0 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 overflow-hidden rounded-2xl border bg-surface-raised p-3 text-foreground shadow-md"
 	>
 		<div class="flex items-start gap-3">
 			<img

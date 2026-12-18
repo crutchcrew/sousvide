@@ -1,0 +1,23 @@
+---
+import { XIcon } from '@lucide/svelte'
+---
+
+<div
+	data-watch-focus-backdrop
+	aria-hidden="true"
+	class="pointer-events-none invisible fixed inset-0 z-40 bg-scrim opacity-0 transition-[opacity,visibility] duration-normal ease-out group-data-[watch-focus=on]/watch:pointer-events-auto group-data-[watch-focus=on]/watch:visible group-data-[watch-focus=on]/watch:opacity-100 motion-reduce:transition-none"
+></div>
+<button
+	data-watch-focus-exit
+	type="button"
+	aria-label="Show the page"
+	class="invisible fixed top-3 right-3 z-42 grid size-10 place-items-center rounded-full bg-scrim/60 text-on-media opacity-0 outline-none group-has-data-[controls-hidden=true]/watch:pointer-events-none group-has-data-[controls-hidden=true]/watch:opacity-0 group-has-data-[inpage=true]/watch:hidden group-data-[watch-focus=on]/watch:visible group-data-[watch-focus=on]/watch:opacity-100 focus-visible:ring-3 focus-visible:ring-ring group-has-data-[controls-hidden=true]/watch:focus-visible:opacity-100"
+>
+	<XIcon class="size-5" aria-hidden="true" />
+</button>
+
+<script>
+	import { trackWatchFocus } from './watch-focus.client'
+
+	trackWatchFocus()
+</script>
