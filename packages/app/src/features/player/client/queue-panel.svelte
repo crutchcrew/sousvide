@@ -25,7 +25,7 @@
 	} from '#/lib/queue-storage'
 
 	import { markAdvance } from './advance'
-	import { AUTOPLAY_CHANGED, readAutoplay } from './storage'
+	import { AUTOPLAY_CHANGED, readAutoplay } from './autoplay'
 
 	interface Props {
 		videoId: string

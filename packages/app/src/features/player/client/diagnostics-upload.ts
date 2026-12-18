@@ -1,5 +1,5 @@
-import type { DiagnosticEvent } from '../diagnostics'
-import type { DiagnosticsContext, DiagnosticsSink } from './diagnostics'
+import type { DiagnosticEvent } from '@sousvide/player/diagnostics'
+import type { DiagnosticsContext, DiagnosticsSink } from '@sousvide/player/engine/diagnostics'
 
 const ENDPOINT = '/player/diagnostics'
 

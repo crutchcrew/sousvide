@@ -7,9 +7,20 @@
 	"exports": {
 		"./backend": "./src/backend.ts",
 		"./chapters": "./src/chapters.ts",
+		"./diagnostics": "./src/diagnostics.ts",
+		"./engine": "./src/engine/engine.ts",
+		"./engine/airplay": "./src/engine/airplay.ts",
+		"./engine/captions": "./src/engine/captions.ts",
+		"./engine/diagnostics": "./src/engine/diagnostics.ts",
+		"./engine/native-captions": "./src/engine/native-captions.ts",
+		"./engine/quality": "./src/engine/quality.ts",
+		"./engine/sabr-diagnostics": "./src/engine/sabr-diagnostics.ts",
+		"./engine/storage": "./src/engine/storage.ts",
 		"./errors": "./src/errors.ts",
 		"./playback": "./src/playback.ts",
 		"./storyboard": "./src/storyboard.ts",
+		"./testing/engine": "./src/engine/engine-test-harness.ts",
+		"./testing/factories/*": "./tests/factories/*.ts",
 		"./transcript": "./src/transcript.ts",
 		"./ump": "./src/ump.ts"
 	},
@@ -18,10 +29,13 @@
 		"@crutchcrew/shaka": "5.3.8",
 		"@lucide/svelte": "^1.94.0",
 		"@sousvide/ui": "workspace:*",
+		"arktype": "^3.0.10",
 		"googlevideo": "^5.2.0",
 		"valibot": "^1.6.0"
 	},
 	"devDependencies": {
+		"@faker-js/faker": "^10.6.0",
+		"fishery": "^2.4.0",
 		"happy-dom": "^21.0.4",
 		"svelte": "^5.61.1"
 	}

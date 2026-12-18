@@ -3,7 +3,7 @@
 	import { playerInvariant } from '@sousvide/player/errors'
 	import { onMount } from 'svelte'
 
-	import { readAutoplay, writeAutoplay } from '../storage'
+	import { readAutoplay, writeAutoplay } from '../autoplay'
 
 	/*
 	 * A signed-in viewer's switch follows the saved preference; a guest's lives in the browser.

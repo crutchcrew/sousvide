@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime, vi } from 'bun:test'
 
 import { SESSION_EXPIRED } from '@sousvide/player/errors'
+import { settleFetch, setupEngineTests } from '@sousvide/player/testing/engine'
 
 import { ticketHeaders } from '#/lib/playback-ticket'
 import { TICKET_HEADER } from '#/lib/ticket'
 
-import { setupEngineTests } from './engine-test-harness'
 import {
 	hangUntilAbort,
 	jumpPastExpiry,
@@ -15,7 +15,6 @@ import {
 	REFUSED,
 	RENEW,
 	setOnline,
-	settleFetch,
 	setVisibility,
 	START,
 	ticketEngine,

@@ -3,12 +3,12 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn, vi } from 'bun:test'
 
 import type Shaka from '@crutchcrew/shaka'
+import { PlaybackDiagnostics } from '@sousvide/player/engine/diagnostics'
+import { SabrDiagnostics } from '@sousvide/player/engine/sabr-diagnostics'
 import { Window } from 'happy-dom'
 
 import { diagnosticBatch } from '../diagnostics'
-import { PlaybackDiagnostics } from './diagnostics'
 import { DiagnosticsUpload } from './diagnostics-upload'
-import { SabrDiagnostics } from './sabr-diagnostics'
 
 const page = new Window({ url: 'http://localhost' })
 

@@ -76,10 +76,13 @@
         "@crutchcrew/shaka": "5.3.8",
         "@lucide/svelte": "^1.94.0",
         "@sousvide/ui": "workspace:*",
+        "arktype": "^3.0.10",
         "googlevideo": "^5.2.0",
         "valibot": "^1.6.0",
       },
       "devDependencies": {
+        "@faker-js/faker": "^10.6.0",
+        "fishery": "^2.4.0",
         "happy-dom": "^21.0.4",
         "svelte": "^5.61.1",
       },
