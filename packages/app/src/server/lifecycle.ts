@@ -103,16 +103,16 @@ async function shutdown(signal: string): Promise<void> {
 if (!previous) {
 	// oxlint-disable-next-line eslint/func-style
 	const handleSignal = (signal: string) => {
-		if (state.draining) {
-			if (!awaitingProcessHooks) {
-				exit(0)
-			}
+		if (!state.draining) {
+			// oxlint-disable-next-line eslint/no-void
+			void state.shutdown(signal)
 
 			return
 		}
 
-		// oxlint-disable-next-line eslint/no-void
-		void state.shutdown(signal)
+		if (!awaitingProcessHooks) {
+			exit(0)
+		}
 	}
 
 	process.on('SIGTERM', () => {
