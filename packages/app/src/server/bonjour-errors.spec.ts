@@ -148,4 +148,44 @@ describe('Bonjour errors', () => {
 			warn.mockRestore()
 		}
 	}, 5000)
+
+	it('gives up after 10 attempts when something keeps answering for the host name', async () => {
+		const socket = fakeSocket()
+		const hosts = new Set<string>()
+		const { log, warn } = capture()
+
+		socket.query.mockImplementation((packet) => {
+			const host = packet.questions[1].name
+			hosts.add(host)
+			queueMicrotask(() => {
+				socket.emit('response', {
+					answers: [{ name: host, type: 'A', ttl: 120, data: '192.168.1.99' }],
+					authorities: [],
+					additionals: [],
+				})
+			})
+		})
+
+		const responder = startBonjour(settings, () => socket, findAddress)
+
+		try {
+			socket.emit('ready')
+
+			expect(await Promise.allSettled([responder.ready])).toEqual([
+				{ status: 'rejected', reason: new Error('name is still in use after 10 attempts') },
+			])
+			expect(socket.query).toHaveBeenCalledTimes(10)
+			expect(hosts.size).toBeGreaterThan(1)
+			expect(socket.respond).not.toHaveBeenCalled()
+			expect(warn.mock.calls).toEqual([
+				['[bonjour] not announcing: name is still in use after 10 attempts'],
+			])
+			await responder.stop()
+			await responder.stop()
+			expect(socket.destroy).toHaveBeenCalledTimes(1)
+		} finally {
+			log.mockRestore()
+			warn.mockRestore()
+		}
+	}, 10_000)
 })

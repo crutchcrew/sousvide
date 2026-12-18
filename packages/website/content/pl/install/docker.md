@@ -171,6 +171,4 @@ wyświetlana zostaje bez zmian. Jednoczesne sondy nie rozstrzygają konfliktu. K
 
 Włączenie Bonjour udostępnia urządzeniom w sieci lokalnej adres instancji, nazwę wyświetlaną i
 adres IP serwera. Cel DNS otrzymuje wygenerowaną nazwę. Systemowa nazwa hosta i wersja
-oprogramowania nie są wysyłane. Każdy w sieci lokalnej może ogłosić fałszywą instancję. Klienci
-traktują wykryty adres tak samo jak wpisany ręcznie i wykonują `GET /api/instance`, a następnie
-parowanie.
+oprogramowania nie są wysyłane. Każdy w sieci lokalnej może ogłosić fałszywą instancję. Klienci muszą traktować wykryty adres tak samo jak wpisany ręcznie: przed parowaniem wywołać `GET /api/instance`. Wykrywanie po stronie klienta nie jest częścią tego wydania.

@@ -169,6 +169,4 @@ bleibt gleich. Gleichzeitige Namensprüfungen lösen Konflikte nicht auf. Nach d
 
 Bonjour gibt die Origin, den Anzeigenamen und die Serveradresse an Geräte im LAN weiter.
 Das DNS-Ziel erhält einen generierten Namen. System-Hostname und Softwareversion werden nicht
-übermittelt. Jeder im LAN kann eine gefälschte Instanz ankündigen. Clients behandeln eine
-gefundene Adresse wie eine manuell eingegebene und führen `GET /api/instance` und danach die
-Kopplung aus.
+übermittelt. Jeder im LAN kann eine gefälschte Instanz ankündigen. Clients müssen eine gefundene Adresse wie eine von Hand eingegebene behandeln und vor dem Koppeln `GET /api/instance` aufrufen. Die Geräteerkennung in Clients ist nicht Teil dieses Releases.

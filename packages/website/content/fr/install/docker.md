@@ -173,6 +173,4 @@ Après l’annonce, un conflit déclenche uniquement un avertissement. Seules le
 
 Activer Bonjour communique l’origine, le nom affiché et l’adresse du serveur aux appareils du
 réseau local. La cible DNS utilise un nom généré. Le nom d’hôte du système et la version du logiciel
-ne sont pas transmis. Tout appareil du réseau local peut annoncer une fausse instance. Les clients
-traitent une adresse découverte comme une adresse saisie à la main et effectuent
-`GET /api/instance` avant le jumelage.
+ne sont pas transmis. Tout appareil du réseau local peut annoncer une fausse instance. Les clients doivent traiter une adresse découverte comme une adresse saisie à la main : appeler `GET /api/instance` avant l’appairage. La découverte côté client ne fait pas partie de cette version.

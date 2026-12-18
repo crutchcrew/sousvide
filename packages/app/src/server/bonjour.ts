@@ -6,7 +6,7 @@ import multicastDns from 'multicast-dns'
 
 import { OutgoingAddress, outgoingAddress, type FindAddress } from './bonjour-address'
 import { sendGoodbye } from './bonjour-goodbye'
-import { errorCode, limitedWarn } from './bonjour-log'
+import { asError, errorCode, limitedWarn, unavailable } from './bonjour-log'
 import {
 	bonjourAddresses,
 	bonjourLabel,
@@ -34,6 +34,8 @@ const MDNS_PORT = 5353
 
 const PROBE_INTERVAL_MS = 250
 
+const MAX_ATTEMPTS = 10
+
 class BonjourResponder {
 	public readonly ready = Promise.withResolvers<string>()
 	private readonly options: BonjourOptions
@@ -43,6 +45,7 @@ class BonjourResponder {
 	private host = randomHost()
 	private label: string
 	private attempt = 1
+	private conflicts = 0
 	private probes = 0
 	private timer: ReturnType<typeof setTimeout> | undefined
 	private readonly warnAboutSend = limitedWarn(5)
@@ -67,7 +70,7 @@ class BonjourResponder {
 		this.ready.promise.catch(() => null)
 
 		this.socket.on('error', (error) => {
-			this.fail(error instanceof Error ? error : new Error('unexpected transport error'))
+			this.fail(asError(error))
 		})
 		this.socket.on('warning', (error) => {
 			warn(error.message)
@@ -107,7 +110,7 @@ class BonjourResponder {
 			try {
 				action(...args)
 			} catch (error) {
-				this.fail(error instanceof Error ? error : new Error('unexpected transport error'))
+				this.fail(asError(error))
 			}
 		}
 	}
@@ -200,13 +203,16 @@ class BonjourResponder {
 			return
 		}
 
+		// Instance and host conflicts share one startup budget, so interference cannot keep probing forever.
+		if (this.conflicts === MAX_ATTEMPTS - 1) {
+			this.fail(new Error(`name is still in use after ${MAX_ATTEMPTS} attempts`))
+
+			return
+		}
+
+		this.conflicts += 1
+
 		if (instanceRecords.length > 0) {
-			if (this.attempt === 10) {
-				this.fail(new Error('instance name is still in use after 10 attempts'))
-
-				return
-			}
-
 			this.attempt += 1
 			this.label = bonjourLabel(this.options.name, this.attempt)
 		}
@@ -282,19 +288,6 @@ export function startBonjour(
 
 		return { ready: responder.ready.promise, stop: async () => responder.stop() }
 	} catch (error) {
-		const failure: NodeJS.ErrnoException =
-			error instanceof Error ? error : new Error('unexpected transport error')
-
-		invariant.warn(`[bonjour] not announcing: ${failure.code ?? failure.message}`)
-
-		const ready = Promise.reject<string>(failure)
-		ready.catch(() => null)
-
-		return {
-			ready,
-			stop: async () => {
-				/* The socket never opened. */
-			},
-		}
+		return unavailable(error)
 	}
 }

@@ -170,6 +170,4 @@ anúncio apenas geram um aviso. Somente consultas enviadas da porta UDP 5353 sã
 
 Ativar o Bonjour divulga a origem, o nome exibido e o endereço do servidor aos dispositivos da
 rede local. O destino DNS usa um nome gerado. O nome de host do sistema e a versão do software
-não são enviados. Qualquer pessoa na rede local pode anunciar uma instância falsa. Os clientes
-tratam um endereço descoberto como um endereço digitado manualmente e fazem `GET /api/instance`
-antes do pareamento.
+não são enviados. Qualquer pessoa na rede local pode anunciar uma instância falsa. Os clientes devem tratar um endereço descoberto como um digitado manualmente: chamar `GET /api/instance` antes do pareamento. A descoberta no cliente não faz parte desta versão.

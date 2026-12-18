@@ -165,5 +165,4 @@ Simultaneous probes do not resolve ties. Conflicts after announcement only produ
 
 Enabling Bonjour shares the origin, display name and server address with devices on the local
 network. The DNS target is a generated name. The system hostname and software version are omitted.
-Anyone on the LAN can advertise a fake instance. Clients handle a discovered address the same way
-as a manually entered one, with `GET /api/instance` followed by pairing.
+Anyone on the LAN can advertise a fake instance. Clients must treat a discovered address like one typed by hand: call `GET /api/instance` before pairing. Client discovery is not part of this release.

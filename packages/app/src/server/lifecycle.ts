@@ -5,6 +5,7 @@ import { invariant } from '@crutchcrew/invariant'
 import { closeDb } from './db'
 import { stopJobs } from './jobs/runner'
 import { runProcessShutdownHooks } from './shutdown-hooks'
+import { stopJobsAroundHooks } from './shutdown-order'
 
 interface Lifecycle {
 	draining: boolean
@@ -71,15 +72,14 @@ async function waitForRequests(): Promise<void> {
 async function shutdown(signal: string): Promise<void> {
 	state.draining = true
 	awaitingProcessHooks = true
-	await runProcessShutdownHooks()
-	awaitingProcessHooks = false
-	invariant.log(`[lifecycle] ${signal} received — draining requests and stopping jobs`)
-
-	try {
-		await stopJobs()
-	} catch (error) {
-		invariant.error('[lifecycle] stopping jobs failed:', error)
-	}
+	await stopJobsAroundHooks({
+		stopJobs,
+		runHooks: runProcessShutdownHooks,
+		hooksDone() {
+			awaitingProcessHooks = false
+			invariant.log(`[lifecycle] ${signal} received — draining requests and stopping jobs`)
+		},
+	})
 
 	await waitForRequests()
 

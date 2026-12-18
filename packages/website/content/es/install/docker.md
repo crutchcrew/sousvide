@@ -173,5 +173,4 @@ posteriores al anuncio solo generan un aviso. Solo se responden las consultas en
 Al activar Bonjour, los dispositivos de la red local reciben el origen, el nombre visible y
 la dirección del servidor. El destino DNS usa un nombre generado. No se transmiten el nombre
 del equipo ni la versión del software. Cualquiera en la red local puede anunciar una instancia
-falsa. Los clientes tratan una dirección descubierta igual que una introducida a mano y hacen
-`GET /api/instance` antes del emparejamiento.
+falsa. Los clientes deben tratar una dirección descubierta como una introducida a mano: llamar a `GET /api/instance` antes de emparejar. El descubrimiento en los clientes no forma parte de esta versión.
