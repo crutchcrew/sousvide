@@ -130,6 +130,12 @@ export function trackPullToRefresh(): void {
 	}
 
 	function release() {
+		// A touch cancelled with no pull in progress is none of the gesture's business: an indicator
+		// that is refreshing is put away when the refresh settles.
+		if (!gesture) {
+			return
+		}
+
 		gesture = null
 		show(0, 'idle')
 		syncMoveListener()
@@ -223,7 +229,8 @@ export function trackPullToRefresh(): void {
 		gesture = null
 		syncMoveListener()
 
-		if (pulling && reachesRefresh(offset)) {
+		// A navigation can land on the watch page during the pull: the route is checked again at the end.
+		if (pulling && reachesRefresh(offset) && refreshesOn(location.pathname)) {
 			refreshing = true
 			// oxlint-disable-next-line eslint/no-void -- A failed refresh falls back to a full page load, and the indicator is reset in `finally`.
 			void reload(() => {

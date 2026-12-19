@@ -1,5 +1,5 @@
 ---
-import { SparklesIcon } from '@lucide/svelte'
+import { SparklesIcon, TriangleAlertIcon } from '@lucide/svelte'
 import { Button } from '@sousvide/ui/button'
 import { EmptyState } from '@sousvide/ui/empty-state'
 import { Page } from '@sousvide/ui/page'
@@ -45,13 +45,29 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 				</FeedGrid>
 			</>
 		) : subscriptions.length > 0 ? (
-			<div data-home-feed class="contents">
-				<FeedGrid aria-hidden="true">
-					{Array.from({ length: 8 }, () => (
-						<VideoCardSkeleton />
-					))}
-				</FeedGrid>
-			</div>
+			<>
+				<div data-home-feed class="contents">
+					<FeedGrid aria-hidden="true">
+						{Array.from({ length: 8 }, () => (
+							<VideoCardSkeleton />
+						))}
+					</FeedGrid>
+				</div>
+				{/* What replaces the skeleton when the feed cannot be loaded; the script clones it in. */}
+				<template data-home-feed-error>
+					<div class="flex grow flex-col items-center justify-center pb-6 md:pb-16">
+						<EmptyState
+							title="Couldn't load your feed"
+							description="Check your connection and try again."
+						>
+							<TriangleAlertIcon slot="icon" aria-hidden="true" />
+							<Button slot="actions" size="lg" data-home-feed-retry>
+								Try again
+							</Button>
+						</EmptyState>
+					</div>
+				</template>
+			</>
 		) : (
 			<div class="flex grow flex-col items-center justify-center pb-6 md:pb-16">
 				{user ? (
@@ -136,6 +152,36 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 		})
 	}
 
+	// What stands in the container while the feed loads, to put back when the user retries.
+	let placeholder: Node[] = []
+
+	/*
+	 * Swaps the feed in. When it cannot be loaded (offline, a server error, a signed-out session) the
+	 * skeleton gives way to an error with a retry: left alone it would look like a feed still loading.
+	 */
+	// oxlint-disable-next-line eslint/no-implicit-globals
+	async function loadFeed(container: Element) {
+		try {
+			const response = await fetch('/partials/home-feed')
+
+			if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) {
+				throw new Error(`The feed answered ${response.status}`)
+			}
+
+			const html = await response.text()
+
+			if (container.isConnected) {
+				container.replaceChildren(document.createRange().createContextualFragment(html))
+			}
+		} catch {
+			const failed = document.querySelector<HTMLTemplateElement>('template[data-home-feed-error]')
+
+			if (container.isConnected && failed) {
+				container.replaceChildren(failed.content.cloneNode(true))
+			}
+		}
+	}
+
 	document.addEventListener('astro:page-load', async () => {
 		bind()
 
@@ -145,20 +191,19 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 			return
 		}
 
-		try {
-			const response = await fetch('/partials/home-feed')
+		placeholder = [...container.childNodes].map((node) => node.cloneNode(true))
+		await loadFeed(container)
+	})
 
-			if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) {
-				return
-			}
+	document.addEventListener('click', async (event) => {
+		const retry = event.target instanceof Element && event.target.closest('[data-home-feed-retry]')
+		const container = document.querySelector('[data-home-feed]')
 
-			const html = await response.text()
-
-			if (container.isConnected) {
-				container.replaceChildren(document.createRange().createContextualFragment(html))
-			}
-		} catch {
-			// Keep the skeleton when the feed cannot be loaded.
+		if (!retry || !container) {
+			return
 		}
+
+		container.replaceChildren(...placeholder.map((node) => node.cloneNode(true)))
+		await loadFeed(container)
 	})
 </script>
