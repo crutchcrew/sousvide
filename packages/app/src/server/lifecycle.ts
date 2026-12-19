@@ -1,7 +1,11 @@
+import process, { exit } from 'node:process'
+
 import { invariant } from '@crutchcrew/invariant'
 
 import { closeDb } from './db'
 import { stopJobs } from './jobs/runner'
+import { isShutdownRequested, runProcessShutdownHooks } from './shutdown-hooks'
+import { stopJobsAroundHooks } from './shutdown-order'
 
 interface Lifecycle {
 	draining: boolean
@@ -22,10 +26,12 @@ globalThis.sousvideLifecycle ??= { draining: false, inFlight: 0, shutdown }
 
 const state = globalThis.sousvideLifecycle
 
+let awaitingProcessHooks = false
+
 state.shutdown = shutdown
 
 export function isDraining(): boolean {
-	return state.draining
+	return state.draining || isShutdownRequested()
 }
 
 /** Registers a synchronous cleanup that runs, in registration order, after requests drain and before the database closes. */
@@ -65,13 +71,15 @@ async function waitForRequests(): Promise<void> {
 
 async function shutdown(signal: string): Promise<void> {
 	state.draining = true
-	invariant.log(`[lifecycle] ${signal} received — draining requests and stopping jobs`)
-
-	try {
-		await stopJobs()
-	} catch (error) {
-		invariant.error('[lifecycle] stopping jobs failed:', error)
-	}
+	awaitingProcessHooks = true
+	await stopJobsAroundHooks({
+		stopJobs,
+		runHooks: runProcessShutdownHooks,
+		hooksDone() {
+			awaitingProcessHooks = false
+			invariant.log(`[lifecycle] ${signal} received — draining requests and stopping jobs`)
+		},
+	})
 
 	await waitForRequests()
 
@@ -89,27 +97,27 @@ async function shutdown(signal: string): Promise<void> {
 		invariant.error('[lifecycle] database close failed:', error)
 	}
 
-	// oxlint-disable-next-line eslint/no-undef
-	process.exit(0)
+	exit(0)
 }
 
 if (!previous) {
 	// oxlint-disable-next-line eslint/func-style
 	const handleSignal = (signal: string) => {
-		if (state.draining) {
-			// oxlint-disable-next-line eslint/no-undef
-			process.exit(0)
+		if (!state.draining) {
+			// oxlint-disable-next-line eslint/no-void
+			void state.shutdown(signal)
+
+			return
 		}
 
-		// oxlint-disable-next-line eslint/no-void
-		void state.shutdown(signal)
+		if (!awaitingProcessHooks) {
+			exit(0)
+		}
 	}
 
-	// oxlint-disable-next-line eslint/no-undef
 	process.on('SIGTERM', () => {
 		handleSignal('SIGTERM')
 	})
-	// oxlint-disable-next-line eslint/no-undef
 	process.on('SIGINT', () => {
 		handleSignal('SIGINT')
 	})

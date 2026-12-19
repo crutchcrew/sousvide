@@ -64,6 +64,13 @@ sichere also sowohl die Datenbank als auch das gesamte Datenverzeichnis.
 
 Vollständige Deployment-Beispiele findest du unter [Reverse Proxies und HTTPS](../install/reverse-proxy.md).
 
+## Ankündigung im lokalen Netzwerk (Bonjour)
+
+| Variable                  | Standard   | Zweck und wann ändern                                                                                                                                                                                           |
+| ------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_ENABLE_BONJOUR` | `off`      | Kündigt die Instanz per IPv4-mDNS an. Setze `on` nur mit einer aus dem LAN erreichbaren HTTP(S)-Adresse als `SOUSVIDE_PUBLIC_ORIGIN`. Der normalisierte TXT-Eintrag `origin=` darf höchstens 255 Bytes belegen. |
+| `SOUSVIDE_BONJOUR_NAME`   | `sousvide` | Im LAN angekündigter Name mit 1–63 UTF-8-Bytes. Punkte und Steuerzeichen sind auch bei deaktiviertem Bonjour unzulässig.                                                                                        |
+
 ## Limits und Monitoring
 
 | Variable                        | Standard               | Zweck und wann du sie ändern solltest                                                                                                                                                                                                                                                                                                               |

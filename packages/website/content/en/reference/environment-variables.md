@@ -61,6 +61,13 @@ database and the full data directory.
 
 See [reverse proxies and HTTPS](../install/reverse-proxy.md) for complete deployment examples.
 
+## Local network announcement (Bonjour)
+
+| Variable                  | Default    | Purpose and when to change it                                                                                                                                                       |
+| ------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_ENABLE_BONJOUR` | `off`      | Advertises the instance over IPv4 mDNS. Set to `on` only with an HTTP(S) `SOUSVIDE_PUBLIC_ORIGIN` reachable from the LAN. The normalized `origin=` TXT entry must fit in 255 bytes. |
+| `SOUSVIDE_BONJOUR_NAME`   | `sousvide` | Name advertised to the LAN, 1–63 UTF-8 bytes. Dots and control characters are rejected even when Bonjour is off.                                                                    |
+
 ## Limits and monitoring
 
 | Variable                        | Default                | Purpose and when to change it                                                                                                                                                                                                                                                    |

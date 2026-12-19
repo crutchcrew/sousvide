@@ -131,3 +131,46 @@ Usa HTTPS antes de enviar credenciales por internet. Si añades un reverse proxy
 `SOUSVIDE_TRUST_PROXY` solo con las IP o CIDR desde las que se conecta y reenvía `Host`,
 `X-Forwarded-Proto` y `X-Forwarded-For`. La [guía de reverse proxy y HTTPS](reverse-proxy.md)
 contiene los detalles del despliegue.
+
+## Anuncio en la red local (Bonjour)
+
+Define `SOUSVIDE_ENABLE_BONJOUR=on` en el entorno del contenedor y usa un
+`SOUSVIDE_PUBLIC_ORIGIN` accesible desde el televisor, por ejemplo `https://sousvide.home.arpa`.
+Con HTTPS, el certificado debe ser válido para ese nombre y el televisor debe confiar en él.
+Usa `SOUSVIDE_BONJOUR_NAME` para elegir el nombre visible. Bonjour está desactivado por defecto
+y solo se ejecuta con `bun run start` o con la imagen. Consulta las [variables de entorno](../reference/environment-variables.md).
+
+El `compose.yaml` del repositorio no transmite ningún ajuste de Bonjour, así que `SOUSVIDE_ENABLE_BONJOUR=on` solo en `.env` no anuncia nada. Añade `SOUSVIDE_ENABLE_BONJOUR: 'on'` y, si quieres, `SOUSVIDE_BONJOUR_NAME` en el bloque `environment:` del servicio y recrea el contenedor con `docker compose up -d`.
+
+Bonjour anuncia `_sousvide._tcp` mediante multidifusión IPv4 de enlace local (`224.0.0.251`,
+UDP 5353). Los dispositivos deben compartir la red local. Las redes de invitados, el aislamiento
+de clientes Wi-Fi y las VLAN separadas bloquean el descubrimiento. Si el servidor tiene varias interfaces, el sistema elige la interfaz de multidifusión saliente. El anuncio incluye solo la dirección IPv4 del servidor en esa interfaz, de modo que un anfitrión conectado a varias redes (por ejemplo, la red local, un VPN y puentes de Docker) anuncia únicamente esa dirección. Si el sistema no puede determinarla, no se envía ningún registro de dirección. Evita usar Bonjour en un
+contenedor cuyo VPN controle la ruta de multidifusión predeterminada. [RFC 6762](https://www.rfc-editor.org/rfc/rfc6762)
+
+- **Red bridge de Docker predeterminada.** Se espera que la multidifusión de enlace local permanezca dentro de la red Docker. Esta configuración no se ha probado en una red local real.
+- **Red del anfitrión en Linux.** Usa `network_mode: host` para poner el contenedor en la red local y elimina `ports:`, que Docker ignora en este modo. La aplicación escucha directamente en el anfitrión. La imagen establece `SOUSVIDE_HOST=0.0.0.0`, así que sin el mapeo de puertos la aplicación escucha en todas las interfaces del anfitrión: limita el acceso con el cortafuegos del anfitrión. No fijes `SOUSVIDE_HOST` a una sola dirección: la comprobación de estado de la imagen consulta `localhost`, por lo que el contenedor pasaría a no saludable y `docker compose up -d --wait` fallaría. Si lo haces, sobrescribe `healthcheck.test` para que consulte esa dirección, por ejemplo `["CMD", "bun", "-e", "const r = await fetch('http://192.168.1.10:7676/healthz'); process.exit(r.ok ? 0 : 1)"]`. Esta sobrescritura no se ha probado y requiere cambios para TLS. Esta configuración no se ha probado. En Docker Desktop para Mac y Windows, la red del anfitrión es opcional desde la versión 4.34 y funciona en la capa 4 sin acceso directo a las interfaces del anfitrión. Es de esperar que el descubrimiento Bonjour falle allí. [Red del anfitrión en Docker](https://docs.docker.com/engine/network/drivers/host/)
+- **Reflector mDNS.** En un anfitrión Docker con Linux, `enable-reflector=yes` de Avahi puede retransmitir mDNS entre el puente de Docker y la red local, pero eso no hace accesible la instancia: con la aplicación en un puente de Docker, la dirección se busca dentro del contenedor, así que el registro A anunciado es la dirección del contenedor en el puente, que la red local no alcanza. Un reflector reenvía los paquetes, pero no cambia esa dirección. Usa la red del anfitrión en Linux o un archivo de servicio estático de Avahi en el anfitrión, que anuncia la dirección propia del anfitrión. Esta configuración no se ha probado. [Configuración del demonio Avahi](https://linux.die.net/man/5/avahi-daemon.conf)
+- **Avahi en el anfitrión o en un contenedor con su red.** Mantén `SOUSVIDE_ENABLE_BONJOUR=off` y publica `_sousvide._tcp` con un archivo estático en `/etc/avahi/services/`. Indica el puerto y los valores TXT de tu instancia. Este ejemplo no se ha probado. [Servicios estáticos de Avahi](https://github.com/avahi/avahi/blob/master/man/avahi.service.5.xml.in)
+
+```xml
+<service-group>
+  <name>Living Room</name>
+  <service>
+    <type>_sousvide._tcp</type>
+    <port>7676</port>
+    <txt-record>origin=https://sousvide.home.arpa</txt-record>
+    <txt-record>name=Living Room</txt-record>
+  </service>
+</service-group>
+```
+
+La coexistencia con Avahi en el mismo anfitrión solo se comprobó durante el prototipado en un
+espacio de nombres de red aislado. No se probaron Apple TV, macOS mDNSResponder ni una red local
+real. Si el nombre ya está en uso al arrancar, la etiqueta DNS recibe un sufijo numérico y el
+nombre visible se conserva. Los sondeos simultáneos no resuelven los empates. Los conflictos
+posteriores al anuncio solo generan un aviso. Solo se responden las consultas enviadas desde el puerto UDP 5353; las consultas unicast heredadas desde otros puertos no reciben respuesta. Si el servidor escucha en un puerto elegido por el sistema (`PORT=0`), no se anuncia nada.
+
+Al activar Bonjour, los dispositivos de la red local reciben el origen, el nombre visible y
+la dirección del servidor. El destino DNS usa un nombre generado. No se transmiten el nombre
+del equipo ni la versión del software. Cualquiera en la red local puede anunciar una instancia
+falsa. Los clientes deben tratar una dirección descubierta como una introducida a mano: llamar a `GET /api/instance` antes de emparejar. El descubrimiento en los clientes no forma parte de esta versión.

@@ -1,6 +1,7 @@
 // oxlint-disable eslint/max-lines -- One schema and the config derived from it; splitting them would scatter the list of settings
 
 import { env } from 'bun'
+import { Buffer } from 'node:buffer'
 import { dirname, join } from 'node:path'
 
 import { invariant } from '@crutchcrew/invariant'
@@ -82,6 +83,39 @@ const authSecrets = commaSeparatedType.to(type('string >= 32').array()).default(
 
 const trustedProxies = commaSeparatedType.to(trustedProxy.array()).default('')
 
+const bonjourName = type('string >= 1')
+	.narrow((value, ctx) => Buffer.byteLength(value) <= 63 || ctx.mustBe('at most 63 UTF-8 bytes'))
+	.narrow((value, ctx) => !/\p{Cc}/u.test(value) || ctx.mustBe('free of control characters'))
+	.narrow(
+		(value, ctx) =>
+			!value.includes('.') || ctx.mustBe('free of dots (DNS label escaping is unsupported)'),
+	)
+
+function bonjourOriginError(value: string | undefined): string | undefined {
+	const url = value === undefined ? null : URL.parse(value)
+
+	if (url === null || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
+		return 'SOUSVIDE_PUBLIC_ORIGIN to be set to a LAN-reachable http(s) URL'
+	}
+
+	const host = url.hostname.replace(/\.$/u, '')
+
+	if (
+		(ipv4.allows(host) && host.startsWith('127.')) ||
+		/^\[::ffff:7f[0-9a-f]{2}:/u.test(host) ||
+		host.endsWith('.localhost') ||
+		['localhost', '0.0.0.0', '[::]', '[::1]', '[::ffff:0:0]'].includes(host)
+	) {
+		return 'SOUSVIDE_PUBLIC_ORIGIN to use a hostname other than a loopback or unspecified address'
+	}
+
+	if (Buffer.byteLength(`origin=${url.origin}`) > 255) {
+		return 'SOUSVIDE_PUBLIC_ORIGIN to fit in a 255-byte Bonjour TXT entry including origin='
+	}
+
+	return undefined
+}
+
 export const configSchema = type({
 	SOUSVIDE_DATABASE_PATH: path.default('sousvide.db'),
 	SOUSVIDE_MIGRATIONS_PATH: path.default('src/db/migrations'),
@@ -92,6 +126,11 @@ export const configSchema = type({
 		.to('number.integer > 0')
 		.default('536870912'),
 	SOUSVIDE_PUBLIC_ORIGIN: type('string.url').optional(),
+	SOUSVIDE_ENABLE_BONJOUR: type
+		.enumerated('on', 'off')
+		.configure({ message: 'Invalid option: expected one of "on"|"off"' })
+		.default('off'),
+	SOUSVIDE_BONJOUR_NAME: bonjourName.default('sousvide'),
 	SOUSVIDE_HOST: type('string >= 1').optional(),
 	SOUSVIDE_PORT: type('string.integer.parse').to('1 <= number.integer <= 65535').optional(),
 	SOUSVIDE_AUTH_SECRETS: authSecrets,
@@ -149,6 +188,15 @@ export const configSchema = type({
 	SOUSVIDE_TLS_CERT_PATH: path.optional(),
 	SOUSVIDE_TLS_KEY_PATH: path.optional(),
 })
+	.narrow((value, ctx) => {
+		if (value.SOUSVIDE_ENABLE_BONJOUR === 'off') {
+			return true
+		}
+
+		const expected = bonjourOriginError(value.SOUSVIDE_PUBLIC_ORIGIN)
+
+		return expected === undefined || ctx.reject({ expected, path: ['SOUSVIDE_ENABLE_BONJOUR'] })
+	})
 	.narrow(
 		(value, ctx) =>
 			(value.SOUSVIDE_TLS_CERT_PATH === undefined) ===
@@ -259,9 +307,21 @@ export function parseConfig(
 	// snapshot without invalid variables so defaults and CSV morphs stay owned by the schema.
 	const invalidKeys = new Set(result.issues.map((issue) => issue.path[0]))
 
-	return configSchema.assert(
-		Object.fromEntries(Object.entries(environment).filter(([key]) => !invalidKeys.has(key))),
+	const valid = Object.fromEntries(
+		Object.entries(environment).filter(([key]) => !invalidKeys.has(key)),
 	)
+
+	// A field error can prevent the object-level Bonjour check from running on the first pass.
+	if (valid.SOUSVIDE_ENABLE_BONJOUR === 'on') {
+		const expected = bonjourOriginError(valid.SOUSVIDE_PUBLIC_ORIGIN)
+
+		if (expected !== undefined) {
+			invariant.warn(`Invalid configuration:\nSOUSVIDE_ENABLE_BONJOUR: ${expected}`)
+			delete valid.SOUSVIDE_ENABLE_BONJOUR
+		}
+	}
+
+	return configSchema.assert(valid)
 }
 
 const values = parseConfig(environment)
@@ -294,6 +354,13 @@ export const config = Object.freeze({
 		values.SOUSVIDE_IMAGE_CACHE_DIR ?? join(values.SOUSVIDE_DATA_DIR ?? dbDirectory, 'image-cache'),
 	imageCacheBytes: values.SOUSVIDE_IMAGE_CACHE_BYTES,
 	publicOrigin: values.SOUSVIDE_PUBLIC_ORIGIN,
+	bonjour:
+		values.SOUSVIDE_ENABLE_BONJOUR === 'on' && values.SOUSVIDE_PUBLIC_ORIGIN !== undefined
+			? Object.freeze({
+					name: values.SOUSVIDE_BONJOUR_NAME,
+					origin: new URL(values.SOUSVIDE_PUBLIC_ORIGIN).origin,
+				})
+			: undefined,
 	authSecrets: Object.freeze(values.SOUSVIDE_AUTH_SECRETS),
 	sousvideAccess: values.SOUSVIDE_ACCESS,
 	public: values.SOUSVIDE_ACCESS === 'public',

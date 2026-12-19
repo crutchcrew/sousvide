@@ -16,12 +16,17 @@
  */
 
 import { env, file } from 'bun'
-import { exit } from 'node:process'
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http'
+import process, { exit } from 'node:process'
 
+import type * as nodeAdapter from '@astrojs/node/server.js'
 import { invariant } from '@crutchcrew/invariant'
 
+import { isAnnouncablePort } from './server/bonjour-records'
 import { config } from './server/config'
+import { createEarlyShutdown } from './server/early-shutdown'
 import { adapterPort, startHttpRedirect } from './server/http-redirect'
+import { isShutdownRequested, onProcessShutdown } from './server/shutdown-hooks'
 
 // Process entry (`bun src/start.ts`).
 // The Node adapter reads SERVER_CERT_PATH/SERVER_KEY_PATH when dist/server/entry.mjs is first evaluated.
@@ -83,4 +88,87 @@ if (config.port !== undefined) {
 	env.PORT = `${config.port}`
 }
 
-await import(new URL('../dist/server/entry.mjs', import.meta.url).href)
+const port = adapterPort({ sousvidePort: config.port, port: env.PORT })
+
+const autostart = env.ASTRO_NODE_AUTOSTART
+
+const guardColdShutdown =
+	config.bonjour !== undefined && isAnnouncablePort(port) && autostart !== 'disabled'
+
+if (guardColdShutdown) {
+	env.ASTRO_NODE_AUTOSTART = 'disabled'
+}
+
+// oxlint-disable-next-line typescript/no-unsafe-assignment -- Astro emits this file from the Node adapter server entry.
+const entry: typeof nodeAdapter = await import(
+	new URL('../dist/server/entry.mjs', import.meta.url).href
+)
+
+let serverDone: Promise<void> | undefined
+
+if (guardColdShutdown) {
+	if (autostart === undefined) {
+		delete env.ASTRO_NODE_AUTOSTART
+	} else {
+		env.ASTRO_NODE_AUTOSTART = autostart
+	}
+
+	const { server, done } = entry.startServer()
+
+	serverDone = done
+
+	// Astro imports the route and middleware on demand. Refuse requests before either can open SQLite.
+	const httpServer = server.server
+	// SAFETY: Node emits the HTTP request and response pair to every 'request' listener.
+	const listeners = httpServer.listeners('request') as RequestListener[]
+
+	httpServer.removeAllListeners('request')
+	httpServer.on('request', (request: IncomingMessage, response: ServerResponse) => {
+		if (isShutdownRequested()) {
+			response.writeHead(503, {
+				'Retry-After': '5',
+				Connection: 'close',
+				'Cache-Control': 'no-store',
+				'Content-Type': 'text/plain; charset=utf-8',
+			})
+			response.end('degraded\n')
+
+			return
+		}
+
+		// The standalone listener uses the runtime host and port when constructing requests.
+		for (const listener of listeners) {
+			listener.call(httpServer, request, response)
+		}
+	})
+}
+
+// Astro loads the request lifecycle lazily. The wrapper owns signals until then.
+const stopBeforeFirstRequest = createEarlyShutdown(() => {
+	exit(0)
+})
+
+if (config.bonjour !== undefined) {
+	if (guardColdShutdown) {
+		const { startBonjour } = await import('./server/bonjour')
+		const bonjour = startBonjour({ ...config.bonjour, port })
+
+		onProcessShutdown(bonjour.stop)
+
+		process.on('SIGTERM', stopBeforeFirstRequest)
+		process.on('SIGINT', stopBeforeFirstRequest)
+	} else if (autostart === 'disabled') {
+		invariant.log('[bonjour] not announcing: ASTRO_NODE_AUTOSTART is disabled')
+	} else {
+		invariant.log('[bonjour] not announcing: the server listens on an OS-chosen port')
+	}
+}
+
+if (serverDone !== undefined) {
+	try {
+		await serverDone
+	} catch (error) {
+		invariant.error(error)
+		exit(1)
+	}
+}

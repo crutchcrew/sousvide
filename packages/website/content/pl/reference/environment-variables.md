@@ -61,6 +61,13 @@ bazę danych, jak i cały katalog danych.
 
 Pełne przykłady wdrożeń znajdziesz w [reverse proxy i HTTPS](../install/reverse-proxy.md).
 
+## Ogłaszanie w sieci lokalnej (Bonjour)
+
+| Zmienna                   | Domyślnie  | Przeznaczenie i kiedy zmienić                                                                                                                                                                   |
+| ------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_ENABLE_BONJOUR` | `off`      | Ogłasza instancję przez mDNS w IPv4. Ustaw `on` tylko z adresem HTTP(S) `SOUSVIDE_PUBLIC_ORIGIN` dostępnym z sieci lokalnej. Znormalizowany wpis TXT `origin=` musi zmieścić się w 255 bajtach. |
+| `SOUSVIDE_BONJOUR_NAME`   | `sousvide` | Nazwa rozgłaszana w sieci lokalnej, od 1 do 63 bajtów UTF-8. Kropki i znaki sterujące są odrzucane także przy wyłączonym Bonjour.                                                               |
+
 ## Limity i monitorowanie
 
 | Zmienna                         | Wartość domyślna       | Przeznaczenie i kiedy zmienić                                                                                                                                                                                                                                                                                              |
