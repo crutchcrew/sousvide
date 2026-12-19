@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, setSystemTime } from 'bun:test'
+import { afterEach, describe, expect, it, setSystemTime, spyOn } from 'bun:test'
+
+import { stubFetch } from '#tests/helpers/proxy-rotation'
 
 import {
 	circuitStates,
@@ -9,6 +11,7 @@ import {
 	type Upstream,
 	UpstreamHttpError,
 } from './upstream'
+import { createProxyRotation } from './youtube-proxy-rotation'
 
 const start = new Date('2026-12-19T00:00:00Z')
 
@@ -45,6 +48,59 @@ describe('upstream degradation', () => {
 				generation: 0,
 			})
 		}
+	})
+
+	describe('while the proxy changes its address', () => {
+		const reset = Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' })
+
+		async function fail(): Promise<void> {
+			await guard('innertube-player', async () => {
+				throw reset
+			}).catch(() => null)
+		}
+
+		it('does not count the requests the proxy dropped, and counts again afterwards', async () => {
+			const { promise, resolve } = Promise.withResolvers<Response>()
+			const fetcher = spyOn(globalThis, 'fetch').mockImplementation(stubFetch(async () => promise))
+
+			try {
+				const rotation = createProxyRotation({ url: 'http://proxy.test/rotate' })('bot check')
+
+				for (let attempt = 0; attempt < 6; attempt += 1) {
+					// oxlint-disable-next-line eslint/no-await-in-loop -- Each call meets the same circuit.
+					await fail()
+				}
+
+				expect(circuitStates()['innertube-player']).toBe('closed')
+
+				resolve(new Response('new address'))
+				await rotation
+			} finally {
+				fetcher.mockRestore()
+			}
+
+			await openCircuit('innertube-player')
+		})
+
+		it('does not count a request that began before the rotation and failed after it', async () => {
+			const request = Promise.withResolvers<never>()
+			const call = guard('rss', async () => request.promise).catch(() => null)
+
+			const fetcher = spyOn(globalThis, 'fetch').mockImplementation(
+				stubFetch(async () => new Response('new address')),
+			)
+
+			try {
+				await createProxyRotation({ url: 'http://proxy.test/rotate' })('bot check')
+			} finally {
+				fetcher.mockRestore()
+			}
+
+			request.reject(new UpstreamHttpError(503))
+			await call
+
+			expect(globalThis.sousvideUpstreamCircuits?.rss.failures).toBe(0)
+		})
 	})
 
 	it('shows the RSS notice and skips feed work during an RSS-only outage', async () => {

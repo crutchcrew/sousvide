@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, mock, setSystemTime, spyOn
 import { invariant } from '@crutchcrew/invariant'
 
 import { render } from '#/server/metrics'
+import { rotateProxy } from '#tests/helpers/proxy-rotation'
 
 import { createBotGuardWindow, mintPoToken, reportIgnoredToken } from './po-token'
 
@@ -206,6 +207,13 @@ describe('createBotGuardWindow', () => {
 			expect(invariant.warn).toHaveBeenCalledTimes(2)
 			await mintPoToken('video', factory ?? undefined)
 			expect(factory).toHaveBeenCalledTimes(3)
+		})
+
+		it('builds a new minter once the proxy has a new address', async () => {
+			await rotateProxy()
+
+			await mintPoToken('video', factory ?? undefined)
+			expect(factory).toHaveBeenCalledTimes(2)
 		})
 
 		it('keeps minting with the previous minter if recreation fails', async () => {

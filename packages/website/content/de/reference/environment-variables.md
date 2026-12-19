@@ -82,6 +82,15 @@ Vollständige Deployment-Beispiele findest du unter [Reverse Proxies und HTTPS](
 
 Siehe [Rate- und Größenlimits](../operate/limits.md), [Monitoring](../operate/monitoring.md), [Backups](../operate/backups.md) und [Upgrades](../operate/upgrades.md).
 
+## Ausgehender Proxy für YouTube
+
+| Variable                            | Standard      | Zweck und wann du sie ändern solltest                                                                                                                                                                                                                                                                           |
+| ----------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_YOUTUBE_PROXY`            | Nicht gesetzt | Absolute `http://`-URL eines HTTP-Proxys, der CONNECT unterstützt, ohne Zugangsdaten, zum Beispiel `http://proxy:3128`. Jede Anfrage an Google- und YouTube-Hosts läuft über ihn. SponsorBlock, Return YouTube Dislike und der AiSList-Download bleiben direkt. Nicht gesetzt: direkte Verbindung.              |
+| `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | Nicht gesetzt | Absolute `http://`- oder `https://`-URL, an die sousvide einen POST sendet, um eine neue Adresse zu bekommen, wenn YouTube den Bot-Check zeigt. Braucht `SOUSVIDE_YOUTUBE_PROXY`. Mindestens 60 Sekunden Abstand, höchstens drei in 30 Minuten. Setze sie nur für einen Proxy, der seine Adresse wechseln kann. |
+
+Die meisten Installationen brauchen keine von beiden. Ein Fehler in einer der beiden stoppt sousvide beim Start, auch außerhalb der Produktion: Es weicht nicht auf eine direkte Verbindung aus. Unter [Betrieb auf einer Cloud-Adresse](../troubleshooting/connectivity.md#betrieb-auf-einer-cloud-adresse) steht, was der Proxy leisten muss und was die Rotation tut.
+
 ## SponsorBlock
 
 | Variable                    | Standard                   | Zweck und wann du sie ändern solltest                                                                                                                                                                                                                                                 |

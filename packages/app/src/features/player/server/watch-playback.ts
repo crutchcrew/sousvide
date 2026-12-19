@@ -1,10 +1,11 @@
 import { invariant } from '@crutchcrew/invariant'
 import type { Playback, Protocol } from '@sousvide/player/playback'
 
-import { cachedFor } from '#/server/cache'
+import { cachedFor, evictCached } from '#/server/cache'
 import { videoplaybackUrl } from '#/server/invidious/media-urls'
 import type { DocumentFormat } from '#/server/video-document-types'
 import { YoutubeBlockedError } from '#/server/youtube'
+import { onProxyRotation } from '#/server/youtube-proxy-rotation'
 
 import type { WatchPart, WatchPartError } from '../api'
 import { resolvePlayback, UnplayableError } from './resolve'
@@ -14,6 +15,11 @@ import type { WatchContext } from './watch-parts'
 const PROGRESSIVE_MARGIN_MS = 10 * 60_000
 
 const NO_PROGRESSIVE_TTL_MS = 60 * 60_000
+
+// The URL only works from the address that asked for it.
+onProxyRotation(() => {
+	evictCached('video:progressive:')
+})
 
 /*
  * The progressive format of a video, kept until shortly before its URL expires. The video document

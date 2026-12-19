@@ -7,7 +7,8 @@ import { createColdStartToken } from 'bgutils-js/webpo'
 import type { ReloadPlaybackContext } from 'googlevideo/protos'
 import { Constants, YT, type ApiResponse, type Innertube } from 'youtubei.js'
 
-import { withTimeout, YoutubeBlockedError } from '#/server/youtube'
+import { isBotCheckReason, withTimeout, YoutubeBlockedError } from '#/server/youtube'
+import { retryOnNewAddress } from '#/server/youtube-proxy-retry'
 
 import { buildSabrFormat } from 'googlevideo/utils'
 
@@ -85,6 +86,13 @@ export interface PlayerData {
  * `Playback.sources` which ones the viewer can switch between.
  */
 export async function resolvePlayback(
+	videoId: string,
+	requested?: Protocol,
+): Promise<ResolvedPlayback> {
+	return retryOnNewAddress('playback', async () => resolvePlaybackOnce(videoId, requested))
+}
+
+async function resolvePlaybackOnce(
 	videoId: string,
 	requested?: Protocol,
 ): Promise<ResolvedPlayback> {
@@ -453,7 +461,7 @@ async function resolveSabr(
 	const status = data.playabilityStatus
 
 	if (status?.status !== 'OK') {
-		throw toUnplayable(status)
+		throw toUnplayable(status, data.videoDetails !== undefined)
 	}
 
 	if (
@@ -547,12 +555,12 @@ export function fetchWebPlayer(
 	})
 }
 
-export function toUnplayable(status: PlayerData['playabilityStatus']): Error {
+export function toUnplayable(status: PlayerData['playabilityStatus'], hasDetails = false): Error {
 	const reason = status?.reason ?? 'This video is unavailable'
 
 	// Bot detection is our problem, not the video's.
 	if (status?.status === 'LOGIN_REQUIRED') {
-		return new YoutubeBlockedError(reason)
+		return new YoutubeBlockedError(reason, !hasDetails && isBotCheckReason(status.reason))
 	}
 
 	// oxlint-disable-next-line eslint/require-unicode-regexp

@@ -43,9 +43,51 @@ na ten adres, bo sprawdzenie pod kątem botów dotyczy żądań odtwarzacza.
 1. Odczekaj kilka godzin i spróbuj ponownie; blokady często znikają same.
 2. Upewnij się, że wychodzący IPv4 działa i że nic na hoście nie wysyła ruchu twojego serwera
    z różnych adresów.
-3. Przenieś serwer do innej sieci lub na inny adres, na przykład z centrum danych na łącze domowe.
-   Żadne z tych rozwiązań nie gwarantuje sukcesu.
+3. Przenieś serwer do innej sieci lub na inny adres, na przykład z centrum danych na łącze domowe,
+   albo [wyślij jego ruch do YouTube przez proxy](#działanie-na-adresie-z-chmury). Żadne z tych
+   rozwiązań nie gwarantuje sukcesu.
 4. Zaktualizuj do [najnowszego wydania](../operate/upgrades.md), jeśli canary zgłasza zmianę
    parsera.
 5. Poproś o pomoc, podając powyższe linie logu; zobacz
    [problemy z odtwarzaniem](playback.md#zgłaszanie-problemu).
+
+## Działanie na adresie z chmury
+
+YouTube pokazuje swoje sprawdzenie pod kątem botów wielu adresom z chmury i centrów danych. Jeśli
+twój serwer działa na takim adresie, możesz wysyłać jego ruch do YouTube przez proxy HTTP, które ma
+inny adres. To opcjonalne: sousvide łączy się bezpośrednio, dopóki nie ustawisz proxy.
+
+Ustaw `SOUSVIDE_YOUTUBE_PROXY` na proxy HTTP obsługujące CONNECT. Każde zapytanie do hostów Google i
+YouTube wychodzi wtedy przez nie: metadane, odtwarzanie, media, napisy, obrazy i feedy kanałów.
+SponsorBlock, Return YouTube Dislike i pobieranie AiSList pozostają bezpośrednie.
+
+Proxy musi wysyłać cały ten ruch z jednego adresu. Adresy URL wideo Google działają tylko z adresu,
+który o nie poprosił, więc proxy przełączające się między adresami albo między IPv4 a IPv6 przerywa
+odtwarzanie.
+
+Gdy proxy jest ustawione, Google widzi w tych zapytaniach adres proxy zamiast adresu twojego
+serwera. sousvide przekazuje proxy każdą nazwę hosta, więc to proxy ją rozwiązuje. To, co z kolei
+ujawnia samo proxy, na przykład zapytania DNS wysyłane z twojej sieci, zależy od proxy. Jeśli proxy
+nie działa, zapytania kończą się błędem: sousvide nie przechodzi na połączenie bezpośrednie.
+
+### Rotacja adresu
+
+`SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` jest dla proxy, które potrafi zmienić adres. Gdy zapytanie o
+metadane albo zapytanie odtwarzacza dla filmu trafia na sprawdzenie pod kątem botów, sousvide wysyła
+POST na ten URL i czeka do 45 sekund. Odpowiedź 2xx oznacza, że proxy ma nowy adres.
+
+sousvide zaczyna wtedy od nowa wszystko, co należało do starego adresu: swoje klienty YouTube, z
+nową tożsamością odwiedzającego, oraz zachowane adresy URL strumieni. Ponawia nieudane zapytanie
+jeden raz. Jeśli i ono się nie powiedzie, widzisz zwykły błąd. Nowy adres nie gwarantuje, że YouTube
+go zaakceptuje.
+
+- Tylko sprawdzenie pod kątem botów prosi o nowy adres. Film prywatny albo z ograniczeniem wiekowym
+  tego nie robi.
+- Zapytania, które zawodzą w tym samym czasie, współdzielą jedną rotację.
+- Rotacje dzieli co najmniej 60 sekund i jest ich najwyżej trzy w ciągu dowolnych 30 minut. Kolejne
+  są pomijane.
+- Film, który już był odtwarzany, może się zatrzymać, bo adresy URL jego strumieni należą do starego
+  adresu. Odśwież stronę.
+- Każda rotacja zapisuje linię logu `[youtube-proxy] rotation result=...` z powodem i jest liczona w
+  `sousvide_youtube_proxy_rotations_total` według `result` (`ok`, `failed` lub `skipped`). Gdy
+  rotacje są pomijane, logowana jest tylko pierwsza.

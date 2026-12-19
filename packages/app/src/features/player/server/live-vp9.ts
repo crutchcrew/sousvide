@@ -1,5 +1,7 @@
 import type { LiveVp9Format } from '@sousvide/player/playback'
 
+import { onProxyRotation } from '#/server/youtube-proxy-rotation'
+
 import { fetchPlayer, playbackInnertube } from './innertube'
 import type { PlayerData } from './resolve'
 
@@ -58,6 +60,11 @@ interface PoolEntry {
 }
 
 const pool = new Map<string, PoolEntry>()
+
+// The pooled URLs only work from the address that asked for them.
+onProxyRotation(() => {
+	pool.clear()
+})
 
 function storeEntry(videoId: string, entry: PoolEntry): void {
 	if (!pool.has(videoId) && pool.size >= MAX_POOL_VIDEOS) {

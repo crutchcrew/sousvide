@@ -4,13 +4,14 @@ import { invariant } from '@crutchcrew/invariant'
 import { playerInvariant } from '@sousvide/player/errors'
 import { BotGuardClient } from 'bgutils-js/botguard'
 import type { WebPoSignalOutput } from 'bgutils-js/shared-types'
-import { JSDOM, type DOMWindow } from 'jsdom'
+import { JSDOM, requestInterceptor, type DOMWindow } from 'jsdom'
 
 import { captureResponse } from '#/server/canary-response'
 import { onShutdown } from '#/server/lifecycle'
 import { counter, histogram } from '#/server/metrics'
 import { guard, UpstreamHttpError } from '#/server/upstream'
 import { upstreamFetch } from '#/server/upstream-fetch'
+import { onProxyRotation } from '#/server/youtube-proxy-rotation'
 
 import { buildURL, getHeaders, parseLooseJSON, u8ToBase64, USER_AGENT } from 'bgutils-js/utils'
 
@@ -162,6 +163,17 @@ function assertSingleGlobal(window: DOMWindow): void {
 	)
 }
 
+/*
+ * BotGuard is evaluated into the window; the window has nothing to load by itself. A request of its
+ * own would leave past `upstreamFetch`, so neither through the YouTube proxy nor pinned to IPv4:
+ * it is refused and logged.
+ */
+const refuseWindowRequests = requestInterceptor((request) => {
+	invariant.warn(`[po-token] refused a request from the BotGuard window: ${request.url}`)
+
+	return new Response(null, { status: 404 })
+})
+
 export function createBotGuardWindow(): DOMWindow {
 	/* `happy-dom` is fingerprinted by BotGuard since 2026-10-08: GenerateIT rejects it or issues tokens
 	 * that googlevideo ignores. runScripts 'outside-only' gives window.eval in jsdom's own realm, so the
@@ -171,7 +183,7 @@ export function createBotGuardWindow(): DOMWindow {
 		{
 			url: 'https://www.youtube.com/',
 			referrer: 'https://www.youtube.com/',
-			resources: { userAgent: USER_AGENT },
+			resources: { userAgent: USER_AGENT, interceptors: [refuseWindowRequests] },
 			runScripts: 'outside-only',
 			pretendToBeVisual: true,
 		},
@@ -421,3 +433,11 @@ export function shutdownMinter(): void {
 }
 
 onShutdown(shutdownMinter)
+
+// The integrity token belongs to the address that asked for it: after a rotation the next mint
+// builds a new minter from the new address.
+onProxyRotation(() => {
+	if (current) {
+		current.expiresAt = 0
+	}
+})

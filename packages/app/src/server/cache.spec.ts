@@ -107,6 +107,44 @@ describe('cached', () => {
 			expect(calls).toBe(2)
 		})
 
+		describe('evictCached()', () => {
+			it('drops the entries under a prefix and no others', async () => {
+				const { cached, evictCached } = await import('./cache')
+				let loads = 0
+
+				async function load(): Promise<number> {
+					loads += 1
+
+					return loads
+				}
+
+				expect(await cached('evict:a', 60_000, load)).toBe(1)
+				expect(await cached('evict:b', 60_000, load)).toBe(2)
+				expect(await cached('evicted-not:a', 60_000, load)).toBe(3)
+
+				evictCached('evict:')
+
+				expect(await cached('evict:a', 60_000, load)).toBe(4)
+				expect(await cached('evict:b', 60_000, load)).toBe(5)
+				expect(await cached('evicted-not:a', 60_000, load)).toBe(3)
+			})
+
+			it('does not keep what a load in flight returns', async () => {
+				const { cached, evictCached } = await import('./cache')
+				const { promise, resolve } = Promise.withResolvers<string>()
+
+				const early = cached('evict-flight:a', 60_000, async () => promise)
+
+				evictCached('evict-flight:')
+				resolve('asked before')
+
+				expect(await early).toBe('asked before')
+				expect(await cached('evict-flight:a', 60_000, async () => 'asked after')).toBe(
+					'asked after',
+				)
+			})
+		})
+
 		describe('primeCached()', () => {
 			it('serves a primed value to a later cached() call without running the loader', async () => {
 				const { cached, primeCached } = await import('./cache')

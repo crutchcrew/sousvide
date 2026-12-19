@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'bun:test'
+import { afterEach, describe, expect, it, spyOn, vi } from 'bun:test'
+
+import { invariant } from '@crutchcrew/invariant'
 
 import {
+	isBotCheckReason,
 	isPlaylistId,
 	resetYoutubeClient,
 	withRequestTimeout,
@@ -24,6 +27,43 @@ describe('youtube client', () => {
 	afterEach(() => {
 		vi.useRealTimers()
 		resetYoutubeClient()
+	})
+
+	describe('isBotCheckReason', () => {
+		it('recognises the bot check by its wording, with either apostrophe', () => {
+			expect(isBotCheckReason('Sign in to confirm you’re not a bot')).toBe(true)
+			expect(isBotCheckReason("Sign in to confirm you're not a bot")).toBe(true)
+		})
+
+		it('tells a private video and an age gate from it without a warning', () => {
+			const warned = spyOn(invariant, 'warn')
+
+			try {
+				expect(isBotCheckReason('This video is private')).toBe(false)
+				expect(isBotCheckReason('Sign in to confirm your age')).toBe(false)
+				expect(warned).not.toHaveBeenCalled()
+			} finally {
+				warned.mockRestore()
+			}
+		})
+
+		it('warns once about wording it does not know', () => {
+			const warned = spyOn(invariant, 'warn').mockImplementation(() => {
+				/* Keep the warning out of the test output. */
+			})
+
+			try {
+				expect(isBotCheckReason()).toBe(false)
+				warned.mockClear()
+
+				expect(isBotCheckReason('Please sign in, says this spec')).toBe(false)
+				expect(isBotCheckReason('Please sign in, says this spec')).toBe(false)
+				expect(warned).toHaveBeenCalledTimes(1)
+				expect(warned.mock.calls[0]?.[0]).toContain('"Please sign in, says this spec"')
+			} finally {
+				warned.mockRestore()
+			}
+		})
 	})
 
 	describe('withTimeout', () => {

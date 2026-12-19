@@ -20,3 +20,16 @@ source checkout.
 
 Server log tags: `[sabr]` unusual SABR responses, `[proxy]` upstream failures, `[limit]` throttling,
 `[po-token]` token minter, `[playback-diag]` opt-in client events (up to 500 kept in memory).
+
+## Cloud server bot checks
+
+A watch page that says YouTube is blocking the server (`503 blocked`, "Sign in to confirm you're not
+a bot") usually means a cloud address. An HTTP proxy with another address can carry sousvide's
+YouTube traffic: set `SOUSVIDE_YOUTUBE_PROXY`, and `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` if the proxy
+can change its address on request. The proxy must send everything from one address.
+
+On a bot check sousvide POSTs to the rotation URL, starts its InnerTube clients and cached stream
+URLs over and retries once. A private or age-restricted video does not ask for a new address.
+Rotations are single-flight, at least 60 seconds apart and at most three per 30 minutes. Read
+`[youtube-proxy] rotation` log lines and `sousvide_youtube_proxy_rotations_total` by `result`. A new
+address can still get the bot check, and a video that was playing may need a reload.

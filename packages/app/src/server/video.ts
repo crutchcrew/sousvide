@@ -15,6 +15,7 @@ import { guard } from './upstream'
 import { notifyVideoFetched } from './video-fetched'
 import {
 	isBotCheck,
+	isBotCheckReason,
 	isVideoId,
 	parseLockup,
 	withTimeout,
@@ -24,6 +25,7 @@ import {
 	YoutubeBlockedError,
 	type LockupVideo,
 } from './youtube'
+import { retryOnNewAddress } from './youtube-proxy-retry'
 
 export interface RelatedVideo extends LockupVideo {
 	uploadedAt: number
@@ -193,8 +195,12 @@ const VIDEO_DETAILS_MAX_AGE = 6 * HOUR
  * `jobs/index.ts` (DATA-4) can wrap it in a per-item timeout when passing it to `backfillVideos` as
  * `fetch` — the InnerTube call itself has none.
  */
-// oxlint-disable-next-line eslint/complexity
 async function fetchVideoInfoFromYoutube(videoId: string): Promise<VideoInfo> {
+	return retryOnNewAddress('metadata', async () => fetchVideoInfoOnce(videoId))
+}
+
+// oxlint-disable-next-line eslint/complexity
+async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 	// `getBasicInfo` calls the player endpoint, so its failures count against the player circuit and
 	// a player outage doesn't degrade feeds.
 	const info = await guard(
@@ -224,7 +230,9 @@ async function fetchVideoInfoFromYoutube(videoId: string): Promise<VideoInfo> {
 			basic_info.id !== undefined && basic_info.channel !== null,
 		)
 	) {
-		throw new YoutubeBlockedError(info.playability_status?.reason)
+		const reason = info.playability_status?.reason
+
+		throw new YoutubeBlockedError(reason, isBotCheckReason(reason))
 	}
 
 	unavailableInvariant(

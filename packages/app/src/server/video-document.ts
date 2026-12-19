@@ -1,5 +1,5 @@
 import { withoutAislistChannels, type AislistOptions } from './aislist'
-import { cached, recordYoutubeRequest } from './cache'
+import { cached, evictCached, recordYoutubeRequest } from './cache'
 import { db as defaultDb } from './db'
 import type { LibraryDb as Db } from './db/types'
 import { probeHlsMaster } from './hls-probe'
@@ -18,6 +18,7 @@ import type {
 import { classifyPlayability } from './video-playability'
 import { primeWatchNext } from './watch-next'
 import { isVideoId, withTimeout, youtube, YOUTUBE_DEFAULT_TIMEOUT_MS } from './youtube'
+import { onProxyRotation } from './youtube-proxy-rotation'
 
 export type { VideoDocument } from './video-document-types'
 
@@ -235,6 +236,11 @@ export async function fetchVideoDocument(
 			}
 		: document
 }
+
+// A document carries stream URLs, and those only work from the address that asked for them.
+onProxyRotation(() => {
+	evictCached('video:document:')
+})
 
 /*
  * The cached document keeps the full recommended list; channels on the AiSList are dropped on every
