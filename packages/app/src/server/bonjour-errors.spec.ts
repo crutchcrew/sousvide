@@ -3,11 +3,15 @@ import { describe, expect, it, spyOn } from 'bun:test'
 import { startBonjour } from './bonjour'
 import { fakeSocket } from './bonjour-fakes'
 import { errorCode, limitedWarn } from './bonjour-log'
-import type { Transport } from './bonjour-transport'
+import type { Answer, Transport } from './bonjour-transport'
 
 const settings = { name: 'Living Room', origin: 'https://sousvide.home.arpa', port: 7676 }
 
 const announcing = '[bonjour] announcing "Living Room" on port 7676 for https://sousvide.home.arpa'
+
+function ttlOf(record: Answer): number | undefined {
+	return record.type === 'OPT' ? undefined : record.ttl
+}
 
 async function findAddress(): Promise<string> {
 	return '192.168.1.4'
@@ -188,4 +192,56 @@ describe('Bonjour errors', () => {
 			warn.mockRestore()
 		}
 	}, 10_000)
+
+	it('withdraws the records once when the socket fails after probing, and stop is then harmless', async () => {
+		const socket = fakeSocket()
+		const { log, warn } = capture()
+		const responder = startBonjour(settings, () => socket, findAddress)
+		const failure = Object.assign(new Error('boom'), { code: 'ECONNRESET' })
+
+		try {
+			socket.emit('ready')
+			await responder.ready
+			socket.respond.mockClear()
+			socket.emit('error', failure)
+			await responder.stop()
+			await responder.stop()
+
+			const goodbye = socket.respond.mock.calls[0]?.[0]
+
+			expect(socket.respond).toHaveBeenCalledTimes(1)
+			expect(
+				Array.isArray(goodbye) ? goodbye.map((record) => [record.type, ttlOf(record)]) : [],
+			).toEqual([
+				['PTR', 0],
+				['SRV', 0],
+				['TXT', 0],
+				['A', 0],
+			])
+			expect(socket.destroy).toHaveBeenCalledTimes(1)
+			expect(warn.mock.calls).toEqual([['[bonjour] not announcing: ECONNRESET']])
+		} finally {
+			log.mockRestore()
+			warn.mockRestore()
+		}
+	}, 5000)
+
+	it('sends nothing when the socket fails before probing finished', async () => {
+		const socket = fakeSocket()
+		const { log, warn } = capture()
+		const responder = startBonjour(settings, () => socket, findAddress)
+
+		try {
+			socket.emit('ready')
+			socket.emit('error', Object.assign(new Error('boom'), { code: 'EACCES' }))
+			await responder.stop()
+
+			expect(await Promise.allSettled([responder.ready])).toHaveLength(1)
+			expect(socket.respond).not.toHaveBeenCalled()
+			expect(socket.destroy).toHaveBeenCalledTimes(1)
+		} finally {
+			log.mockRestore()
+			warn.mockRestore()
+		}
+	}, 5000)
 })

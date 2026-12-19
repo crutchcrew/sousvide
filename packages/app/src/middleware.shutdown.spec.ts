@@ -1,4 +1,5 @@
-import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
+import { env } from 'node:process'
 
 import { defineMiddleware } from 'astro/middleware'
 
@@ -42,13 +43,28 @@ async function request(next: () => Promise<Response>): Promise<Response> {
 }
 
 describe('middleware during early shutdown', () => {
+	let previousDatabasePath: string | undefined
+
 	/* The mocks must be in place before the real middleware is imported. */
 	beforeAll(async () => {
+		// The real middleware opens the configured database on import, so give this file its own
+		// in-memory one, unless an earlier file of the run has already opened a database.
+		previousDatabasePath = env.SOUSVIDE_DATABASE_PATH
+		env.SOUSVIDE_DATABASE_PATH = ':memory:'
+
 		await mock.module('astro:middleware', () => ({ defineMiddleware }))
 
 		await mock.module('./jobs', () => ({}))
 
 		await mock.module('./server/jobs', () => ({}))
+	})
+
+	afterAll(() => {
+		if (previousDatabasePath === undefined) {
+			delete env.SOUSVIDE_DATABASE_PATH
+		} else {
+			env.SOUSVIDE_DATABASE_PATH = previousDatabasePath
+		}
 	})
 
 	afterEach(() => {

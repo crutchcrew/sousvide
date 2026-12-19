@@ -119,7 +119,8 @@ class BonjourResponder {
 		if (this.closing === undefined) {
 			invariant.warn(`[bonjour] not announcing: ${error.code ?? error.message}`)
 			this.ready.reject(error)
-			this.close(false).catch(() => null)
+			// Peers may already hold the records, so withdraw them if probing had finished.
+			this.close(this.probed).catch(() => null)
 		}
 	}
 
