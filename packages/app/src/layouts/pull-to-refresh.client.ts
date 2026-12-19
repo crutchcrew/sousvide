@@ -108,6 +108,25 @@ async function reload(settled: () => void): Promise<void> {
 }
 
 /**
+ * Whether the router has a navigation in flight. While its fetch is out, `location` still names the
+ * old page, and a refresh of that page would abort the navigation the user asked for, so no pull
+ * starts or completes then. `onStart` runs when a navigation begins.
+ */
+function watchNavigation(onStart: () => void): () => boolean {
+	let pending = false
+
+	document.addEventListener('astro:before-preparation', () => {
+		pending = true
+		onStart()
+	})
+	document.addEventListener('astro:page-load', () => {
+		pending = false
+	})
+
+	return () => pending
+}
+
+/**
  * Pull-to-refresh for the installed web app, where the browser's own is off: pulling down from the
  * very top of the page refreshes its content, not the whole app. The refresh is a navigation to the
  * current URL through the router, so the page is fetched and swapped and what persists stays.
@@ -115,6 +134,11 @@ async function reload(settled: () => void): Promise<void> {
 export function trackPullToRefresh(): void {
 	let gesture: Gesture | null = null
 	let refreshing = false
+
+	const navigating = watchNavigation(() => {
+		release()
+	})
+
 	// Whether the top of the page is on screen. Assumed until the observer says otherwise.
 	let atTop = true
 	let listeningToMoves = false
@@ -153,7 +177,7 @@ export function trackPullToRefresh(): void {
 
 		const touch = event.touches.item(0)
 
-		if (touch === null || refreshing || gesture !== null || !canPullFrom(event)) {
+		if (touch === null || refreshing || navigating() || gesture !== null || !canPullFrom(event)) {
 			return
 		}
 
@@ -183,28 +207,20 @@ export function trackPullToRefresh(): void {
 		const dx = touch.clientX - gesture.x
 		const dy = touch.clientY - gesture.y
 
-		if (!gesture.pulling) {
-			const verdict = classifyPull(dx, dy)
+		const verdict = gesture.pulling ? 'pull' : classifyPull(dx, dy)
 
-			if (verdict === 'pending') {
-				return
-			}
-
-			if (verdict === 'ignore') {
-				release()
-
-				return
-			}
-
-			gesture.pulling = true
+		if (verdict === 'pending') {
+			return
 		}
 
 		// Back above where the pull began, the finger scrolls the page again.
-		if (dy <= PULL_SLOP_PX) {
+		if (verdict === 'ignore' || dy <= PULL_SLOP_PX) {
 			release()
 
 			return
 		}
+
+		gesture.pulling = true
 
 		// The page must not rubber-band or scroll under the indicator.
 		if (event.cancelable) {
@@ -229,8 +245,8 @@ export function trackPullToRefresh(): void {
 		gesture = null
 		syncMoveListener()
 
-		// A navigation can land on the watch page during the pull: the route is checked again at the end.
-		if (pulling && reachesRefresh(offset) && refreshesOn(location.pathname)) {
+		// A navigation can start during the pull, and land on the watch page: both are checked again at the end.
+		if (pulling && reachesRefresh(offset) && !navigating() && refreshesOn(location.pathname)) {
 			refreshing = true
 			// oxlint-disable-next-line eslint/no-void -- A failed refresh falls back to a full page load, and the indicator is reset in `finally`.
 			void reload(() => {

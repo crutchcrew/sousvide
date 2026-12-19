@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test'
 
-import { open, overscrollOfRoot, pull, touchMoveListeners } from './setup/pull-to-refresh'
+import {
+	holdNavigationToSignUp,
+	open,
+	overscrollOfRoot,
+	pull,
+	startNavigationToSignUp,
+	touchMoveListeners,
+} from './setup/pull-to-refresh'
 
 test.describe('pull to refresh', () => {
 	test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
@@ -137,6 +144,58 @@ test.describe('pull to refresh', () => {
 			await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 
 			await expect(page.locator('#pull-to-refresh')).toHaveAttribute('data-state', 'idle')
+			expect(fetches).toHaveLength(0)
+		})
+
+		test('a pull during a navigation the router has begun leaves that navigation alone', async ({
+			page,
+		}) => {
+			const { fetches, client } = await open(page, 'standalone')
+			const { entered, held, signUpFetches } = await holdNavigationToSignUp(page)
+
+			// The router has asked for the sign-up page, and `location` still names the sign-in page.
+			await startNavigationToSignUp(page)
+			await entered.promise
+			expect(new URL(page.url()).pathname).toBe('/signin')
+
+			await pull(client, { x: 195, y: 200 }, 200)
+			await expect(page.locator('#pull-to-refresh')).toHaveAttribute('data-state', 'idle')
+
+			held.resolve(null)
+			await expect(page).toHaveURL(/\/signup$/u)
+			expect(fetches).toHaveLength(0)
+			expect(signUpFetches()).toBe(1)
+
+			// Once the navigation is done a pull refreshes again.
+			await pull(client, { x: 195, y: 200 }, 200)
+			await expect.poll(signUpFetches).toBe(2)
+		})
+
+		test('a pull armed before a navigation begins does not refresh when it ends', async ({
+			page,
+		}) => {
+			const { fetches, client } = await open(page, 'standalone')
+			const { entered, held } = await holdNavigationToSignUp(page)
+			const finger = { x: 195, y: 200 }
+
+			await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] })
+
+			for (let travelled = 10; travelled <= 200; travelled += 10) {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- the finger moves one step after another
+				await client.send('Input.dispatchTouchEvent', {
+					type: 'touchMove',
+					touchPoints: [{ ...finger, y: finger.y + travelled }],
+				})
+			}
+
+			await expect(page.locator('#pull-to-refresh')).toHaveAttribute('data-state', 'armed')
+			await startNavigationToSignUp(page)
+			await entered.promise
+			await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+
+			await expect(page.locator('#pull-to-refresh')).toHaveAttribute('data-state', 'idle')
+			held.resolve(null)
+			await expect(page).toHaveURL(/\/signup$/u)
 			expect(fetches).toHaveLength(0)
 		})
 
