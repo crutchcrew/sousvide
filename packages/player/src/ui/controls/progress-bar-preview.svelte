@@ -17,12 +17,15 @@
 	// The frame under the pointer; none without a storyboard.
 	const frame = $derived(storyboard && bar.hovering ? storyboardFrame(bar.time, storyboard) : null)
 
-	const frameSheet = $derived(frame?.sheet)
+	const frameSheet = $derived(frame ? sheetPath(frame.sheet) : undefined)
 
-	// Object URLs of the sheets fetched so far, by sheet index. Only the hovered position's sheet is ever asked for.
-	let sheetUrls = $state.raw<Record<number, string>>({})
+	/*
+	 * Object URLs of the sheets fetched so far, by path, so a new storyboard never shows the last one's
+	 * frames. Only the hovered position's sheet is ever asked for.
+	 */
+	let sheetUrls = $state.raw<Record<string, string>>({})
 
-	const requestedSheets = new Set<number>()
+	const requestedSheets = new Set<string>()
 
 	let destroyed = false
 
@@ -61,11 +64,11 @@
 
 	// `<img>` and CSS cannot send the ticket header, so the sheet is fetched and shown from an object URL.
 	// oxlint-disable-next-line eslint/func-style
-	const loadSheet = async (sheet: number) => {
+	const loadSheet = async (sheet: string) => {
 		requestedSheets.add(sheet)
 
 		try {
-			const response = await fetch(sheetPath(sheet), { headers: player.requestHeaders() })
+			const response = await fetch(sheet, { headers: player.requestHeaders() })
 
 			if (!response.ok) {
 				throw new Error(`storyboard sheet ${sheet}: ${response.status}`)

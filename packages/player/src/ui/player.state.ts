@@ -617,14 +617,18 @@ export class PlayerState {
 			this.currentTime >= this.seekRange.end - this.#s.liveEdgeSlack
 		)
 	}
+	/** The image shown before the video's first frame, and behind the glow until it samples one. */
+	public get poster(): string {
+		return this.#poster()
+	}
+
 	/** Whether there is something to control: keys and clicks do nothing before a load or after a failure. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
 	get playable() {
 		return this.status === 'ready' || this.status === 'buffering'
 	}
 
-	/** The image shown before the video's first frame, and behind the glow until it samples one. */
-	public readonly poster: string
+	readonly #poster: () => string
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly seekStep: number
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
@@ -670,7 +674,8 @@ export class PlayerState {
 	constructor(options: {
 		/** Everything the engine asks the server. */
 		backend: PlayerBackend
-		poster?: string
+		/** Read on each use, so the image follows the page's current video. */
+		poster?: () => string
 		seekStep: number
 		station?: boolean
 		/** Expected from the page before the engine knows, so a live stream never flashes a timer. */
@@ -688,7 +693,7 @@ export class PlayerState {
 		loadCues?: (track: TranscriptTrack) => Promise<TranscriptCue[]>
 	}) {
 		this.#backend = options.backend
-		this.poster = options.poster ?? ''
+		this.#poster = options.poster ?? (() => '')
 		const { loadCues } = options
 		this.#captionTracks = loadCues === undefined ? [] : (options.captions ?? [])
 		this.#loadCues = loadCues ?? (async () => [])

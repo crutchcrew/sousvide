@@ -37,31 +37,6 @@ Svelte, which is only a `devDependency` here, for the package's checks.
 engine's test harness and the factories for the package's types, which the app's specs share (its
 ticket specs run the engine against the app's own backend).
 
-A player is whatever its children declare: `Player` holds the context, and each part (`Player.Video`,
-`Player.Controls`, `Player.ProgressBarSegment`, `Player.Keyboard` and the rest in `src/ui/index.ts`)
-draws or switches on one piece while it's rendered. Segments and skips register with the player, so
-they can go anywhere inside it.
-
-```svelte
-<Player videoId={id} {title} {poster} {backend}>
-	<Player.Video />
-	<Player.Captions />
-	<Player.Controls>
-		<Player.PlayButton />
-		<Player.Time />
-		<Player.Spacer />
-		<Player.FullscreenButton />
-		<Player.ProgressBar>
-			<Player.ProgressBarPreview {storyboard} />
-		</Player.ProgressBar>
-	</Player.Controls>
-	{#each chapters as chapter}
-		<Player.ProgressBarSegment start={chapter.start} end={chapter.end} label={chapter.title} />
-	{/each}
-	<Player.Keyboard />
-</Player>
-```
-
 The UI's Tailwind classes are compiled by the app, whose stylesheet lists `src/ui` as a source.
 
 From the repository root, `bun run check` type-checks (svelte-check for the components), formats and lints the package and

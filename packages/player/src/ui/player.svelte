@@ -73,7 +73,7 @@
 	const player = setPlayerContext(
 		new PlayerState({
 			backend,
-			poster,
+			poster: () => poster,
 			seekStep,
 			station,
 			live,
