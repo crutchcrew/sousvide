@@ -10,7 +10,9 @@ import {
 	captionSelector,
 	DEFAULT_CAPTION_ANCHOR,
 	linesAt,
+	pictureBox,
 	trackLabel,
+	type Box,
 	type CaptionAnchor,
 } from '../engine/captions'
 import type { DiagnosticsListener } from '../engine/diagnostics'
@@ -36,6 +38,7 @@ import type { Protocol } from '../playback'
 import type { PlayerStoryboard } from '../storyboard'
 import type { TranscriptCue, TranscriptTrack } from '../transcript'
 import { chooseFullscreen, type FullscreenChoice } from './fullscreen'
+import { autoSkipTarget, promptSkipAt, type SkipRange } from './skip-ranges'
 import { nextSkipRun, type SkipRun, type SkipSide } from './skip-run'
 
 /** How long after the last arrow press the skip indicator fades and the running total resets. */
@@ -233,8 +236,18 @@ interface State {
 	playPause: PlayPauseState
 	/** What the seek bar draws, as its declarations register. */
 	segments: readonly ProgressSegment[]
+	/** The ranges `Player.Skip` declares. */
+	skips: readonly SkipRange[]
 	video: HTMLVideoElement | null
 	root: HTMLElement | null
+	/** The `<video>` and the tap surface over it, as `Player.Video` renders them. */
+	videoElement: HTMLVideoElement | null
+	surface: HTMLElement | null
+	/** The video element's box; the picture is the largest `ratio` box that fits it. */
+	areaWidth: number
+	areaHeight: number
+	/** The picture's aspect ratio: 16:9 until the video says otherwise. */
+	ratio: number
 }
 
 export class PlayerState {
@@ -279,8 +292,14 @@ export class PlayerState {
 		skip: null,
 		playPause: null,
 		segments: [],
+		skips: [],
 		video: null,
 		root: null,
+		videoElement: null,
+		surface: null,
+		areaWidth: 0,
+		areaHeight: 0,
+		ratio: 16 / 9,
 	})
 
 	readonly #listeners: PlayerListeners = {
@@ -306,6 +325,56 @@ export class PlayerState {
 
 		return () => {
 			this.#s.segments = this.#s.segments.filter((other) => other !== segment)
+		}
+	}
+
+	/** Skips `range` (see `SkipRange`) until the returned function removes it. */
+	public addSkip(range: SkipRange): () => void {
+		this.#s.skips = [...this.#s.skips, range]
+
+		return () => {
+			this.#s.skips = this.#s.skips.filter((other) => other !== range)
+		}
+	}
+
+	/** The `<video>` that `Player.Video` rendered, which the player mounts on; null before it renders. */
+	public get videoElement(): HTMLVideoElement | null {
+		return this.#s.videoElement
+	}
+
+	/** The tap surface over the picture, which the gesture parts attach to; null before it renders. */
+	public get surface(): HTMLElement | null {
+		return this.#s.surface
+	}
+
+	/** Hands the player the `<video>` to mount on and the surface over it; nulls when they go away. */
+	public provideVideo(video: HTMLVideoElement | null, surface: HTMLElement | null): void {
+		this.#s.videoElement = video
+		this.#s.surface = surface
+	}
+
+	/** The picture's aspect ratio. */
+	public get ratio(): number {
+		return this.#s.ratio
+	}
+
+	/** Where the picture sits inside the video element's box; null before the box has a size. */
+	public get picture(): Box | null {
+		return pictureBox(this.#s.areaWidth, this.#s.areaHeight, this.#s.ratio)
+	}
+
+	/** The rendered picture's width: the video element's box, narrowed to the picture's ratio. */
+	public get pictureWidth(): number {
+		return Math.min(this.#s.areaWidth, this.#s.areaHeight * this.#s.ratio)
+	}
+
+	/** Records the video element's box, and the picture's ratio once the video reports it. */
+	public measurePicture(width: number, height: number, ratio?: number): void {
+		this.#s.areaWidth = width
+		this.#s.areaHeight = height
+
+		if (ratio !== undefined) {
+			this.#s.ratio = ratio
 		}
 	}
 
@@ -393,7 +462,7 @@ export class PlayerState {
 	/** The viewer's choice of the glow around the player, remembered across visits. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	get ambientLight(): boolean {
-		return this.hasAmbient && this.#s.ambientLight
+		return this.#s.ambientLight
 	}
 	/** The protocol in use, once the video has loaded. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
@@ -554,6 +623,8 @@ export class PlayerState {
 		return this.status === 'ready' || this.status === 'buffering'
 	}
 
+	/** The image shown before the video's first frame, and behind the glow until it samples one. */
+	public readonly poster: string
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly seekStep: number
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
@@ -570,9 +641,6 @@ export class PlayerState {
 	readonly localPosition: boolean
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly resumePosition: ResumePosition | null
-	/** The frames the seek bar previews; null when the video has none. */
-	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly storyboard: StoryboardSource | null
 	/** The caption tracks the settings menu lists; `id` is the track's place in `captions`. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly textTracks: readonly { id: number; label: string }[]
@@ -589,14 +657,10 @@ export class PlayerState {
 	/** The mounted video has played. */
 	#played = false
 	#skipTimer: ReturnType<typeof setTimeout> | undefined
-	#forwardHandler: (() => boolean) | null = null
 	#idleTimer: ReturnType<typeof setTimeout> | undefined
 	#restoreRate = 1
 	#volumeTimer: ReturnType<typeof setTimeout> | undefined
 	readonly #liveHint: boolean
-	/** Whether this player has an ambient glow at all (the page may turn it off for good). */
-	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly hasAmbient: boolean
 	/** Whether the page expects a live stream: the saved protocol is kept per kind. */
 	get #kind(): PlaybackKind {
 		return this.#liveHint || this.station ? 'live' : 'vod'
@@ -606,11 +670,11 @@ export class PlayerState {
 	constructor(options: {
 		/** Everything the engine asks the server. */
 		backend: PlayerBackend
+		poster?: string
 		seekStep: number
 		station?: boolean
 		/** Expected from the page before the engine knows, so a live stream never flashes a timer. */
 		live?: boolean
-		ambient?: boolean
 		quality: string
 		cellularQuality: string
 		minimumQuality: string
@@ -618,14 +682,13 @@ export class PlayerState {
 		diagnostics?: () => Promise<DiagnosticsListener>
 		localPosition?: boolean
 		resumePosition?: ResumePosition | null
-		storyboard?: StoryboardSource | null
 		/** The video's caption tracks; none without `loadCues`. */
 		captions?: readonly TranscriptTrack[]
 		/** The cues of one of `captions`. */
 		loadCues?: (track: TranscriptTrack) => Promise<TranscriptCue[]>
 	}) {
 		this.#backend = options.backend
-		this.storyboard = options.storyboard ?? null
+		this.poster = options.poster ?? ''
 		const { loadCues } = options
 		this.#captionTracks = loadCues === undefined ? [] : (options.captions ?? [])
 		this.#loadCues = loadCues ?? (async () => [])
@@ -634,7 +697,6 @@ export class PlayerState {
 		this.seekStep = options.seekStep
 		this.station = options.station ?? false
 		this.#liveHint = options.live ?? false
-		this.hasAmbient = options.ambient ?? true
 		this.#s.ambientLight = readAmbient()
 		this.#s.live = this.#liveHint
 		this.canSeek = !this.station
@@ -778,12 +840,6 @@ export class PlayerState {
 			}
 		}
 
-		/* The page is about to be swapped (ClientRouter): the in-page fullscreen would otherwise carry over. */
-		const onBeforeSwap = () => {
-			this.#s.inPageFullscreen = false
-			this.#s.fullscreen = false
-		}
-
 		const onPresentationMode = () => {
 			this.#s.presentedNatively = isPresentedNatively(video)
 		}
@@ -845,8 +901,8 @@ export class PlayerState {
 		}
 
 		document.addEventListener('fullscreenchange', onFullscreen)
-		document.addEventListener('astro:before-swap', onBeforeSwap)
 		const stopOffering = this.#offerPositions(video, videoId)
+		const stopSkipping = this.#autoSkip(video)
 		sync()
 
 		Promise.all([
@@ -926,8 +982,8 @@ export class PlayerState {
 			}
 
 			document.removeEventListener('fullscreenchange', onFullscreen)
-			document.removeEventListener('astro:before-swap', onBeforeSwap)
 			stopOffering()
+			stopSkipping()
 			clearTimeout(this.#skipTimer)
 			clearTimeout(this.#idleTimer)
 			clearTimeout(this.#volumeTimer)
@@ -1010,6 +1066,38 @@ export class PlayerState {
 			video.removeEventListener('ended', onStop)
 			window.removeEventListener('pagehide', onPageHide)
 			document.removeEventListener('visibilitychange', onVisibilityChange)
+		}
+	}
+
+	/** Jumps past the auto ranges playback runs into (see `autoSkipTarget`). Returns the remover. */
+	#autoSkip(video: HTMLVideoElement): () => void {
+		// Where playback stood at the last tick; NaN after a seek, whose landing is the viewer's choice.
+		let last = video.currentTime
+
+		function onSeeking() {
+			last = Number.NaN
+		}
+
+		const onTimeUpdate = () => {
+			if (video.seeking) {
+				return
+			}
+
+			const from = last
+			last = video.currentTime
+			const target = video.paused ? null : autoSkipTarget(this.#s.skips, from, last)
+
+			if (target !== null) {
+				this.seekTo(target)
+			}
+		}
+
+		video.addEventListener('seeking', onSeeking)
+		video.addEventListener('timeupdate', onTimeUpdate)
+
+		return () => {
+			video.removeEventListener('seeking', onSeeking)
+			video.removeEventListener('timeupdate', onTimeUpdate)
 		}
 	}
 
@@ -1102,28 +1190,17 @@ export class PlayerState {
 		return result
 	}
 
-	/**
-	 * Lets another layer (SponsorBlock) claim forward seeks: while its handler answers true it has acted,
-	 * and the seek is not made. Returns the function that removes it; a newer handler is left in place.
-	 */
-	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	onForwardSeek(handler: () => boolean): () => void {
-		this.#forwardHandler = handler
-
-		return () => {
-			if (this.#forwardHandler === handler) {
-				this.#forwardHandler = null
-			}
-		}
-	}
-
-	/** A forward gesture (right arrow, a tap on the right): the registered handler may act, otherwise seek by `seekStep`. */
+	/** A forward gesture (right arrow, a tap on the right): past the prompt range the playhead is in, otherwise by `seekStep`. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
 	seekForward() {
-		// A claimed seek (SponsorBlock's skip prompt) can jump further than a step; the overlay shows the jump.
-		const claimed = this.#skipAround('forward', () => this.#forwardHandler?.() === true)
+		const range = this.#video && promptSkipAt(this.#s.skips, this.#video.currentTime)
 
-		if (!claimed) {
+		if (range) {
+			// The jump can be further than a step; the overlay shows it.
+			this.#skipAround('forward', () => {
+				this.seekTo(range.end)
+			})
+		} else {
 			this.seekBy(this.seekStep)
 		}
 	}
@@ -1399,6 +1476,13 @@ export class PlayerState {
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	enterInPageFullscreen(): void {
 		this.#setInPageFullscreen(true)
+	}
+
+	/** Leaves the in-page fullscreen, if the player is in it; a page about to be replaced calls it first. */
+	public exitInPageFullscreen(): void {
+		if (this.#s.inPageFullscreen) {
+			this.#setInPageFullscreen(false)
+		}
 	}
 
 	/** Reads what this environment gives; a video reports native support only once it has metadata. */

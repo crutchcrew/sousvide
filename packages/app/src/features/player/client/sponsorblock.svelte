@@ -5,7 +5,7 @@
   inside the player root, so it works in fullscreen.
 -->
 <script lang="ts">
-	import { getPlayerContext, ProgressSegment } from '@sousvide/player'
+	import { getPlayerContext, Player } from '@sousvide/player'
 	import { untrack } from 'svelte'
 
 	import {
@@ -224,7 +224,7 @@
 </script>
 
 {#each markers as marker (marker.id)}
-	<ProgressSegment
+	<Player.ProgressBarSegment
 		start={marker.start}
 		end={marker.point ? marker.start : marker.end}
 		label={SPONSORBLOCK_CATEGORY_INFO[marker.category].label}

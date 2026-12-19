@@ -1,30 +1,25 @@
+<!--
+  `Player.Controls`: the bar along the bottom of the player, which hides while playback runs idle. Its
+  children make up the row, in order; `Player.ProgressBar` sits on the bar's top edge wherever it is
+  declared.
+-->
 <script lang="ts">
 	import type { Snippet } from 'svelte'
 
 	import { getPlayerContext } from '../player.state'
-	import AirplayButton from './airplay-button.svelte'
-	import FullscreenButton from './fullscreen-button.svelte'
-	import LiveButton from './live-button.svelte'
-	import PipButton from './pip-button.svelte'
-	import PlayButton from './play-button.svelte'
-	import SettingsMenu from './settings-menu.svelte'
-	import TimeDisplay from './time-display.svelte'
-	import VolumeControl from './volume-control.svelte'
+	import { setControlsContext } from './controls-context'
 
-	let {
-		extra,
-		children,
-	}: {
-		/** Controls the page adds to the row, before the settings. */
-		extra?: Snippet | undefined
-		children?: Snippet
-	} = $props()
+	let { children }: { children?: Snippet } = $props()
 
 	const player = getPlayerContext()
 
-	let menuOpen = $state(false)
-
 	let menuAnchor = $state<HTMLElement | null>(null)
+
+	setControlsContext({
+		get anchor() {
+			return menuAnchor
+		},
+	})
 
 	let bar = $state<HTMLElement | null>(null)
 
@@ -38,7 +33,7 @@
 	$effect(() => {
 		const picture = bar?.parentElement
 
-		if (!menuOpen || !picture) {
+		if (!player.menuOpen || !picture) {
 			menuCap = null
 
 			return
@@ -50,13 +45,6 @@
 		observer.observe(picture)
 
 		return () => observer.disconnect()
-	})
-
-	// Before render, so `controlsHidden` never sees a stale closed menu and drops pointers for a frame.
-	$effect.pre(() => {
-		player.setMenuOpen(menuOpen)
-
-		return () => player.setMenuOpen(false)
 	})
 
 	// Hidden, seek bar included, only while playing and idle; an open menu or keyboard focus keeps it up.
@@ -93,17 +81,7 @@
 		]}
 	>
 		<div class="flex items-center gap-2">
-			<PlayButton />
-			<VolumeControl />
-			<LiveButton />
-			<TimeDisplay />
-			<div class="flex-1"></div>
-			{@render extra?.()}
-			<SettingsMenu bind:open={menuOpen} anchor={menuAnchor} />
-			<PipButton />
-			<AirplayButton />
-			<FullscreenButton />
+			{@render children?.()}
 		</div>
 	</div>
-	{@render children?.()}
 </div>

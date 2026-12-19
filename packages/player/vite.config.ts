@@ -9,7 +9,9 @@ export default defineConfig({
 				command:
 					'bun --bun svelte-check --tsconfig ./tsconfig.json --diagnostic-sources js,svelte --fail-on-warnings',
 			},
-			test: { command: 'bun test' },
+			// The component specs mount Svelte's client build (the browser condition) and stand in for the
+			// engine with a module mock, which `--isolate` keeps inside their file
+			test: { command: 'bun test --conditions browser --isolate' },
 		},
 	},
 })

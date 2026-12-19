@@ -1,0 +1,111 @@
+import { sleep } from 'bun'
+import { afterEach, describe, expect, it, mock } from 'bun:test'
+
+import '../../tests/harness/player-dom'
+import type { SetParts } from '../../tests/harness/composed-parts'
+import { fakeBackend } from '../engine/engine-backend-test-harness'
+
+const { flushSync, mount, unmount, tick } = await import('svelte')
+
+const { default: ComposedPlayer } = await import('../../tests/harness/composed-player.svelte')
+
+/** Where the harness hands over its setter. */
+interface Exposed {
+	set?: SetParts
+}
+
+/* Mounts the harness and waits for the fake engine to report ready. */
+async function compose(shown: Parameters<SetParts>[0], mounted: object[]) {
+	const target = document.createElement('div')
+	document.body.append(target)
+
+	const exposed: Exposed = {}
+
+	const component = mount(ComposedPlayer, {
+		target,
+		props: {
+			backend: fakeBackend(),
+			expose: (setParts: SetParts) => {
+				exposed.set = setParts
+			},
+		},
+	})
+
+	mounted.push(component)
+
+	const { set } = exposed
+
+	if (!set) {
+		throw new Error('the harness did not expose its parts')
+	}
+
+	set(shown)
+	flushSync()
+	// The engine loads lazily: let its import and `load` settle.
+	await sleep(0)
+	await tick()
+
+	const video = target.querySelector('video')
+
+	if (!video) {
+		throw new Error('no video')
+	}
+
+	const play = mock(async () => {
+		// Happy-dom has no media to play; the spec counts the calls.
+	})
+
+	video.play = play
+
+	return { set, target, video, play }
+}
+
+function pressSpace() {
+	document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+}
+
+describe('Player', () => {
+	const mounted: object[] = []
+
+	afterEach(async () => {
+		await Promise.all(mounted.splice(0).map(async (component) => unmount(component)))
+		document.body.innerHTML = ''
+	})
+
+	it('plays and takes keys without Player.Controls', async () => {
+		const { target, play } = await compose({}, mounted)
+
+		expect(target.querySelector('[aria-label="Play"]')).toBeNull()
+		pressSpace()
+		expect(play).toHaveBeenCalledTimes(1)
+	})
+
+	it('stops taking keys once Player.Keyboard goes', async () => {
+		const { set, play } = await compose({}, mounted)
+
+		set({ keyboard: false })
+		flushSync()
+		pressSpace()
+		expect(play).not.toHaveBeenCalled()
+	})
+
+	it('draws segments as they are added and removed', async () => {
+		const { set, target, video } = await compose({ controls: true }, mounted)
+
+		// The bar learns the duration from the engine on the next media event.
+		video.dispatchEvent(new Event('durationchange'))
+		flushSync()
+
+		function runs() {
+			return target.querySelectorAll('[style*="--color"]').length
+		}
+
+		expect(runs()).toBe(0)
+		set({ segments: [{ start: 10, end: 20, color: 'red', label: 'Sponsor' }] })
+		flushSync()
+		expect(runs()).toBe(1)
+		set({ segments: [] })
+		flushSync()
+		expect(runs()).toBe(0)
+	})
+})
