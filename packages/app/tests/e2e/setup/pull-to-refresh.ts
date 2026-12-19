@@ -114,3 +114,36 @@ export async function touchMoveListeners(client: CDPSession): Promise<number> {
 export async function overscrollOfRoot(page: Page): Promise<string> {
 	return page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)
 }
+
+/**
+ * Holds the router's fetch of the sign-up page, so a navigation to it stays in flight for as long as
+ * a test wants. `entered` resolves once the fetch is out and held; `signUpFetches` counts them.
+ */
+export async function holdNavigationToSignUp(page: Page): Promise<{
+	entered: PromiseWithResolvers<null>
+	held: PromiseWithResolvers<null>
+	signUpFetches: () => number
+}> {
+	const entered = Promise.withResolvers<null>()
+	const held = Promise.withResolvers<null>()
+	let count = 0
+
+	await page.route('**/signup', async (route) => {
+		if (route.request().resourceType() === 'fetch') {
+			count += 1
+			entered.resolve(null)
+			await held.promise
+		}
+
+		await route.fallback()
+	})
+
+	return { entered, held, signUpFetches: () => count }
+}
+
+/** Starts the router's navigation to the sign-up page the way a tap on its link does, without touch. */
+export async function startNavigationToSignUp(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		document.querySelector<HTMLAnchorElement>('main a[href^="/signup"]')?.click()
+	})
+}
