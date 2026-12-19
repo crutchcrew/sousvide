@@ -121,18 +121,23 @@ export async function overscrollOfRoot(page: Page): Promise<string> {
  */
 export async function holdNavigationToSignUp(page: Page): Promise<{
 	entered: PromiseWithResolvers<null>
-	held: PromiseWithResolvers<null>
+	held: PromiseWithResolvers<'abort' | null>
 	signUpFetches: () => number
 }> {
 	const entered = Promise.withResolvers<null>()
-	const held = Promise.withResolvers<null>()
+	const held = Promise.withResolvers<'abort' | null>()
 	let count = 0
 
 	await page.route('**/signup', async (route) => {
 		if (route.request().resourceType() === 'fetch') {
 			count += 1
 			entered.resolve(null)
-			await held.promise
+
+			if ((await held.promise) === 'abort') {
+				await route.abort()
+
+				return
+			}
 		}
 
 		await route.fallback()

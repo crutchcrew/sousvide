@@ -171,6 +171,32 @@ test.describe('pull to refresh', () => {
 			await expect.poll(signUpFetches).toBe(2)
 		})
 
+		test('a fragment link that cancels a pending navigation lets the next pull refresh', async ({
+			page,
+		}) => {
+			const { fetches, client } = await open(page, 'standalone')
+			const { entered, held } = await holdNavigationToSignUp(page)
+
+			await startNavigationToSignUp(page)
+			await entered.promise
+
+			try {
+				await page.evaluate(() => {
+					const link = document.createElement('a')
+					link.href = '#search'
+					document.body.append(link)
+					link.click()
+				})
+				await expect(page).toHaveURL(/\/signin#search$/u)
+				await pull(client, { x: 195, y: 200 }, 200)
+				await expect.poll(() => fetches.length).toBe(1)
+				await expect(page.locator('#pull-to-refresh')).toHaveAttribute('data-state', 'idle')
+				await expect(page.locator('#pull-to-refresh')).toHaveAttribute('data-kept', 'true')
+			} finally {
+				held.resolve('abort')
+			}
+		})
+
 		test('a pull armed before a navigation begins does not refresh when it ends', async ({
 			page,
 		}) => {
