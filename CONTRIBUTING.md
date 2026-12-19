@@ -88,9 +88,11 @@ For a user-facing change, try the affected flow in a browser and say what you ch
 
 Keep a pull request focused on one change, and fill in the template: what changed and why, the
 linked issue, and the checks you ran. Every pull request runs the Checks workflow (type checks,
-format, lint, unit tests, build, migration and notices checks). Maintainers review for performance,
-simplicity, modularity and readability, in that order. Answer each review comment, fix valid
-findings and explain any suggestion you decline.
+format, lint, unit tests, build, migration and notices checks). A pull request merges into `main` once
+those checks pass, a maintainer has approved it and every review thread is resolved; pushing new
+commits dismisses an earlier approval. Maintainers review for performance, simplicity, modularity
+and readability, in that order. Answer each review comment, fix valid findings and explain any
+suggestion you decline.
 
 ## Licensing of contributions
 
