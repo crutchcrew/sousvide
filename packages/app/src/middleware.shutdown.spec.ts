@@ -1,108 +1,32 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
-import { env } from 'node:process'
-
-import { defineMiddleware } from 'astro/middleware'
-
-import { apiContextStub } from '#tests/setup/astro'
-
-import type * as middleware from './middleware'
-import { requestShutdown } from './server/shutdown-hooks'
-
-async function loadMiddleware(): Promise<typeof middleware> {
-	// Suppress process signal registration while importing the real request lifecycle.
-	const previousLifecycle = globalThis.sousvideLifecycle
-
-	globalThis.sousvideLifecycle ??= {
-		draining: false,
-		inFlight: 0,
-		shutdown: async () => {
-			await Promise.resolve()
-		},
-	}
-
-	const loaded = await import('./middleware')
-
-	globalThis.sousvideLifecycle = previousLifecycle
-
-	return loaded
-}
-
-async function request(next: () => Promise<Response>): Promise<Response> {
-	const { onRequest } = await loadMiddleware()
-
-	const answer = await onRequest(
-		apiContextStub(new Request('http://localhost/healthz'), { routePattern: '/healthz' }),
-		next,
-	)
-
-	if (!(answer instanceof Response)) {
-		throw new TypeError('The middleware returned no response')
-	}
-
-	return answer
-}
+import { spawn } from 'bun'
+import { describe, expect, it } from 'bun:test'
+import { join } from 'node:path'
+import { env, execPath } from 'node:process'
 
 describe('middleware during early shutdown', () => {
-	let previousDatabasePath: string | undefined
+	it('refuses new requests once shutdown was requested, in a process with its own database', async () => {
+		// The real middleware opens the configured database when it is imported, and a run reads its
+		// config once. A child process is the only way to give the tests an in-memory database
+		// whatever other files of the run have loaded, without closing the run's shared one.
+		const child = spawn(
+			[execPath, 'test', './src/middleware.shutdown.fixture.ts', '--timeout', '20000'],
+			{
+				cwd: join(import.meta.dir, '..'),
+				env: { ...env, SOUSVIDE_DATABASE_PATH: ':memory:' },
+				stdout: 'pipe',
+				stderr: 'pipe',
+			},
+		)
 
-	/* The mocks must be in place before the real middleware is imported. */
-	beforeAll(async () => {
-		// The real middleware opens the configured database on import, so give this file its own
-		// in-memory one, unless an earlier file of the run has already opened a database.
-		previousDatabasePath = env.SOUSVIDE_DATABASE_PATH
-		env.SOUSVIDE_DATABASE_PATH = ':memory:'
+		const [output, errors, code] = await Promise.all([
+			new Response(child.stdout).text(),
+			new Response(child.stderr).text(),
+			child.exited,
+		])
 
-		await mock.module('astro:middleware', () => ({ defineMiddleware }))
-
-		await mock.module('./jobs', () => ({}))
-
-		await mock.module('./server/jobs', () => ({}))
-	})
-
-	afterAll(() => {
-		if (previousDatabasePath === undefined) {
-			delete env.SOUSVIDE_DATABASE_PATH
-		} else {
-			env.SOUSVIDE_DATABASE_PATH = previousDatabasePath
-		}
-	})
-
-	afterEach(() => {
-		globalThis.sousvideShutdownRequested = undefined
-	})
-
-	it('refuses new requests once shutdown was requested and lets an admitted one finish', async () => {
-		const release = Promise.withResolvers<true>()
-
-		const entered = Promise.withResolvers<true>()
-
-		const admitted = request(async () => {
-			entered.resolve(true)
-			await release.promise
-
-			return new Response('ok')
+		expect({ code, report: `${output}${errors}`.includes(' 3 pass') }).toEqual({
+			code: 0,
+			report: true,
 		})
-
-		await entered.promise
-		requestShutdown()
-
-		const page = mock(async () => new Response('ok'))
-		const refused = await request(page)
-
-		expect(refused.status).toBe(503)
-		expect(await refused.text()).toBe('degraded\n')
-		expect(refused.headers.get('Retry-After')).toBe('5')
-		expect(page).not.toHaveBeenCalled()
-
-		release.resolve(true)
-		const finished = await admitted
-
-		expect(finished.status).toBe(200)
-	})
-
-	it('serves requests normally while no shutdown was requested', async () => {
-		const answer = await request(async () => new Response('ok'))
-
-		expect(answer.status).toBe(200)
-	})
+	}, 60_000)
 })
