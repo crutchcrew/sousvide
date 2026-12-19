@@ -7,7 +7,7 @@ import type { ComponentProps } from 'astro/types'
 import { getImage } from 'astro:assets'
 
 import { FALLBACK_THUMBNAIL_WIDTHS } from '#/lib/image-widths'
-import type { VideoCardData } from '#/lib/video-card'
+import { hasViewCount, thumbnailBadge, type VideoCardData } from '#/lib/video-card'
 import { watchUrl } from '#/lib/video-query'
 import { getThumbnailUrl } from '#/server/image'
 
@@ -83,9 +83,28 @@ const fallbackThumbnail =
 
 const isLive = video?.type === 'livestream' || video?.type === 'station'
 
-const isPremiere = video?.type === 'video' && video.scheduledAt !== null
-
 const isUpcoming = video?.type === 'livestream' && video.scheduledAt !== null
+
+/* On air now: the meta line counts watchers instead of views. */
+const isWatching = isLive && !isUpcoming
+
+const badge = video ? thumbnailBadge(video) : null
+
+const showViews = video ? hasViewCount(video) : true
+
+const age = video?.publishedAt ? formatShortAge(video.publishedAt) : null
+
+/* On air: watchers, falling back to the total views only when the video has a count. */
+const watchers = video?.liveViewers ?? (showViews ? video?.views : undefined)
+
+const liveMeta = isWatching
+	? [
+			watchers === undefined ? null : formatWatchers(watchers),
+			video?.startedAt ? `Started ${formatShortAge(video.startedAt)}` : null,
+		]
+			.filter(Boolean)
+			.join(' · ')
+	: ''
 
 const progress =
 	!isLive && video?.duration && Number.isFinite(video.progress)
@@ -123,7 +142,7 @@ const progress =
 					fallbackSrc={fallbackThumbnail?.src}
 					fallbackSrcset={fallbackThumbnail?.srcSet.attribute}
 					duration={video.duration ? formatDuration(video.duration) : null}
-					badge={isUpcoming ? 'upcoming' : isLive ? 'live' : isPremiere ? 'premiere' : null}
+					badge={badge}
 					progress={progress}
 					orientation={orientation}
 				/>
@@ -174,16 +193,19 @@ const progress =
 								) : (
 									<span class="min-w-0 truncate">{channel.displayName}</span>
 								)}
-								<span class="shrink-0 whitespace-pre">{' · '}</span>
+								{(isWatching ? liveMeta : showViews || age) && (
+									<span class="shrink-0 whitespace-pre">{' · '}</span>
+								)}
 							</>
 						)}
 						<span class="shrink-0 whitespace-nowrap">
-							{isLive && !isUpcoming ? (
-								`${formatWatchers(video.liveViewers ?? video.views)}${video.startedAt ? ' · Started ' + formatShortAge(video.startedAt) : ''}`
+							{isWatching ? (
+								liveMeta
 							) : (
 								<>
-									<ViewCount count={video.views} />
-									{video.publishedAt ? ` · ${formatShortAge(video.publishedAt)}` : ''}
+									{showViews && <ViewCount count={video.views} />}
+									{showViews && age ? ' · ' : ''}
+									{age}
 								</>
 							)}
 						</span>
