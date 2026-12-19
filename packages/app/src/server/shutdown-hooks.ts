@@ -6,6 +6,20 @@ type ProcessShutdownHook = () => void | Promise<void>
 declare global {
 	var sousvideShutdownHooks: Set<ProcessShutdownHook> | undefined
 	var sousvideRunningShutdownHooks: Promise<void> | undefined
+	var sousvideShutdownRequested: boolean | undefined
+}
+
+/**
+ * Marks the process as shutting down before the request lifecycle exists to say so. The Bun
+ * wrapper sets it on the first signal; the lifecycle treats it as draining, so requests that load
+ * the middleware while the hooks run are refused.
+ */
+export function requestShutdown(): void {
+	globalThis.sousvideShutdownRequested = true
+}
+
+export function isShutdownRequested(): boolean {
+	return globalThis.sousvideShutdownRequested === true
 }
 
 export function onProcessShutdown(hook: ProcessShutdownHook): void {

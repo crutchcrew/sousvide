@@ -4,7 +4,7 @@ import { invariant } from '@crutchcrew/invariant'
 
 import { closeDb } from './db'
 import { stopJobs } from './jobs/runner'
-import { runProcessShutdownHooks } from './shutdown-hooks'
+import { isShutdownRequested, runProcessShutdownHooks } from './shutdown-hooks'
 import { stopJobsAroundHooks } from './shutdown-order'
 
 interface Lifecycle {
@@ -31,7 +31,7 @@ let awaitingProcessHooks = false
 state.shutdown = shutdown
 
 export function isDraining(): boolean {
-	return state.draining
+	return state.draining || isShutdownRequested()
 }
 
 /** Registers a synchronous cleanup that runs, in registration order, after requests drain and before the database closes. */

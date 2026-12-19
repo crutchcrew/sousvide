@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 
 import { createEarlyShutdown } from './early-shutdown'
-import { onProcessShutdown, runProcessShutdownHooks } from './shutdown-hooks'
+import { isShutdownRequested, onProcessShutdown, runProcessShutdownHooks } from './shutdown-hooks'
 
 // Other specs of the same run leave a lifecycle on globalThis, which would make the handler stand down.
 function resetGlobals(): void {
 	globalThis.sousvideLifecycle = undefined
 	globalThis.sousvideShutdownHooks = undefined
 	globalThis.sousvideRunningShutdownHooks = undefined
+	globalThis.sousvideShutdownRequested = undefined
 }
 
 describe('early shutdown', () => {
@@ -38,8 +39,12 @@ describe('early shutdown', () => {
 		const exit = mock<() => void>()
 		const shutdown = mock(async (_signal: string) => runProcessShutdownHooks())
 		onProcessShutdown(hook)
+		expect(isShutdownRequested()).toBe(false)
 		createEarlyShutdown(exit)('SIGINT')
+		expect(isShutdownRequested()).toBe(true)
 		globalThis.sousvideLifecycle = { draining: false, inFlight: 0, shutdown }
+		// The flag is not the lifecycle's own draining state, which the handoff relies on.
+		expect(globalThis.sousvideLifecycle.draining).toBe(false)
 		release.resolve(true)
 		await new Promise((resolve) => {
 			setTimeout(resolve, 10)

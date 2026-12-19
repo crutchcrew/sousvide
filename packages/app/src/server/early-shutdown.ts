@@ -1,4 +1,4 @@
-import { runProcessShutdownHooks } from './shutdown-hooks'
+import { requestShutdown, runProcessShutdownHooks } from './shutdown-hooks'
 
 /**
  * A signal handler for the time before the first request loads the request lifecycle, which owns
@@ -15,6 +15,7 @@ export function createEarlyShutdown(exitCleanly: () => void): (signal: string) =
 		}
 
 		stopping = true
+		requestShutdown()
 
 		runProcessShutdownHooks()
 			.catch(() => null)
