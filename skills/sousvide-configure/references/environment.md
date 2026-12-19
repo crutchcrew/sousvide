@@ -79,7 +79,7 @@ connection.
 sousvide's repository: uncomment it with its `depends_on` and volume, and set the two variables to
 `http://warp:1080` and `http://warp:1081/rotate` in `.env`. The operator accepts
 [Cloudflare's terms](https://www.cloudflare.com/application/terms/) by setting `WARP_ACCEPT_TOS=yes`.
-It needs outbound UDP, and `git` on the Docker host for the build.
+It needs outbound UDP. If the build cannot find `git`, install it on the Docker host.
 
 ## SponsorBlock
 
