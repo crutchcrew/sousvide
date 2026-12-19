@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { SearchIcon, XIcon } from '@lucide/svelte'
+	import { Chip } from '@sousvide/ui/chip'
 	import { tick, type Snippet } from 'svelte'
 	import { cubicOut } from 'svelte/easing'
 	import { MediaQuery } from 'svelte/reactivity'
 	import type { TransitionConfig } from 'svelte/transition'
 
 	import SubscribeButton from '#/components/subscribe-button.svelte'
+
+	import { linkBrand, linkHost } from './link-brands'
+	import LinkLogo from './link-logo.svelte'
 
 	interface Profile {
 		id: string
@@ -17,7 +21,6 @@
 		about: {
 			description: string
 			links: { title: string; url: string }[]
-			canonicalUrl: string | null
 			country: string | null
 			joined: string | null
 			views: string | null
@@ -59,6 +62,7 @@
 			profile.subscribers === null ? null : `${compact.format(profile.subscribers)} subscribers`,
 			profile.videos === null ? null : `${compact.format(profile.videos)} videos`,
 			profile.about?.views ?? null,
+			profile.about?.joined ? `Joined ${profile.about.joined.replace(/^Joined\s+/u, '')}` : null,
 		]
 			.filter((value) => value !== null)
 			.join(' • '),
@@ -110,14 +114,6 @@
 		}
 	}
 
-	function linkHost(url: string): string {
-		try {
-			return new URL(url).hostname.replace(/^www\./u, '')
-		} catch {
-			return url
-		}
-	}
-
 	async function openSearch() {
 		open = true
 		await tick()
@@ -160,7 +156,7 @@
 		<SubscribeButton channelId={profile.id} {initialSubscribed} {isAuthenticated} {signInHref} />
 	</div>
 
-	{#if description || profile.about}
+	{#if description || profile.about?.country || profile.about?.links.length}
 		<div class="max-w-2xl text-body leading-normal">
 			<div id={descriptionId} class="flex flex-col gap-2">
 				{#if expanded}
@@ -168,45 +164,29 @@
 							{aboutDescription}
 						</p>{/if}
 					{#if profile.about}
-						<dl class="flex flex-wrap gap-x-4 gap-y-0.5 text-muted-foreground">
-							{#if profile.about.joined}<div class="flex gap-1">
-									<dt>Joined</dt>
-									<dd>{profile.about.joined.replace(/^Joined\s+/u, '')}</dd>
-								</div>{/if}
-							{#if profile.about.country}<div class="flex gap-1">
-									<dt>Country</dt>
-									<dd>{profile.about.country}</dd>
-								</div>{/if}
-
-							{#if profile.about.canonicalUrl}
-								<div class="min-w-0 [overflow-wrap:anywhere]">
-									<dt class="sr-only">Channel URL</dt>
-									<dd>
-										<a
-											href={profile.about.canonicalUrl}
-											rel="noopener noreferrer nofollow"
-											class="text-foreground hover:text-muted-foreground"
-										>
-											{profile.about.canonicalUrl}
-										</a>
-									</dd>
-								</div>
-							{/if}
-						</dl>
+						{#if profile.about.country}
+							<dl class="flex gap-1 text-muted-foreground">
+								<dt>Country</dt>
+								<dd>{profile.about.country}</dd>
+							</dl>
+						{/if}
 						{#if profile.about.links.length > 0}
-							<ul class="flex flex-wrap gap-x-4 gap-y-0.5">
+							<ul class="flex flex-wrap gap-2">
 								{#each profile.about.links as link (link.url)}
-									<li class="min-w-0 [overflow-wrap:anywhere]">
-										<a
+									{@const brand = linkBrand(link.url)}
+									<li class="min-w-0">
+										<Chip
 											href={link.url}
 											rel="noopener noreferrer nofollow"
 											target="_blank"
-											class="text-muted-foreground hover:text-foreground"
+											title={linkHost(link.url)}
+											class="max-w-full"
 										>
-											{link.title || linkHost(link.url)}
-										</a><span class="ml-1 text-caption text-muted-foreground">
-											({linkHost(link.url)})
-										</span>
+											<LinkLogo {brand} />
+											<span class="truncate">
+												{link.title || brand?.name || linkHost(link.url)}
+											</span>
+										</Chip>
 									</li>
 								{/each}
 							</ul>

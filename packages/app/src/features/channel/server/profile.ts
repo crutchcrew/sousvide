@@ -1,8 +1,7 @@
 import { YTNodes, type Helpers } from 'youtubei.js'
 
 import { cached } from '#/server/cache'
-import { browse, getChannelInfo, getChannelPage, readHeader } from '#/server/channel'
-import { parseViewCount } from '#/server/youtube'
+import { browse, getChannelInfo, getChannelPage, readCount, readHeader } from '#/server/channel'
 
 import { parseAbout, type YTNodeLike } from './about'
 import type { ChannelAbout, ChannelProfile } from './types'
@@ -85,10 +84,8 @@ export function getChannelProfile(id: string): Promise<ChannelProfile> {
 			allowedRegions: metadata.available_countries ?? [],
 			bannerUrl: banner?.url ?? null,
 			description: (metadata.description ?? '').trim(),
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			subscribers: subscribersText ? parseViewCount(subscribersText) : null,
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			videos: videosText ? parseViewCount(videosText) : null,
+			subscribers: readCount(subscribersText),
+			videos: readCount(videosText),
 			hasVideos: page.has_videos,
 			hasStreams: page.has_live_streams,
 			hasShorts: page.has_shorts,
