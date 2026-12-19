@@ -166,3 +166,63 @@ Simultaneous probes do not resolve ties. Conflicts after announcement only produ
 Enabling Bonjour shares the origin, display name and server address with devices on the local
 network. The DNS target is a generated name. The system hostname and software version are omitted.
 Anyone on the LAN can advertise a fake instance. Clients must treat a discovered address like one typed by hand: call `GET /api/instance` before pairing. Client discovery is not part of this release.
+
+## Optional WARP sidecar
+
+`compose.yaml` has a `warp` service, commented out, that runs Cloudflare WARP in a second container
+and sends sousvide's YouTube traffic through it. Turn it on if YouTube shows your server its bot
+check, as it often does on a cloud address. Read
+[running on a cloud address](../troubleshooting/connectivity.md#running-on-a-cloud-address) first.
+
+Before you turn it on:
+
+- Cloudflare sees the YouTube traffic that goes through WARP, and its
+  [terms](https://www.cloudflare.com/application/terms/) apply. The container does not start until
+  you accept them.
+- sousvide publishes no image of the sidecar: it contains Cloudflare's client, which sousvide has
+  no licence to redistribute. Docker builds the image on your machine from sousvide's repository. If
+  the build cannot find `git`, install it on the Docker host.
+- WARP needs outbound UDP. On a network that only lets TCP out, it stays disconnected.
+- The sidecar looks up each host name with your server's DNS resolver before it hands the connection
+  to WARP, so that resolver still sees which Google hosts sousvide asks for.
+
+1. In `compose.yaml`, uncomment the `warp` service, the `depends_on` block of the `sousvide`
+   service and the `warp` entry under `volumes`.
+
+2. Add these lines to `.env`. The last one accepts Cloudflare's terms:
+
+   ```dotenv
+   SOUSVIDE_YOUTUBE_PROXY=http://warp:1080
+   SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL=http://warp:1081/rotate
+   WARP_ACCEPT_TOS=yes
+   ```
+
+3. Check the file and start both containers. The first start builds the sidecar, which takes a few
+   minutes:
+
+   ```sh
+   docker compose config
+   docker compose up -d --wait
+   docker compose logs warp
+   ```
+
+The `warp` service publishes no ports: only sousvide reaches it, on the Compose network. A named
+volume keeps its WARP registration across restarts. sousvide starts once the sidecar reports that
+WARP is on. WARP runs in proxy mode, which needs no TUN device, so the service asks for no extra
+capability. If `docker compose logs warp` shows that WARP will not connect on your host, add
+`cap_add: [NET_ADMIN]` to the `warp` service.
+
+The build uses the `main` branch of sousvide's repository. To build a release's sidecar instead, set
+`SOUSVIDE_WARP_REF` in `.env` to its tag. Every build installs Cloudflare's newest client, and the
+sidecar's log names the version. To build again, for example after an upgrade:
+
+```sh
+docker compose build --no-cache warp
+docker compose up -d --wait
+```
+
+With `network_mode: host` on the `sousvide` service, as in the
+[Bonjour](#local-network-announcement-bonjour) setup, the name `warp` does not resolve. Publish the
+sidecar's ports on loopback (`ports: ['127.0.0.1:1080:1080', '127.0.0.1:1081:1081']`) and set the two
+variables to `http://127.0.0.1:1080` and `http://127.0.0.1:1081/rotate`. Every process on the host
+can then use the proxy and ask for a new address. This setup is untested.

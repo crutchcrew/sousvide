@@ -75,6 +75,12 @@ traffic from one address, because Google video URLs only work from the address t
 A mistake in either variable stops startup in every mode; sousvide never falls back to a direct
 connection.
 
+`compose.yaml` has a commented-out `warp` service, a Cloudflare WARP sidecar that Docker builds from
+sousvide's repository: uncomment it with its `depends_on` and volume, and set the two variables to
+`http://warp:1080` and `http://warp:1081/rotate` in `.env`. The operator accepts
+[Cloudflare's terms](https://www.cloudflare.com/application/terms/) by setting `WARP_ACCEPT_TOS=yes`.
+It needs outbound UDP, and `git` on the Docker host for the build.
+
 ## SponsorBlock
 
 | Variable                    | Type / allowed values                                        | Default                    | Meaning                                                                                                                                 |
@@ -97,11 +103,13 @@ connection.
 
 ## Outside the config schema
 
-| Variable           | Where it is read                                              | Default                         | Meaning                                                                                                     |
-| ------------------ | ------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_HOST`    | server adapter and start wrapper; Dockerfile environment line | image `0.0.0.0`                 | Bind address. Use `SOUSVIDE_HOST=127.0.0.1` for a source install that should accept only local connections. |
-| `SOUSVIDE_VERSION` | `compose.yaml` substitution only                              | none (Compose refuses to start) | Release version without the `v` prefix. Lives in the Compose `.env`, never reaches the container.           |
-| `SOUSVIDE_BIND_IP` | `compose.yaml` substitution only                              | `127.0.0.1`                     | Host address the published port binds to. Set to a LAN IP for LAN access.                                   |
+| Variable            | Where it is read                                                       | Default                         | Meaning                                                                                                                           |
+| ------------------- | ---------------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_HOST`     | server adapter and start wrapper; Dockerfile environment line          | image `0.0.0.0`                 | Bind address. Use `SOUSVIDE_HOST=127.0.0.1` for a source install that should accept only local connections.                       |
+| `SOUSVIDE_VERSION`  | `compose.yaml` substitution only                                       | none (Compose refuses to start) | Release version without the `v` prefix. Lives in the Compose `.env`, never reaches the container.                                 |
+| `SOUSVIDE_BIND_IP`  | `compose.yaml` substitution only                                       | `127.0.0.1`                     | Host address the published port binds to. Set to a LAN IP for LAN access.                                                         |
+| `WARP_ACCEPT_TOS`   | `compose.yaml` substitution; the commented-out `warp` service reads it | none (Compose refuses to start) | `yes` accepts Cloudflare's terms for the WARP sidecar. The operator sets it; nothing else does.                                   |
+| `SOUSVIDE_WARP_REF` | `compose.yaml` substitution only, in the commented-out `warp` service  | `main`                          | Branch or tag of sousvide's repository that the WARP sidecar is built from. Set to a release tag to build that release's sidecar. |
 
 A variable in the Compose `.env` file reaches the container only if the service's `environment:` lists it.
 The shipped `compose.yaml` passes `SOUSVIDE_PUBLIC_ORIGIN`, `SOUSVIDE_ACCESS`, `SOUSVIDE_REGISTRATION`, `SOUSVIDE_TRUST_PROXY`, `SOUSVIDE_YOUTUBE_PROXY` and

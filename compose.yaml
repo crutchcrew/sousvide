@@ -19,7 +19,8 @@ services:
       # Behind a proxy, set only its connecting IP/CIDR so client IP rate limits work correctly.
       SOUSVIDE_TRUST_PROXY: ${SOUSVIDE_TRUST_PROXY:-}
       # An HTTP proxy for YouTube traffic, and a URL to POST to for a new address after a bot check.
-      # Unset connects directly.
+      # Unset connects directly. For the warp service below: http://warp:1080 and
+      # http://warp:1081/rotate.
       SOUSVIDE_YOUTUBE_PROXY: ${SOUSVIDE_YOUTUBE_PROXY:-}
       SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL: ${SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL:-}
       # Their names before 0.1, passed on only so an instance whose .env still sets them stops at
@@ -27,6 +28,33 @@ services:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
     # Inherit the image's /healthz healthcheck, non-root user and SOUSVIDE_DATABASE_PATH=/data/sousvide.db.
+    # depends_on:
+    #   warp:
+    #     condition: service_healthy
+
+  # Optional: send YouTube traffic through Cloudflare WARP, and get a new address when YouTube shows a
+  # bot check. Use it if YouTube blocks your server's address. Cloudflare sees the traffic, and its
+  # terms apply: https://www.cloudflare.com/application/terms/
+  # To turn it on, uncomment this service, the depends_on above and the warp volume below, then add
+  # to .env:
+  #   SOUSVIDE_YOUTUBE_PROXY=http://warp:1080
+  #   SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL=http://warp:1081/rotate
+  #   WARP_ACCEPT_TOS=yes
+  # warp:
+  #   # Docker builds the image on this machine from sousvide's repository. None is published: it
+  #   # contains Cloudflare's client, which sousvide has no licence to redistribute.
+  #   # SOUSVIDE_WARP_REF names the branch or tag to build, such as a release tag.
+  #   build: https://github.com/crutchcrew/sousvide.git#${SOUSVIDE_WARP_REF:-main}:deploy/warp
+  #   restart: unless-stopped
+  #   environment:
+  #     WARP_ACCEPT_TOS: ${WARP_ACCEPT_TOS:?set WARP_ACCEPT_TOS=yes in .env to accept Cloudflare's terms at https://www.cloudflare.com/application/terms/}
+  #   volumes:
+  #     # The WARP registration, so a restart keeps its identity.
+  #     - warp:/var/lib/cloudflare-warp
+  #   # No ports are published: the proxy (1080) and the rotation endpoint (1081) are for sousvide only.
+  #   # WARP needs outbound UDP. Proxy mode needs no TUN device, so no extra capability is requested.
+  #   # See the Docker guide if WARP will not connect.
 
 volumes:
   sousvide:
+  # warp:
