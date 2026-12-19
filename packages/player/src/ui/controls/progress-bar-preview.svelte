@@ -38,17 +38,21 @@
 	 */
 	let shown = $state.raw<{ url: string; x: number; y: number } | null>(null)
 
-	/* Not reactive: only whether the last run was hovering matters. */
+	/* Not reactive: only what the last run saw matters. */
 	let wasHovering = false
 
+	let lastStoryboard: StoryboardSource | null = null
+
+	// A fresh hover, or a new storyboard, starts empty.
 	$effect.pre(() => {
 		const { hovering } = bar
 
-		if (hovering && !wasHovering) {
+		if ((hovering && !wasHovering) || storyboard !== lastStoryboard) {
 			shown = null
 		}
 
 		wasHovering = hovering
+		lastStoryboard = storyboard
 	})
 
 	$effect(() => {
