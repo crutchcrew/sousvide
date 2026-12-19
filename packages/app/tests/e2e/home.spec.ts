@@ -4,7 +4,7 @@ import { Database } from 'bun:sqlite'
 import { expect, test } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { register, subscribeTo } from './setup/helpers'
 
 test.describe('home feed', () => {
 	// Registration is limited to three per address, so each test registers from its own one.
@@ -102,5 +102,29 @@ test.describe('home feed', () => {
 
 		expect(glyphBox?.height).toBeLessThan(countBox?.height ?? 0)
 		expect(Math.abs((glyphBox?.y ?? 0) - (countBox?.y ?? 0))).toBeLessThan(countBox?.height ?? 0)
+	})
+
+	test('a feed that cannot be loaded ends in an error with a retry, not in a skeleton', async ({
+		page,
+	}) => {
+		const testUser = credentialsFactory.build()
+		await register(page, testUser)
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		subscribeTo(testUser.username, 'UCHomeFeedFailureTestXYZ')
+
+		let failing = true
+		await page.route('**/partials/home-feed', async (route) => {
+			await (failing ? route.fulfill({ status: 500, body: 'unavailable' }) : route.continue())
+		})
+
+		await page.goto('/')
+		await expect(page.getByRole('heading', { name: "Couldn't load your feed" })).toBeVisible()
+		// The skeleton grid is gone: nothing is left that looks like a feed still loading.
+		await expect(page.locator('[data-home-feed] [data-slot="skeleton"]')).toHaveCount(0)
+
+		failing = false
+		await page.getByRole('button', { name: 'Try again' }).click()
+		await expect(page.getByRole('heading', { name: 'Nothing new to recommend' })).toBeVisible()
 	})
 })

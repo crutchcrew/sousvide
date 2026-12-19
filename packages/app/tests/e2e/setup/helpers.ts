@@ -1,4 +1,5 @@
 import { env } from 'bun'
+import { Database } from 'bun:sqlite'
 
 import { expect, type Page } from '@playwright/test'
 
@@ -65,4 +66,31 @@ export async function cacheControlOf(page: Page, path: string): Promise<string |
 	const headers = await headersOf(page, path)
 
 	return headers['cache-control']
+}
+
+/** Gives a registered user one subscription, so the home page builds a feed instead of the start-up prompt. */
+export function subscribeTo(username: string, channelId: string): void {
+	expect(env.E2E_DATABASE_PATH).toBeTruthy()
+	using db = new Database(env.E2E_DATABASE_PATH)
+
+	const user = db
+		.query<{ id: string }, [string]>('select id from users where username = ?')
+		.get(username)
+
+	const userId = user?.id ?? ''
+
+	expect(userId).not.toBe('')
+
+	const now = Date.now()
+	db.query('insert into channels (id, title, deleted, createdAt) values (?, ?, ?, ?)').run(
+		channelId,
+		'Feed failure test',
+		0,
+		now,
+	)
+	db.query('insert into subscriptions (userId, channelId, createdAt) values (?, ?, ?)').run(
+		userId,
+		channelId,
+		now,
+	)
 }
