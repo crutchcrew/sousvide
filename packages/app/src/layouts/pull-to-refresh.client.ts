@@ -113,17 +113,18 @@ async function reload(settled: () => void): Promise<void> {
  * starts or completes then. `onStart` runs when a navigation begins.
  */
 function watchNavigation(onStart: () => void): () => boolean {
-	let pending = false
+	let pending: AbortSignal | undefined
 
-	document.addEventListener('astro:before-preparation', () => {
-		pending = true
+	document.addEventListener('astro:before-preparation', (event) => {
+		pending = event.signal
 		onStart()
 	})
 	document.addEventListener('astro:page-load', () => {
-		pending = false
+		pending = undefined
 	})
 
-	return () => pending
+	// A fragment navigation can abort preparation without emitting astro:page-load.
+	return () => pending?.aborted === false
 }
 
 /**
