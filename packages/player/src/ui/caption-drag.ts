@@ -1,11 +1,12 @@
+import type { Attachment } from 'svelte/attachments'
+
 import {
 	anchorFor,
 	CAPTION_DRAG_THRESHOLD,
 	clampBox,
 	type Box,
 	type CaptionAnchor,
-} from '@sousvide/player/engine/captions'
-import type { Attachment } from 'svelte/attachments'
+} from '../engine/captions'
 
 /** Whether `target` is in the captions, where the player root leaves presses alone. */
 export function isCaptionTarget(target: EventTarget | null): boolean {

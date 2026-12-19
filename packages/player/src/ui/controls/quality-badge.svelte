@@ -4,7 +4,7 @@
 -->
 
 <script lang="ts">
-	import { qualityBadge } from '@sousvide/player/engine/quality'
+	import { qualityBadge } from '../../engine/quality'
 
 	interface Props {
 		height: number | string | null

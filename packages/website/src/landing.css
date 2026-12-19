@@ -1123,7 +1123,7 @@ a.landing-badge:hover {
 	width: 13px;
 	height: 13px;
 }
-/* The app's seek bar (seek-bar.svelte), drawn under the video instead of over it. */
+/* The player's seek bar (seek-bar.svelte in @sousvide/player), drawn under the video instead of over it. */
 .seek {
 	--fill: 35;
 	grid-column: 1;

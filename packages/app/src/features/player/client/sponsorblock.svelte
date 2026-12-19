@@ -5,6 +5,7 @@
   inside the player root, so it works in fullscreen.
 -->
 <script lang="ts">
+	import { getPlayerContext, ProgressSegment } from '@sousvide/player'
 	import { untrack } from 'svelte'
 
 	import {
@@ -13,8 +14,6 @@
 		type SponsorBlockSegment,
 	} from '#/lib/sponsorblock'
 
-	import ProgressSegment from './controls/progress-segment.svelte'
-	import { getPlayerContext } from './player.state'
 	import SponsorBlockNotice from './sponsorblock-notice.svelte'
 	import {
 		hasExclusiveAccessLabel,

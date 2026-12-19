@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import type { PlayerStoryboard } from '@sousvide/player/storyboard'
-
+import type { PlayerStoryboard } from '../storyboard'
 import { storyboardFrame } from './storyboard-frame'
 
 // 60 frames, 10 seconds apart, 5 across and 4 down: sheets of 20, so three of them.

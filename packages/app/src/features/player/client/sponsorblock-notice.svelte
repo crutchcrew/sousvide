@@ -3,7 +3,8 @@
   button, jump to highlight), the exclusive-access badge, and a live region that announces them.
 -->
 <script lang="ts">
-	import { getPlayerContext } from './player.state'
+	import { getPlayerContext } from '@sousvide/player'
+
 	import {
 		forwardSkipTarget,
 		muteButtonText,

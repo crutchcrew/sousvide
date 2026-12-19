@@ -1,4 +1,4 @@
-import type { PlayerStoryboard } from '@sousvide/player/storyboard'
+import type { PlayerStoryboard } from '../storyboard'
 
 /** Where a frame sits: its sheet and the tile's offset inside it, in frames. */
 export interface StoryboardFrame {
