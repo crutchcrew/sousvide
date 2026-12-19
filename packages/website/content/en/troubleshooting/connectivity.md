@@ -20,11 +20,13 @@ Look for these signs:
 - **A watch page says "YouTube is blocking this server".** The server received YouTube's bot check
   ("Sign in to confirm you're not a bot") for the video. The player API answers `503` with
   `blocked`. The page says this usually clears up on its own within a few hours.
-- **A banner says "YouTube is unreachable right now. Showing saved data."** The circuit for feeds or
-  browsing is open after repeated failures. The log has `[upstream] <name>: open (<n> failures)`
+- **A banner says "YouTube is unreachable right now. Showing saved data."** The browsing circuit
+  is open after repeated failures. The log has `[upstream] <name>: open (<n> failures)`
   when it opens and a line for each state change after that. `/readyz` reports `upstreams` as false
   while the browse or player circuit is open; use the [metrics token](../operate/monitoring.md)
   to see the details.
+- **A feed says "This feed may be out of date."** The RSS circuit is open or waiting for a
+  successful probe. Saved videos remain available on Home, Subscriptions and Live.
 - **Administrators see "YouTube changed: <check> parser(s) failing".** A canary check that runs
   hourly found a response it can no longer parse, and the log has `[canary] <check>: shape changed`.
   That points to a change at YouTube rather than to your IP.

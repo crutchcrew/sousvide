@@ -6,6 +6,7 @@ import { EmptyState } from '@sousvide/ui/empty-state'
 
 import VideoCard from '#/components/video-card.astro'
 
+import FeedFreshnessNotice from './feed-freshness-notice.astro'
 import FeedGrid from './feed-grid.astro'
 import { fetchFeedFull } from './server/feed'
 import { recordImpressions } from './server/metrics'
@@ -27,6 +28,7 @@ if (user && feedItems.length > 0) {
 }
 ---
 
+<FeedFreshnessNotice />
 {feedItems.length > 0 ? (
 	<FeedGrid data-feed-grid>
 		{feedItems.map((item, i) => (

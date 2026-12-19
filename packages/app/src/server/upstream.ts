@@ -264,10 +264,18 @@ export function circuitStates(): Record<Upstream, CircuitState> {
 }
 
 /**
- * True while the feed upstreams (RSS, InnerTube browse) are open. Half-open isn't degraded: the
- * next call is the probe, and callers that skip work while degraded would otherwise never send it.
- * Player and BotGuard failures show on the watch page, not as a site-wide banner.
+ * Skip feed work while either feed circuit is open, allowing half-open circuits to send a probe.
  */
 export function isYoutubeDegraded(): boolean {
 	return stateOf('rss') === 'open' || stateOf('innertube-browse') === 'open'
+}
+
+/** Show the site-wide banner while the browse circuit is open. */
+export function isBrowseDegraded(): boolean {
+	return stateOf('innertube-browse') === 'open'
+}
+
+/** Show the feed notice until the RSS circuit closes. */
+export function isRssDegraded(): boolean {
+	return stateOf('rss') !== 'closed'
 }
