@@ -7,6 +7,7 @@ import { SectionHeading } from '@sousvide/ui/section-heading'
 import { Tab, Tabs } from '@sousvide/ui/tabs'
 
 import HideWatched from '#/features/feed/client/hide-watched.svelte'
+import FeedFreshnessNotice from '#/features/feed/feed-freshness-notice.astro'
 import { fetchSubscriptionVideos } from '#/features/feed/server/feed'
 import type { SubscriptionsTab } from '#/features/feed/tabs'
 import ImportInProgress from '#/features/import/client/import-in-progress.svelte'
@@ -61,6 +62,7 @@ const selectedTitle = { latest: 'Latest videos', hidden: 'Hidden' }[tab]
 				</div>
 			) : null}
 		</header>
+		<FeedFreshnessNotice />
 		{importing ? (
 			<>
 				<ImportInProgress client:load progress={importing} />

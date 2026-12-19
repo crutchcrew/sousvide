@@ -1,0 +1,9 @@
+---
+import { isRssDegraded } from '#/server/upstream'
+---
+
+{isRssDegraded() && (
+	<p role="status" class="text-caption text-muted-foreground">
+		This feed may be out of date.
+	</p>
+)}

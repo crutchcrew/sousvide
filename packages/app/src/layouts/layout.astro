@@ -13,7 +13,7 @@ import { canaryStatus } from '#/server/canary'
 import { docsAccess } from '#/server/docs-access'
 import { needsSignIn } from '#/server/policy'
 import { shareMeta } from '#/server/share-meta'
-import { isYoutubeDegraded } from '#/server/upstream'
+import { isBrowseDegraded } from '#/server/upstream'
 
 import '../main.css'
 
@@ -116,7 +116,7 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 		<NavigationProgress />
 		{/* A private instance shows visitors only the sign-in pages, which need no header. */}
 		{!needsSignIn(Astro.locals.user) && <Header />}
-		{isYoutubeDegraded() && (
+		{isBrowseDegraded() && (
 			<p role="status" class="border-b bg-muted px-4 py-2 text-body text-muted-foreground">
 				YouTube is unreachable right now. Showing saved data.
 			</p>
