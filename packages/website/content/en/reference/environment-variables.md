@@ -72,6 +72,16 @@ See [reverse proxies and HTTPS](../install/reverse-proxy.md) for complete deploy
 
 See [rate and size limits](../operate/limits.md), [monitoring](../operate/monitoring.md), [backups](../operate/backups.md) and [upgrades](../operate/upgrades.md).
 
+## YouTube outbound proxy
+
+| Variable                            | Default | Purpose and when to change it                                                                                                                                                                                                                                                        |
+| ----------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SOUSVIDE_YOUTUBE_PROXY`            | Unset   | Absolute `http://` URL of an HTTP proxy that supports CONNECT, without credentials, for example `http://warp:1080`. Every request to Google and YouTube hosts leaves through it. SponsorBlock, Return YouTube Dislike and the AiSList download stay direct. Unset connects directly. |
+| `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | Unset   | Absolute `http://` or `https://` URL that sousvide POSTs to for a new address when YouTube shows a bot check. Needs `SOUSVIDE_YOUTUBE_PROXY`. At least 60 seconds apart, at most three in 30 minutes. Set it only for a proxy that can change its address.                           |
+
+Most installations need neither. See [running on a cloud address](../troubleshooting/connectivity.md#running-on-a-cloud-address)
+for the optional WARP sidecar and what rotation does.
+
 ## SponsorBlock
 
 | Variable                    | Default                    | Purpose and when to change it                                                                                                                                                                                                                   |

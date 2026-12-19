@@ -20,3 +20,18 @@ source checkout.
 
 Server log tags: `[sabr]` unusual SABR responses, `[proxy]` upstream failures, `[limit]` throttling,
 `[po-token]` token minter, `[playback-diag]` opt-in client events (up to 500 kept in memory).
+
+## Cloud server bot checks
+
+A watch page that says YouTube is blocking the server (`503 blocked`, "Sign in to confirm you're not
+a bot") usually means a cloud address. An optional proxy gives sousvide another address: uncomment
+the `warp` service, its `depends_on` and its volume in `compose.yaml`, and set
+`SOUSVIDE_YOUTUBE_PROXY=http://warp:1080`, `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL=http://warp:1081/rotate`
+and `WARP_ACCEPT_TOS=yes` in `.env` (the operator accepts
+[Cloudflare's terms](https://www.cloudflare.com/application/terms/)). A home connection needs none
+of this unless the operator wants to keep its address from Google.
+
+On a bot check sousvide asks the sidecar for a new address, starts its InnerTube clients over and
+retries once. Rotations are single-flight, at least 60 seconds apart and at most three per 30
+minutes. Read `[youtube-proxy] rotation` log lines and `sousvide_youtube_proxy_rotations_total` by
+`result`. A new address can still get the bot check, and a video that was playing may need a reload.

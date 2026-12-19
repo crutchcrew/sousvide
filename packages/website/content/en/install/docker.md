@@ -125,3 +125,39 @@ Use HTTPS before sending credentials over the internet. If you add a reverse pro
 `SOUSVIDE_TRUST_PROXY` with only its connecting IPs or CIDRs and forward `Host`, `X-Forwarded-Proto` and
 `X-Forwarded-For`. The [reverse proxy and HTTPS guide](reverse-proxy.md)
 contains the deployment details.
+
+## Optional WARP sidecar
+
+`compose.yaml` ships a `warp` service, commented out, that runs Cloudflare WARP in a second container
+and sends sousvide's YouTube traffic through it. Turn it on if YouTube shows your server its bot
+check, as it often does on a cloud address, or if you would rather Google not see your server's
+address. Read [running on a cloud address](../troubleshooting/connectivity.md#running-on-a-cloud-address)
+first. Cloudflare sees the YouTube traffic that goes through it, and its
+[terms](https://www.cloudflare.com/application/terms/) apply. The container does not start until you
+accept them.
+
+1. In `compose.yaml`, uncomment the `warp` service, the `depends_on` block of the `sousvide`
+   service and the `warp` entry under `volumes`.
+
+2. Add these lines to `.env`. The last one accepts Cloudflare's terms:
+
+   ```dotenv
+   SOUSVIDE_YOUTUBE_PROXY=http://warp:1080
+   SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL=http://warp:1081/rotate
+   WARP_ACCEPT_TOS=yes
+   ```
+
+3. Check the file and start both containers:
+
+   ```sh
+   docker compose config
+   docker compose up -d --wait
+   docker compose logs warp
+   ```
+
+The `warp` service uses `ghcr.io/crutchcrew/sousvide-warp` at the same version as sousvide and
+publishes no ports: only sousvide reaches it, on the Compose network. A named volume keeps its WARP
+registration across restarts. sousvide starts once the sidecar reports that WARP is on.
+WARP runs in proxy mode, which needs no TUN device, so the service asks for no extra capability. If
+`docker compose logs warp` shows that WARP will not connect on your host, add `cap_add: [NET_ADMIN]`
+to the `warp` service.

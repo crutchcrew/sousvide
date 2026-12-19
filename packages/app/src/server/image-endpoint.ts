@@ -15,6 +15,7 @@ import {
 	isAllowedTransform,
 	transformKey,
 } from './image-transform'
+import { youtubeFetch } from './youtube-proxy'
 
 const UPSTREAM_TIMEOUT_MS = 10_000
 
@@ -51,7 +52,7 @@ const resolver = createImageResolver(cache)
 // Astro's loader has no timeout of its own, and a stalled upstream would hold the single-flight entry.
 const fetchWithTimeout = Object.assign(
 	async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
-		const response = await fetch(input, {
+		const response = await youtubeFetch(input, {
 			...init,
 			signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
 		})

@@ -251,6 +251,194 @@ jobs:
           docker buildx imagetools create --tag "$REGISTRY/$IMAGE_NAME:nightly" "$image"
           echo "Moved \`nightly\` to \`${TAG#v}\`" >> "$GITHUB_STEP_SUMMARY"
 
+  warp-image:
+    name: Build and publish WARP sidecar image
+    if: github.repository == 'crutchcrew/sousvide'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      # Reads the tagged commit's required checks
+      checks: read
+    env:
+      SHA: ${{ inputs.sha || github.sha }}
+      IMAGE_NAME: crutchcrew/sousvide-warp
+
+    steps:
+      # A nightly publishes the tag checks.yml created for the commit, never arbitrary input
+      - name: Check the nightly's tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.version }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]+$ ]]; then
+            echo "::error::Expected a tag v<major>.<minor>.<patch>-nightly.<N>; got $TAG"
+            exit 1
+          fi
+          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Expected a full commit SHA; got $SHA"
+            exit 1
+          fi
+          target=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha' 2> /dev/null || true)
+          if [ "$target" != "$SHA" ]; then
+            echo "::error::Tag $TAG doesn't exist or doesn't point at $SHA"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      # A tag publishes `latest`, so its commit must have passed the jobs main requires, as every
+      # nightly has. Not the whole Checks run: its "Start nightly release" job doesn't count.
+      - name: Require passing checks for a tag
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for check in 'Check, test and build' 'End-to-end tests'; do
+            passed=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" -f check_name="$check" -f status=completed \
+              --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+            if [ "$passed" = "0" ]; then
+              echo "::error::\"$check\" hasn't passed for $SHA; tag a commit of main whose Checks are green"
+              exit 1
+            fi
+          done
+
+      # The release job takes its notes from CHANGELOG.md: check them before the image publishes `latest`
+      - name: Require a changelog section for a tag
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          if ! awk -v heading="## [$version]" '
+            index($0, heading) == 1 && (length($0) == length(heading) || substr($0, length(heading) + 1, 1) == " ") { found = 1 }
+            END { exit !found }
+          ' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+
+      - name: Determine image tags and version
+        id: version
+        env:
+          NIGHTLY: ${{ inputs.version }}
+        run: |
+          image="$REGISTRY/$IMAGE_NAME"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Expected a tag v<major>.<minor>.<patch>; got $GITHUB_REF_NAME"
+              exit 1
+            fi
+            version=${GITHUB_REF_NAME#v}
+            tags="$image:$version,$image:${version%.*},$image:latest"
+          else
+            version=${NIGHTLY#v}
+            tags="$image:$version,$image:sha-${SHA:0:7}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release \`$version\`"
+            echo
+            echo "Commit \`$SHA\`, images: \`${tags//,/\`, \`}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up QEMU (for multi-arch builds)
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: deploy/warp
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.version.outputs.tags }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ env.SHA }}
+            org.opencontainers.image.source=https://github.com/crutchcrew/sousvide
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          cache-from: type=gha,scope=warp
+          cache-to: type=gha,mode=max,scope=warp
+
+  warp-nightly:
+    name: Move the nightly WARP image
+    needs: warp-image
+    # Even when the image job fails after pushing (at the prerelease, say): this job only checks main's
+    # tip and moves `nightly` to its published image, whatever this run built
+    if: ${{ !cancelled() && github.repository == 'crutchcrew/sousvide' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_NAME: crutchcrew/sousvide-warp
+    permissions:
+      contents: read
+      packages: write
+    # Nightlies can finish out of order, and a re-run can be of an old one, so a move points `nightly`
+    # at the nightly of main's tip, not at its own build. Moves run one at a time; when a newer one
+    # replaces a waiting one, the newer still moves `nightly` to main's tip.
+    concurrency:
+      group: release-nightly-warp-image
+      cancel-in-progress: false
+    steps:
+      - name: Find the nightly of main's tip
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          refs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" \
+            --jq '.[] | "\(.ref | sub("refs/tags/"; "")) \(.object.sha)"')
+          tag=$(printf '%s\n' "$refs" | awk -v sha="$tip" '$2 == sha && $1 ~ /-nightly\.[0-9]+$/ { print $1 }' | sort -V | tail -1)
+          if [ -z "$tag" ]; then
+            echo "::notice::main's tip $tip has no nightly yet; nightly stays where it is."
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        if: steps.tip.outputs.tag != ''
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        if: steps.tip.outputs.tag != ''
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Point nightly at main's tip
+        if: steps.tip.outputs.tag != ''
+        env:
+          TAG: ${{ steps.tip.outputs.tag }}
+        run: |
+          image="$REGISTRY/$IMAGE_NAME:${TAG#v}"
+          # Still building: that nightly's own run moves `nightly` when it's done. Any other error fails.
+          if ! out=$(docker buildx imagetools inspect "$image" 2>&1); then
+            if grep -qF -- "$image: not found" <<< "$out"; then
+              echo "::notice::$image isn't published yet; its own run moves nightly."
+              exit 0
+            fi
+            echo "$out"
+            exit 1
+          fi
+          docker buildx imagetools create --tag "$REGISTRY/$IMAGE_NAME:nightly" "$image"
+          echo "Moved \`nightly\` to \`${TAG#v}\`" >> "$GITHUB_STEP_SUMMARY"
+
   release:
     name: Create GitHub release
     needs: image
