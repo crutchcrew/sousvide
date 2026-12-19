@@ -16,7 +16,7 @@
  */
 
 import { env, file } from 'bun'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http'
 import process, { exit } from 'node:process'
 
 import type * as nodeAdapter from '@astrojs/node/server.js'
@@ -118,8 +118,12 @@ if (guardColdShutdown) {
 	serverDone = done
 
 	// Astro imports the route and middleware on demand. Refuse requests before either can open SQLite.
-	server.server.removeAllListeners('request')
-	server.server.on('request', (request: IncomingMessage, response: ServerResponse) => {
+	const httpServer = server.server
+	// SAFETY: Node emits the HTTP request and response pair to every 'request' listener.
+	const listeners = httpServer.listeners('request') as RequestListener[]
+
+	httpServer.removeAllListeners('request')
+	httpServer.on('request', (request: IncomingMessage, response: ServerResponse) => {
 		if (isShutdownRequested()) {
 			response.writeHead(503, {
 				'Retry-After': '5',
@@ -132,8 +136,10 @@ if (guardColdShutdown) {
 			return
 		}
 
-		// oxlint-disable-next-line eslint/no-void -- The standalone adapter handler returns synchronously.
-		void entry.handler(request, response)
+		// The standalone listener uses the runtime host and port when constructing requests.
+		for (const listener of listeners) {
+			listener.call(httpServer, request, response)
+		}
 	})
 }
 
@@ -143,7 +149,7 @@ const stopBeforeFirstRequest = createEarlyShutdown(() => {
 })
 
 if (config.bonjour !== undefined) {
-	if (isAnnouncablePort(port)) {
+	if (guardColdShutdown) {
 		const { startBonjour } = await import('./server/bonjour')
 		const bonjour = startBonjour({ ...config.bonjour, port })
 
@@ -151,6 +157,8 @@ if (config.bonjour !== undefined) {
 
 		process.on('SIGTERM', stopBeforeFirstRequest)
 		process.on('SIGINT', stopBeforeFirstRequest)
+	} else if (autostart === 'disabled') {
+		invariant.log('[bonjour] not announcing: ASTRO_NODE_AUTOSTART is disabled')
 	} else {
 		invariant.log('[bonjour] not announcing: the server listens on an OS-chosen port')
 	}
