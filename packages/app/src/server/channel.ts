@@ -1,9 +1,11 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
+// The module has its own `type` locals, so arktype's builder takes another name.
+import { type as arkType } from 'arktype'
 import { and, eq, inArray } from 'drizzle-orm'
 import { XMLParser } from 'fast-xml-parser'
-import { Utils, YTNodes, type Helpers } from 'youtubei.js'
+import { Utils, YTNodes, type Helpers, type Misc } from 'youtubei.js'
 
 import type { VideoType } from '#/lib/video-type'
 import { cached, mapLimit, recordYoutubeRequest } from '#/server/cache'
@@ -107,33 +109,84 @@ interface HeaderFields {
 	videosText: string | undefined
 }
 
-/** Banner images and the "subscribers" / "videos" texts from either header variant. */
-export function readHeader(header: ChannelPageHeader): HeaderFields {
-	let bannerImages: { url: string; width: number }[] | undefined
-	let subscribersText: string | undefined
-	let videosText: string | undefined
+/** The video icon at any size, such as `YTICON_OUTLINE_VIDEO_S24`. */
+const VIDEO_ICON = /"YTICON_OUTLINE_VIDEO(?:_S\d+)?"/u
 
-	// oxlint-disable-next-line typescript/strict-boolean-expressions
-	if (header?.is(YTNodes.PageHeader)) {
-		const { content } = header
-		bannerImages = content?.banner?.image
+/** A zero-length attachment run, which marks a place in its text. */
+const attachmentRun = arkType({ startIndex: 'number' })
 
-		const parts = (content?.metadata?.metadata_rows ?? [])
-			.flatMap((row) => row.metadata_parts ?? [])
-			.map((part) => part.text?.toString() ?? '')
+/**
+ * The counts from a part that marks them with icons instead of words, such as "1.23M196": a person
+ * icon (which youtubei.js drops) leads the subscribers, and a video icon attached between the two
+ * numbers leads the videos.
+ */
+function readIconCounts(texts: Misc.Text[]): Pick<HeaderFields, 'subscribersText' | 'videosText'> {
+	for (const text of texts) {
+		const index = (text.runs ?? [])
+			.flatMap((run) => {
+				if (!('attachment' in run) || !VIDEO_ICON.test(JSON.stringify(run.attachment))) {
+					return []
+				}
 
-		// oxlint-disable-next-line eslint/require-unicode-regexp
-		subscribersText = parts.find((text) => /\bsubscribers?\b/i.test(text))
-		// oxlint-disable-next-line eslint/require-unicode-regexp
-		videosText = parts.find((text) => /\bvideos?\b/i.test(text))
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-	} else if (header?.is(YTNodes.C4TabbedHeader)) {
-		bannerImages = header.banner
-		subscribersText = header.subscribers?.toString()
-		videosText = header.videos_count?.toString()
+				const attachment = attachmentRun(run.attachment)
+
+				return attachment instanceof arkType.errors ? [] : [attachment.startIndex]
+			})
+			.at(0)
+
+		if (index !== undefined) {
+			const value = text.toString()
+			const subscribers = value.slice(0, index).trim()
+			const videos = value.slice(index).trim()
+
+			return {
+				subscribersText: subscribers === '' ? undefined : subscribers,
+				videosText: videos === '' ? undefined : videos,
+			}
+		}
 	}
 
-	return { bannerImages, subscribersText, videosText }
+	return { subscribersText: undefined, videosText: undefined }
+}
+
+/** The "subscribers" / "videos" texts of a modern header, labelled with words or marked with icons. */
+function readCounts(texts: Misc.Text[]): Pick<HeaderFields, 'subscribersText' | 'videosText'> {
+	const parts = texts.map((text) => text.toString())
+	// A count leads the label, so a handle such as `@studio-videos` doesn't match.
+	const subscribersText = parts.find((text) => /\d\S*\s+subscribers?\b/iu.test(text))
+	const videosText = parts.find((text) => /\d\S*\s+videos?\b/iu.test(text))
+
+	return subscribersText === undefined && videosText === undefined
+		? readIconCounts(texts)
+		: { subscribersText, videosText }
+}
+
+/** Banner images and the "subscribers" / "videos" texts from either header variant. */
+export function readHeader(header: ChannelPageHeader): HeaderFields {
+	if (header?.is(YTNodes.PageHeader) === true) {
+		const { content } = header
+
+		const texts = (content?.metadata?.metadata_rows ?? [])
+			.flatMap((row) => row.metadata_parts ?? [])
+			.flatMap((part) => (part.text ? [part.text] : []))
+
+		return { bannerImages: content?.banner?.image, ...readCounts(texts) }
+	}
+
+	if (header?.is(YTNodes.C4TabbedHeader) === true) {
+		return {
+			bannerImages: header.banner,
+			subscribersText: header.subscribers?.toString(),
+			videosText: header.videos_count?.toString(),
+		}
+	}
+
+	return { bannerImages: undefined, subscribersText: undefined, videosText: undefined }
+}
+
+/** A header count such as "1.23M subscribers" as a number; null when the header has none. */
+export function readCount(text: string | undefined): number | null {
+	return text === undefined || text === '' ? null : parseViewCount(text)
 }
 
 /** The channel's approximate subscriber count from the cached channel page; null when hidden or unreadable. */
@@ -141,8 +194,7 @@ export async function getChannelSubscribers(id: string): Promise<number | null> 
 	const page = await getChannelPage(id)
 	const { subscribersText } = readHeader(page.header)
 
-	// oxlint-disable-next-line typescript/strict-boolean-expressions
-	return subscribersText ? parseViewCount(subscribersText) : null
+	return readCount(subscribersText)
 }
 
 /** Uncached page fetch shared by the app and parser canary. */
