@@ -1,0 +1,67 @@
+erDiagram
+    users ||--o| user_avatars : "avatar"
+    users ||--o{ sessions : has
+    sessions ||--o{ refresh_tokens : rotates
+    users ||--o{ api_tokens : has
+    users |o--o{ invites : "created by"
+    users |o--o{ invites : "used by"
+
+    users {
+        text id PK "nanoid(16)"
+        text username UK
+        text passwordHash
+        text displayName "nullable"
+        text email UK "nullable"
+        text avatarUrl "nullable; /avatars/<id>/<etag>.webp while user_avatars has a row"
+        text role "user|admin, default user"
+        json preferences "Preferences"
+        int notificationsSeenAt "timestamp_ms, nullable"
+        int createdAt "timestamp_ms"
+        int updatedAt "timestamp_ms"
+        json onboarding "OnboardingProgress, nullable"
+    }
+    user_avatars {
+        text userId PK,FK "cascade"
+        text source "upload|gravatar"
+        text etag "hash of large"
+        blob large "256 px WebP"
+        blob small "64 px WebP"
+        int updatedAt "timestamp_ms"
+    }
+    sessions {
+        text id PK "random 128-bit, access token sid"
+        text userId FK "cascade; idx"
+        int expiresAt "timestamp_ms, absolute"
+        int createdAt "timestamp_ms"
+        int lastUsedAt "timestamp_ms, nullable"
+        int revokedAt "timestamp_ms, nullable"
+        text userAgent "nullable, summary only"
+        text client "web|ios|tvos, default web"
+        text deviceName "nullable"
+        text appVersion "nullable"
+    }
+    refresh_tokens {
+        text hash PK "sha256(token)"
+        text sessionId FK "cascade; idx"
+        int createdAt "timestamp_ms"
+        int rotatedAt "timestamp_ms, nullable"
+    }
+    api_tokens {
+        text id PK "nanoid(16)"
+        text userId FK "cascade; idx"
+        text hash UK "sha256(token)"
+        json scopes "string[]"
+        text label
+        int createdAt "timestamp_ms"
+        int lastUsedAt "timestamp_ms"
+        int expiresAt "timestamp_ms, nullable"
+        int revokedAt "timestamp_ms, nullable"
+    }
+    invites {
+        text codeHash PK "HMAC-SHA-256 of the code"
+        text createdBy FK "set null, nullable"
+        text usedBy FK "set null, nullable"
+        int createdAt "timestamp_ms"
+        int expiresAt "timestamp_ms"
+        int usedAt "timestamp_ms, nullable"
+    }

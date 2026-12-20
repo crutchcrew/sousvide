@@ -1,0 +1,63 @@
+erDiagram
+    users ||--o| feed_recommendation_pools : "pool"
+    users ||--o{ feed_recommendations : "scored for"
+    videos ||--o{ feed_recommendations : "scored"
+    users ||--o{ feed_events : "shown"
+    users ||--o{ feed_feedback : gives
+    users ||--o{ hidden_videos : hides
+    users ||--o{ hidden_channels : hides
+
+    users {
+        text id PK "see schema-accounts"
+    }
+    videos {
+        text id PK "see schema-library"
+    }
+    feed_recommendation_pools {
+        text userId PK,FK "cascade"
+        text signature "subscription snapshot"
+        int builtAt "timestamp_ms"
+    }
+    feed_recommendations {
+        text userId PK,FK "cascade"
+        text videoId PK,FK "cascade"
+        real score
+    }
+    feed_events {
+        int id PK "autoincrement"
+        text userId FK "cascade; several covering idx"
+        text videoId "no FK"
+        text channelId "no FK"
+        text source "subscription|recommendation"
+        int position
+        int shownAt "timestamp_ms; pruned after 30 days"
+        int clickedAt "timestamp_ms, nullable"
+    }
+    feed_metrics_daily {
+        int day PK
+        text source PK "subscription|recommendation"
+        int positionBucket PK "0: 0-3, 1: 4-11, 2: 12+"
+        int impressions "default 0"
+        int clicks "default 0"
+    }
+    feed_feedback {
+        text userId PK,FK "cascade"
+        text kind PK "video|channel"
+        text targetId PK "video or channel id, no FK"
+        int createdAt "timestamp_ms"
+    }
+    hidden_videos {
+        text userId PK,FK "cascade"
+        text videoId PK "no FK"
+        int createdAt "timestamp_ms"
+    }
+    hidden_channels {
+        text userId PK,FK "cascade"
+        text channelId PK "no FK"
+        int createdAt "timestamp_ms"
+    }
+    aislist_channels {
+        text channel_id PK "YouTube UC id, no FK"
+        text handle "nullable"
+        int synced_at "timestamp_ms"
+    }
