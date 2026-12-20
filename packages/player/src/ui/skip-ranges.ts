@@ -18,12 +18,17 @@ export function promptSkipAt(skips: readonly SkipRange[], time: number): SkipRan
 	return skips.find((range) => range.mode === 'prompt' && inside(range, time)) ?? null
 }
 
-// Player.addSkip replaces the list on both registration and removal. Merge each snapshot
-// only once, even when several components mount between time updates.
-const autoRanges = new WeakMap<readonly SkipRange[], readonly SkipRange[]>()
+/** An auto range with the run of touching or overlapping ones it belongs to, which is skipped in one jump. */
+interface AutoSkip extends SkipRange {
+	run: { end: number }
+}
 
-function mergedAutoSkips(skips: readonly SkipRange[]): readonly SkipRange[] {
-	const cached = autoRanges.get(skips)
+// Player.addSkip replaces the list on both registration and removal. Join the ranges of each snapshot
+// only once, even when several components mount between time updates.
+const autoSkips = new WeakMap<readonly SkipRange[], readonly AutoSkip[]>()
+
+function joinedAutoSkips(skips: readonly SkipRange[]): readonly AutoSkip[] {
+	const cached = autoSkips.get(skips)
 
 	if (cached) {
 		return cached
@@ -31,41 +36,43 @@ function mergedAutoSkips(skips: readonly SkipRange[]): readonly SkipRange[] {
 
 	const sorted = skips
 		.filter((range) => range.mode === 'auto' && range.start < range.end)
-		.toSorted((a, b) => a.start - b.start)
+		.toSorted((a, b) => a.start - b.start || b.end - a.end)
 
-	const merged: SkipRange[] = []
+	const joined: AutoSkip[] = []
 
 	for (const range of sorted) {
-		const last = merged.at(-1)
+		const run = joined.at(-1)?.run
 
-		if (last && range.start <= last.end) {
-			last.end = Math.max(last.end, range.end)
-		} else {
-			merged.push({ ...range })
+		if (!run || range.start > run.end) {
+			joined.push({ ...range, run: { end: range.end } })
+		} else if (range.end > run.end) {
+			run.end = range.end
+			joined.push({ ...range, run })
 		}
+		// Otherwise the range is nested in an earlier one, which already decides whether it plays.
 	}
 
-	autoRanges.set(skips, merged)
+	autoSkips.set(skips, joined)
 
-	return merged
+	return joined
 }
 
 /**
- * Where playback that moved from `from` to `to` on its own jumps to: the end of an auto range it ran
- * into, or null. A seek that lands inside a range is the viewer's choice, so only playback that
- * crosses a range's start skips it.
+ * Where playback that moved from `from` to `to` on its own jumps to, or null: the end of the auto range
+ * it ran into and of those that touch or overlap it. A seek that lands inside a range is the viewer's
+ * choice, so only playback that crosses a range's start skips it.
  */
 export function autoSkipTarget(
 	skips: readonly SkipRange[],
 	{ from, to, landedAt }: { from: number; to: number; landedAt?: number },
 ): number | null {
-	for (const range of mergedAutoSkips(skips)) {
+	for (const range of joinedAutoSkips(skips)) {
 		if (range.start > to) {
 			break
 		}
 
 		if (range.start !== landedAt && from <= range.start && inside(range, to)) {
-			return range.end
+			return range.run.end
 		}
 	}
 

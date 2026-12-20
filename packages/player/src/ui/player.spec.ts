@@ -145,6 +145,14 @@ describe('Player', () => {
 		update(video, video.currentTime)
 		update(video, video.currentTime + 0.25)
 		expect(video.currentTime).toBe(30.25)
+
+		// A seek into the first range leaves the second one to be skipped.
+		video.dispatchEvent(new Event('seeking'))
+		update(video, 12)
+		update(video, 19.9)
+		expect(video.currentTime).toBe(19.9)
+		update(video, 20.1)
+		expect(video.currentTime).toBe(30)
 	})
 
 	it('draws segments as they are added and removed', async () => {

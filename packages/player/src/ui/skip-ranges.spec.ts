@@ -36,10 +36,25 @@ describe('skip ranges', () => {
 			expect(autoSkipTarget(ranges, { from: 9.8, to: 10.1 })).toBe(end)
 		})
 
-		it('respects a seek to the start or inside a merged range', () => {
+		it('respects a seek to the start or inside of one of several joined ranges', () => {
 			const ranges = [auto, { ...longer, start: 15 }]
 
 			expect(autoSkipTarget(ranges, { from: 10, to: 10.25, landedAt: 10 })).toBeNull()
+			expect(autoSkipTarget(ranges, { from: 12, to: 12.25 })).toBeNull()
+		})
+
+		it.each([15, 20])(
+			'skips the next range, from %d, after a seek inside the one before',
+			(start) => {
+				const ranges = [auto, { ...longer, start }]
+
+				expect(autoSkipTarget(ranges, { from: start - 0.1, to: start + 0.1 })).toBe(30)
+			},
+		)
+
+		it('plays on through a range nested in the one the viewer chose', () => {
+			const ranges = [longer, { ...auto, start: 15 }]
+
 			expect(autoSkipTarget(ranges, { from: 14.9, to: 15.1 })).toBeNull()
 		})
 
