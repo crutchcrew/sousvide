@@ -79,24 +79,33 @@ describe('player engine direct media forbidden recovery', () => {
 		expect(play).not.toHaveBeenCalled()
 	})
 
-	it('retries SABR when its lookup falls back to DASH without reinstalling DASH', async () => {
-		const { fail, lookup, load, onStatus } = await expiringEngine(directVod())
-		lookup.mockResolvedValueOnce(directVod()).mockResolvedValue(sabrVod())
-		fail()
-		await settleFetch()
+	it.each([true, false])(
+		'retries direct fallback answers until the last attempt, ending on SABR=%s',
+		async (sabr) => {
+			const { fail, lookup, load, onStatus } = await expiringEngine(directVod())
+			lookup
+				.mockResolvedValueOnce(directVod())
+				.mockResolvedValueOnce(directVod())
+				.mockResolvedValueOnce(directVod())
+				.mockResolvedValue(sabr ? sabrVod() : directVod())
+			fail()
+			await settleFetch()
 
-		expect(lookups(lookup)).toEqual([['abcdefghijk', 'sabr']])
-		expect(load).not.toHaveBeenCalled()
-		vi.advanceTimersByTime(2000)
-		await settleFetch()
+			expect(load).not.toHaveBeenCalled()
+			vi.advanceTimersByTime(2000)
+			await settleFetch()
+			expect(load).not.toHaveBeenCalled()
+			vi.advanceTimersByTime(5000)
+			await settleFetch()
+			expect(load).not.toHaveBeenCalled()
+			vi.advanceTimersByTime(15_000)
+			await settleFetch()
 
-		expect(lookups(lookup)).toEqual([
-			['abcdefghijk', 'sabr'],
-			['abcdefghijk', 'sabr'],
-		])
-		expect(load).toHaveBeenCalledTimes(1)
-		expect(onStatus).toHaveBeenLastCalledWith('ready')
-	})
+			expect(lookups(lookup)).toEqual(Array.from({ length: 4 }, () => ['abcdefghijk', 'sabr']))
+			expect(load).toHaveBeenCalledTimes(1)
+			expect(onStatus).toHaveBeenLastCalledWith('ready')
+		},
+	)
 
 	it.each([true, false])(
 		'retries failed SABR lookups at most three times with eventual success=%s',

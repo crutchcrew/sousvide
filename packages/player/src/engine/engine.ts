@@ -1388,12 +1388,13 @@ export class Player {
 				signal,
 			})
 
-			// Keep the old stream and retry SABR rather than installing another forbidden direct stream.
+			// Retry SABR while attempts remain; accept fresh direct playback on the final attempt.
 			if (
 				switching?.cause === 'url-expiry' &&
 				protocol === 'sabr' &&
 				this.#playback?.protocol !== 'sabr' &&
-				playback.protocol !== 'sabr'
+				playback.protocol !== 'sabr' &&
+				this.#urlExpiryRetryAttempts < URL_EXPIRY_RETRY_DELAYS_MS.length
 			) {
 				throw new Error('SABR lookup fell back to direct playback')
 			}

@@ -139,6 +139,10 @@ async function resolveChosenSabr(
 	// Only real SABR playback is worth not waiting for; live and post-live DVR need the direct answer.
 	const known = sabr.mode === 'sabr' ? await Promise.race([direct, timeout]) : await direct
 
+	if (known && (known.mode === 'live' || known.mode === 'post-live')) {
+		return known
+	}
+
 	// Live and post-live DVR streams are manifest-backed. Prefer the direct client's DASH when it has one.
 	if (sabr.mode !== 'sabr') {
 		return known && known.mode !== 'sabr' && known.protocol === 'dash' ? known : sabr
