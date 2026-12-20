@@ -230,9 +230,9 @@
 </div>
 
 {#if tabs || searchHref}
-	<!-- iOS Safari rounds this bar's sticky offset apart from the header's by up to a point and a half, so the glass reaches 2px under the header to keep the page from showing through the seam. -->
+	<!-- iOS Safari rounds this bar's sticky offset apart from the header's by up to a point and a half, so the glass reaches 2px under the header to keep the page from showing through the seam. It ends at the screen edges: iOS zooms the whole page out to fit anything wider, even though `body` clips it. -->
 	<div
-		class="sticky top-(--header-h) z-10 -mx-gutter flex min-w-0 items-center gap-3 border-b border-border px-gutter before:pointer-events-none before:absolute before:-inset-x-[100vw] before:-top-0.5 before:bottom-0 before:-z-1 before:glass before:content-[''] sm:mx-0 sm:px-0"
+		class="sticky top-(--header-h) z-10 -mx-gutter flex min-w-0 items-center gap-3 border-b border-border px-gutter before:pointer-events-none before:absolute before:inset-x-[calc(50%-50vw)] before:-top-0.5 before:bottom-0 before:-z-1 before:glass before:content-[''] sm:mx-0 sm:px-0"
 	>
 		{#if tabs}<div class="min-w-0 flex-[0_1_auto]">{@render tabs()}</div>{/if}
 		{#if searchHref}
