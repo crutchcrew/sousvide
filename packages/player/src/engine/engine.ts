@@ -524,6 +524,8 @@ export class Player {
 	#streamingRetryAttempts = 0
 	#streamingRetryPending = false
 	#sabrEnforcementRecoveryAttempted = false
+	/** Survives same-video reloads so a SABR fallback cannot loop back from DASH. */
+	#forbiddenSabrSwitchAttempted = false
 	#sabrRecoveryAttempted = false
 	#sabrProbeAttempted = false
 	#sabrProbeReloading = false
@@ -1280,10 +1282,7 @@ export class Player {
 		/* `#playback` stays until `#unloadVideo`: the old stream still requests media, and its
 		 * requests must stay proxied while the replacement is fetched. */
 		if (!switching) {
-			this.#sabrEnforcementRecoveryAttempted = false
-			this.#manualQuality = null
-			this.#sabrRecoveryAttempted = false
-			this.#sabrProbeAttempted = false
+			this.#resetVideoRecovery()
 		}
 
 		this.#resetQualityState(switching !== undefined)
@@ -1302,6 +1301,15 @@ export class Player {
 		this.#bufferCapped = false
 		this.#setStatus('loading')
 		this.#watchColdStartStall()
+	}
+
+	/** Budgets that last for one video: same-video reloads keep them, so fallbacks can't ping-pong. */
+	#resetVideoRecovery() {
+		this.#forbiddenSabrSwitchAttempted = false
+		this.#sabrEnforcementRecoveryAttempted = false
+		this.#manualQuality = null
+		this.#sabrRecoveryAttempted = false
+		this.#sabrProbeAttempted = false
 	}
 
 	/** A switch to another protocol keeps what the viewer chose and what decoding showed of this video. */
@@ -2460,6 +2468,10 @@ export class Player {
 				return true
 			}
 
+			if (this.#recoverForbiddenSabr(error, reportedErrors)) {
+				return true
+			}
+
 			if (!this.#refreshExpiredUrls('forbidden')) {
 				return false
 			}
@@ -2491,6 +2503,30 @@ export class Player {
 		this.#retryAfterAccessRecovery(renewal).catch((error_) => {
 			invariant.warn('[player]', 'access recovery failed', error_)
 		})
+
+		return true
+	}
+
+	#recoverForbiddenSabr(
+		error: shaka.util.Error,
+		reportedErrors: WeakSet<shaka.util.Error>,
+	): boolean {
+		if (
+			this.#playback?.protocol !== 'dash' ||
+			!this.#playback.sources.includes('sabr') ||
+			this.#forbiddenSabrSwitchAttempted ||
+			this.#playbackForUrlExpiry() === null
+		) {
+			return false
+		}
+
+		this.#forbiddenSabrSwitchAttempted = true
+		reportedErrors.add(error)
+		this.#cancelStreamingRetry()
+		this.#streamingRetryPending = false
+		this.#diagnostics?.record('recovery', { action: 'forbidden-sabr-reload' })
+		// oxlint-disable-next-line eslint/no-void -- Recovery uses the existing load error reporting.
+		void this.#reload('sabr', this.#video.paused)
 
 		return true
 	}

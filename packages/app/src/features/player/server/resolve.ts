@@ -22,9 +22,8 @@ import { mintPoToken } from './po-token'
  */
 
 /**
- * Client whose /player response carries plain googlevideo URLs: they need no PO token and serve any
- * byte range right away. WEB is SABR only, where googlevideo holds back the first media for a few
- * seconds (`backoffTimeMs`), and the ANDROID_VR/IOS URLs stop after the first chunk without a token.
+ * Client for direct live/DVR manifests, explicit DASH/HLS and SABR failure fallback. Since 2026-12-19,
+ * its VOD URLs get googlevideo 403 past about 60 s of media without a PO token, so SABR is the default.
  */
 const DIRECT_CLIENT = 'VISIONOS'
 
@@ -81,7 +80,9 @@ export interface PlayerData {
 
 /**
  * Resolves `videoId` over the requested protocol, or the best one when none is requested or the
- * requested one isn't available for this video. `Playback.protocol` says which one was used and
+ * requested one isn't available for this video. VOD defaults to SABR because direct VISIONOS URLs
+ * get googlevideo 403 past about 60 s without a PO token (seen 2026-12-19). Direct remains for live/DVR,
+ * explicit DASH/HLS and SABR failure fallback. `Playback.protocol` says which one was used and
  * `Playback.sources` which ones the viewer can switch between.
  */
 export async function resolvePlayback(
@@ -93,7 +94,7 @@ export async function resolvePlayback(
 	const innertube = await playbackInnertube()
 
 	const playback =
-		requested === 'sabr'
+		requested === undefined || requested === 'sabr'
 			? await resolveChosenSabr(innertube, videoId, iosDeadline)
 			: ((await resolveDirect(innertube, videoId, { requested, iosDeadline })) ??
 				(await resolveSabr(innertube, videoId, requested)))
@@ -107,9 +108,10 @@ export async function resolvePlayback(
 const DIRECT_SOURCES_WAIT_MS = 1500
 
 /**
- * The viewer picked SABR. The direct client is asked in parallel only to learn which other
- * protocols this video offers, so `sources` stays truthful; the cost is one more InnerTube request
- * per SABR load. Once SABR is ready the direct answer gets `DIRECT_SOURCES_WAIT_MS`; a miss reports
+ * Default or explicit SABR playback. The direct client is asked in parallel to learn which other
+ * protocols this video offers and to serve live/DVR or SABR failures, since its VOD URLs get
+ * googlevideo 403 past about 60 s without a PO token (seen 2026-12-19). The cost is another InnerTube
+ * request per SABR load. Once SABR is ready the direct answer gets `DIRECT_SOURCES_WAIT_MS`; a miss reports
  * SABR alone (unknown, so not claimed). If SABR fails, a playable direct result is awaited and used.
  */
 async function resolveChosenSabr(
