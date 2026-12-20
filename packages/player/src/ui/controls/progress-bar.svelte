@@ -98,8 +98,7 @@
 	const hoverTitle = $derived(player.live ? undefined : pieceTitle(layout, chapters, labelTime))
 
 	// Live shows how far behind the edge the pointer is; a video shows the time itself.
-	// oxlint-disable-next-line eslint/func-style
-	const offsetLabel = (time: number) => {
+	function offsetLabel(time: number) {
 		const behind = max - time
 
 		return behind < 1 ? 'Live' : `-${formatDuration(behind)}`
@@ -108,15 +107,15 @@
 	const label = $derived(player.live ? offsetLabel(labelTime) : formatDuration(labelTime))
 
 	// Screen readers get the playhead's offset from the edge on live, the absolute time on a video.
-	const valueText = $derived(
-		// oxlint-disable-next-line eslint/no-nested-ternary
-		player.live
-			? // oxlint-disable-next-line unicorn/no-nested-ternary
-				player.atLiveEdge
-				? 'Live'
-				: offsetLabel(player.currentTime)
-			: formatDuration(player.currentTime),
-	)
+	function playheadLabel() {
+		if (!player.live) {
+			return formatDuration(player.currentTime)
+		}
+
+		return player.atLiveEdge ? 'Live' : offsetLabel(player.currentTime)
+	}
+
+	const valueText = $derived(playheadLabel())
 
 	setProgressBarContext({
 		get at() {

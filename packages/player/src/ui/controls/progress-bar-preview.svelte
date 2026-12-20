@@ -67,8 +67,7 @@
 	}
 
 	// `<img>` and CSS cannot send the ticket header, so the sheet is fetched and shown from an object URL.
-	// oxlint-disable-next-line eslint/func-style
-	const loadSheet = async (sheet: string) => {
+	async function loadSheet(sheet: string) {
 		requestedSheets.add(sheet)
 
 		try {

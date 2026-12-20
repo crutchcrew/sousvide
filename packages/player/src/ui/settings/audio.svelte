@@ -10,8 +10,7 @@
 
 	const languageNames = new Intl.DisplayNames(undefined, { type: 'language' })
 
-	// oxlint-disable-next-line eslint/func-style
-	const languageLabel = (l: string) => {
+	function languageLabel(l: string) {
 		try {
 			return languageNames.of(l) ?? l
 		} catch {

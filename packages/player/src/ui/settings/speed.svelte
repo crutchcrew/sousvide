@@ -9,8 +9,9 @@
 
 	const player = getPlayerContext()
 
-	// oxlint-disable-next-line eslint/func-style
-	const speedLabel = (r: number) => (r === 1 ? 'Normal' : `${r}x`)
+	function speedLabel(rate: number) {
+		return rate === 1 ? 'Normal' : `${rate}x`
+	}
 </script>
 
 <SliderRow
