@@ -1078,6 +1078,7 @@ export class PlayerState {
 	#autoSkip(video: HTMLVideoElement): () => void {
 		// Where playback stood at the last tick; NaN after a seek, whose landing is the viewer's choice.
 		let last = video.currentTime
+		let landedAt = Number.NaN
 
 		function onSeeking() {
 			last = Number.NaN
@@ -1090,7 +1091,19 @@ export class PlayerState {
 
 			const from = last
 			last = video.currentTime
-			const target = video.paused ? null : autoSkipTarget(this.#s.skips, from, last)
+
+			// Repeated ticks at a paused seek landing must not turn it into a fresh range entry.
+			if (Number.isNaN(from)) {
+				landedAt = last
+			}
+
+			const target = video.paused
+				? null
+				: autoSkipTarget(this.#s.skips, { from, to: last, landedAt })
+
+			if (last !== landedAt) {
+				landedAt = Number.NaN
+			}
 
 			if (target !== null) {
 				this.seekTo(target)

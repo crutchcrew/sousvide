@@ -89,6 +89,26 @@ describe('Player', () => {
 		expect(play).not.toHaveBeenCalled()
 	})
 
+	it('respects a paused seek to the start of an auto range but skips on normal playback', async () => {
+		const { video } = await compose({ autoSkip: true }, mounted)
+
+		function update(time: number) {
+			video.currentTime = time
+			video.dispatchEvent(new Event('timeupdate'))
+		}
+
+		video.dispatchEvent(new Event('seeking'))
+		update(10)
+		Object.defineProperty(video, 'paused', { value: false })
+		update(10.25)
+		expect(video.currentTime).toBe(10.25)
+
+		video.dispatchEvent(new Event('seeking'))
+		update(9.8)
+		update(10.1)
+		expect(video.currentTime).toBe(20)
+	})
+
 	it('draws segments as they are added and removed', async () => {
 		const { set, target, video } = await compose({ controls: true }, mounted)
 

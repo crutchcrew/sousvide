@@ -20,20 +20,20 @@ describe('skip ranges', () => {
 
 	describe('autoSkipTarget', () => {
 		it('jumps to the end when playback crosses the start', () => {
-			expect(autoSkipTarget([auto], 9.8, 10.1)).toBe(20)
+			expect(autoSkipTarget([auto], { from: 9.8, to: 10.1 })).toBe(20)
 		})
 
 		it('jumps from a range that starts where playback stood', () => {
-			expect(autoSkipTarget([auto], 10, 10.25)).toBe(20)
+			expect(autoSkipTarget([auto], { from: 10, to: 10.25 })).toBe(20)
 		})
 
 		it('leaves a landing inside the range alone', () => {
-			expect(autoSkipTarget([auto], 12, 12.25)).toBeNull()
-			expect(autoSkipTarget([auto], Number.NaN, 12)).toBeNull()
+			expect(autoSkipTarget([auto], { from: 12, to: 12.25 })).toBeNull()
+			expect(autoSkipTarget([auto], { from: Number.NaN, to: 12 })).toBeNull()
 		})
 
 		it('ignores prompt ranges', () => {
-			expect(autoSkipTarget([prompt], 29.9, 30.1)).toBeNull()
+			expect(autoSkipTarget([prompt], { from: 29.9, to: 30.1 })).toBeNull()
 		})
 	})
 })

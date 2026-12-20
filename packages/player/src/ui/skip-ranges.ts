@@ -25,11 +25,14 @@ export function promptSkipAt(skips: readonly SkipRange[], time: number): SkipRan
  */
 export function autoSkipTarget(
 	skips: readonly SkipRange[],
-	from: number,
-	to: number,
+	{ from, to, landedAt }: { from: number; to: number; landedAt?: number },
 ): number | null {
 	const range = skips.find(
-		(candidate) => candidate.mode === 'auto' && from <= candidate.start && inside(candidate, to),
+		(candidate) =>
+			candidate.mode === 'auto' &&
+			candidate.start !== landedAt &&
+			from <= candidate.start &&
+			inside(candidate, to),
 	)
 
 	return range?.end ?? null
