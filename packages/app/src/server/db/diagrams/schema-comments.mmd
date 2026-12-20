@@ -1,0 +1,46 @@
+erDiagram
+    videos ||--o{ comments : "has"
+    videos ||--o{ comment_lists : "has"
+    comment_lists ||--o{ comment_list_items : "orders"
+    comments ||--o{ comment_list_items : "listed in"
+
+    videos {
+        text id PK "see schema-library"
+    }
+    comments {
+        text id PK "YouTube comment id"
+        text videoId FK "cascade; idx"
+        text authorId "no FK"
+        text authorHandle "nullable, without @"
+        text authorName
+        text authorImage "nullable"
+        int verified "boolean"
+        int authorIsChannelOwner "boolean"
+        text sponsorIconUrl "nullable"
+        text likeCount "YouTube text, e.g. 1.2K"
+        json creatorHeart "nullable"
+        int hearted "boolean"
+        int isPinned "boolean"
+        text content
+        json runs "text runs"
+        text publishedText
+        int publishedAt "timestamp_ms, nullable"
+        text replyCount "nullable"
+        text repliesToken "nullable"
+        int fetchedAt "timestamp_ms"
+    }
+    comment_lists {
+        text videoId PK,FK "cascade"
+        text list PK "top|new|parent comment id"
+        int commentCount "nullable"
+        int disabled "boolean"
+        text continuation "nullable = exhausted"
+        int size
+        int fetchedAt "timestamp_ms; idx"
+    }
+    comment_list_items {
+        text videoId PK,FK "FK(videoId, list), cascade"
+        text list PK,FK
+        int position PK
+        text commentId FK "cascade; idx"
+    }
