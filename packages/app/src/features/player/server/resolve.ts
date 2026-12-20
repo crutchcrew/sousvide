@@ -139,7 +139,12 @@ async function resolveChosenSabr(
 	// Only real SABR playback is worth not waiting for; live and post-live DVR need the direct answer.
 	const known = sabr.mode === 'sabr' ? await Promise.race([direct, timeout]) : await direct
 
-	if (known && (known.mode === 'live' || known.mode === 'post-live')) {
+	// A live HLS result doesn't play (see `liveFromManifests`), so it only wins over SABR, not over WEB's DASH.
+	if (
+		known &&
+		(known.mode === 'live' || known.mode === 'post-live') &&
+		(sabr.mode === 'sabr' || known.protocol === 'dash')
+	) {
 		return known
 	}
 

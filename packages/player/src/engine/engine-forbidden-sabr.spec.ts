@@ -104,6 +104,7 @@ describe('player engine direct media forbidden recovery', () => {
 			expect(lookups(lookup)).toEqual(Array.from({ length: 4 }, () => ['abcdefghijk', 'sabr']))
 			expect(load).toHaveBeenCalledTimes(1)
 			expect(onStatus).toHaveBeenLastCalledWith('ready')
+			expect(onStatus).not.toHaveBeenCalledWith('error')
 		},
 	)
 

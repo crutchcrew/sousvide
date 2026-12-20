@@ -1388,15 +1388,19 @@ export class Player {
 				signal,
 			})
 
-			// Retry SABR while attempts remain; accept fresh direct playback on the final attempt.
+			/* The SABR switch got the server's direct fallback: keep the old stream playing and retry SABR
+			 * quietly while attempts remain; the final attempt accepts fresh direct playback. */
 			if (
 				switching?.cause === 'url-expiry' &&
 				protocol === 'sabr' &&
 				this.#playback?.protocol !== 'sabr' &&
 				playback.protocol !== 'sabr' &&
-				this.#urlExpiryRetryAttempts < URL_EXPIRY_RETRY_DELAYS_MS.length
+				this.#urlExpiryRetryAttempts < URL_EXPIRY_RETRY_DELAYS_MS.length &&
+				!isStale()
 			) {
-				throw new Error('SABR lookup fell back to direct playback')
+				this.#scheduleUrlExpiryRetry(this.#loadId, protocol)
+
+				return null
 			}
 
 			return playback
