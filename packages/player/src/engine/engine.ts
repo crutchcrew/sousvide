@@ -1394,7 +1394,7 @@ export class Player {
 
 			// Retry only the lookup, while the old stream is still installed.
 			if (switching?.cause === 'url-expiry' && !isStale()) {
-				this.#scheduleUrlExpiryRetry(this.#loadId)
+				this.#scheduleUrlExpiryRetry(this.#loadId, protocol)
 			}
 
 			throw new Error(LOAD_FAILED, { cause: error })
@@ -2525,8 +2525,9 @@ export class Player {
 		this.#cancelStreamingRetry()
 		this.#streamingRetryPending = false
 		this.#diagnostics?.record('recovery', { action: 'forbidden-sabr-reload' })
-		// oxlint-disable-next-line eslint/no-void -- Recovery uses the existing load error reporting.
-		void this.#reload('sabr', this.#video.paused)
+		this.#urlsRecoveredAt = Date.now()
+		this.#resetUrlExpiryRetry()
+		this.#reloadExpiredUrls('sabr')
 
 		return true
 	}
@@ -2581,7 +2582,7 @@ export class Player {
 		this.#urlExpiryRetryAttempts = 0
 	}
 
-	#scheduleUrlExpiryRetry(loadId: number) {
+	#scheduleUrlExpiryRetry(loadId: number, protocol: Protocol | undefined) {
 		const delay = URL_EXPIRY_RETRY_DELAYS_MS.at(this.#urlExpiryRetryAttempts)
 
 		if (delay === undefined) {
@@ -2597,7 +2598,7 @@ export class Player {
 			}
 
 			this.#urlExpiryRetryAttempts += 1
-			this.#reloadExpiredUrls(playback.protocol)
+			this.#reloadExpiredUrls(protocol ?? playback.protocol)
 		}, delay)
 	}
 

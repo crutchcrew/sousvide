@@ -1,10 +1,16 @@
-import { describe, expect, it, spyOn } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn, vi } from 'bun:test'
 
 import { playbackFactory } from '../../tests/factories/playback'
 import { PlaybackDiagnostics } from './diagnostics'
-import { DASH_LOOKUP, lookups } from './engine-backend-test-harness'
+import { DASH_LOOKUP, delayPlaybackResponse, lookups } from './engine-backend-test-harness'
 import { pending, setupEngineTests, settleFetch } from './engine-test-harness'
-import { VOD_SEGMENT, expiringEngine, expiringVod } from './engine-url-expiry-test-harness'
+import {
+	START,
+	VOD_SEGMENT,
+	expiringEngine,
+	expiringVod,
+	runUrlExpiryRetries,
+} from './engine-url-expiry-test-harness'
 
 function directVod() {
 	return playbackFactory.build({ ...expiringVod(), sources: ['dash', 'sabr'] })
@@ -28,6 +34,13 @@ function sabrVod() {
 describe('player engine direct media forbidden recovery', () => {
 	setupEngineTests()
 
+	beforeEach(() => {
+		vi.useFakeTimers()
+		setSystemTime(START * 1000)
+	})
+
+	afterEach(() => setSystemTime())
+
 	it.each([true, false])('switches to SABR immediately with paused=%s', async (paused) => {
 		const record = spyOn(PlaybackDiagnostics.prototype, 'record').mockImplementation(() => {
 			// Capture diagnostics without scheduling uploads.
@@ -49,6 +62,55 @@ describe('player engine direct media forbidden recovery', () => {
 		expect(record).toHaveBeenCalledWith('recovery', { action: 'forbidden-sabr-reload' })
 	})
 
+	it('keeps a pause made while the SABR lookup is pending', async () => {
+		const { video, fail, lookup, load, play } = await expiringEngine(directVod())
+		const answerPlayback = delayPlaybackResponse(lookup)
+		Object.defineProperty(video, 'paused', { configurable: true, value: false })
+		fail()
+		await settleFetch()
+
+		expect(lookups(lookup)).toEqual([['abcdefghijk', 'sabr']])
+		expect(load).not.toHaveBeenCalled()
+		Object.defineProperty(video, 'paused', { configurable: true, value: true })
+		answerPlayback(sabrVod())
+		await settleFetch()
+
+		expect(load).toHaveBeenCalledTimes(1)
+		expect(play).not.toHaveBeenCalled()
+	})
+
+	it.each([true, false])(
+		'retries failed SABR lookups at most three times with eventual success=%s',
+		async (succeeds) => {
+			const { fail, lookup, load, onStatus } = await expiringEngine(directVod())
+			const failure = new Error('The watch document answered 503')
+			lookup
+				.mockRejectedValueOnce(failure)
+				.mockRejectedValueOnce(failure)
+				.mockRejectedValueOnce(failure)
+
+			if (succeeds) {
+				lookup.mockResolvedValue(sabrVod())
+			} else {
+				lookup.mockRejectedValue(failure)
+			}
+
+			fail()
+			await settleFetch()
+			expect(lookups(lookup)).toEqual([['abcdefghijk', 'sabr']])
+			expect(load).not.toHaveBeenCalled()
+			await runUrlExpiryRetries()
+
+			expect(lookups(lookup)).toEqual(Array.from({ length: 4 }, () => ['abcdefghijk', 'sabr']))
+			expect(load).toHaveBeenCalledTimes(succeeds ? 1 : 0)
+			expect(onStatus).toHaveBeenLastCalledWith(succeeds ? 'ready' : 'error')
+
+			vi.advanceTimersByTime(60_000)
+			await settleFetch()
+			expect(lookup).toHaveBeenCalledTimes(4)
+		},
+	)
+
 	it('keeps the switch budget across same-video reloads and resets it for a new video', async () => {
 		const playback = directVod()
 		const { engine, fail, lookup, onError } = await expiringEngine(playback)
@@ -57,6 +119,7 @@ describe('player engine direct media forbidden recovery', () => {
 		await settleFetch()
 
 		await engine.switchProtocol('dash')
+		setSystemTime((START + 60) * 1000)
 		fail()
 		await settleFetch()
 
