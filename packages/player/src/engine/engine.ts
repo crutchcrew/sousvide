@@ -1383,10 +1383,22 @@ export class Player {
 		}
 
 		try {
-			return await this.#backend.playback(videoId, protocol, {
+			const playback = await this.#backend.playback(videoId, protocol, {
 				reload: switching !== undefined,
 				signal,
 			})
+
+			// Keep the old stream and retry SABR rather than installing another forbidden direct stream.
+			if (
+				switching?.cause === 'url-expiry' &&
+				protocol === 'sabr' &&
+				this.#playback?.protocol !== 'sabr' &&
+				playback.protocol !== 'sabr'
+			) {
+				throw new Error('SABR lookup fell back to direct playback')
+			}
+
+			return playback
 		} catch (error) {
 			if (error instanceof PlayerError) {
 				throw error
@@ -2515,6 +2527,7 @@ export class Player {
 			this.#playback?.protocol !== 'dash' ||
 			!this.#playback.sources.includes('sabr') ||
 			this.#forbiddenSabrSwitchAttempted ||
+			this.#sabrRecoveryAttempted ||
 			this.#playbackForUrlExpiry() === null
 		) {
 			return false
@@ -2522,8 +2535,6 @@ export class Player {
 
 		this.#forbiddenSabrSwitchAttempted = true
 		reportedErrors.add(error)
-		this.#cancelStreamingRetry()
-		this.#streamingRetryPending = false
 		this.#diagnostics?.record('recovery', { action: 'forbidden-sabr-reload' })
 		this.#urlsRecoveredAt = Date.now()
 		this.#resetUrlExpiryRetry()

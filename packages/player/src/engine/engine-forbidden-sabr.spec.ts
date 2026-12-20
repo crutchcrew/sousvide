@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn, vi }
 import { playbackFactory } from '../../tests/factories/playback'
 import { PlaybackDiagnostics } from './diagnostics'
 import { DASH_LOOKUP, delayPlaybackResponse, lookups } from './engine-backend-test-harness'
-import { pending, setupEngineTests, settleFetch } from './engine-test-harness'
+import { pending, setupEngineTests, settleFetch, shaka } from './engine-test-harness'
 import {
 	START,
 	VOD_SEGMENT,
@@ -79,6 +79,25 @@ describe('player engine direct media forbidden recovery', () => {
 		expect(play).not.toHaveBeenCalled()
 	})
 
+	it('retries SABR when its lookup falls back to DASH without reinstalling DASH', async () => {
+		const { fail, lookup, load, onStatus } = await expiringEngine(directVod())
+		lookup.mockResolvedValueOnce(directVod()).mockResolvedValue(sabrVod())
+		fail()
+		await settleFetch()
+
+		expect(lookups(lookup)).toEqual([['abcdefghijk', 'sabr']])
+		expect(load).not.toHaveBeenCalled()
+		vi.advanceTimersByTime(2000)
+		await settleFetch()
+
+		expect(lookups(lookup)).toEqual([
+			['abcdefghijk', 'sabr'],
+			['abcdefghijk', 'sabr'],
+		])
+		expect(load).toHaveBeenCalledTimes(1)
+		expect(onStatus).toHaveBeenLastCalledWith('ready')
+	})
+
 	it.each([true, false])(
 		'retries failed SABR lookups at most three times with eventual success=%s',
 		async (succeeds) => {
@@ -110,6 +129,28 @@ describe('player engine direct media forbidden recovery', () => {
 			expect(lookup).toHaveBeenCalledTimes(4)
 		},
 	)
+
+	it('keeps DASH after the SABR cold-start watchdog fallback when media returns 403', async () => {
+		const { video, player, fail, lookup, onError } = await expiringEngine({
+			...sabrVod(),
+			poTokenMinted: false,
+		})
+
+		lookup.mockResolvedValue(directVod())
+		Object.defineProperty(video, 'paused', { configurable: true, value: false })
+		const buffering = new shaka.util.FakeEvent('buffering')
+		Object.defineProperty(buffering, 'buffering', { value: true })
+		player.dispatchEvent(buffering)
+		vi.advanceTimersByTime(15_000)
+		await settleFetch()
+
+		expect(lookups(lookup)).toEqual([DASH_LOOKUP])
+		fail()
+		await settleFetch()
+
+		expect(lookups(lookup)).toEqual([DASH_LOOKUP, DASH_LOOKUP])
+		expect(onError).not.toHaveBeenCalled()
+	})
 
 	it('keeps the switch budget across same-video reloads and resets it for a new video', async () => {
 		const playback = directVod()
