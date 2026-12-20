@@ -18,6 +18,38 @@ export function promptSkipAt(skips: readonly SkipRange[], time: number): SkipRan
 	return skips.find((range) => range.mode === 'prompt' && inside(range, time)) ?? null
 }
 
+// Player.addSkip replaces the list on both registration and removal. Merge each snapshot
+// only once, even when several components mount between time updates.
+const autoRanges = new WeakMap<readonly SkipRange[], readonly SkipRange[]>()
+
+function mergedAutoSkips(skips: readonly SkipRange[]): readonly SkipRange[] {
+	const cached = autoRanges.get(skips)
+
+	if (cached) {
+		return cached
+	}
+
+	const sorted = skips
+		.filter((range) => range.mode === 'auto' && range.start < range.end)
+		.toSorted((a, b) => a.start - b.start)
+
+	const merged: SkipRange[] = []
+
+	for (const range of sorted) {
+		const last = merged.at(-1)
+
+		if (last && range.start < last.end) {
+			last.end = Math.max(last.end, range.end)
+		} else {
+			merged.push({ ...range })
+		}
+	}
+
+	autoRanges.set(skips, merged)
+
+	return merged
+}
+
 /**
  * Where playback that moved from `from` to `to` on its own jumps to: the end of an auto range it ran
  * into, or null. A seek that lands inside a range is the viewer's choice, so only playback that
@@ -27,13 +59,15 @@ export function autoSkipTarget(
 	skips: readonly SkipRange[],
 	{ from, to, landedAt }: { from: number; to: number; landedAt?: number },
 ): number | null {
-	const range = skips.find(
-		(candidate) =>
-			candidate.mode === 'auto' &&
-			candidate.start !== landedAt &&
-			from <= candidate.start &&
-			inside(candidate, to),
-	)
+	for (const range of mergedAutoSkips(skips)) {
+		if (range.start > to) {
+			break
+		}
 
-	return range?.end ?? null
+		if (range.start !== landedAt && from <= range.start && inside(range, to)) {
+			return range.end
+		}
+	}
+
+	return null
 }

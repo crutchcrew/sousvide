@@ -22,6 +22,7 @@
 <Player videoId="dQw4w9WgXcQ" title="A video" poster="" {backend}>
 	<Player.Video />
 	{#if shown.autoSkip}<Player.Skip start={10} end={20} mode="auto" />{/if}
+	{#if shown.longAutoSkip}<Player.Skip start={10} end={30} mode="auto" />{/if}
 	{#each shown.segments as segment, index (index)}
 		<Player.ProgressBarSegment {...segment} />
 	{/each}

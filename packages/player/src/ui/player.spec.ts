@@ -60,6 +60,11 @@ async function compose(shown: Parameters<SetParts>[0], mounted: object[]) {
 	return { set, target, video, play }
 }
 
+function update(video: HTMLVideoElement, time: number) {
+	video.currentTime = time
+	video.dispatchEvent(new Event('timeupdate'))
+}
+
 function pressSpace() {
 	document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
 }
@@ -92,20 +97,40 @@ describe('Player', () => {
 	it('respects a paused seek to the start of an auto range but skips on normal playback', async () => {
 		const { video } = await compose({ autoSkip: true }, mounted)
 
-		function update(time: number) {
-			video.currentTime = time
-			video.dispatchEvent(new Event('timeupdate'))
-		}
-
 		video.dispatchEvent(new Event('seeking'))
-		update(10)
+		update(video, 10)
 		Object.defineProperty(video, 'paused', { value: false })
-		update(10.25)
+		update(video, 10.25)
 		expect(video.currentTime).toBe(10.25)
 
 		video.dispatchEvent(new Event('seeking'))
-		update(9.8)
-		update(10.1)
+		update(video, 9.8)
+		update(video, 10.1)
+		expect(video.currentTime).toBe(20)
+	})
+
+	it('skips overlapping auto ranges in one jump until the longer one unmounts', async () => {
+		const { set, video } = await compose({ autoSkip: true, longAutoSkip: true }, mounted)
+		Object.defineProperty(video, 'paused', { value: false })
+
+		video.dispatchEvent(new Event('seeking'))
+		update(video, 9.8)
+		update(video, 10.1)
+		video.dispatchEvent(new Event('seeking'))
+		update(video, video.currentTime)
+		update(video, video.currentTime + 0.25)
+		expect(video.currentTime).toBe(30.25)
+
+		video.dispatchEvent(new Event('seeking'))
+		update(video, 12)
+		update(video, 12.25)
+		expect(video.currentTime).toBe(12.25)
+
+		set({ longAutoSkip: false })
+		flushSync()
+		video.dispatchEvent(new Event('seeking'))
+		update(video, 9.8)
+		update(video, 10.1)
 		expect(video.currentTime).toBe(20)
 	})
 

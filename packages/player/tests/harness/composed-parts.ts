@@ -3,6 +3,7 @@ import type { ProgressSegment } from '../../src/ui'
 /** The parts `composed-player.svelte` can switch on and off. */
 export interface Parts {
 	autoSkip?: boolean
+	longAutoSkip?: boolean
 	controls: boolean
 	keyboard: boolean
 	segments: ProgressSegment[]
