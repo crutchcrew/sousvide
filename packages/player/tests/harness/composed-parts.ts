@@ -4,6 +4,7 @@ import type { ProgressSegment } from '../../src/ui'
 export interface Parts {
 	autoSkip?: boolean
 	longAutoSkip?: boolean
+	touchingAutoSkip?: boolean
 	controls: boolean
 	keyboard: boolean
 	segments: ProgressSegment[]

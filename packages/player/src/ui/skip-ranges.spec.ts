@@ -28,6 +28,8 @@ describe('skip ranges', () => {
 			[[auto, { ...auto, start: 15, end: 25 }, { ...auto, start: 24, end: 40 }], 40],
 			[[{ ...auto, start: 24, end: 40 }, { ...auto, start: 15, end: 25 }, auto], 40],
 			[[longer, { ...auto, start: 15 }], 30],
+			[[auto, { ...longer, start: 20 }], 30],
+			[[{ ...longer, start: 20 }, auto], 30],
 			[[auto, { ...longer, start: 25 }], 20],
 			[[auto, { ...prompt, start: 15 }], 20],
 		] satisfies [SkipRange[], number][])('skips %j to %d', (ranges, end) => {
@@ -39,6 +41,12 @@ describe('skip ranges', () => {
 
 			expect(autoSkipTarget(ranges, { from: 10, to: 10.25, landedAt: 10 })).toBeNull()
 			expect(autoSkipTarget(ranges, { from: 14.9, to: 15.1 })).toBeNull()
+		})
+
+		it('respects a seek to where two touching ranges meet', () => {
+			const ranges = [auto, { ...longer, start: 20 }]
+
+			expect(autoSkipTarget(ranges, { from: 20, to: 20.25, landedAt: 20 })).toBeNull()
 		})
 
 		it('jumps to the end when playback crosses the start', () => {

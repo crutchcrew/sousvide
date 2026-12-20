@@ -38,7 +38,7 @@ function mergedAutoSkips(skips: readonly SkipRange[]): readonly SkipRange[] {
 	for (const range of sorted) {
 		const last = merged.at(-1)
 
-		if (last && range.start < last.end) {
+		if (last && range.start <= last.end) {
 			last.end = Math.max(last.end, range.end)
 		} else {
 			merged.push({ ...range })

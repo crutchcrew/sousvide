@@ -134,6 +134,19 @@ describe('Player', () => {
 		expect(video.currentTime).toBe(20)
 	})
 
+	it('skips touching auto ranges in one jump', async () => {
+		const { video } = await compose({ autoSkip: true, touchingAutoSkip: true }, mounted)
+		Object.defineProperty(video, 'paused', { value: false })
+
+		video.dispatchEvent(new Event('seeking'))
+		update(video, 9.8)
+		update(video, 10.1)
+		video.dispatchEvent(new Event('seeking'))
+		update(video, video.currentTime)
+		update(video, video.currentTime + 0.25)
+		expect(video.currentTime).toBe(30.25)
+	})
+
 	it('draws segments as they are added and removed', async () => {
 		const { set, target, video } = await compose({ controls: true }, mounted)
 
