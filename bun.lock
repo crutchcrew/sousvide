@@ -87,6 +87,8 @@
         "fishery": "^2.4.0",
         "happy-dom": "^21.0.4",
         "svelte": "^5.61.1",
+        "svelte-check": "^4.8.1",
+        "typescript": "^6.0.3",
       },
     },
     "packages/shaka": {

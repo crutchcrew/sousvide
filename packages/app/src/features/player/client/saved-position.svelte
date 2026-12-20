@@ -3,7 +3,8 @@
   the player offers one, and once more when it goes away. Renders nothing; sits inside the player.
 -->
 <script lang="ts">
-	import { getPlayerContext } from './player.state'
+	import { getPlayerContext } from '@sousvide/player'
+
 	import { patchWatch } from './watch-parts'
 
 	let { videoId }: { videoId: string } = $props()

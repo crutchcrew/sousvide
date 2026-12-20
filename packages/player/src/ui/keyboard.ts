@@ -41,7 +41,7 @@ function ownsSpace(target: EventTarget | null, root: HTMLElement): boolean {
 	}
 
 	if (root.contains(target)) {
-		/* The SponsorBlock notice's buttons are the one set of player buttons that space presses. */
+		/* A notice the page adds over the picture (`data-player-notice`, such as SponsorBlock's) is the one set of player buttons that space presses. */
 		return target.closest('[role="menu"], [role="listbox"], [data-player-notice]') !== null
 	}
 

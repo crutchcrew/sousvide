@@ -1,25 +1,28 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
-import type { PlayerBackend } from '@sousvide/player/backend'
-import type {
-	AudioLanguage,
-	PlaybackStatus,
-	Player,
-	ResumePosition,
-	TimeRange,
-} from '@sousvide/player/engine'
-import { isWirelessTarget } from '@sousvide/player/engine/airplay'
+import { reactive } from '@sousvide/ui/reactive'
+import { getContext, setContext } from 'svelte'
+
+import type { PlayerBackend } from '../backend'
+import { isWirelessTarget } from '../engine/airplay'
 import {
 	captionSelector,
 	DEFAULT_CAPTION_ANCHOR,
 	linesAt,
 	trackLabel,
 	type CaptionAnchor,
-} from '@sousvide/player/engine/captions'
-import type { DiagnosticsListener } from '@sousvide/player/engine/diagnostics'
-import { isPresentedNatively } from '@sousvide/player/engine/native-captions'
-import type { QualityLevel, QualitySelection } from '@sousvide/player/engine/quality'
+} from '../engine/captions'
+import type { DiagnosticsListener } from '../engine/diagnostics'
+import type {
+	AudioLanguage,
+	PlaybackStatus,
+	Player,
+	ResumePosition,
+	TimeRange,
+} from '../engine/engine'
+import { isPresentedNatively } from '../engine/native-captions'
+import type { QualityLevel, QualitySelection } from '../engine/quality'
 import {
 	readAmbient,
 	readProtocol,
@@ -28,13 +31,10 @@ import {
 	writeProtocol,
 	writeVolume,
 	type PlaybackKind,
-} from '@sousvide/player/engine/storage'
-import type { Protocol } from '@sousvide/player/playback'
-import type { PlayerStoryboard } from '@sousvide/player/storyboard'
-import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
-import { reactive } from '@sousvide/ui/reactive'
-import { getContext, setContext } from 'svelte'
-
+} from '../engine/storage'
+import type { Protocol } from '../playback'
+import type { PlayerStoryboard } from '../storyboard'
+import type { TranscriptCue, TranscriptTrack } from '../transcript'
 import { chooseFullscreen, type FullscreenChoice } from './fullscreen'
 import { nextSkipRun, type SkipRun, type SkipSide } from './skip-run'
 
@@ -850,7 +850,7 @@ export class PlayerState {
 		sync()
 
 		Promise.all([
-			import('@sousvide/player/engine'),
+			import('../engine/engine'),
 			// Diagnostics never stop playback: without them, the engine plays on.
 			this.#diagnostics?.().catch(() => null),
 		])

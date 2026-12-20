@@ -1,4 +1,4 @@
-import { currentChapterIndex } from '@sousvide/player/chapters'
+import { currentChapterIndex } from '../chapters'
 
 export interface LayoutChapter {
 	start: number

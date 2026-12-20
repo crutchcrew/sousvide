@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { LoaderCircle } from '@lucide/svelte'
-	import type { PlayerBackend } from '@sousvide/player/backend'
-	import type { ResumePosition } from '@sousvide/player/engine'
-	import { pictureBox } from '@sousvide/player/engine/captions'
-	import type { DiagnosticsListener } from '@sousvide/player/engine/diagnostics'
-	import { nativeCaptions } from '@sousvide/player/engine/native-captions'
-	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 	import { untrack, type Snippet } from 'svelte'
 
+	import type { PlayerBackend } from '../backend'
+	import { pictureBox } from '../engine/captions'
+	import type { DiagnosticsListener } from '../engine/diagnostics'
+	import type { ResumePosition } from '../engine/engine'
+	import { nativeCaptions } from '../engine/native-captions'
+	import type { TranscriptCue, TranscriptTrack } from '../transcript'
 	import { ambient as ambientGlow } from './ambient'
 	import { isCaptionTarget } from './caption-drag'
 	import ControlBar from './controls/control-bar.svelte'
@@ -60,6 +60,8 @@
 		/** The cues of one of `captions`. */
 		loadCues?: ((track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
 		class?: string
+		/** Classes for the ambient glow, which the page can hide in a layout of its own. */
+		ambientClass?: string
 		/** Controls the page adds to the control bar, before the settings. */
 		controls?: Snippet
 		/** What sits inside the player: overlays, and features that read its context. */
@@ -88,6 +90,7 @@
 		captions = [],
 		loadCues,
 		class: className,
+		ambientClass,
 		controls,
 		children,
 	}: Props = $props()
@@ -198,7 +201,10 @@
 			     past the viewport, and iOS Safari zooms the page out to fit it (body's clip doesn't stop
 			     that), leaving an empty strip beside the page. Above and below it still spills. -->
 			<div
-				class="pointer-events-none absolute inset-x-0 top-0 hidden h-[calc(100%-var(--strip))] items-center justify-center overflow-x-clip dark:flex [[data-watch-focus=on]_&]:invisible"
+				class={[
+					'pointer-events-none absolute inset-x-0 top-0 hidden h-[calc(100%-var(--strip))] items-center justify-center overflow-x-clip dark:flex',
+					ambientClass,
+				]}
 			>
 				<div
 					aria-hidden="true"

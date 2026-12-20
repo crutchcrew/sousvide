@@ -29,7 +29,7 @@ export const feedPreferenceFields = {
 	hideWatched: booleanField,
 }
 
-/* The player allows these rates in its speed menu (features/player/client/controls/settings-menu.svelte). */
+/* The player allows these rates in its speed menu (`@sousvide/player`, `ui/controls/settings-menu.svelte`). */
 const SPEEDS = new Set([0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
 
 const speedField = type('number').narrow(

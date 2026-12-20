@@ -11,7 +11,6 @@
 		Repeat1Icon,
 		SettingsIcon,
 	} from '@lucide/svelte'
-	import { qualityLabel, sameQuality, type QualitySelection } from '@sousvide/player/engine/quality'
 	import {
 		Menu,
 		MenuCheckboxItem,
@@ -26,6 +25,7 @@
 	import type { Component } from 'svelte'
 	import { MediaQuery } from 'svelte/reactivity'
 
+	import { qualityLabel, sameQuality, type QualitySelection } from '../../engine/quality'
 	import { getPlayerContext } from '../player.state'
 	import QualityBadge from './quality-badge.svelte'
 

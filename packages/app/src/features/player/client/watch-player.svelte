@@ -3,6 +3,7 @@
   saved position, SponsorBlock, chapters, comment timestamps and the Autoplay switch).
 -->
 <script lang="ts">
+	import { Player, ProgressSegment } from '@sousvide/player'
 	import type { Chapter } from '@sousvide/player/chapters'
 	import type { DiagnosticsListener } from '@sousvide/player/engine/diagnostics'
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
@@ -15,8 +16,6 @@
 	import { takeAdvance } from './advance'
 	import AutoplayButton from './autoplay-button.svelte'
 	import { AppPlayerBackend } from './backend'
-	import ProgressSegment from './controls/progress-segment.svelte'
-	import Player from './player.svelte'
 	import SavedPosition from './saved-position.svelte'
 	import SeekRequests from './seek-requests.svelte'
 	import SponsorBlock from './sponsorblock.svelte'
@@ -170,7 +169,9 @@
 	captions={live ? [] : captions}
 	{loadCues}
 	class={className}
+	ambientClass="[[data-watch-focus=on]_&]:invisible"
 >
+	<!-- The focus view (watch-focus.astro) blacks out the page around the player, glow included. -->
 	{#snippet controls()}
 		<AutoplayButton {autoplay} save={isAuthenticated ? saveAutoplay : undefined} />
 	{/snippet}
