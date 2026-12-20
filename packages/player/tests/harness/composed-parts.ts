@@ -5,6 +5,7 @@ export interface Parts {
 	autoSkip?: boolean
 	longAutoSkip?: boolean
 	touchingAutoSkip?: boolean
+	tapSeek?: boolean
 	controls: boolean
 	keyboard: boolean
 	segments: ProgressSegment[]

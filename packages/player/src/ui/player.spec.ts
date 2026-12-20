@@ -1,5 +1,5 @@
 import { sleep } from 'bun'
-import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { afterEach, describe, expect, it, mock, vi } from 'bun:test'
 
 import '../../tests/harness/player-dom'
 import type { SetParts } from '../../tests/harness/composed-parts'
@@ -75,6 +75,7 @@ describe('Player', () => {
 	afterEach(async () => {
 		await Promise.all(mounted.splice(0).map(async (component) => unmount(component)))
 		document.body.innerHTML = ''
+		vi.useRealTimers()
 	})
 
 	it('plays and takes keys without Player.Controls', async () => {
@@ -153,6 +154,39 @@ describe('Player', () => {
 		expect(video.currentTime).toBe(19.9)
 		update(video, 20.1)
 		expect(video.currentTime).toBe(30)
+	})
+
+	it('wakes hidden controls on a touch unless Player.TapSeek takes it', async () => {
+		const { set, target, video } = await compose({ controls: true }, mounted)
+		const surface = target.querySelector<HTMLElement>('[aria-label="Play or pause"]')
+
+		if (!surface) {
+			throw new Error('no surface')
+		}
+
+		vi.useFakeTimers()
+		Object.defineProperty(video, 'paused', { value: false })
+		update(video, 1)
+
+		function touchHidden() {
+			surface?.dispatchEvent(
+				new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }),
+			)
+			vi.advanceTimersByTime(3000)
+			flushSync()
+			expect(surface?.dataset.controlsHidden).toBe('true')
+			surface?.dispatchEvent(
+				new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
+			)
+			flushSync()
+
+			return surface?.dataset.controlsHidden
+		}
+
+		expect(touchHidden()).toBe('false')
+		set({ tapSeek: true })
+		flushSync()
+		expect(touchHidden()).toBe('true')
 	})
 
 	it('draws segments as they are added and removed', async () => {

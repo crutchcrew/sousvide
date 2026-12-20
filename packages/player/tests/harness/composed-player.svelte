@@ -33,5 +33,6 @@
 			<Player.ProgressBar />
 		</Player.Controls>
 	{/if}
+	{#if shown.tapSeek}<Player.TapSeek />{/if}
 	{#if shown.keyboard}<Player.Keyboard />{/if}
 </Player>

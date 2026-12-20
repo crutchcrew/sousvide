@@ -302,6 +302,9 @@ export class PlayerState {
 		ratio: 16 / 9,
 	})
 
+	/** How many parts take touches on the picture; see `takeTaps`. */
+	#tapParts = 0
+
 	readonly #listeners: PlayerListeners = {
 		videochange: new Set(),
 		firstplaying: new Set(),
@@ -334,6 +337,20 @@ export class PlayerState {
 
 		return () => {
 			this.#s.skips = this.#s.skips.filter((other) => other !== range)
+		}
+	}
+
+	/** Whether a part (`Player.TapSeek`) decides what a touch on the picture does. */
+	public get tapsTaken(): boolean {
+		return this.#tapParts > 0
+	}
+
+	/** Leaves touches on the picture to the caller until the returned function hands them back. */
+	public takeTaps(): () => void {
+		this.#tapParts += 1
+
+		return () => {
+			this.#tapParts -= 1
 		}
 	}
 

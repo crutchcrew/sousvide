@@ -105,9 +105,11 @@
 		onpointerdown={(event) => {
 			// Mouse hover already wakes the controls. A touch on captions would lift them under the finger.
 			if (isCaptionTarget(event.target)) return
-			// A touch on the picture while the controls are hidden is a tap or the first half of a double
-			// tap: the tap gesture decides, so a seek doesn't reveal them. Everything else wakes them.
+			// With `Player.TapSeek` in, a touch on the picture while the controls are hidden is a tap or the
+			// first half of a double tap: the tap gesture decides, so a seek doesn't reveal them. Everything
+			// else wakes them.
 			if (
+				player.tapsTaken &&
 				event.pointerType !== 'mouse' &&
 				event.target === player.surface &&
 				player.controlsHidden

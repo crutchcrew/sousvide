@@ -9,5 +9,7 @@
 
 	const player = getPlayerContext()
 
+	$effect(() => player.takeTaps())
+
 	$effect(() => (player.surface ? tapSeek(player)(player.surface) : undefined))
 </script>
