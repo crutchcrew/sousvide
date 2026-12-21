@@ -1,18 +1,19 @@
 <!--
-  Quality badge for HD+ heights ("HD", "2K", "4K"). Renders nothing below HD or for null.
-  It pins to the top-right corner of a positioned parent (the settings icon).
+  `Player.QualityBadge`: "HD", "2K" or "4K" for the height playing now (or `height`), nothing below HD.
+  It pins to the top-right corner of a positioned parent (the settings gear).
 -->
-
 <script lang="ts">
 	import { qualityBadge } from '../../engine/quality'
+	import { getPlayerContext } from '../player.state'
 
-	interface Props {
-		height: number | string | null
-	}
+	let { height }: { height?: number | string | null } = $props()
 
-	let { height }: Props = $props()
+	const player = getPlayerContext()
 
-	const label = $derived(qualityBadge(height))
+	// Like Shaka UI's current-quality mark: the height actually playing, Auto included.
+	const playing = $derived(player.qualityLevels.find((level) => level.active)?.height ?? null)
+
+	const label = $derived(qualityBadge(height === undefined ? playing : height))
 </script>
 
 {#if label}

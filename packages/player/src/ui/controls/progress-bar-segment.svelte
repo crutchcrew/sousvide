@@ -1,5 +1,5 @@
 <!--
-  A range on the seek bar, drawn for as long as this is rendered: a chapter, or with `color` a marked
+  `Player.ProgressBarSegment`: a range on the progress bar, drawn for as long as this is rendered: a chapter, or with `color` a marked
   range (a point when it has no length). Renders nothing itself; it sits anywhere inside the player.
 -->
 <script lang="ts">

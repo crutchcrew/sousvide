@@ -1,15 +1,12 @@
+<!-- `Player.Captions`: the caption lines over the picture, which the viewer can drag. -->
 <script lang="ts">
-	import { captionPlacement, type Box } from '../../engine/captions'
+	import { captionPlacement } from '../../engine/captions'
 	import { captionDrag } from '../caption-drag'
 	import { getPlayerContext } from '../player.state'
 
-	interface Props {
-		picture: Box | null
-	}
-
-	const { picture }: Props = $props()
-
 	const player = getPlayerContext()
+
+	const picture = $derived(player.picture)
 
 	const placement = $derived(captionPlacement(player.captionAnchor))
 
