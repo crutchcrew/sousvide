@@ -1,0 +1,48 @@
+# Checks new pull requests and issues against .github/VOUCHED.td (https://github.com/mitchellh/vouch).
+# A pull request from an author who isn't vouched is closed with a comment pointing to
+# CONTRIBUTING.md. Issues stay open to everyone; only denounced users' issues are closed and locked.
+# Maintainers, collaborators with write access and bots always pass.
+name: Vouch check
+
+on:
+  # pull_request_target runs with a write token on the base branch. Neither job checks out code,
+  # so nothing from the pull request runs.
+  pull_request_target:
+    types: [opened, reopened]
+  issues:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  pull-request:
+    name: Pull request author
+    if: github.repository == 'crutchcrew/sousvide' && github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: mitchellh/vouch/action/check-pr@v1
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+          auto-close: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  issue:
+    name: Issue author
+    if: github.repository == 'crutchcrew/sousvide' && github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: mitchellh/vouch/action/check-issue@v1
+        with:
+          issue-number: ${{ github.event.issue.number }}
+          require-vouch: false
+          auto-close: true
+          auto-lock: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
