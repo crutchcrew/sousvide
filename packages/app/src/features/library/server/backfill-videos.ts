@@ -19,12 +19,25 @@ const ABORT_AFTER_CONSECUTIVE_FAILURES = 3
  *  batch into `unavailable` before anyone notices. */
 const ABORT_AFTER_CONSECUTIVE_UNAVAILABLE = 5
 
-/** An id stops being retried once it has failed this many passes (like refresh-channels's backoff
- *  map) — each id is attempted at most once per pass, so "consecutive failures" and "failed passes"
- *  are the same count here. Private videos (LOGIN_REQUIRED) are the common case: they're a real
- *  failure, not `UnavailableVideoError` (see `isUnavailableInfo`'s doc comment), so without this
- *  they'd be retried forever. */
-const MAX_FAILED_PASSES = 3
+/** Failed passes an id gets back to back, each on the next pass, before it waits out a retry delay.
+ *  Each id is attempted at most once per pass, so "consecutive failures" and "failed passes" are the
+ *  same count here. Private videos (LOGIN_REQUIRED) are the common repeat failure: they're a real
+ *  failure, not `UnavailableVideoError` (see `isUnavailableInfo`'s doc comment), so without a delay
+ *  they'd be refetched every pass. */
+const FAILURES_BEFORE_DELAY = 3
+
+const HOUR = 60 * 60_000
+
+/**
+ * Wait after the `FAILURES_BEFORE_DELAY`th failure, doubling with each further one up to
+ * `MAX_RETRY_DELAY_MS`. Three straight failures take ~15 min when the backlog is small (one pass
+ * per 5-minute tick), so a network or YouTube outage of that length gets its first retry an hour
+ * later, after most outages have cleared. The daily cap keeps a permanently broken id to about one
+ * fetch a day, and still recovers an id that was only failing for a while, without a restart.
+ */
+export const RETRY_DELAY_MS = HOUR
+
+export const MAX_RETRY_DELAY_MS = 24 * HOUR
 
 /**
  * Stub video ids (`videos.updatedAt IS NULL`) starting after `cursor`, oldest-id-first — covered by
@@ -41,26 +54,45 @@ export function stubVideosQuery(cursor: string, limit: number, database: Db) {
 		.limit(limit)
 }
 
+interface FailureEntry {
+	/** Consecutive failed passes; a success or a confirmed-unavailable result drops the entry. */
+	failures: number
+	/** Epoch ms before which the id is skipped; 0 until `FAILURES_BEFORE_DELAY` is reached. */
+	retryAt: number
+}
+
 /**
- * Consecutive failed-pass count per id, module-scoped so it survives across ticks — same shape as
- * refresh-channels's backoff map. An app restart just forgets it, costing at most
- * `MAX_FAILED_PASSES` extra fetches for a permanently broken id.
+ * Failure state per id, module-scoped so it survives across ticks, like refresh-channels's backoff
+ * map. An app restart just forgets it, costing at most `FAILURES_BEFORE_DELAY` extra fetches for a
+ * permanently broken id.
  */
-const failedPasses = new Map<string, number>()
+const failedPasses = new Map<string, FailureEntry>()
+
+function recordFailure(id: string, nowMs: number): void {
+	const failures = (failedPasses.get(id)?.failures ?? 0) + 1
+	const delayed = failures - FAILURES_BEFORE_DELAY
+
+	const retryAt =
+		delayed < 0 ? 0 : nowMs + Math.min(RETRY_DELAY_MS * 2 ** delayed, MAX_RETRY_DELAY_MS)
+
+	failedPasses.set(id, { failures, retryAt })
+}
 
 type AttemptResult = 'ok' | 'unavailable' | 'failed' | 'skipped'
 
-async function attemptOne(
-	id: string,
-	database: Db,
-	fetchFromYoutube: ((videoId: string) => Promise<VideoInfo>) | undefined,
-): Promise<AttemptResult> {
-	if ((failedPasses.get(id) ?? 0) >= MAX_FAILED_PASSES) {
+interface AttemptContext {
+	database: Db
+	fetchFromYoutube: ((videoId: string) => Promise<VideoInfo>) | undefined
+	nowMs: number
+}
+
+async function attemptOne(id: string, ctx: AttemptContext): Promise<AttemptResult> {
+	if ((failedPasses.get(id)?.retryAt ?? 0) > ctx.nowMs) {
 		return 'skipped'
 	}
 
 	try {
-		await fillVideo(id, { db: database, fetch: fetchFromYoutube })
+		await fillVideo(id, { db: ctx.database, fetch: ctx.fetchFromYoutube })
 
 		return 'ok'
 	} catch (error) {
@@ -81,6 +113,7 @@ export interface BackfillVideosOpts {
 	/** Cursor into `videos.id` from the previous tick's result; `''` starts a fresh pass. */
 	cursor?: string
 	fetch?: (videoId: string) => Promise<VideoInfo>
+	now?: () => number
 }
 
 export interface BackfillVideosResult {
@@ -99,14 +132,16 @@ export interface BackfillVideosResult {
  * advanced to its last id, `failedPasses` updated for every failure in it) before the accumulated
  * counters are checked for abort — an abort can only stop the *next* chunk from starting, never
  * leave an already-fetched id's result uncounted or refetched next tick. It only rewinds the cursor
- * to `''` once a tick's page is the tail of the backlog. `db` and `fetch` are injectable for testing
- * without touching the network or the real DB.
+ * to `''` once a tick's page is the tail of the backlog. `db`, `fetch` and `now` are injectable for
+ * testing without touching the network, the real DB or the clock.
  */
 // oxlint-disable-next-line eslint/max-statements
 export async function backfillVideos(opts: BackfillVideosOpts = {}): Promise<BackfillVideosResult> {
 	const database = opts.db ?? defaultDb
 	const fetchFromYoutube = opts.fetch
 	const cursor = opts.cursor ?? ''
+	const nowMs = (opts.now ?? Date.now)()
+	const ctx: AttemptContext = { database, fetchFromYoutube, nowMs }
 
 	const candidates = await stubVideosQuery(cursor, BATCH_SIZE, database)
 
@@ -122,7 +157,7 @@ export async function backfillVideos(opts: BackfillVideosOpts = {}): Promise<Bac
 		// oxlint-disable-next-line eslint/no-await-in-loop
 		const results = await Promise.all(
 			// oxlint-disable-next-line typescript/promise-function-async
-			chunk.map((video) => attemptOne(video.id, database, fetchFromYoutube)),
+			chunk.map((video) => attemptOne(video.id, ctx)),
 		)
 
 		// Every id in this chunk is already fetched (or skipped) by now — advance the cursor past
@@ -156,7 +191,7 @@ export async function backfillVideos(opts: BackfillVideosOpts = {}): Promise<Bac
 			} else {
 				consecutiveUnavailable = 0
 				consecutiveFailures += 1
-				failedPasses.set(id, (failedPasses.get(id) ?? 0) + 1)
+				recordFailure(id, nowMs)
 			}
 		}
 
