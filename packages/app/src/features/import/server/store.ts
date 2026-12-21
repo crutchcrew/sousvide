@@ -112,13 +112,14 @@ export async function importHistory(
 ): Promise<ImportCounts & { capped: number }> {
 	const playlistId = systemPlaylistId(userId, 'history')
 
-	const stored = new Set(
+	// Each stored video's latest watch, in ms: what an imported watch has to beat to move it.
+	const stored = new Map(
 		db
-			.select({ videoId: playlistVideosTable.videoId })
+			.select({ videoId: playlistVideosTable.videoId, addedAt: playlistVideosTable.addedAt })
 			.from(playlistVideosTable)
 			.where(eq(playlistVideosTable.playlistId, playlistId))
 			.all()
-			.map(({ videoId }) => videoId),
+			.map(({ videoId, addedAt }) => [videoId, addedAt.getTime()]),
 	)
 
 	const { keep, capped, cappedRows } = selectHistoryToStore(
@@ -128,6 +129,9 @@ export async function importHistory(
 	)
 
 	let added = 0
+	// Set once a committed chunk inserted a watch or moved one to a later time: nothing else
+	// changes the order, so an import of only known watches leaves the history as it is.
+	let reordered = false
 
 	// Synthetic watch times establish ordering only; existing watches keep their real times and metadata.
 	const pending =
@@ -174,13 +178,23 @@ export async function importHistory(
 						.run()
 				}
 			})
-			added += videoCount(playlistId) - before
+			const inserted = videoCount(playlistId) - before
+			added += inserted
+			reordered ||=
+				inserted > 0 ||
+				(mergeMode === 'latest' &&
+					chunk.some(
+						// A video missing from the snapshot was recorded during the import: assume it moved.
+						({ videoId, watchedAt }) => watchedAt > (stored.get(videoId) ?? -Infinity),
+					))
 			// oxlint-disable-next-line eslint/no-await-in-loop
 			await yieldToEventLoop()
 		}
 	} finally {
 		// Also after a failed chunk, so what did get in is in its place.
-		rerankByAddedAt(playlistId, db)
+		if (reordered) {
+			rerankByAddedAt(playlistId, db)
+		}
 	}
 
 	return { added, existing: entries.length - added - cappedRows, capped }
