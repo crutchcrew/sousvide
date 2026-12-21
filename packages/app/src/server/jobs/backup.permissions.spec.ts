@@ -96,6 +96,19 @@ describe.each([
 		})
 	})
 
+	it("still backs up into an existing directory under a umask that drops the owner's own bits", async () => {
+		const dir = join(root, 'existing')
+		mkdirSync(dir)
+		chmodSync(dir, 0o700)
+
+		expect(await withUmask(0o277, async () => backupModes(dir))).toEqual({
+			dir: '700',
+			staging: '700',
+			partial: '600',
+			backup: '600',
+		})
+	})
+
 	it("leaves an operator's existing backup directory at its mode and warns once", async () => {
 		const dir = join(root, 'operator-backups')
 		mkdirSync(dir)

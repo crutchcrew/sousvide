@@ -257,6 +257,8 @@ export async function runBackup(
 	await mkdir(stagingDir, { mode: 0o700 })
 
 	try {
+		// A umask that drops the owner's own bits would leave the staging directory unwritable.
+		await chmod(stagingDir, 0o700)
 		withPrivateUmask(() => db.run(`VACUUM INTO '${stagingPath.replaceAll("'", "''")}'`))
 		await chmod(stagingPath, 0o600)
 		verify(stagingPath)
