@@ -5,13 +5,14 @@ import { eq } from 'drizzle-orm'
 
 import * as feed from '#/features/feed/server/feed'
 import { db } from '#/server/db'
+import { feedEventsTable } from '#/server/db/schema/feed'
 import {
 	playlistVideosTable,
 	systemPlaylistId,
 	systemPlaylists,
 	videoRatingsTable,
 } from '#/server/db/schema/library'
-import { toUser } from '#/server/user'
+import { toUser, type User } from '#/server/user'
 import { playlistFactory } from '#tests/factories/playlist'
 import { playlistVideoFactory } from '#tests/factories/playlist-video'
 import { userRowFactory } from '#tests/factories/user'
@@ -36,14 +37,38 @@ const VIDEO_IDS = [`a${suffix.slice(0, 9)}A`, `b${suffix.slice(0, 9)}A`]
 const clearPlaylist: APIRoute = DELETE
 
 // oxlint-disable-next-line typescript/promise-function-async -- Returns the helper's promise as it is.
-function clear(playlistId: string): Promise<Answer> {
+function clear(playlistId: string, user: User = alice): Promise<Answer> {
 	const request = new Request(`https://video.example/api/playlists/${playlistId}/videos`, {
 		method: 'DELETE',
 	})
 
 	return answer(
-		clearPlaylist(apiContextStub(request, { params: { playlistId }, locals: { user: alice } })),
+		clearPlaylist(apiContextStub(request, { params: { playlistId }, locals: { user } })),
 	)
+}
+
+/** One home feed row for each user, as if the feed had shown them a video and they opened it. */
+function showFeedTo(...userIds: string[]): void {
+	db.insert(feedEventsTable)
+		.values(
+			userIds.map((userId) => ({
+				userId,
+				videoId: VIDEO_IDS[0] ?? '',
+				channelId: 'UCclearhistory',
+				source: 'recommendation' as const,
+				position: 0,
+				clickedAt: new Date(),
+			})),
+		)
+		.run()
+}
+
+function feedRowsOf(userId: string): number {
+	return db
+		.select({ id: feedEventsTable.id })
+		.from(feedEventsTable)
+		.where(eq(feedEventsTable.userId, userId))
+		.all().length
 }
 
 function count(playlistId: string): number {
@@ -101,6 +126,35 @@ describe('DELETE /api/playlists/:playlistId/videos', () => {
 			count(systemPlaylistId(alice.id, 'history')),
 			count(systemPlaylistId(alice.id, 'watch_later')),
 		]).toEqual([204, '', 'no-store', 0, 2])
+	})
+
+	it.each([true, false])(
+		"erases the user's home feed record with history, watch history on: %p",
+		async (watchHistory) => {
+			const bobId = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+
+			const bob = await userRowFactory
+				.transient({ db })
+				.create({ id: bobId, username: `bob-${bobId}` })
+
+			showFeedTo(alice.id, bob.id)
+
+			const { status } = await clear('HL', {
+				...alice,
+				preferences: { ...alice.preferences, watchHistory },
+			})
+
+			expect([status, feedRowsOf(alice.id), feedRowsOf(bob.id)]).toEqual([204, 0, 1])
+		},
+	)
+
+	it('keeps the home feed record when another playlist is cleared', async () => {
+		showFeedTo(alice.id)
+
+		await clear('WL')
+
+		expect(feedRowsOf(alice.id)).toBe(1)
+		await clear('HL')
 	})
 
 	it('is not an error on a playlist that is already empty', async () => {

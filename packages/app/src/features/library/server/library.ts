@@ -5,6 +5,7 @@ import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 
 import { db as defaultDb } from '#/server/db'
 import { chunks, SQLITE_VAR_LIMIT } from '#/server/db/chunks'
+import { feedEventsTable } from '#/server/db/schema/feed'
 import {
 	PLAYLIST_ENTRY_KEY,
 	playlistsTable,
@@ -653,14 +654,21 @@ export function removeVideo(
 
 /**
  * Remove every video from a playlist. The delete triggers run per row, so `videoCount` reaches 0
- * and, on `LL`, every like is cleared.
+ * and, on `LL`, every like is cleared. Clearing `HL` also erases what the home feed recorded it
+ * showed and the user opened: that is browsing history too. The anonymous daily totals stay.
  */
 export function clearPlaylist(user: User, id: string, db: Db = defaultDb): PlaylistWrite {
-	const playlist = resolvePlaylist(user, id, { write: true, db })
+	return db.transaction((tx) => {
+		const playlist = resolvePlaylist(user, id, { write: true, db: tx })
 
-	db.delete(playlistVideosTable).where(eq(playlistVideosTable.playlistId, playlist.id)).run()
+		tx.delete(playlistVideosTable).where(eq(playlistVideosTable.playlistId, playlist.id)).run()
 
-	return { playlist }
+		if (playlist.kind === 'history') {
+			tx.delete(feedEventsTable).where(eq(feedEventsTable.userId, user.id)).run()
+		}
+
+		return { playlist }
+	})
 }
 
 /**

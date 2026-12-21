@@ -69,8 +69,13 @@ transmisje na żywo wyłączone. Po wyłączeniu VOD znikają one także ze stro
 subskrypcji; strona **Live** nadal pokazuje je w **Past streams**.
 
 W sekcji **History** opcje **Watch History** i **Video watch progress** decydują, czy zapisywane są
-oglądane filmy i twoja pozycja w nich. Obie są domyślnie włączone. Wyłączenie historii zatrzymuje
-zapisywanie; to, co już jest zapisane, zostaje, dopóki nie wyczyścisz tego na stronie History.
+oglądane filmy i twoja pozycja w nich. Obie są domyślnie włączone. Gdy **Watch History** jest
+włączone, feed na stronie głównej zapisuje też, które filmy ci pokazał i które otworzyłeś, i na tej
+podstawie dopasowuje rekomendacje; te wpisy są usuwane po 30 dniach. Wyłączenie historii zatrzymuje
+oba zapisy, a to, co już jest, zostaje. Rekomendacje nadal się wyświetlają, a **Not interested** i
+**Don't recommend channel** nadal działają, ale z tego, co pokazuje feed i co otwierasz, nic nowego
+nie jest wyciągane. Wyczyszczenie historii na stronie History usuwa historię oglądania i wpisy feedu
+na stronie głównej; liczby już dodane do anonimowych dziennych sum instancji zostają.
 
 Gdy instancja korzysta z [AiSList](../reference/environment-variables.md#filtr-aislist), opcja **Hide
 AI-generated channels** wyklucza z twoich rekomendacji kanały z tej społecznościowej listy treści

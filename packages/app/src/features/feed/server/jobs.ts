@@ -11,7 +11,9 @@ import { toUser } from '#/server/user'
 import { warmFeeds } from './feed'
 import { pruneFeedEvents } from './prune'
 
-const DAY = 24 * 60 * 60_000
+const MINUTE = 60_000
+
+const DAY = 24 * 60 * MINUTE
 
 // Imports whose warm-up a previous process didn't finish. Once per process: a hot reload re-runs this
 // module while the resumed warm-ups are still going.
@@ -36,6 +38,11 @@ if (!globalThis.sousvideWarmupsResumed) {
 registerJob({
 	name: 'feed-events-prune',
 	intervalMs: DAY,
+	/*
+	 * Also a minute or two after each start, not a full day later: Settings promises the rows go after
+	 * 30 days, and an instance restarted more often than daily would otherwise never prune.
+	 */
+	firstDelayMs: () => MINUTE + Math.random() * MINUTE,
 	run: async () => {
 		pruneFeedEvents()
 	},
