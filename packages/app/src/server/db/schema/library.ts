@@ -153,6 +153,11 @@ export const playlistVideosTable = sqliteTable(
 		primaryKey({ columns: [table.playlistId, table.videoId] }),
 		index('playlist_videos_rank').on(table.playlistId, table.rank),
 		uniqueIndex('playlist_videos_index_id').on(table.playlistId, table.indexId),
+		/*
+		 * "Is this video on anyone's playlist?" for cache pruning, and the foreign key check when a
+		 * video row is deleted. Without it both scan every user's playlists once per video.
+		 */
+		index('playlist_videos_video_id').on(table.videoId),
 	],
 )
 

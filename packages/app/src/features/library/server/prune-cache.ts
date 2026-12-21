@@ -1,7 +1,7 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
-import { and, asc, eq, exists, gt, inArray, lt, ne, notExists, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, lt, ne, notExists, sql } from 'drizzle-orm'
 
 import { db as defaultDb } from '#/server/db'
 import { chunks, SQLITE_VAR_LIMIT } from '#/server/db/chunks'
@@ -185,47 +185,7 @@ async function pruneComments(
 	return { commentLists, comments }
 }
 
-/**
- * Ids of channels and videos that user-owned feedback points at without a foreign key
- * (`feed_feedback.targetId` holds either kind; feed event ids are logical references).
- * Loaded once per run only as a pre-filter. Every delete rechecks live references.
- */
-function loadProtectedIds(database: Db): Set<string> {
-	const ids = new Set<string>()
-
-	for (const row of database
-		.select({ id: feedFeedbackTable.targetId })
-		.from(feedFeedbackTable)
-		.all()) {
-		ids.add(row.id)
-	}
-
-	for (const row of database
-		.select({ id: hiddenChannelsTable.channelId })
-		.from(hiddenChannelsTable)
-		.all()) {
-		ids.add(row.id)
-	}
-
-	for (const row of database
-		.select({ id: hiddenVideosTable.videoId })
-		.from(hiddenVideosTable)
-		.all()) {
-		ids.add(row.id)
-	}
-
-	for (const row of database
-		.selectDistinct({ videoId: feedEventsTable.videoId, channelId: feedEventsTable.channelId })
-		.from(feedEventsTable)
-		.all()) {
-		ids.add(row.videoId)
-		ids.add(row.channelId)
-	}
-
-	return ids
-}
-
-/** Shared live channel guards, including for deletes of its videos and their details. */
+/** Live channel guards, rechecked in every transaction that deletes its videos or the channel. */
 function channelPrunable(database: Db, channelId: string, idleCutoffMs: number) {
 	return and(
 		eq(channelsTable.id, channelId),
@@ -261,67 +221,103 @@ function channelPrunable(database: Db, channelId: string, idleCutoffMs: number) 
 	)
 }
 
-function videoPrunable(database: Db, channelId: string, idleCutoffMs: number) {
-	return and(
-		eq(videosTable.channelId, channelId),
-		exists(
-			database
-				.select({ one: sql`1` })
-				.from(channelsTable)
-				// oxlint-disable-next-line unicorn/max-nested-calls
-				.where(channelPrunable(database, channelId, idleCutoffMs)),
-		),
-		notExists(
-			database
-				.select({ one: sql`1` })
-				.from(playlistVideosTable)
-				// oxlint-disable-next-line unicorn/max-nested-calls
-				.where(eq(playlistVideosTable.videoId, videosTable.id)),
-		),
-		notExists(
-			database
-				.select({ one: sql`1` })
-				.from(feedFeedbackTable)
-				// oxlint-disable-next-line unicorn/max-nested-calls
-				.where(eq(feedFeedbackTable.targetId, videosTable.id)),
-		),
-		notExists(
-			database
-				.select({ one: sql`1` })
-				.from(hiddenVideosTable)
-				// oxlint-disable-next-line unicorn/max-nested-calls
-				.where(eq(hiddenVideosTable.videoId, videosTable.id)),
-		),
-		notExists(
-			database
-				.select({ one: sql`1` })
-				.from(feedEventsTable)
-				// oxlint-disable-next-line unicorn/max-nested-calls
-				.where(eq(feedEventsTable.videoId, videosTable.id)),
-		),
-		// A like or dislike is the user's data; a stored "no action" (0) row isn't, and goes with the video.
-		notExists(
-			database
-				.select({ one: sql`1` })
-				.from(videoRatingsTable)
-				// oxlint-disable-next-line unicorn/max-nested-calls
-				.where(and(eq(videoRatingsTable.videoId, videosTable.id), ne(videoRatingsTable.value, 0))),
-		),
+function isChannelPrunable(database: Db, channelId: string, idleCutoffMs: number): boolean {
+	return (
+		database
+			.select({ one: sql`1` })
+			.from(channelsTable)
+			.where(channelPrunable(database, channelId, idleCutoffMs))
+			.get() !== undefined
 	)
 }
 
 /**
- * Deletes one channel's unreferenced videos (chunked, one transaction per chunk) and then the
- * channel row itself if nothing references it any more. Every delete rechecks live references and
- * the channel age. Returns the rows deleted.
+ * The ids in `ids` that user data still points at: a playlist entry (history, likes, Watch later,
+ * user playlists), feed feedback, a hidden video, a like or dislike, or a retained feed event. A
+ * stored "no action" (0) rating isn't the user's data and goes with the video.
+ *
+ * One statement per table for the whole batch. Only `playlist_videos` has an index on the video id;
+ * the others lead with the user, so a check per video would scan (or skip-scan) the table once per
+ * video, and `feed_events` gets a row per impression.
  */
-// oxlint-disable-next-line eslint/max-params
-function pruneChannel(
+function referencedVideoIds(database: Db, ids: string[]): Set<string> {
+	const references = [
+		database
+			.selectDistinct({ id: playlistVideosTable.videoId })
+			.from(playlistVideosTable)
+			.where(inArray(playlistVideosTable.videoId, ids)),
+		database
+			.selectDistinct({ id: feedEventsTable.videoId })
+			.from(feedEventsTable)
+			.where(inArray(feedEventsTable.videoId, ids)),
+		database
+			.selectDistinct({ id: feedFeedbackTable.targetId })
+			.from(feedFeedbackTable)
+			.where(inArray(feedFeedbackTable.targetId, ids)),
+		database
+			.selectDistinct({ id: hiddenVideosTable.videoId })
+			.from(hiddenVideosTable)
+			.where(inArray(hiddenVideosTable.videoId, ids)),
+		database
+			.selectDistinct({ id: videoRatingsTable.videoId })
+			.from(videoRatingsTable)
+			.where(and(inArray(videoRatingsTable.videoId, ids), ne(videoRatingsTable.value, 0))),
+	]
+
+	return new Set(references.flatMap((query) => query.all().map((row) => row.id)))
+}
+
+/**
+ * Deletes one batch of a channel's videos that nothing references, with their details and "no
+ * action" ratings, in one transaction. The channel and reference checks run inside it, so a
+ * reference added after an earlier batch still protects its video. Returns the videos deleted, or
+ * null when the channel is no longer prunable.
+ */
+function pruneVideoBatch(
+	database: Db,
+	{ channelId, idleCutoffMs }: { channelId: string; idleCutoffMs: number },
+	ids: string[],
+): number | null {
+	return database.transaction((tx) => {
+		if (!isChannelPrunable(tx, channelId, idleCutoffMs)) {
+			return null
+		}
+
+		const referenced = referencedVideoIds(tx, ids)
+		const doomed = ids.filter((id) => !referenced.has(id))
+
+		if (doomed.length === 0) {
+			return 0
+		}
+
+		// The ratings FK has no ON DELETE, so the zero-value rows must go first. A like or dislike
+		// left behind (it was checked above) makes the video delete fail instead of losing it.
+		tx.delete(videoRatingsTable)
+			.where(and(inArray(videoRatingsTable.videoId, doomed), eq(videoRatingsTable.value, 0)))
+			.run()
+
+		tx.delete(videoDetailsTable).where(inArray(videoDetailsTable.videoId, doomed)).run()
+
+		return tx
+			.delete(videosTable)
+			.where(and(inArray(videosTable.id, doomed), eq(videosTable.channelId, channelId)))
+			.run().changes
+	})
+}
+
+/**
+ * Deletes one channel's unreferenced videos, a batch per transaction with a yield between batches,
+ * and then the channel row itself if nothing references it any more. Returns the rows deleted.
+ */
+async function pruneChannel(
 	database: Db,
 	channelId: string,
-	protectedIds: Set<string>,
 	idleCutoffMs: number,
-): Pick<PruneCacheResult, 'videos' | 'channels'> {
+): Promise<Pick<PruneCacheResult, 'videos' | 'channels'>> {
+	if (!isChannelPrunable(database, channelId, idleCutoffMs)) {
+		return { videos: 0, channels: 0 }
+	}
+
 	let videos = 0
 
 	const ids = database
@@ -330,58 +326,18 @@ function pruneChannel(
 		.where(eq(videosTable.channelId, channelId))
 		.all()
 		.map((row) => row.id)
-		.filter((id) => !protectedIds.has(id))
 
-	// Reserve bindings for the video/channel ids and channel age cutoff in the live guards.
-	for (const chunk of chunks(ids, BATCH_SIZE - 3)) {
-		videos += database.transaction((tx) => {
-			if (isSubscribed(tx, channelId)) {
-				return 0
-			}
+	// Reserve a binding for the channel id in the video delete.
+	for (const batch of chunks(ids, BATCH_SIZE - 1)) {
+		const deleted = pruneVideoBatch(database, { channelId, idleCutoffMs }, batch)
 
-			// A video on any user's playlist (watch later, likes, history, custom) is kept. Playlists
-			// are keyed by playlistId first, so this is one scan of playlist_videos per chunk.
-			const keep = new Set(
-				tx
-					.select({ id: playlistVideosTable.videoId })
-					.from(playlistVideosTable)
-					.where(inArray(playlistVideosTable.videoId, chunk))
-					.all()
-					.map((row) => row.id),
-			)
+		if (deleted === null) {
+			return { videos, channels: 0 }
+		}
 
-			const doomed = chunk.filter((id) => !keep.has(id))
-
-			if (doomed.length === 0) {
-				return 0
-			}
-
-			const eligible = and(
-				inArray(videosTable.id, doomed),
-				videoPrunable(tx, channelId, idleCutoffMs),
-			)
-
-			// The ratings FK has no ON DELETE, so the zero-value rows must go first.
-			tx.delete(videoRatingsTable)
-				.where(
-					inArray(
-						videoRatingsTable.videoId,
-						tx.select({ id: videosTable.id }).from(videosTable).where(eligible),
-					),
-				)
-				.run()
-
-			tx.delete(videoDetailsTable)
-				.where(
-					inArray(
-						videoDetailsTable.videoId,
-						tx.select({ id: videosTable.id }).from(videosTable).where(eligible),
-					),
-				)
-				.run()
-
-			return tx.delete(videosTable).where(eligible).run().changes
-		})
+		videos += deleted
+		// oxlint-disable-next-line eslint/no-await-in-loop
+		await yieldToLoop()
 	}
 
 	// Only when no subscription and no remaining video points at it. Both are also foreign keys, so
@@ -406,16 +362,6 @@ function pruneChannel(
 	return { videos, channels }
 }
 
-function isSubscribed(database: Db, channelId: string): boolean {
-	return (
-		database
-			.select({ one: sql`1` })
-			.from(subscriptionsTable)
-			.where(eq(subscriptionsTable.channelId, channelId))
-			.get() !== undefined
-	)
-}
-
 /**
  * DATA-5: prunes cached YouTube data nobody needs.
  *
@@ -423,14 +369,15 @@ function isSubscribed(database: Db, channelId: string): boolean {
  *    `comment_lists` fetched more than 14 days ago with their items, then the `comments` rows no
  *    list references (imported again when someone opens the comments).
  * 2. Channels nobody subscribes to and that haven't been refreshed for 30 days: their videos that no
- *    playlist (history, likes, watch later, user playlists), feed feedback or feed event references, then the
- *    channel row if no subscription or video still points at it.
+ *    playlist (history, likes, watch later, user playlists), rating, hidden video, feed feedback or
+ *    feed event references, then the channel row if no subscription or video still points at it.
  *
  * The age signal is `channels.refreshedAt`, falling back to `createdAt` for a channel never
  * refreshed; the schema keeps no unsubscribe time. Browsing an unsubscribed channel page does not
  * advance `refreshedAt`, so even a browsed channel can be pruned and refetched. This is acceptable
- * for cache data. Channels named by `feed_feedback` or retained `feed_events` are kept too.
- * Every channel-pruning delete rechecks references, subscriptions, playlists and channel age.
+ * for cache data. Channels named by `feed_feedback`, `hidden_channels` or retained `feed_events`
+ * are kept too. Videos go a batch per transaction, which rechecks the channel and every reference
+ * first, with a yield to the event loop between batches and between channels.
  */
 export async function pruneCache(opts: PruneCacheOpts = {}): Promise<PruneCacheResult> {
 	const database = opts.db ?? defaultDb
@@ -441,7 +388,6 @@ export async function pruneCache(opts: PruneCacheOpts = {}): Promise<PruneCacheR
 
 	// Raw ms: the coalesce() expression has no column type to encode a Date.
 	const idleCutoffMs = now - CHANNEL_IDLE_MS
-	const protectedIds = loadProtectedIds(database)
 	let videos = 0
 	let channels = 0
 	let cursor = ''
@@ -469,11 +415,8 @@ export async function pruneCache(opts: PruneCacheOpts = {}): Promise<PruneCacheR
 			.all()
 
 		for (const { id } of page) {
-			if (protectedIds.has(id)) {
-				continue
-			}
-
-			const result = pruneChannel(database, id, protectedIds, idleCutoffMs)
+			// oxlint-disable-next-line eslint/no-await-in-loop
+			const result = await pruneChannel(database, id, idleCutoffMs)
 			videos += result.videos
 			channels += result.channels
 			// oxlint-disable-next-line eslint/no-await-in-loop
