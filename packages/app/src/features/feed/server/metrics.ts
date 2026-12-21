@@ -144,6 +144,18 @@ export async function recordClick(
 	return true
 }
 
+/** Whether the home feed holds any record of what it showed this user, so history has something to clear. */
+export function hasFeedEvents(userId: string, db: Db = defaultDb): boolean {
+	return (
+		db
+			.select({ id: feedEventsTable.id })
+			.from(feedEventsTable)
+			.where(eq(feedEventsTable.userId, userId))
+			.limit(1)
+			.get() !== undefined
+	)
+}
+
 /**
  * Per-source CTR from the last 30 days, for the adaptive ratio.
  * Returns { subCTR, recCTR } — both may be 0 when there's no data.

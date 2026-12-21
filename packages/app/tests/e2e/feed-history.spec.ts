@@ -149,11 +149,17 @@ test.describe('home feed learning and watch history', () => {
 			clicks: before.clicks + 1,
 		})
 
-		// And with history off, what was kept before it was turned off goes too.
+		/*
+		 * And with history off, what was kept before it was turned off goes too: from the History page,
+		 * which offers to clear even with no watched video, since the feed's record is all there is.
+		 */
 		await loadFeed(page)
 		await expect.poll(() => recorded(userId).rows).toBe(1)
 		await setWatchHistory(page, origin, false)
-		await clearHistory(page, origin)
+		await page.goto('/feed/history')
+		await page.getByRole('button', { name: 'Clear all history' }).click()
+		await page.getByRole('button', { name: 'Clear history', exact: true }).click()
+		await expect(page.getByRole('button', { name: 'Clear all history' })).toHaveCount(0)
 
 		expect(recorded(userId).rows).toBe(0)
 	})

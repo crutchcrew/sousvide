@@ -69,11 +69,13 @@ inscrições do feed inicial; a página **Live** continua mostrando-os em **Past
 
 Em **History**, **Watch History** e **Video watch progress** decidem se os vídeos que você assiste e a
 sua posição neles são registrados. Os dois vêm ativados por padrão. Com **Watch History** ativado, o
-feed inicial também registra quais vídeos mostrou a você e quais você abriu, e usa os últimos 30 dias
-disso para ajustar suas recomendações; registros mais antigos são apagados todo dia. Desativar o
-histórico interrompe os dois registros: as recomendações continuam aparecendo, mas não aprendem nada
-novo. O que já está lá continua até você limpar na página History, o que também apaga o registro do
-feed inicial. As contagens já somadas aos totais diários anônimos da instância continuam.
+feed inicial também registra quais vídeos mostrou a você e quais você abriu, e usa isso para ajustar
+suas recomendações; esses registros são apagados após 30 dias. Desativar o histórico interrompe os
+dois registros e mantém o que já existe. As recomendações continuam aparecendo, e **Not interested** e
+**Don't recommend channel** continuam valendo, mas nada de novo é aprendido com o que o feed mostra ou
+com o que você abre. Limpar o histórico na página History apaga seu histórico de exibição e os
+registros do feed inicial; as contagens já somadas aos totais diários anônimos da instância
+continuam.
 
 Quando a instância usa a [AiSList](../reference/environment-variables.md#filtro-aislist), **Hide
 AI-generated channels** mantém os canais dessa lista comunitária de conteúdo gerado por IA fora das

@@ -16,6 +16,7 @@ import { Page } from '@sousvide/ui/page'
 import { SectionHeading } from '@sousvide/ui/section-heading'
 import { TrashIcon } from '@sousvide/ui/trash-icon'
 
+import { hasFeedEvents } from '#/features/feed/server/metrics'
 import RemovableVideoRow from '#/features/library/removable-video-row.astro'
 import { submitHistoryForm, type FormResult } from '#/features/library/server/forms'
 import {
@@ -165,6 +166,9 @@ const empty = emptyCopy()
 
 // Search stays on screen while a query is set, even when nothing matches, so it can be edited.
 const showSearch = videos.length > 0 || query !== ''
+
+// Clearing also erases the home feed's record, which can exist with no watched video at all.
+const clearable = videos.length > 0 || hasFeedEvents(user.id)
 ---
 
 <Layout title="History">
@@ -173,7 +177,7 @@ const showSearch = videos.length > 0 || query !== ''
 			<div class="flex min-w-0 flex-auto flex-col gap-1">
 				<h1 class="text-page-title wrap-break-word">History</h1>
 			</div>
-			{videos.length > 0 && (
+			{clearable && (
 				<div class="flex shrink-0 flex-wrap items-center gap-2">
 					<Button id="clear-history-btn" variant="outline">
 						<TrashIcon aria-hidden="true" class="size-4.5" />
