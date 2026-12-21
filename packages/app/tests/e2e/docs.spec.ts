@@ -113,7 +113,9 @@ test.describe('documentation at /docs', () => {
 		}) => {
 			await page.goto('/docs/install/source')
 			// Search is an island: until it hydrates, no key would reach it and the first check would pass vacuously.
-			await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+			await expect(
+				page.locator('astro-island', { has: page.locator('[aria-keyshortcuts]') }),
+			).not.toHaveAttribute('ssr')
 
 			const copyPage = page.getByRole('button', { name: 'Copy page' })
 			const search = page.getByRole('combobox', { name: 'Search documentation' })
