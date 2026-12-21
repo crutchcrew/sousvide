@@ -18,15 +18,23 @@ function dayKey(tsMs: number): number {
 }
 
 /**
- * Records one batch of impressions for a home-feed render.
- * Called fire-and-forget from `index.astro`; errors are logged, never rethrown.
+ * Whether the feed may learn from what this user is shown and opens. Off with watch history: then
+ * nothing about their browsing is kept, not even in the anonymous daily totals.
+ */
+function recordsActivity(user: User): boolean {
+	return user.preferences.watchHistory
+}
+
+/**
+ * Records one batch of impressions for a home-feed render; nothing when the user keeps no history.
+ * Called fire-and-forget from the home feed; errors are logged, never rethrown.
  */
 export async function recordImpressions(
 	user: User,
 	feed: { video: VideoCardData; source: FeedSource }[],
 	db: Db = defaultDb,
 ): Promise<void> {
-	if (feed.length === 0) {
+	if (feed.length === 0 || !recordsActivity(user)) {
 		return
 	}
 
@@ -77,14 +85,20 @@ export async function recordImpressions(
 
 /**
  * Records a click on a feed video: sets `clickedAt` on the user's latest unclicked impression
- * for that video and increments the daily clicks counter.
+ * for that video and increments the daily clicks counter. Nothing when the user keeps no history.
  * Returns true when an impression row was found and updated.
  */
 export async function recordClick(
-	userId: string,
+	user: User,
 	videoId: string,
 	db: Db = defaultDb,
 ): Promise<boolean> {
+	if (!recordsActivity(user)) {
+		return false
+	}
+
+	const userId = user.id
+
 	// Find the latest unclicked impression for this user+video.
 	const row = db
 		.select({

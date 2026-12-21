@@ -71,8 +71,13 @@ desactivados. Si desactivas los VOD, los de tus suscripciones también salen del
 página **Live** los sigue mostrando en **Past streams**.
 
 En **History**, **Watch History** y **Video watch progress** deciden si se registran los vídeos que
-ves y tu posición en ellos. Ambos están activados por defecto. Desactivar el historial detiene el
-registro; lo que ya está guardado se queda hasta que lo borres en la página History.
+ves y tu posición en ellos. Ambos están activados por defecto. Con **Watch History** activado, el
+feed de inicio también registra qué vídeos te mostró y cuáles abriste, y usa los últimos 30 días de
+eso para ajustar tus recomendaciones; los registros más antiguos se borran cada día. Desactivar el
+historial detiene ambos registros: las recomendaciones se siguen mostrando, pero no aprenden nada
+nuevo. Lo que ya está guardado se queda hasta que lo borres en la página History, que también borra
+el registro del feed de inicio. Los recuentos ya sumados a los totales diarios anónimos de la
+instancia se quedan.
 
 Cuando la instancia usa la [AiSList](../reference/environment-variables.md#filtro-aislist), **Hide
 AI-generated channels** mantiene fuera de tus recomendaciones los canales que figuran en esa lista

@@ -75,9 +75,14 @@ défaut, les directs sont désactivés. Désactiver les VOD les retire aussi du 
 abonnements ; la page **Live** les affiche toujours dans **Past streams**.
 
 Sous **History**, **Watch History** et **Video watch progress** déterminent si les vidéos que vous
-regardez et votre position dans celles-ci sont enregistrées. Les deux sont activés par défaut.
-Désactiver l'historique arrête l'enregistrement ; ce qui est déjà enregistré reste jusqu'à ce que
-vous l'effaciez sur la page History.
+regardez et votre position dans celles-ci sont enregistrées. Les deux sont activés par défaut. Avec
+**Watch History** activé, le flux d’accueil enregistre aussi les vidéos qu’il vous a montrées et
+celles que vous avez ouvertes, et se sert des 30 derniers jours pour ajuster vos recommandations ;
+les enregistrements plus anciens sont supprimés chaque jour. Désactiver l'historique arrête les deux
+enregistrements : les recommandations s’affichent toujours, mais n’apprennent plus rien. Ce qui est
+déjà enregistré reste jusqu'à ce que vous l'effaciez sur la page History, ce qui efface aussi
+l’enregistrement du flux d’accueil. Les comptes déjà ajoutés aux totaux quotidiens anonymes de
+l’instance restent.
 
 Lorsque l'instance utilise l'[AiSList](../reference/environment-variables.md#filtre-aislist),
 **Hide AI-generated channels** écarte de vos recommandations les chaînes figurant sur cette liste

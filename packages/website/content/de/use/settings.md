@@ -70,9 +70,13 @@ Livestreams sind aus. Sind VODs aus, verschwinden auch die VODs deiner Abos aus 
 Startseiten-Feed; die Seite **Live** listet sie weiterhin unter **Past streams**.
 
 Unter **History** entscheiden **Watch History** und **Video watch progress**, ob die Videos, die du
-schaust, und deine Position darin gespeichert werden. Beide sind standardmäßig an. Schaltest du den
-Verlauf aus, wird nichts mehr gespeichert; was schon da ist, bleibt, bis du es auf der Seite History
-löschst.
+schaust, und deine Position darin gespeichert werden. Beide sind standardmäßig an. Mit **Watch
+History** hält der Home-Feed außerdem fest, welche Videos er dir gezeigt hat und welche du geöffnet
+hast, und nutzt die letzten 30 Tage davon, um deine Empfehlungen anzupassen; ältere Einträge werden
+täglich gelöscht. Schaltest du den Verlauf aus, wird beides nicht mehr gespeichert: Empfehlungen
+erscheinen weiter, lernen aber nichts Neues. Was schon da ist, bleibt, bis du es auf der Seite History
+löschst, was auch die Einträge des Home-Feeds löscht. Zahlen, die schon in die anonymen Tagessummen
+der Instanz eingeflossen sind, bleiben.
 
 Wenn die Instanz die [AiSList](../reference/environment-variables.md#aislist-filter) nutzt, hält
 **Hide AI-generated channels** Kanäle von dieser Community-Liste mit KI-generierten Inhalten aus
