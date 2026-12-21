@@ -5,6 +5,7 @@ import { LANGUAGE_TAGS, LOCALES, t } from '#/i18n/index'
 
 import SiteLayout from '../layouts/site-layout.astro'
 import { localizedPath } from '../lib/locale-paths'
+import { siteHeader } from '../lib/site-header'
 import Eyebrow from '../sections/eyebrow.astro'
 
 /* There is one 404 page for every locale, so the language menu leads to each locale's home page. */
@@ -14,21 +15,29 @@ const switcherPaths = Object.fromEntries(
 
 /*
  * GitHub Pages serves this one file for every missing path. It renders in English, and the script
- * below switches the text to the locale of the path's prefix (`/de/…`), so a German reader gets German.
+ * below switches the page and its header to the locale of the path's prefix (`/de/…`), so a German
+ * reader gets German. The footer stays English.
  */
 const messages = Object.fromEntries(
-	LOCALES.map((locale) => [
-		locale,
-		{
-			lang: LANGUAGE_TAGS[locale],
-			title: t(locale, 'site.notFound.title'),
-			body: t(locale, 'site.notFound.body'),
-			home: t(locale, 'site.notFound.home'),
-			docs: t(locale, 'docs.title'),
-			homeHref: localizedPath(locale, '/'),
-			docsHref: localizedPath(locale, '/docs'),
-		},
-	]),
+	LOCALES.map((locale) => {
+		const header = siteHeader(locale)
+
+		return [
+			locale,
+			{
+				lang: LANGUAGE_TAGS[locale],
+				title: t(locale, 'site.notFound.title'),
+				body: t(locale, 'site.notFound.body'),
+				home: t(locale, 'site.notFound.home'),
+				docs: t(locale, 'docs.title'),
+				homeHref: localizedPath(locale, '/'),
+				docsHref: localizedPath(locale, '/docs'),
+				// What the header and the skip link show
+				links: header.links,
+				labels: { ...header.labels, skipToContent: t(locale, 'site.skipToContent') },
+			},
+		]
+	}),
 )
 ---
 
@@ -59,8 +68,13 @@ const messages = Object.fromEntries(
 			</div>
 		</section>
 	</main>
-	<script type="application/json" id="not-found-messages" set:html={JSON.stringify(messages)} />
-	<script is:inline>
+	<script
+		slot="head"
+		type="application/json"
+		id="not-found-messages"
+		set:html={JSON.stringify(messages)}
+	/>
+	<script slot="head" is:inline>
 		const [, prefix] = location.pathname.split('/')
 
 		const messages = JSON.parse(document.querySelector('#not-found-messages')?.textContent ?? '{}')
@@ -69,19 +83,109 @@ const messages = Object.fromEntries(
 			prefix && prefix !== 'en' && Object.hasOwn(messages, prefix) ? messages[prefix] : undefined
 
 		if (message) {
-			document.querySelector('#main')?.setAttribute('lang', message.lang)
+			const english = messages.en
+
+			/* The header and the skip link were built in English: swap each English link and text for this locale's. */
+			const links = new Map(
+				Object.entries(english.links).map(([key, href]) => [href, message.links[key]]),
+			)
+
+			const labels = new Map(
+				Object.entries(english.labels).map(([key, label]) => [label, message.labels[key]]),
+			)
+
+			document.documentElement.lang = message.lang
 			document.title = message.title
 
-			for (const key of ['title', 'body', 'home', 'docs']) {
-				const node = document.querySelector(`[data-not-found="${key}"]`)
+			/*
+			 * The header's Svelte islands (the menu sheet, the language menu) render from their `props`,
+			 * read when they hydrate, which can be before the rest of the page has arrived. So each one
+			 * gets this locale as the parser adds it, before its code can load.
+			 */
+			const islands = new MutationObserver((records) => {
+				for (const node of records.flatMap((record) => [...record.addedNodes])) {
+					if (node instanceof Element && node.matches('.site-header astro-island')) {
+						const props = JSON.parse(node.getAttribute('props') ?? '{}')
 
-				if (node) {
-					node.textContent = message[key]
+						props.locale = [0, prefix]
+
+						if (props.title) {
+							props.title = [0, labels.get(props.title[1]) ?? props.title[1]]
+						}
+
+						node.setAttribute('props', JSON.stringify(props))
+					}
 				}
-			}
+			})
 
-			document.querySelector('[data-not-found-link="home"]')?.setAttribute('href', message.homeHref)
-			document.querySelector('[data-not-found-link="docs"]')?.setAttribute('href', message.docsHref)
+			islands.observe(document, { childList: true, subtree: true })
+
+			document.addEventListener('DOMContentLoaded', () => {
+				islands.disconnect()
+
+				for (const key of ['title', 'body', 'home', 'docs']) {
+					const node = document.querySelector(`[data-not-found="${key}"]`)
+
+					if (node) {
+						node.textContent = message[key]
+					}
+				}
+
+				document
+					.querySelector('[data-not-found-link="home"]')
+					?.setAttribute('href', message.homeHref)
+				document
+					.querySelector('[data-not-found-link="docs"]')
+					?.setAttribute('href', message.docsHref)
+
+				// The footer stays English.
+				document.querySelector('footer')?.setAttribute('lang', english.lang)
+			})
+
+			document.addEventListener('DOMContentLoaded', () => {
+				const header = document.querySelector('.site-header')
+
+				for (const root of [document.querySelector('a[href="#main"]'), header]) {
+					const walker = root && document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+
+					for (let node = walker?.nextNode(); node; node = walker.nextNode()) {
+						const text = node.nodeValue.trim()
+
+						if (labels.has(text)) {
+							node.nodeValue = node.nodeValue.replace(text, labels.get(text))
+						}
+					}
+				}
+
+				for (const node of header?.querySelectorAll('[aria-label]') ?? []) {
+					const label = labels.get(node.getAttribute('aria-label'))
+
+					if (label) {
+						node.setAttribute('aria-label', label)
+					}
+				}
+
+				// The language chips (`hreflang`) already lead to each locale's home page.
+				for (const node of header?.querySelectorAll('a[href]:not([hreflang])') ?? []) {
+					const href = links.get(node.getAttribute('href'))
+
+					if (href) {
+						node.setAttribute('href', href)
+					}
+				}
+
+				for (const chip of header?.querySelectorAll('[data-slot="chip"]') ?? []) {
+					const selected = chip.getAttribute('hreflang') === message.lang
+
+					chip.toggleAttribute('data-selected', selected)
+
+					if (selected) {
+						chip.setAttribute('aria-current', 'page')
+					} else {
+						chip.removeAttribute('aria-current')
+					}
+				}
+			})
 		}
 	</script>
 </SiteLayout>
