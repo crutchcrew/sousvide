@@ -38,7 +38,7 @@ description: 个人资料、外观、播放器、安全、数据、推荐和隐�
 
 ## 数据
 
-从 Google Takeout、Invidious、NewPipe、FreeTube 或 OPML 文件导入订阅、播放列表和观看历史。请参阅[导入你的数据](subscriptions.md#导入你的数据)。
+从 Google Takeout、TubeHaus、Invidious、NewPipe、FreeTube 或 OPML 文件导入订阅、播放列表和观看历史。请参阅[导入你的数据](subscriptions.md#导入你的数据)。
 
 ## 推荐
 

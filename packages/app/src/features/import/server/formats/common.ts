@@ -7,6 +7,7 @@ import {
 	type Parsed,
 	type ParsedHistoryEntry,
 	type ParsedPlaylist,
+	type ParsedPlaylistVideo,
 	type ParsedSubscription,
 } from '../takeout'
 
@@ -20,6 +21,10 @@ export interface ParsedExport {
 	subscriptions: Parsed<ParsedSubscription>
 	playlists: Parsed<ParsedPlaylist>
 	history: Parsed<ParsedHistoryEntry>
+	watchLater?: Parsed<ParsedPlaylistVideo>
+	liked?: Parsed<ParsedPlaylistVideo>
+	dislikes?: Parsed<string>
+	hiddenChannels?: Parsed<ParsedSubscription>
 }
 
 export function emptyExport(format: string): ParsedExport {

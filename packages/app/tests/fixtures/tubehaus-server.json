@@ -1,0 +1,91 @@
+{
+	"format": "tubehaus-backup",
+	"version": 1,
+	"exported": 1700000400,
+	"subs": { "UCtttttttttttttttttttttt": { "name": "Test kitchen", "thumb": "", "at": 1700000000 } },
+	"hist": [
+		{
+			"id": "tubehaus00A",
+			"title": "Winter salad",
+			"author": "Test kitchen",
+			"authorId": "UCtttttttttttttttttttttt",
+			"len": 200,
+			"published": 0,
+			"views": 0,
+			"at": 1700000100
+		}
+	],
+	"pos": { "tubehaus00A": [50, 200, 1700000100] },
+	"wl": [
+		{
+			"id": "tubehaus00E",
+			"title": "Making stock",
+			"author": "Test kitchen",
+			"authorId": "UCtttttttttttttttttttttt",
+			"len": 320,
+			"published": 0,
+			"views": 0
+		},
+		{
+			"id": "tubehaus00A",
+			"title": "Winter salad",
+			"author": "Test kitchen",
+			"authorId": "UCtttttttttttttttttttttt",
+			"len": 200,
+			"published": 0,
+			"views": 0
+		}
+	],
+	"likes": [
+		{
+			"id": "tubehaus00A",
+			"title": "Winter salad",
+			"author": "Test kitchen",
+			"authorId": "UCtttttttttttttttttttttt",
+			"len": 200,
+			"published": 0,
+			"views": 0
+		},
+		{
+			"id": "tubehaus00E",
+			"title": "Making stock",
+			"author": "Test kitchen",
+			"authorId": "UCtttttttttttttttttttttt",
+			"len": 320,
+			"published": 0,
+			"views": 0
+		}
+	],
+	"dislikes": ["tubehaus00I"],
+	"playlists": {
+		"HP0123456789abcdef": {
+			"title": "Recipes",
+			"items": [
+				{
+					"id": "tubehaus00E",
+					"title": "Making stock",
+					"author": "Test kitchen",
+					"authorId": "UCtttttttttttttttttttttt",
+					"len": 320,
+					"published": 0,
+					"views": 0
+				},
+				{
+					"id": "tubehaus00A",
+					"title": "Winter salad",
+					"author": "Test kitchen",
+					"authorId": "UCtttttttttttttttttttttt",
+					"len": 200,
+					"published": 0,
+					"views": 0
+				}
+			],
+			"updated": 1700000300,
+			"music": true
+		}
+	},
+	"groups": [{ "name": "Food", "channels": ["UCtttttttttttttttttttttt"] }],
+	"blocked": { "UCqqqqqqqqqqqqqqqqqqqqqq": "Quiet channel" },
+	"music": { "recent": [], "likes": [], "opened": [], "searches": ["music"] },
+	"shorts": { "ch": { "UCtttttttttttttttttttttt": 1 } }
+}

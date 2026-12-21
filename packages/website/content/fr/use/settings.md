@@ -64,7 +64,7 @@ peut pas supprimer son compte ; promouvez d'abord un autre utilisateur.
 ## Données
 
 Importez des abonnements, des playlists et l'historique de visionnage depuis Google Takeout,
-Invidious, NewPipe, FreeTube ou un fichier OPML. Voir
+TubeHaus, Invidious, NewPipe, FreeTube ou un fichier OPML. Voir
 [importer vos données](subscriptions.md#importer-vos-données).
 
 ## Recommandations

@@ -57,7 +57,7 @@ pode excluir a própria conta; promova outro usuário antes.
 
 ## Dados
 
-Importe inscrições, playlists e histórico do Google Takeout, Invidious, NewPipe, FreeTube ou de um
+Importe inscrições, playlists e histórico do Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube ou de um
 arquivo OPML. Veja [importe seus dados](subscriptions.md#importe-seus-dados).
 
 ## Recomendações

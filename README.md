@@ -43,8 +43,8 @@ that belongs to you.
 - **Your data, in one file.** Accounts and libraries live in a single SQLite database. Back it up,
   move it, or take it with you.
 - **Moving in takes minutes.** Import subscriptions, playlists and watch history from Google
-  Takeout, Invidious, NewPipe or FreeTube, or subscriptions from an OPML file, and your feed is full
-  on day one.
+  Takeout, TubeHaus, Invidious, NewPipe or FreeTube, or subscriptions from an OPML file, and your
+  feed is full on day one.
 
 ## What you get
 

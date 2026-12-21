@@ -58,7 +58,7 @@ użytkownikowi.
 
 ## Dane
 
-Importuj subskrypcje, playlisty i historię oglądania z Google Takeout, Invidious, NewPipe, FreeTube
+Importuj subskrypcje, playlisty i historię oglądania z Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 lub pliku OPML. Zobacz [zaimportuj swoje dane](subscriptions.md#zaimportuj-swoje-dane).
 
 ## Rekomendacje

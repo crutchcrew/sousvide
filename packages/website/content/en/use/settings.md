@@ -55,7 +55,7 @@ delete their account; promote another user first.
 
 ## Data
 
-Import subscriptions, playlists and watch history from Google Takeout, Invidious, NewPipe, FreeTube
+Import subscriptions, playlists and watch history from Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 or an OPML file. See [import your data](subscriptions.md#import-your-data).
 
 ## Recommendations

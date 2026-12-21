@@ -14,7 +14,7 @@ cuentas, las suscripciones, el historial de reproducción y las listas de reprod
 - Cuentas con inicio de sesión, invitaciones y navegación anónima opcional.
 - Un feed de inicio con vídeos populares no vistos de tus suscripciones, mezclados con
   recomendaciones, y un feed de subidas recientes.
-- Suscripciones a canales e importaciones desde Google Takeout, Invidious, NewPipe, FreeTube y OPML.
+- Suscripciones a canales e importaciones desde Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube y OPML.
 - Búsqueda en YouTube y páginas de canal con vídeos, shorts, directos, listas de reproducción y
   publicaciones.
 - Reproducción adaptativa, directos con ventana DVR, capítulos, subtítulos y transcripción,

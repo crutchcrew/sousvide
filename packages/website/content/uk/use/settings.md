@@ -58,7 +58,7 @@ description: Налаштування профілю, вигляду, плеєр
 
 ## Дані
 
-Імпортуйте підписки, плейлисти й історію переглядів із Google Takeout, Invidious, NewPipe, FreeTube
+Імпортуйте підписки, плейлисти й історію переглядів із Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 або файлу OPML. Дивіться [імпорт даних](subscriptions.md#імпорт-даних).
 
 ## Рекомендації

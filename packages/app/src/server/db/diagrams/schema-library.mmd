@@ -66,6 +66,7 @@ erDiagram
         text indexId "16 hex digits; UK(playlistId, indexId)"
         int addedAt "timestamp_ms"
         int progress "seconds, nullable (history only)"
+        int progressAt "timestamp_ms, nullable (history only)"
     }
     video_ratings {
         text userId PK,FK "cascade; idx(userId, ratedAt)"

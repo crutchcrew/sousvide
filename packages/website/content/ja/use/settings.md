@@ -41,7 +41,7 @@ description: プロフィール、外観、プレーヤー、セキュリティ�
 
 ## データ
 
-Google Takeout、Invidious、NewPipe、FreeTube、または OPML ファイルから、登録チャンネル、プレイリスト、視聴履歴をインポートします。[データをインポートする](subscriptions.md#データをインポートする)を参照してください。
+Google Takeout、TubeHaus、Invidious、NewPipe、FreeTube、または OPML ファイルから、登録チャンネル、プレイリスト、視聴履歴をインポートします。[データをインポートする](subscriptions.md#データをインポートする)を参照してください。
 
 ## おすすめ
 

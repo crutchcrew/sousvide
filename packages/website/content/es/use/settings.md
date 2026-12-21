@@ -60,7 +60,7 @@ cuenta de administración no puede eliminarse; asciende antes a otro usuario.
 ## Datos
 
 Importa suscripciones, listas de reproducción e historial de reproducción desde Google Takeout,
-Invidious, NewPipe, FreeTube o un archivo OPML. Consulta
+TubeHaus, Invidious, NewPipe, FreeTube o un archivo OPML. Consulta
 [importa tus datos](subscriptions.md#importa-tus-datos).
 
 ## Recomendaciones

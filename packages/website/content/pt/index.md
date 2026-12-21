@@ -13,7 +13,7 @@ Contas, inscrições, histórico e playlists ficam em um único arquivo SQLite q
 - Contas com login, convites e navegação anônima opcional.
 - Um feed inicial com vídeos populares ainda não assistidos das suas inscrições, misturados com
   recomendações, e um feed de envios recentes.
-- Inscrições em canais e importação do Google Takeout, Invidious, NewPipe, FreeTube e OPML.
+- Inscrições em canais e importação do Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube e OPML.
 - Pesquisa do YouTube e páginas de canal com vídeos, shorts, transmissões ao vivo, playlists e
   postagens.
 - Reprodução adaptativa, transmissões ao vivo com janela de DVR, capítulos, legendas e transcrição,

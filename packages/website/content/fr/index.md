@@ -14,7 +14,7 @@ SQLite qui vous appartient.
 - Des comptes avec connexion, invitations et navigation anonyme facultative.
 - Un fil d'accueil de vidéos populaires non vues issues de vos abonnements, mêlées à des
   recommandations, ainsi qu'un fil des dernières mises en ligne.
-- Des abonnements à des chaînes, et des imports depuis Google Takeout, Invidious, NewPipe, FreeTube
+- Des abonnements à des chaînes, et des imports depuis Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
   et OPML.
 - La recherche YouTube, et des pages de chaîne avec vidéos, shorts, directs, playlists et posts.
 - La lecture adaptative, des directs avec fenêtre DVR, des chapitres, des sous-titres et la

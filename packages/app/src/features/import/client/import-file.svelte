@@ -251,7 +251,7 @@
 		}
 
 		const { preview } = stage
-		const holds = found.map((section) => countText(section, preview.counts[section]))
+		const holds = found.map((section) => countText(section, preview.counts[section] ?? 0))
 
 		return holds.length === 0
 			? `${preview.format} export recognized. Nothing to import.`
@@ -267,7 +267,7 @@
 
 		return (
 			result.errors.length > 0 ||
-			selected.some((section) => (result.sections?.[section].skipped ?? 0) > 0)
+			selected.some((section) => (result.sections?.[section]?.skipped ?? 0) > 0)
 		)
 	})
 </script>
@@ -367,10 +367,20 @@
 		{@const preview = stage.preview}
 		{@const picked = stage.picked}
 		{@render fileBox(picked, `${preview.format} export · ${formatSize(picked.size)}`)}
+		{#if preview.format === 'TubeHaus'}
+			<p class="m-0 text-field-note text-muted-foreground">
+				{#if preview.positions}
+					Watch history includes {preview.positions === 1
+						? '1 saved position'
+						: `${preview.positions} saved positions`}.
+				{/if}
+				Subscription groups, Shorts recommendations and YouTube Music activity stay in TubeHaus.
+			</p>
+		{/if}
 		{#if found.length === 0}
 			<TonalNotice tone="warn">
 				<strong>Nothing to import</strong><br />
-				This {preview.format} export has no subscriptions, playlists or watch history.
+				This {preview.format} export has no supported entries.
 			</TonalNotice>
 			<div><Button type="button" data-autofocus onclick={reset}>Choose another file</Button></div>
 		{:else}
@@ -386,7 +396,7 @@
 					>
 						<span>{SECTION_LABELS[found[0]]}</span>
 						<span class="text-field-note font-normal text-muted-foreground tabular-nums">
-							{countText(found[0], preview.counts[found[0]])}
+							{countText(found[0], preview.counts[found[0]] ?? 0)}
 						</span>
 					</div>
 				</div>
@@ -410,7 +420,7 @@
 									<span class="flex flex-1 items-center justify-between gap-3">
 										<span>{SECTION_LABELS[section]}</span>
 										<span class="text-field-note font-normal text-muted-foreground tabular-nums">
-											{countText(section, preview.counts[section])}
+											{countText(section, preview.counts[section] ?? 0)}
 										</span>
 									</span>
 								</Checkbox>
