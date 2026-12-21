@@ -1279,13 +1279,14 @@ export async function countLiveChannels(
 }
 
 /**
- * Related videos for each seed whose lookup succeeded. `undefined` when there were seeds and every
+ * Related videos for each seed whose lookup succeeded, paired with that seed so a failed lookup
+ * can't hand its weight to another seed's results. `undefined` when there were seeds and every
  * lookup failed.
  */
-async function lookUpRelated(
-	seeds: readonly { videoId: string }[],
+async function lookUpRelated<Seed extends { videoId: string }>(
+	seeds: readonly Seed[],
 	fetchRelated: (videoId: string) => Promise<RelatedVideo[]>,
-): Promise<RelatedVideo[][] | undefined> {
+): Promise<{ seed: Seed; videos: RelatedVideo[] }[] | undefined> {
 	// oxlint-disable-next-line typescript/promise-function-async
 	const lookups = await mapLimitSettled(seeds, 4, (seed) => fetchRelated(seed.videoId))
 
@@ -1293,7 +1294,10 @@ async function lookUpRelated(
 		return undefined
 	}
 
-	return lookups.flatMap((lookup) => (lookup.status === 'fulfilled' ? [lookup.value] : []))
+	// `mapLimitSettled` keeps each outcome at its seed's index.
+	return lookups.flatMap((lookup, index) =>
+		lookup.status === 'fulfilled' ? [{ seed: seeds[index], videos: lookup.value }] : [],
+	)
 }
 
 /**
@@ -1364,14 +1368,14 @@ async function loadRecommendations(
 	const merged = new Map<
 		string,
 		{
-			video: (typeof related)[number][number]
+			video: RelatedVideo
 			hits: number
 			likedHits: number
 			maxSeedWeight: number
 		}
 	>()
 
-	const relatedVideos = related.flat()
+	const relatedVideos = related.flatMap(({ videos }) => videos)
 
 	const watched = watchedIds(
 		relatedVideos.map((video) => ({ id: video.id, duration: video.durationSeconds })),
@@ -1382,8 +1386,8 @@ async function loadRecommendations(
 		),
 	)
 
-	for (const [seedIndex, seedRelated] of related.entries()) {
-		for (const video of seedRelated) {
+	for (const { seed, videos } of related) {
+		for (const video of videos) {
 			if (
 				subscribed.has(video.channelId) ||
 				video.uploadedAt < cutoff ||
@@ -1399,8 +1403,8 @@ async function loadRecommendations(
 			}
 
 			const entry = merged.get(video.id)
-			const likedHit = likedIds.has(seedsWithWeights[seedIndex].videoId) ? 1 : 0
-			const { weight } = seedsWithWeights[seedIndex]
+			const likedHit = likedIds.has(seed.videoId) ? 1 : 0
+			const { weight } = seed
 
 			if (entry) {
 				entry.hits += 1
