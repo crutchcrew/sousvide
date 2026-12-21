@@ -283,8 +283,16 @@ function pruneVideoBatch(
 			return null
 		}
 
-		const referenced = referencedVideoIds(tx, ids)
-		const doomed = ids.filter((id) => !referenced.has(id))
+		// The ids were read before earlier batches yielded; a video may have moved channel since.
+		const current = tx
+			.select({ id: videosTable.id })
+			.from(videosTable)
+			.where(and(inArray(videosTable.id, ids), eq(videosTable.channelId, channelId)))
+			.all()
+			.map((row) => row.id)
+
+		const referenced = referencedVideoIds(tx, current)
+		const doomed = current.filter((id) => !referenced.has(id))
 
 		if (doomed.length === 0) {
 			return 0

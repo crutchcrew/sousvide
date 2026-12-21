@@ -225,17 +225,18 @@ describe('pruneCache', () => {
 			).toEqual(kept)
 		})
 
-		it('keeps a video that gets a reference between batches', async () => {
+		it('keeps a video that gets a reference or moves channel between batches', async () => {
 			const { db } = createTestDb()
 			const user = await userRowFactory.transient({ db }).create()
 			const playlist = await playlistFactory.transient({ db }).create({ userId: user.id })
 			const channel = await idleChannel(db)
+			const fresh = await channelFactory.transient({ db }).create({ refreshedAt: now })
 			const count = SQLITE_VAR_LIMIT * 2
 			seedVideos(db, channel.id, count)
 			let remainingThen: string[] = []
 
 			// The job yields to the event loop after each batch; reference two of the videos it hasn't
-			// reached yet as soon as the first batch is gone.
+			// reached yet as soon as the first batch is gone, and move a third to a fresh channel.
 			function referenceRemaining() {
 				remainingThen = channelVideoIds(db, channel.id)
 
@@ -245,28 +246,37 @@ describe('pruneCache', () => {
 					return
 				}
 
-				// Fewer than two left means the job never stopped between batches; the expects say so.
-				if (remainingThen.length < 2) {
+				// Too few left means the job never stopped between batches; the expects say so.
+				if (remainingThen.length < 3) {
 					return
 				}
 
-				const [watched, shown] = remainingThen
+				const [watched, shown, moved] = remainingThen
 				db.insert(playlistVideosTable)
 					.values({ playlistId: playlist.id, videoId: watched, rank: 'a0', addedAt: now })
 					.run()
 				db.insert(feedEventsTable)
 					.values(feedEvent(user.id, shown, 'UCelsewhere0000000000000'))
 					.run()
+				db.update(videosTable).set({ channelId: fresh.id }).where(eq(videosTable.id, moved)).run()
 			}
 
 			setTimeout(referenceRemaining, 0)
 
 			const result = await pruneCache({ db, now })
 
-			expect(remainingThen.length).toBeGreaterThan(2)
+			expect(remainingThen.length).toBeGreaterThan(3)
 			expect(remainingThen.length).toBeLessThan(count)
 			expect(channelVideoIds(db, channel.id)).toEqual(remainingThen.slice(0, 2).toSorted())
-			expect(result).toMatchObject({ videos: count - 2, channels: 0 })
+			expect(channelVideoIds(db, fresh.id)).toEqual([remainingThen[2]])
+			expect(
+				db
+					.select()
+					.from(videoDetailsTable)
+					.where(eq(videoDetailsTable.videoId, remainingThen[2]))
+					.all(),
+			).toHaveLength(1)
+			expect(result).toMatchObject({ videos: count - 3, channels: 0 })
 		})
 	})
 })
