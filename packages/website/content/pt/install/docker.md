@@ -27,9 +27,11 @@ usuário da imagem.
 
 A imagem cria `/data` com modo `0700`, então um volume nomeado novo já começa privado, e o servidor
 cria o banco de dados, seus arquivos `-wal` e `-shm` e cada backup com modo `0600`. Ele não muda o
-modo de um diretório do host ou volume que já existe, inclusive um montado para `SOUSVIDE_BACKUP_DIR`:
-dê a ele o modo `0700` você mesmo. Se outros usuários puderem ler um diretório de backups existente, o
-servidor avisa uma vez no log.
+modo de um diretório do host ou volume que já existe, inclusive um montado para
+`SOUSVIDE_BACKUP_DIR`: dê a ele o modo `0700` você mesmo. Se outros usuários puderem ler um
+diretório de backups existente, o servidor avisa uma vez no log. Um banco de dados que você restaura
+à mão mantém o modo do arquivo copiado e o passa para seus novos arquivos `-wal` e `-shm`, então
+mantenha os arquivos restaurados em `0600`.
 
 ## Usando docker run
 

@@ -58,14 +58,15 @@ Backup existiert oder das neueste Backup 24 Stunden alt ist, und danach, solange
 die Datenbank-Backups und mach zusätzlich eine vollständige Kopie von `.data`, die den Schlüssel
 enthält.
 
-Der Server legt an, was er speichert, nur für sich lesbar an, unabhängig von der umask des Prozesses:
-ein fehlendes Daten- oder Backup-Verzeichnis mit Modus `0700`, die Datenbank, ihre `-wal`- und
-`-shm`-Dateien und jedes Backup mit Modus `0600`. Den Modus eines Verzeichnisses oder einer Datei, die
-schon existiert, ändert er nicht. Gib Pfade, die du selbst verwaltest, etwa ein `SOUSVIDE_BACKUP_DIR`
-auf einer anderen Festplatte, deshalb dem Dienstbenutzer mit Modus `0700`. Können andere Benutzer ein
-bestehendes Backup-Verzeichnis lesen, schreibt der Server einmal eine Warnung ins Log. Eine Datenbank,
-die du von Hand wiederherstellst, behält den Modus der kopierten Datei und gibt ihn an ihre neuen
-`-wal`- und `-shm`-Dateien weiter; lass wiederhergestellte Dateien also bei `0600`.
+Der Server legt seine Datenbank und Backups nur für sich lesbar an, unabhängig von der umask des
+Prozesses: ein fehlendes Daten- oder Backup-Verzeichnis mit Modus `0700`, die Datenbank, ihre
+`-wal`- und `-shm`-Dateien und jedes Backup mit Modus `0600`. Den Modus eines Verzeichnisses oder
+einer Datei, die schon existiert, ändert er nicht. Gib Pfade, die du selbst verwaltest, etwa ein
+`SOUSVIDE_BACKUP_DIR` auf einer anderen Festplatte, deshalb dem Dienstbenutzer mit Modus `0700`.
+Können andere Benutzer ein bestehendes Backup-Verzeichnis lesen, schreibt der Server einmal eine
+Warnung ins Log. Eine Datenbank, die du von Hand wiederherstellst, behält den Modus der kopierten
+Datei und gibt ihn an ihre neuen `-wal`- und `-shm`-Dateien weiter; lass wiederhergestellte Dateien
+also bei `0600`.
 
 ```sh
 bun run start

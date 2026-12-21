@@ -27,9 +27,11 @@ prawo zapisu do niego.
 
 Obraz tworzy `/data` z trybem `0700`, więc nowy nazwany wolumen od początku jest prywatny, a serwer
 tworzy bazę danych, jej pliki `-wal` i `-shm` oraz każdą kopię zapasową z trybem `0600`. Nie zmienia
-trybu katalogu hosta ani wolumenu, który już istnieje, także zamontowanego dla `SOUSVIDE_BACKUP_DIR`:
-nadaj mu tryb `0700` sam. Jeśli inni użytkownicy mogą czytać istniejący katalog kopii zapasowych,
-serwer raz zapisze ostrzeżenie w logu.
+trybu katalogu hosta ani wolumenu, który już istnieje, także zamontowanego dla
+`SOUSVIDE_BACKUP_DIR`: nadaj mu tryb `0700` sam. Jeśli inni użytkownicy mogą czytać istniejący
+katalog kopii zapasowych, serwer raz zapisze ostrzeżenie w logu. Baza danych przywrócona ręcznie
+zachowuje tryb skopiowanego pliku i przekazuje go swoim nowym plikom `-wal` i `-shm`, więc zostaw
+przywrócone pliki z trybem `0600`.
 
 ## Z użyciem docker run
 

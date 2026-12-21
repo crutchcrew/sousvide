@@ -97,6 +97,25 @@ describe.each([
 		})
 	})
 
+	it("creates them owner-only and writable under a umask that drops the owner's own bits", async () => {
+		const dir = join(root, 'existing')
+		mkdirSync(dir)
+		chmodSync(dir, 0o700)
+
+		expect(await startup(0o277, join(dir, 'sousvide.db'))).toEqual({
+			dir: '700',
+			db: '600',
+			wal: '600',
+			shm: '600',
+		})
+		expect(await startup(0o277, join(root, 'missing', 'sousvide.db'))).toEqual({
+			dir: '700',
+			db: '600',
+			wal: '600',
+			shm: '600',
+		})
+	})
+
 	it('keeps them owner-only on a restart, with the WAL and SHM made again', async () => {
 		const databasePath = join(root, 'data', 'sousvide.db')
 		await startup(mask, databasePath)

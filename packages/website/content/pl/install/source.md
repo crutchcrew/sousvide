@@ -56,13 +56,14 @@ kopii albo najnowsza ma 24 godziny, a potem mniej więcej co 24 godziny z losowy
 dopóki serwer działa. Te kopie zapasowe bazy danych nie zawierają klucza podpisującego; przechowuj
 kopie bazy danych, a dodatkowo zrób pełną kopię `.data`, która zawiera klucz.
 
-Serwer tworzy to, co zapisuje, jako prywatne, niezależnie od umask procesu: brakujący katalog danych
-lub kopii zapasowych tworzy z trybem `0700`, a bazę danych, jej pliki `-wal` i `-shm` oraz każdą kopię
-zapasową z trybem `0600`. Nie zmienia trybu katalogu ani pliku, który już istnieje, więc ścieżki, którymi
-zarządzasz sam, na przykład `SOUSVIDE_BACKUP_DIR` na innym dysku, przekaż użytkownikowi usługi z trybem
-`0700`. Jeśli inni użytkownicy mogą czytać istniejący katalog kopii zapasowych, serwer raz zapisze
-ostrzeżenie w logu. Baza danych przywrócona ręcznie zachowuje tryb skopiowanego pliku i przekazuje go
-swoim nowym plikom `-wal` i `-shm`, więc zostaw przywrócone pliki z trybem `0600`.
+Serwer tworzy bazę danych i kopie zapasowe jako prywatne, niezależnie od umask procesu: brakujący
+katalog danych lub kopii zapasowych tworzy z trybem `0700`, a bazę danych, jej pliki `-wal` i `-shm`
+oraz każdą kopię zapasową z trybem `0600`. Nie zmienia trybu katalogu ani pliku, który już istnieje,
+więc ścieżki, którymi zarządzasz sam, na przykład `SOUSVIDE_BACKUP_DIR` na innym dysku, przekaż
+użytkownikowi usługi z trybem `0700`. Jeśli inni użytkownicy mogą czytać istniejący katalog kopii
+zapasowych, serwer raz zapisze ostrzeżenie w logu. Baza danych przywrócona ręcznie zachowuje tryb
+skopiowanego pliku i przekazuje go swoim nowym plikom `-wal` i `-shm`, więc zostaw przywrócone pliki
+z trybem `0600`.
 
 ```sh
 bun run start

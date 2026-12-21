@@ -9,11 +9,11 @@ import { umask } from 'node:process'
 import { invariant } from '@crutchcrew/invariant'
 
 /**
- * Creates `dir` and any missing parent owner-only (0700 at most, whatever the umask). Returns whether it
- * created `dir`: false when it was already there, and then its mode is left as it is.
+ * Creates `dir` and any missing parent owner-only (0700, whatever the umask). Returns whether it created
+ * `dir`: false when it was already there, and then its mode is left as it is.
  */
 export function createPrivateDir(dir: string): boolean {
-	return mkdirSync(dir, { recursive: true, mode: 0o700 }) !== undefined
+	return withPrivateUmask(() => mkdirSync(dir, { recursive: true, mode: 0o700 })) !== undefined
 }
 
 /** Directories already reported as open to other users, so each is reported once. */
@@ -40,13 +40,15 @@ export function preparePrivateDir(dir: string, label: string): void {
 }
 
 /**
- * Creates `path` empty and owner-only (0600 at most) unless it already exists, which then keeps its mode.
+ * Creates `path` empty and owner-only (0600, whatever the umask) unless it already exists, which then keeps its mode.
  * SQLite gives the `-wal`, `-shm` and `-journal` files it creates the mode of their database file, so a
  * database created here keeps all of them owner-only.
  */
 export function createPrivateFileIfMissing(path: string): void {
 	try {
-		closeSync(openSync(path, 'wx', 0o600))
+		withPrivateUmask(() => {
+			closeSync(openSync(path, 'wx', 0o600))
+		})
 	} catch (error) {
 		if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
 			return
@@ -57,9 +59,9 @@ export function createPrivateFileIfMissing(path: string): void {
 }
 
 /**
- * Runs `create` with the umask set to 077, so a file it creates is owner-only. For a file the app can't
- * create first, such as the target of `VACUUM INTO`, which SQLite refuses to write over even when empty.
- * The umask belongs to the whole process, so `create` must be synchronous: no other JavaScript runs
+ * Runs `create` with the umask set to 077, so what it creates is owner-only, and keeps the owner's own
+ * bits even under a umask that drops them. Also for a file the app can't create first, such as the
+ * target of `VACUUM INTO`, which SQLite refuses to write over even when empty. The umask belongs to the whole process, so `create` must be synchronous: no other JavaScript runs
  * before the umask is put back.
  */
 export function withPrivateUmask<T>(create: () => T): T {
