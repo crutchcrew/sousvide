@@ -1,7 +1,8 @@
 {
 	"home": 150,
+	"home-feed": 100,
 	"latest": 100,
-	"watch": 150,
+	"watch": 50,
 	"history": 50,
 	"videos/:id": 50,
 	"auth/feed": 50

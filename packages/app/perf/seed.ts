@@ -11,6 +11,9 @@ export const seededUserId = 'perf000000000000'
 
 export const seededVideoId = 'perf0000000'
 
+/** The channel of `seededVideoId`: video `n` belongs to channel `floor(n / 20)`. */
+export const seededChannelId = `UC${'0'.repeat(22)}`
+
 if (import.meta.main) {
 	// oxlint-disable-next-line eslint/prefer-destructuring
 	const path = argv[2]
