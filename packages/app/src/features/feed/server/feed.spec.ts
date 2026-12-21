@@ -22,6 +22,7 @@ import {
 	playlistVideosTable,
 	subscriptionsTable,
 	systemPlaylistId,
+	videoRatingsTable,
 } from '#/server/db/schema/library'
 import { channelsTable, videosTable } from '#/server/db/schema/youtube'
 import { upsertVideo } from '#/server/library'
@@ -93,6 +94,10 @@ function storedRecommendations(userId: string) {
 
 async function noRelated(): Promise<RelatedVideo[]> {
 	return []
+}
+
+async function failedLookup(): Promise<RelatedVideo[]> {
+	throw new Error('upstream outage')
 }
 
 describe('feed', () => {
@@ -1464,6 +1469,99 @@ describe('feed', () => {
 			const second = await fetchFeed(recommendationsUser, db, async () => [relatedVideo])
 
 			expect(second.map((v) => v.id)).toContain(relatedVideo.id)
+		})
+	})
+
+	describe('recommendation seed attribution', () => {
+		// The liked seed fades to half weight; the subscription seed always weighs 1.
+		const NOW = Date.UTC(2026, 5, 1)
+		const LIKED_AT = new Date(NOW - 7 * DAY)
+
+		// Its own ids, apart from the sequences the seed rows and channels are numbered from.
+		const related = relatedVideoFactory.build({
+			id: 'relatedSeed',
+			channelId: 'UCrelatedchannelxxxxxxxx',
+			views: 10_000,
+			uploadedAt: NOW - DAY,
+		})
+
+		beforeEach(() => {
+			setSystemTime(new Date(NOW))
+		})
+
+		afterEach(() => {
+			setSystemTime()
+		})
+
+		/**
+		 * Builds a pool for a user with two seeds, the liked one looked up first, and returns the
+		 * score saved for `related`. Each lookup answers with the related videos given for its seed.
+		 */
+		async function scoreRelated(lookups: {
+			liked: () => Promise<RelatedVideo[]>
+			subscription: () => Promise<RelatedVideo[]>
+		}): Promise<number | undefined> {
+			const user = await userRowFactory.transient({ db }).create()
+			const channel = await channelFactory.transient({ db }).create()
+			await subscriptionFactory.transient({ db }).create({ userId: user.id, channelId: channel.id })
+
+			const subscriptionSeed = await videoFactory.transient({ db }).create({
+				channelId: channel.id,
+				publishedAt: new Date(NOW - DAY),
+				views: 5000,
+				updatedAt: new Date(NOW),
+			})
+
+			const likedSeed = await videoFactory.transient({ db }).create()
+
+			db.insert(videoRatingsTable)
+				.values({ userId: user.id, videoId: likedSeed.id, value: 1, ratedAt: LIKED_AT })
+				.run()
+
+			await fetchFeedFull(user, db, async (videoId) => {
+				if (videoId === likedSeed.id) {
+					return lookups.liked()
+				}
+
+				expect(videoId).toBe(subscriptionSeed.id)
+
+				return lookups.subscription()
+			})
+			await settleRecommendationBuilds(user.id)
+
+			const saved = db
+				.select({
+					videoId: feedRecommendationsTable.videoId,
+					score: feedRecommendationsTable.score,
+				})
+				.from(feedRecommendationsTable)
+				.where(eq(feedRecommendationsTable.userId, user.id))
+				.all()
+
+			expect(saved.map((row) => row.videoId)).toEqual([related.id])
+
+			return saved[0]?.score
+		}
+
+		async function findsRelated(): Promise<RelatedVideo[]> {
+			return [related]
+		}
+
+		it('scores a result the same whether an earlier liked seed fails or finds nothing', async () => {
+			const afterEmpty = await scoreRelated({ liked: noRelated, subscription: findsRelated })
+			const afterFailure = await scoreRelated({ liked: failedLookup, subscription: findsRelated })
+
+			expect(afterEmpty).toBeNumber()
+			expect(afterFailure).toBe(afterEmpty)
+		})
+
+		it('keeps the like bonus and weight of a liked seed when another seed fails', async () => {
+			const fromSubscription = await scoreRelated({ liked: noRelated, subscription: findsRelated })
+			const fromLiked = await scoreRelated({ liked: findsRelated, subscription: failedLookup })
+
+			invariant(fromSubscription !== undefined, 'the subscription seed found the related video')
+			// ×1.1 like bonus, ×0.5 for a like a week old.
+			expect(fromLiked).toBeCloseTo(fromSubscription * 1.1 * 0.5, 10)
 		})
 	})
 
