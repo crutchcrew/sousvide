@@ -1,6 +1,9 @@
 import { $, file, write } from 'bun'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { chmodSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+
+import { withUmask } from '#tests/helpers/temp'
 
 import { deriveKey, loadAuthSecrets, readAuthSecrets } from './secrets'
 
@@ -59,6 +62,30 @@ describe('auth secrets', () => {
 			expect(mode % 0o1000).toBe(0o600)
 			expect(await loadAuthSecrets({ configured: [], dataDir: fresh })).toEqual([generated])
 			await $`rm -rf ${fresh}`
+		})
+
+		it.each([
+			['022', 0o022],
+			['077', 0o077],
+		])('creates a missing data directory owner-only under umask %s', async (_, mask) => {
+			const parent = await makeTempDir()
+			const missing = join(parent, 'data')
+
+			await withUmask(mask, async () => loadAuthSecrets({ configured: [], dataDir: missing }))
+
+			expect(statSync(missing).mode % 0o1000).toBe(0o700)
+			expect(statSync(join(missing, 'auth-secret')).mode % 0o1000).toBe(0o600)
+			await $`rm -rf ${parent}`
+		})
+
+		it('leaves an existing data directory at its mode', async () => {
+			const existing = await makeTempDir()
+			chmodSync(existing, 0o750)
+
+			await withUmask(0o022, async () => loadAuthSecrets({ configured: [], dataDir: existing }))
+
+			expect(statSync(existing).mode % 0o1000).toBe(0o750)
+			await $`rm -rf ${existing}`
 		})
 	})
 

@@ -25,6 +25,12 @@ gdy kontener zostanie zastąpiony. Docker inicjalizuje nowy nazwany wolumen z w�
 takim jak w obrazie. Jeśli zamiast tego używasz katalogu hosta, najpierw nadaj użytkownikowi obrazu
 prawo zapisu do niego.
 
+Obraz tworzy `/data` z trybem `0700`, więc nowy nazwany wolumen od początku jest prywatny, a serwer
+tworzy bazę danych, jej pliki `-wal` i `-shm` oraz każdą kopię zapasową z trybem `0600`. Nie zmienia
+trybu katalogu hosta ani wolumenu, który już istnieje, także zamontowanego dla `SOUSVIDE_BACKUP_DIR`:
+nadaj mu tryb `0700` sam. Jeśli inni użytkownicy mogą czytać istniejący katalog kopii zapasowych,
+serwer raz zapisze ostrzeżenie w logu.
+
 ## Z użyciem docker run
 
 1. Zainstaluj Dockera i wybierz wersję obrazu na GitHub Releases:

@@ -25,6 +25,12 @@ wenn der Container ersetzt wird. Docker initialisiert ein neues benanntes Volume
 Verzeichnisrechten des Images. Wenn du stattdessen ein Host-Verzeichnis nutzt, mach es vorher für den
 Benutzer des Images beschreibbar.
 
+Das Image legt `/data` mit Modus `0700` an, ein neues benanntes Volume ist also von Anfang an privat,
+und der Server legt die Datenbank, ihre `-wal`- und `-shm`-Dateien und jedes Backup mit Modus `0600`
+an. Den Modus eines bestehenden Host-Verzeichnisses oder Volumes ändert er nicht, auch nicht bei einem,
+das für `SOUSVIDE_BACKUP_DIR` eingehängt ist: Gib ihm selbst Modus `0700`. Können andere Benutzer ein
+bestehendes Backup-Verzeichnis lesen, schreibt der Server einmal eine Warnung ins Log.
+
 ## Mit docker run
 
 1. Installiere Docker und wähle die Image-Version aus den GitHub Releases:

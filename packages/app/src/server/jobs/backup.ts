@@ -1,4 +1,4 @@
-import { $, file, Glob } from 'bun'
+import { file, Glob } from 'bun'
 import { Database } from 'bun:sqlite'
 import { rename } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -8,6 +8,7 @@ import { invariant } from '@crutchcrew/invariant'
 import { config } from '../config'
 import { sqlite } from '../db'
 import { assertForeignKeys } from '../db/foreign-keys'
+import { preparePrivateDir, withPrivateUmask } from '../private-storage'
 
 // ---------------------------------------------------------------------------
 // Path helpers
@@ -217,9 +218,9 @@ function verify(path: string): void {
 
 /**
  * Creates a nightly backup using `VACUUM INTO`:
- * 1. Creates `SOUSVIDE_BACKUP_DIR` if it doesn't exist, and deletes staging copies abandoned by
- *    earlier runs.
- * 2. Writes the copy to `sousvide-<timestamp>.db.partial` using `VACUUM INTO`.
+ * 1. Creates `SOUSVIDE_BACKUP_DIR` owner-only (0700) if it doesn't exist, and deletes staging copies
+ *    abandoned by earlier runs.
+ * 2. Writes the copy to `sousvide-<timestamp>.db.partial` using `VACUUM INTO`, owner-only (0600).
  * 3. Opens the copy and runs `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.
  * 4. Renames it to `sousvide-<timestamp>.db`.
  * 5. Prunes old backups according to the 7-daily + 4-weekly retention policy.
@@ -231,7 +232,7 @@ export async function runBackup(
 	db: typeof sqlite = sqlite,
 	dir: string = backupDir(),
 ): Promise<BackupResult> {
-	await $`mkdir -p ${dir}`
+	preparePrivateDir(dir, '[backup]')
 
 	const startedAt = new Date()
 	await discardAbandonedStaging(dir, startedAt.getTime())
@@ -250,8 +251,9 @@ export async function runBackup(
 	const stagingPath = `${destPath}${STAGING_SUFFIX}`
 
 	try {
-		// VACUUM INTO creates a fresh, compacted copy of the DB at the staging path.
-		db.run(`VACUUM INTO '${stagingPath.replaceAll("'", "''")}'`)
+		// VACUUM INTO creates a fresh, compacted copy of the DB at the staging path. SQLite creates the file
+		// itself, so the umask decides its mode; the rename below keeps that mode for the backup.
+		withPrivateUmask(() => db.run(`VACUUM INTO '${stagingPath.replaceAll("'", "''")}'`))
 		verify(stagingPath)
 		await rename(stagingPath, destPath)
 	} catch (error) {

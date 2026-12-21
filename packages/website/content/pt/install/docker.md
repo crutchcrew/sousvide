@@ -25,6 +25,12 @@ contêiner é substituído. O Docker inicializa um volume nomeado novo com o don
 na imagem. Se você usar um diretório do host no lugar, primeiro dê permissão de escrita a ele para o
 usuário da imagem.
 
+A imagem cria `/data` com modo `0700`, então um volume nomeado novo já começa privado, e o servidor
+cria o banco de dados, seus arquivos `-wal` e `-shm` e cada backup com modo `0600`. Ele não muda o
+modo de um diretório do host ou volume que já existe, inclusive um montado para `SOUSVIDE_BACKUP_DIR`:
+dê a ele o modo `0700` você mesmo. Se outros usuários puderem ler um diretório de backups existente, o
+servidor avisa uma vez no log.
+
 ## Usando docker run
 
 1. Instale o Docker e escolha a versão da imagem nas Releases do GitHub:

@@ -25,6 +25,12 @@ initializes a new named volume with the
 image's directory ownership. If you use a host directory instead, make it writable by the image's
 user first.
 
+The image creates `/data` with mode `0700`, so a new named volume starts private, and the server
+creates the database, its `-wal` and `-shm` files and each backup with mode `0600`. It does not change
+the mode of a host directory or volume that already exists, including one mounted for
+`SOUSVIDE_BACKUP_DIR`: give it mode `0700` yourself. If other users can read an existing backup
+directory, the server logs a warning once.
+
 ## Using docker run
 
 1. Install Docker and choose the image version from GitHub Releases:
