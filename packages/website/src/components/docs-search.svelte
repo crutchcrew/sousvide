@@ -271,11 +271,9 @@
 				placeholder={t(locale, 'docs.search')}
 				class="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-[1.0625rem] font-medium text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
 			/>
-			<Button
-				variant="ghost"
-				aria-label={t(locale, 'docs.searchClose')}
-				onclick={() => dialog?.close()}
-			>
+			<!-- The name comes from the content, so it keeps the visible "Esc" a speech-control user would say (WCAG 2.5.3) -->
+			<Button variant="ghost" onclick={() => dialog?.close()}>
+				<span class="sr-only">{t(locale, 'docs.searchClose')}</span>
 				<kbd class="font-sans text-caption font-medium text-muted-foreground">Esc</kbd>
 			</Button>
 		</div>
