@@ -24,6 +24,30 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Merging a release pull request tags its last commit and publishes
+      # packages/app/changelog/<version>.md as the release notes (release-pr.yml), so the notes and
+      # the app's version must be final first
+      - name: Release notes are written
+        if: startsWith(github.head_ref || github.ref_name, 'release/v')
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          version=${BRANCH#release/v}
+          notes="packages/app/changelog/$version.md"
+          app=$(jq -r .version packages/app/package.json)
+          if [ "$app" != "$version" ]; then
+            echo "::error file=packages/app/package.json::The version is $app; the release is $version"
+            exit 1
+          fi
+          if [ ! -s "$notes" ]; then
+            echo "::error::$notes is missing or empty"
+            exit 1
+          fi
+          if grep -qF 'TODO(release)' "$notes"; then
+            echo "::error file=$notes::Rewrite the drafted notes and delete the TODO(release) comment"
+            exit 1
+          fi
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -65,8 +89,11 @@ jobs:
 
   e2e:
     name: End-to-end tests
-    # Other pull requests run the suite locally; Dependabot's get it here before merge
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
+    # Other pull requests run the suite locally; Dependabot's get it here before merge, and a
+    # release's too: Release requires it to have passed on the commit the merge tags
+    if: >-
+      github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]' ||
+      startsWith(github.head_ref, 'release/v')
     runs-on: ubuntu-latest
 
     steps:

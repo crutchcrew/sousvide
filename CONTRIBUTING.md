@@ -94,6 +94,20 @@ commits dismisses an earlier approval. Maintainers review for performance, simpl
 and readability, in that order. Answer each review comment, fix valid findings and explain any
 suggestion you decline.
 
+## Releases
+
+Every merge to `main` that passes Checks publishes a nightly. A maintainer cuts a release:
+
+1. Run the **Release pull request** workflow from the Actions tab (or
+   `gh workflow run release-pr.yml -f bump=patch`, `minor` or `major`). It opens a
+   `release/v<version>` pull request that bumps `packages/app` and drafts
+   [`packages/app/changelog/<version>.md`](packages/app/changelog/README.md) from the pull requests
+   merged since the last release.
+2. Rewrite the draft for the people who run sousvide and delete its `TODO(release)` comment.
+   Checks fail until it's gone.
+3. Merge. CI tags the branch's last commit `v<version>`, publishes the image (`<version>`,
+   `<major>.<minor>` and `latest`) and creates the GitHub release with the file as its notes.
+
 ## Licensing of contributions
 
 Contributions are accepted under the project's [license](LICENSE), AGPL-3.0-only. There is no

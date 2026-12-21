@@ -1,19 +1,22 @@
 # Publishes sousvide. Every push to main that passes Checks becomes a nightly release: the Checks
 # workflow's "Start nightly release" job creates a `v<next>-nightly.<N>` tag for the commit and
 # dispatches this workflow with it. A nightly publishes a GitHub prerelease and the images
-# `<next>-nightly.<N>` and `sha-*`, and moves `nightly` to the nightly of main's tip. A
-# `v<major>.<minor>.<patch>` tag publishes `<version>`, `<major>.<minor>` and `latest`, with that
-# version's CHANGELOG.md section as its GitHub release.
+# `<next>-nightly.<N>` and `sha-*`, and moves `nightly` to the nightly of main's tip. A release
+# comes from merging a `release/v<version>` pull request (release-pr.yml): the merge tags the
+# branch's last commit and dispatches this workflow with it; a tag pushed by hand releases too. A
+# `v<major>.<minor>.<patch>` tag publishes `<version>`, `<major>.<minor>` and `latest`, with
+# packages/app/changelog/<version>.md as its GitHub release notes.
 name: Release
-# `Release v0.1.0` for a tag, `Release v0.1.0-nightly.4 · <pull request title>` for a nightly
+# `Release v0.1.0` for a pushed tag, `Release v0.1.0-nightly.4 · <pull request title>` when dispatched
 run-name: ${{ github.event_name == 'push' && format('Release {0}', github.ref_name) || format('Release {0}{1}', inputs.version, inputs.title && format(' · {0}', inputs.title) || '') }}
 
 on:
-  # Started by checks.yml once the commit's tag exists; a manual run has to name an existing nightly tag
+  # Started by checks.yml (nightlies) and release-pr.yml (releases) once the tag exists; a manual run
+  # has to name an existing tag
   workflow_dispatch:
     inputs:
       version:
-        description: 'Nightly tag to publish, v<major>.<minor>.<patch>-nightly.<N>'
+        description: 'Tag to publish, v<major>.<minor>.<patch> or v<major>.<minor>.<patch>-nightly.<N>'
         required: true
         type: string
       sha:
@@ -29,15 +32,19 @@ on:
 
 permissions: {}
 
-# A tag release runs on its own. Each nightly has its own group: its tag already exists, so a newer
+# A release runs on its own. Each nightly has its own group: its tag already exists, so a newer
 # nightly must not cancel it while it waits. `nightly` only moves to main's tip (the nightly job).
 concurrency:
-  group: release-${{ github.event_name == 'push' && 'tag' || inputs.version }}
+  group: release-${{ contains(inputs.version, '-nightly.') && inputs.version || 'tag' }}
   cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: crutchcrew/sousvide
+  SHA: ${{ inputs.sha || github.sha }}
+  TAG: ${{ inputs.version || github.ref_name }}
+  # 'true' for a release, 'false' for a nightly
+  STABLE: ${{ !contains(inputs.version || github.ref_name, '-') }}
 
 jobs:
   image:
@@ -50,19 +57,16 @@ jobs:
       packages: write
       # Reads the tagged commit's required checks
       checks: read
-    env:
-      SHA: ${{ inputs.sha || github.sha }}
 
     steps:
-      # A nightly publishes the tag checks.yml created for the commit, never arbitrary input
-      - name: Check the nightly's tag
+      # A dispatched run publishes the tag checks.yml or release-pr.yml created, never arbitrary input
+      - name: Check the dispatched tag
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.version }}
         run: |
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]+$ ]]; then
-            echo "::error::Expected a tag v<major>.<minor>.<patch>-nightly.<N>; got $TAG"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-nightly\.[0-9]+)?$ ]]; then
+            echo "::error::Expected a tag v<major>.<minor>.<patch>[-nightly.<N>]; got $TAG"
             exit 1
           fi
           if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
@@ -81,10 +85,10 @@ jobs:
           ref: ${{ env.SHA }}
           persist-credentials: false
 
-      # A tag publishes `latest`, so its commit must have passed the jobs main requires, as every
+      # A release publishes `latest`, so its commit must have passed the jobs main requires, as every
       # nightly has. Not the whole Checks run: its "Start nightly release" job doesn't count.
-      - name: Require passing checks for a tag
-        if: github.event_name == 'push'
+      - name: Require passing checks for a release
+        if: env.STABLE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -97,36 +101,33 @@ jobs:
             fi
           done
 
-      # The release job takes its notes from CHANGELOG.md: check them before the image publishes `latest`
-      - name: Require a changelog section for a tag
-        if: github.event_name == 'push'
-        env:
-          TAG: ${{ github.ref_name }}
+      # The release job takes its notes from packages/app/changelog: check them before the image
+      # publishes `latest`
+      - name: Require release notes
+        if: env.STABLE == 'true'
         run: |
-          version=${TAG#v}
-          if ! awk -v heading="## [$version]" '
-            index($0, heading) == 1 && (length($0) == length(heading) || substr($0, length(heading) + 1, 1) == " ") { found = 1 }
-            END { exit !found }
-          ' CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no section for $version"
+          notes="packages/app/changelog/${TAG#v}.md"
+          if [ ! -s "$notes" ]; then
+            echo "::error::$notes is missing or empty"
+            exit 1
+          fi
+          if grep -qF 'TODO(release)' "$notes"; then
+            echo "::error::$notes is still a draft (TODO(release))"
             exit 1
           fi
 
       - name: Determine image tags and version
         id: version
-        env:
-          NIGHTLY: ${{ inputs.version }}
         run: |
           image="$REGISTRY/$IMAGE_NAME"
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::Expected a tag v<major>.<minor>.<patch>; got $GITHUB_REF_NAME"
+          version=${TAG#v}
+          if [ "$STABLE" = "true" ]; then
+            if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Expected a tag v<major>.<minor>.<patch>; got $TAG"
               exit 1
             fi
-            version=${GITHUB_REF_NAME#v}
             tags="$image:$version,$image:${version%.*},$image:latest"
           else
-            version=${NIGHTLY#v}
             tags="$image:$version,$image:sha-${SHA:0:7}"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -181,10 +182,9 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Create the nightly's prerelease
-        if: github.event_name == 'workflow_dispatch'
+        if: env.STABLE != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v${{ steps.version.outputs.version }}
         run: |
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$TAG" --generate-notes
@@ -195,7 +195,7 @@ jobs:
     needs: image
     # Even when the image job fails after pushing (at the prerelease, say): this job only checks main's
     # tip and moves `nightly` to its published image, whatever this run built
-    if: ${{ !cancelled() && github.repository == 'crutchcrew/sousvide' && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !cancelled() && github.repository == 'crutchcrew/sousvide' && contains(inputs.version, '-nightly.') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -254,7 +254,7 @@ jobs:
   release:
     name: Create GitHub release
     needs: image
-    if: github.repository == 'crutchcrew/sousvide' && github.event_name == 'push'
+    if: github.repository == 'crutchcrew/sousvide' && !contains(inputs.version || github.ref_name, '-')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -262,27 +262,12 @@ jobs:
       - name: Checkout tag
         uses: actions/checkout@v7
         with:
+          ref: ${{ env.SHA }}
           persist-credentials: false
-
-      - name: Extract changelog section
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          version=${TAG#v}
-          awk -v heading="## [$version]" '
-            index($0, heading) == 1 && (length($0) == length(heading) || substr($0, length(heading) + 1, 1) == " ") { found = 1; next }
-            found && /^## / { exit }
-            found && !/^\[[^]]+\]:/ { print }
-            END { if (!found) exit 1 }
-          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md" || {
-            echo "::error::CHANGELOG.md has no section for $version"
-            exit 1
-          }
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         # A re-run of a published release has nothing to create
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
@@ -290,4 +275,4 @@ jobs:
             exit 0
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
-            --notes-file "$RUNNER_TEMP/release-notes.md"
+            --notes-file "packages/app/changelog/${TAG#v}.md"
