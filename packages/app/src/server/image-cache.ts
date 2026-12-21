@@ -21,6 +21,13 @@ interface Entry {
 const TEMPORARY_SUFFIX = '.tmp'
 
 /*
+ * How long a failed start is served before the next call tries again. Long enough that a broken disk
+ * costs one attempt per window rather than one per thumbnail request; short enough that a repaired
+ * directory is picked up without a restart.
+ */
+const RETRY_DELAY_MS = 10_000
+
+/*
  * The directory may be shared with other files (it defaults to a folder under the data directory), so
  * the cache only reads, cleans up and evicts the names it writes itself: a SHA-256 hex digest and the
  * image format, plus the temporary suffix while a write is in flight. The format is usually webp, but
@@ -35,52 +42,101 @@ function hashKey(key: string): string {
 }
 
 /**
+ * The finished entries the cache stored in `dir`, oldest first, after deleting its unfinished writes.
+ * Creates the directory when it is missing.
+ */
+async function scanOwned(dir: string): Promise<{ name: string; entry: Entry }[]> {
+	await $`mkdir -p ${dir}`
+
+	const found: { name: string; entry: Entry; modified: number }[] = []
+
+	for await (const path of new Glob('*').scan({ cwd: dir, absolute: false })) {
+		const owned = OWNED.exec(path)?.groups
+
+		if (owned === undefined) {
+			continue
+		}
+
+		// Read from the match, not the name: a finished entry may itself have the format `tmp`.
+		if (owned.temporary === TEMPORARY_SUFFIX) {
+			// A write that never finished; its content can't be trusted.
+			await file(join(dir, path)).delete()
+			continue
+		}
+
+		const { name, format } = owned
+		const { size, mtimeMs } = await file(join(dir, path)).stat()
+
+		found.push({
+			name,
+			entry: { format, size },
+			modified: mtimeMs,
+		})
+	}
+
+	// Oldest first, so the least recently written files are evicted first after a restart.
+	found.sort((first, second) => first.modified - second.modified)
+
+	return found
+}
+
+/**
+ * Runs `start` once and shares it with every caller. A run that fails is served for `retryDelayMs`; the
+ * first call after that runs it again.
+ */
+function startOnce(start: () => Promise<void>, retryDelayMs: number): () => Promise<void> {
+	let ready: Promise<void> | null = null
+	/** When a failed run may be tried again; null while none has failed. */
+	let retryAt: number | null = null
+
+	async function attempt(): Promise<void> {
+		try {
+			await start()
+		} catch (error) {
+			retryAt = Date.now() + retryDelayMs
+
+			throw error
+		}
+	}
+
+	return async () => {
+		if (ready === null || (retryAt !== null && Date.now() >= retryAt)) {
+			retryAt = null
+			ready = attempt()
+		}
+
+		await ready
+	}
+}
+
+/**
  * A bounded on-disk cache of transformed images. The index is a `Map` whose insertion order is the
  * recency order (oldest first), so eviction takes keys from the front and a hit re-inserts its key at
- * the back. It is built once from the directory, so a restart keeps what a previous run stored.
+ * the back. It is built from the directory, so a restart keeps what a previous run stored. A build that
+ * fails is tried again on a call made after `retryDelayMs`.
  */
-export function createImageCache({ dir, maxBytes }: { dir: string; maxBytes: number }): ImageCache {
+export function createImageCache({
+	dir,
+	maxBytes,
+	retryDelayMs = RETRY_DELAY_MS,
+}: {
+	dir: string
+	maxBytes: number
+	retryDelayMs?: number
+}): ImageCache {
 	const index = new Map<string, Entry>()
 	let total = 0
-	let ready: Promise<void> | null = null
 
 	function pathOf(name: string, { format }: Entry): string {
 		return join(dir, `${name}.${format}`)
 	}
 
 	async function load(): Promise<void> {
-		await $`mkdir -p ${dir}`
+		// A failed build may have indexed files before it stopped; start from nothing.
+		index.clear()
+		total = 0
 
-		const found: { name: string; entry: Entry; modified: number }[] = []
-
-		for await (const path of new Glob('*').scan({ cwd: dir, absolute: false })) {
-			const owned = OWNED.exec(path)?.groups
-
-			if (owned === undefined) {
-				continue
-			}
-
-			// Read from the match, not the name: a finished entry may itself have the format `tmp`.
-			if (owned.temporary === TEMPORARY_SUFFIX) {
-				// A write that never finished; its content can't be trusted.
-				await file(join(dir, path)).delete()
-				continue
-			}
-
-			const { name, format } = owned
-			const { size, mtimeMs } = await file(join(dir, path)).stat()
-
-			found.push({
-				name,
-				entry: { format, size },
-				modified: mtimeMs,
-			})
-		}
-
-		// Oldest first, so the least recently written files are evicted first after a restart.
-		found.sort((first, second) => first.modified - second.modified)
-
-		for (const { name, entry } of found) {
+		for (const { name, entry } of await scanOwned(dir)) {
 			index.set(name, entry)
 			total += entry.size
 		}
@@ -88,11 +144,8 @@ export function createImageCache({ dir, maxBytes }: { dir: string; maxBytes: num
 		await evict()
 	}
 
-	async function initialize(): Promise<void> {
-		ready ??= load()
-
-		await ready
-	}
+	// Every call waits here until a build succeeds, so nothing else touches the index while one runs.
+	const initialize = startOnce(load, retryDelayMs)
 
 	async function remove(name: string): Promise<void> {
 		const entry = index.get(name)

@@ -1,4 +1,4 @@
-import { $, sleep } from 'bun'
+import { $, file, sleep, write } from 'bun'
 import { afterEach, describe, expect, it } from 'bun:test'
 
 import { createImageCache } from './image-cache'
@@ -161,6 +161,74 @@ describe('image transforms', () => {
 			})
 
 			expect(retried).toEqual({ bytes: new Uint8Array([5]), format: 'webp' })
+		})
+
+		/** A cache whose directory sits under a regular file, so creating it fails until that file goes. */
+		async function blockedCache() {
+			const blocker = `${dir}/blocker`
+
+			await write(blocker, 'not a directory')
+
+			return {
+				cache: createImageCache({ dir: `${blocker}/cache`, maxBytes: 1000, retryDelayMs: 0 }),
+				repair: async () => {
+					await file(blocker).delete()
+				},
+			}
+		}
+
+		describe('while the cache is unavailable', () => {
+			it('serves the produced image, then uses the cache once the directory is repaired', async () => {
+				const { cache, repair } = await blockedCache()
+				const resolver = createImageResolver(cache)
+				let calls = 0
+
+				async function produce() {
+					calls += 1
+					await Promise.resolve()
+
+					return { bytes: new Uint8Array([4, 2]), format: 'webp' }
+				}
+
+				const expected = { bytes: new Uint8Array([4, 2]), format: 'webp' }
+
+				expect(await resolver.resolve('key', produce)).toEqual(expected)
+				expect(calls).toBe(1)
+
+				await repair()
+
+				// Nothing was stored while the cache was down, so this one produces and stores it.
+				expect(await resolver.resolve('key', produce)).toEqual(expected)
+				expect(calls).toBe(2)
+
+				expect(await resolver.resolve('key', produce)).toEqual(expected)
+				expect(calls).toBe(2)
+				expect(await cache.size()).toBe(2)
+			})
+
+			it('shares one production between concurrent requests for the same key', async () => {
+				const { cache } = await blockedCache()
+				const resolver = createImageResolver(cache)
+				let calls = 0
+
+				async function produce() {
+					calls += 1
+					await sleep(10)
+
+					return { bytes: new Uint8Array([7]), format: 'webp' }
+				}
+
+				const results = await Promise.all([
+					resolver.resolve('key', produce),
+					resolver.resolve('key', produce),
+					resolver.resolve('key', produce),
+				])
+
+				const expected = { bytes: new Uint8Array([7]), format: 'webp' }
+
+				expect(calls).toBe(1)
+				expect(results).toEqual([expected, expected, expected])
+			})
 		})
 	})
 })
