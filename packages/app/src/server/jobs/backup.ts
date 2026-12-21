@@ -250,11 +250,13 @@ export async function runBackup(
 	const stagingDir = `${destPath}${STAGING_SUFFIX}`
 	const stagingPath = join(stagingDir, filename)
 
+	// SQLite creates the copy itself, so the umask decides its mode, and on Linux a default ACL on the
+	// backup directory overrides the umask. A directory only this user can enter keeps the copy out of
+	// reach until it is owner-only; the rename keeps that mode for the backup. Made before the `try`, so
+	// a run that finds it taken leaves the other run's copy alone.
+	await mkdir(stagingDir, { mode: 0o700 })
+
 	try {
-		// SQLite creates the copy itself, so the umask decides its mode, and on Linux a default ACL on the
-		// backup directory overrides the umask. A directory only this user can enter keeps the copy out of
-		// reach until it is owner-only; the rename keeps that mode for the backup.
-		await mkdir(stagingDir, { mode: 0o700 })
 		withPrivateUmask(() => db.run(`VACUUM INTO '${stagingPath.replaceAll("'", "''")}'`))
 		await chmod(stagingPath, 0o600)
 		verify(stagingPath)
