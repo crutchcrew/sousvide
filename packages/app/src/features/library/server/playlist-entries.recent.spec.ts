@@ -82,7 +82,7 @@ describe('listPlaylistEntries by time added', () => {
 			// oxlint-disable-next-line eslint/no-await-in-loop -- Five rows.
 			await videoFactory.transient({ db }).create({ id: videoId })
 
-			// oxlint-disable-next-line eslint/no-await-in-loop
+			// oxlint-disable-next-line eslint/no-await-in-loop -- Each entry after its video, which it references.
 			await playlistVideoFactory
 				.transient({ db })
 				.create({ playlistId: 'aliceties', videoId, rank, addedAt: new Date(addedAt) })
@@ -92,7 +92,7 @@ describe('listPlaylistEntries by time added', () => {
 			// oxlint-disable-next-line eslint/no-await-in-loop -- Sixty rows.
 			await videoFactory.transient({ db }).create({ id: videoId })
 
-			// oxlint-disable-next-line eslint/no-await-in-loop
+			// oxlint-disable-next-line eslint/no-await-in-loop -- Each entry after its video, which it references.
 			await playlistVideoFactory
 				.transient({ db })
 				.create({ playlistId: 'alicemany', videoId, rank, addedAt: new Date(addedAt) })

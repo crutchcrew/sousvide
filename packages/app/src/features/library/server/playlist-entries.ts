@@ -228,9 +228,10 @@ export function listPlaylistEntries(
 
 	invariant(words.length === 0 || order === 'rank', 'A query only filters the rank order')
 
+	// The rank order reads one entry past the page to tell whether a next one follows.
 	const rows =
 		order === 'addedAt'
-			? listRecentRows(db, playlistId, { limit: size + 1, offset, viewer })
+			? listRecentRows(db, playlistId, { limit: size, offset, viewer })
 			: listRankRows(db, playlistId, { after, words, limit: size + 1, offset, viewer })
 
 	const entries = rows.slice(0, size)
