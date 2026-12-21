@@ -158,6 +158,17 @@ export const playlistVideosTable = sqliteTable(
 		 * video row is deleted. Without it both scan every user's playlists once per video.
 		 */
 		index('playlist_videos_video_id').on(table.videoId),
+		/*
+		 * Most recently added first, for the Watch later and Liked previews of the library overview
+		 * (`listPlaylistEntries` with `order: 'addedAt'`). It holds the whole order, ties included,
+		 * so a preview reads its few entries off the index instead of sorting the playlist.
+		 */
+		index('playlist_videos_added_at').on(
+			table.playlistId,
+			sql`${table.addedAt} DESC`,
+			table.rank,
+			table.videoId,
+		),
 	],
 )
 

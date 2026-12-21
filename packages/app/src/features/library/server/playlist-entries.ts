@@ -43,8 +43,8 @@ export interface PlaylistEntriesOptions {
 	limit?: number
 	/**
 	 * `'rank'` (default) is the playlist order; `'addedAt'` is most recently added first, which
-	 * a manual reorder never changes. No index covers `'addedAt'`, so SQLite sorts the one
-	 * playlist's rows, and it has no cursor.
+	 * a manual reorder never changes. `'addedAt'` reads the `playlist_videos_added_at` index and
+	 * takes neither a cursor nor a `query`.
 	 */
 	order?: 'rank' | 'addedAt'
 	/**
@@ -72,30 +72,59 @@ function escapeLike(word: string): string {
 }
 
 /*
+ * The most recently added entries of a playlist, keys first: the subquery reads only the
+ * `playlist_videos_added_at` range it returns, so the joins run once per entry listed. One query
+ * with the joins would let SQLite pick its plan for the whole join, and with `ANALYZE` statistics
+ * and a small limit it chose the primary key and sorted every entry of the playlist.
+ */
+function recentEntries(
+	db: Db,
+	playlistId: string,
+	{ limit, offset }: { limit: number; offset: number },
+) {
+	return db
+		.select({
+			videoId: playlistVideosTable.videoId,
+			rank: playlistVideosTable.rank,
+			indexId: playlistVideosTable.indexId,
+			addedAt: playlistVideosTable.addedAt,
+			progress: playlistVideosTable.progress,
+		})
+		.from(playlistVideosTable)
+		.where(eq(playlistVideosTable.playlistId, playlistId))
+		.orderBy(
+			desc(playlistVideosTable.addedAt),
+			asc(playlistVideosTable.rank),
+			asc(playlistVideosTable.videoId),
+		)
+		.limit(limit)
+		.offset(offset)
+		.as('recent')
+}
+
+/** Where the entries are read from: the table, or the keys `recentEntries` picked. */
+type EntrySource = typeof playlistVideosTable | ReturnType<typeof recentEntries>
+
+/*
  * Progress is the entry's own column without a viewer, else a primary-key probe into the viewer's
  * history, which a guest's empty id matches nothing in.
  */
-function entrySelect(db: Db, viewer?: User | null) {
+function entrySelect(db: Db, viewer?: User | null, entries: EntrySource = playlistVideosTable) {
 	const history = alias(playlistVideosTable, 'history')
 	const historyId = viewer ? systemPlaylistId(viewer.id, 'history') : ''
 
-	const probe = and(
-		eq(history.playlistId, historyId),
-		eq(history.videoId, playlistVideosTable.videoId),
-	)
+	const probe = and(eq(history.playlistId, historyId), eq(history.videoId, entries.videoId))
 
 	return (
 		db
 			.select({
-				videoId: playlistVideosTable.videoId,
-				rank: playlistVideosTable.rank,
-				indexId: playlistVideosTable.indexId,
-				addedAt: playlistVideosTable.addedAt,
+				videoId: entries.videoId,
+				rank: entries.rank,
+				indexId: entries.indexId,
+				addedAt: entries.addedAt,
 				progress: sql<
 					number | null
-				>`${viewer === undefined ? playlistVideosTable.progress : history.progress}`.mapWith(
-					Number,
-				),
+				>`${viewer === undefined ? entries.progress : history.progress}`.mapWith(Number),
 				title: videosTable.title,
 				channelId: videosTable.channelId,
 				channelTitle: channelsTable.title,
@@ -109,12 +138,62 @@ function entrySelect(db: Db, viewer?: User | null) {
 				unavailable: videosTable.unavailable,
 				updatedAt: videosTable.updatedAt,
 			})
-			.from(playlistVideosTable)
+			.from(entries)
 			// The foreign key guarantees the video, so its not-null columns stay not-null.
-			.innerJoin(videosTable, eq(videosTable.id, playlistVideosTable.videoId))
+			.innerJoin(videosTable, eq(videosTable.id, entries.videoId))
 			.leftJoin(channelsTable, eq(channelsTable.id, videosTable.channelId))
 			.leftJoin(history, probe)
 	)
+}
+
+/** The rows of `recentEntries`, joined, in its order: the outer query keeps it without a sort. */
+function listRecentRows(
+	db: Db,
+	playlistId: string,
+	{ limit, offset, viewer }: { limit: number; offset: number; viewer?: User | null },
+) {
+	const recent = recentEntries(db, playlistId, { limit, offset })
+
+	return entrySelect(db, viewer, recent)
+		.orderBy(desc(recent.addedAt), asc(recent.rank), asc(recent.videoId))
+		.all()
+}
+
+/**
+ * The rows of a page in playlist order. The `playlist_videos_rank` index `(playlistId, rank)` serves
+ * it without a sort (`videoId` only orders ranks that tie, which no writer produces), and a filter
+ * runs over that index range, so a cursor from a filtered page continues the filtered list.
+ */
+function listRankRows(
+	db: Db,
+	playlistId: string,
+	{
+		after,
+		words,
+		limit,
+		offset,
+		viewer,
+	}: { after: string | null; words: string[]; limit: number; offset: number; viewer?: User | null },
+) {
+	return entrySelect(db, viewer)
+		.where(
+			and(
+				eq(playlistVideosTable.playlistId, playlistId),
+				after === null ? undefined : gt(playlistVideosTable.rank, after),
+				...words.map((word) => {
+					const pattern = `%${escapeLike(word)}%`
+
+					return or(
+						sql`${videosTable.title} LIKE ${pattern} ESCAPE '\\'`,
+						sql`${channelsTable.title} LIKE ${pattern} ESCAPE '\\'`,
+					)
+				}),
+			),
+		)
+		.orderBy(asc(playlistVideosTable.rank), asc(playlistVideosTable.videoId))
+		.limit(limit)
+		.offset(offset)
+		.all()
 }
 
 /** Whether `viewer`'s progress may be shown: a guest's is already null, an account's unless it saves positions. */
@@ -124,9 +203,7 @@ function tracksProgress(viewer?: User | null): boolean {
 
 /**
  * One page of a library playlist, top first: the loader of the playlist and history pages and of
- * both APIs. The `playlist_videos_rank` index `(playlistId, rank)` serves the playlist order
- * without a sort (`videoId` only orders ranks that tie, which no writer produces), and a filter
- * runs over that index range, so a cursor from a filtered page continues the filtered list.
+ * both APIs, in playlist order (`listRankRows`) or most recently added first (`listRecentRows`).
  */
 export function listPlaylistEntries(
 	playlistId: string,
@@ -149,29 +226,12 @@ export function listPlaylistEntries(
 	const words = query.split(/\s+/u).filter(Boolean)
 	const size = Math.min(Math.max(limit, 0), MAX_LIMIT)
 
-	const rows = entrySelect(db, viewer)
-		.where(
-			and(
-				eq(playlistVideosTable.playlistId, playlistId),
-				after === null ? undefined : gt(playlistVideosTable.rank, after),
-				...words.map((word) => {
-					const pattern = `%${escapeLike(word)}%`
+	invariant(words.length === 0 || order === 'rank', 'A query only filters the rank order')
 
-					return or(
-						sql`${videosTable.title} LIKE ${pattern} ESCAPE '\\'`,
-						sql`${channelsTable.title} LIKE ${pattern} ESCAPE '\\'`,
-					)
-				}),
-			),
-		)
-		.orderBy(
-			...(order === 'addedAt' ? [desc(playlistVideosTable.addedAt)] : []),
-			asc(playlistVideosTable.rank),
-			asc(playlistVideosTable.videoId),
-		)
-		.limit(size + 1)
-		.offset(offset)
-		.all()
+	const rows =
+		order === 'addedAt'
+			? listRecentRows(db, playlistId, { limit: size + 1, offset, viewer })
+			: listRankRows(db, playlistId, { after, words, limit: size + 1, offset, viewer })
 
 	const entries = rows.slice(0, size)
 	// The last entry of a full page that has more after it; only the rank order pages.
