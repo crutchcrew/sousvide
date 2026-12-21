@@ -128,6 +128,9 @@ const CODE_OR_URL = new RegExp(
 /** Markers a URL ran into (`**https://example.com**`), with any punctuation before them. */
 const TRAILING_MARKERS = /[.,;:!?)]*[*~]+$/u
 
+/** A `_` or `__` that starts a phrase and is still open where the text ends. */
+const OPEN_UNDERSCORE = /(?<![\p{L}\p{N}_])(?<marker>__?)(?![\s_])[^_]*$/u
+
 /**
  * `*`, `_`, `**`, `__` or `~~` hugging a phrase. A marker inside a word, next to a space or beside
  * another of its kind is a stray character: `snake_case`, `5 * 3`, `*****`, `¯\_(ツ)_/¯`.
@@ -176,12 +179,12 @@ function formatInline(text: string, logoUrl: LogoUrl): string {
 			return match
 		}
 
-		/* A handle can end in `_`, so that one is only a marker when the URL also starts with it. */
-		const underscores = /_+$/u.exec(text.slice(0, start))?.[0] ?? ''
+		/* A handle can end in `_`, so that one is only a marker when it closes one opened before the URL. */
+		const opened = OPEN_UNDERSCORE.exec(text.slice(0, start))?.groups?.marker
 		let url = match.replace(TRAILING_MARKERS, '')
 
-		if (underscores !== '' && url.endsWith(underscores)) {
-			url = url.slice(0, -underscores.length)
+		if (opened !== undefined && url.endsWith(opened)) {
+			url = url.slice(0, -opened.length).replace(/[.,;:!?)]+$/u, '')
 		}
 
 		held.push(linkHtml(url, logoUrl))
@@ -245,8 +248,8 @@ function readList(
 	const pattern = ordered ? NUMBERED : BULLET
 	const items: string[] = []
 
-	for (const line of lines.slice(start)) {
-		const item = pattern.exec(line)?.groups
+	for (let index = start; index < lines.length; index += 1) {
+		const item = pattern.exec(lines[index])?.groups
 
 		if (item === undefined) {
 			break

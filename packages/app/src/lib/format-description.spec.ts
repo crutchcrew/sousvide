@@ -116,6 +116,12 @@ describe('formatDescription', () => {
 			/^<strong>Shop: <a href="https:\/\/example\.com\/a_b_c" .*<\/a>\.<\/strong>$/u,
 		)
 		expect(format('_https://example.com/a_')).toMatch(/^<em><a href="https:\/\/example\.com\/a" /u)
+		expect(format('__Watch: https://youtu.be/abc.__')).toMatch(
+			/^<strong>Watch: <a href="\/watch\?v=abc" .*<\/a>\.<\/strong>$/u,
+		)
+		expect(format('_New_ https://instagram.com/foo_')).toContain(
+			'href="https://instagram.com/foo_"',
+		)
 		expect(format('https://instagram.com/_foo_')).toContain('href="https://instagram.com/_foo_"')
 	})
 
