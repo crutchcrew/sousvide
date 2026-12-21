@@ -55,6 +55,7 @@
 	"devDependencies": {
 		"@astrojs/check": "^0.9.12",
 		"@astrojs/markdown-remark": "^7.4.0",
+		"@axe-core/playwright": "^4.14.1",
 		"@faker-js/faker": "^10.6.0",
 		"@playwright/test": "^1.66.0",
 		"@tailwindcss/vite": "^4.3.5",
