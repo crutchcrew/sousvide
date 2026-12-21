@@ -1,6 +1,16 @@
 // oxlint-disable eslint/max-lines
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	mock,
+	setSystemTime,
+	spyOn,
+} from 'bun:test'
 
 import { invariant } from '@crutchcrew/invariant'
 import { eq } from 'drizzle-orm'
@@ -72,6 +82,14 @@ function recordWatch(user: { id: string }, videoId: string, database: typeof db)
 }
 
 const DAY = 86_400_000
+
+function storedRecommendations(userId: string) {
+	return db
+		.select({ videoId: feedRecommendationsTable.videoId })
+		.from(feedRecommendationsTable)
+		.where(eq(feedRecommendationsTable.userId, userId))
+		.all()
+}
 
 async function noRelated(): Promise<RelatedVideo[]> {
 	return []
@@ -479,6 +497,103 @@ describe('feed', () => {
 				video: { ...recommendedCard, progress: null },
 			})
 			expect(fetchRelated).toHaveBeenCalledTimes(1)
+		})
+
+		describe('when the rebuild of an expired pool', () => {
+			const RETRY_MS = 5 * 60_000
+
+			beforeEach(() => {
+				db.update(feedRecommendationPoolsTable)
+					.set({ builtAt: new Date(Date.now() - 2 * 60 * 60_000) })
+					.where(eq(feedRecommendationPoolsTable.userId, testUser.id))
+					.run()
+				resetFeedPoolsForTests()
+			})
+
+			afterEach(() => {
+				setSystemTime()
+			})
+
+			it('fails every lookup, keeps the saved pool and retries after a short delay', async () => {
+				const lookup = mock(async (): Promise<RelatedVideo[]> => {
+					throw new Error('upstream outage')
+				})
+
+				const start = Date.now()
+				setSystemTime(new Date(start))
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(lookup).toHaveBeenCalledTimes(1)
+				expect(storedRecommendations(testUser.id)).toEqual([{ videoId: recommendedCard.id }])
+
+				const duringOutage = await fetchFeedFull(testUser, db, lookup)
+
+				expect(duringOutage).toContainEqual({
+					source: 'recommendation',
+					video: { ...recommendedCard, progress: null },
+				})
+				expect(lookup).toHaveBeenCalledTimes(1)
+
+				setSystemTime(new Date(start + RETRY_MS + 1))
+				lookup.mockImplementation(async () => [])
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(lookup).toHaveBeenCalledTimes(2)
+				expect(storedRecommendations(testUser.id)).toEqual([])
+			})
+
+			it('succeeds with nothing related, it replaces the pool for the full hour', async () => {
+				const lookup = mock(async (): Promise<RelatedVideo[]> => [])
+
+				const start = Date.now()
+				setSystemTime(new Date(start))
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(storedRecommendations(testUser.id)).toEqual([])
+
+				setSystemTime(new Date(start + RETRY_MS + 1))
+				await fetchFeedFull(testUser, db, lookup)
+
+				expect(lookup).toHaveBeenCalledTimes(1)
+			})
+
+			it('fails some lookups, it publishes the successes for the full hour', async () => {
+				const secondSeed = await videoFactory.transient({ db }).create({
+					channelId: subscribedChannel.id,
+					publishedAt: new Date(Date.now() - 2 * DAY),
+					views: 4000,
+					updatedAt: new Date(),
+				})
+
+				const relatedVideo = relatedVideoFactory.build({
+					views: 10_000,
+					uploadedAt: Date.now() - DAY,
+				})
+
+				const lookup = mock(async (videoId: string): Promise<RelatedVideo[]> => {
+					if (videoId === secondSeed.id) {
+						throw new Error('upstream outage')
+					}
+
+					return [relatedVideo]
+				})
+
+				const start = Date.now()
+				setSystemTime(new Date(start))
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(lookup).toHaveBeenCalledTimes(2)
+				expect(storedRecommendations(testUser.id)).toEqual([{ videoId: relatedVideo.id }])
+
+				setSystemTime(new Date(start + RETRY_MS + 1))
+				await fetchFeedFull(testUser, db, lookup)
+
+				expect(lookup).toHaveBeenCalledTimes(2)
+			})
 		})
 
 		it('ignores a stored pool after the subscription signature changes', async () => {

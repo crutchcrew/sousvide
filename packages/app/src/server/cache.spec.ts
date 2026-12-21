@@ -163,4 +163,40 @@ describe('cached', () => {
 			})
 		})
 	})
+
+	describe('mapLimitSettled', () => {
+		it('keeps each outcome at its item index, failures included', async () => {
+			const { mapLimitSettled } = await import('./cache')
+
+			const results = await mapLimitSettled([1, 2, 3], 2, async (n) => {
+				if (n === 2) {
+					throw new Error('lookup failed')
+				}
+
+				return n * 10
+			})
+
+			expect(results).toEqual([
+				{ status: 'fulfilled', value: 10 },
+				{ status: 'rejected', reason: new Error('lookup failed') },
+				{ status: 'fulfilled', value: 30 },
+			])
+		})
+	})
+
+	describe('mapLimit', () => {
+		it('drops failed items and keeps the successes in order', async () => {
+			const { mapLimit } = await import('./cache')
+
+			const results = await mapLimit([1, 2, 3], 2, async (n) => {
+				if (n === 2) {
+					throw new Error('lookup failed')
+				}
+
+				return n * 10
+			})
+
+			expect(results).toEqual([10, 30])
+		})
+	})
 })

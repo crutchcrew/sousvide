@@ -23,7 +23,7 @@ import type { ImportProgress } from '#/lib/imports'
 import type { VideoCardData } from '#/lib/video-card'
 import { WATCHED_RATIO } from '#/lib/watch-progress'
 import { aislistChannelIds } from '#/server/aislist'
-import { cached, mapLimit, primeCached } from '#/server/cache'
+import { cached, mapLimit, mapLimitSettled, primeCached } from '#/server/cache'
 import {
 	getChannelStreams,
 	getChannelUploads,
@@ -78,6 +78,15 @@ const RELATED_LOOKUPS_MAX = 18
 const RECOMMENDATION_MAX_AGE = 60 * DAY
 
 const RECOMMENDATION_POOL_SIZE = 200
+
+/*
+ * How long a pool stays in use after a rebuild in which every related lookup failed, before the
+ * next request tries again. Short against the hour a built pool lasts, so the feed recovers soon
+ * after a brief outage, yet past the innertube circuit's one-minute cooldown, so the retry doesn't
+ * land while the circuit that a real outage opens is still open. A rebuild costs up to
+ * RELATED_LOOKUPS_MAX lookups per user, so retrying on every request would add to the outage.
+ */
+const RECOMMENDATION_RETRY_MS = 5 * 60_000
 
 const RECENCY_HALF_LIFE = 3 * DAY
 
@@ -356,7 +365,11 @@ export async function fetchFeedFull(
 				ratings,
 			)
 				.then((videos) => {
-					publishRecommendationPool(key, signature, videos, db, generation)
+					if (videos) {
+						publishRecommendationPool(key, signature, videos, db, generation)
+					} else {
+						retryRecommendationPoolSoon(key, signature, generation)
+					}
 				})
 				// oxlint-disable-next-line typescript/strict-void-return
 				.finally(() => recommendationBuilds.delete(buildKey))
@@ -510,6 +523,29 @@ export function publishRecommendationPool(
 				.run()
 		}
 	})
+}
+
+/**
+ * Keeps the last published pool, in memory and in the database, after a rebuild in which every
+ * related lookup failed, and schedules the next rebuild after a short delay instead of an hour.
+ * Without a pool to keep, an empty one stands in until then, unsaved.
+ */
+function retryRecommendationPoolSoon(userId: string, signature: string, generation: number): void {
+	if (
+		currentSubscriptionSignatures.get(userId) !== signature ||
+		generation !== poolGeneration(userId)
+	) {
+		return
+	}
+
+	const expiresAt = Date.now() + RECOMMENDATION_RETRY_MS
+	const pool = recommendationPools.get(userId)
+
+	if (pool?.signature === signature) {
+		pool.expiresAt = expiresAt
+	} else {
+		recommendationPools.set(userId, { signature, videos: [], expiresAt })
+	}
 }
 
 function recommendationVideoInfo(video: VideoCardData): VideoInfo {
@@ -1242,6 +1278,29 @@ export async function countLiveChannels(
 	return count
 }
 
+/**
+ * Related videos for each seed whose lookup succeeded. `undefined` when there were seeds and every
+ * lookup failed.
+ */
+async function lookUpRelated(
+	seeds: readonly { videoId: string }[],
+	fetchRelated: (videoId: string) => Promise<RelatedVideo[]>,
+): Promise<RelatedVideo[][] | undefined> {
+	// oxlint-disable-next-line typescript/promise-function-async
+	const lookups = await mapLimitSettled(seeds, 4, (seed) => fetchRelated(seed.videoId))
+
+	if (lookups.length > 0 && lookups.every((lookup) => lookup.status === 'rejected')) {
+		return undefined
+	}
+
+	return lookups.flatMap((lookup) => (lookup.status === 'fulfilled' ? [lookup.value] : []))
+}
+
+/**
+ * Builds the recommendation pool from related lookups on the user's seeds. Returns `undefined`
+ * when every lookup failed, so an outage doesn't pass for a build that found nothing. A build in
+ * which only some lookups failed returns what the others found.
+ */
 // oxlint-disable-next-line eslint/max-params
 async function loadRecommendations(
 	candidates: Candidate[],
@@ -1252,7 +1311,7 @@ async function loadRecommendations(
 	excludedVideoIds = new Set<string>(),
 	excludedChannelIds = new Set<string>(),
 	ratings: RatingSignals = loadRatingSignals(user.id, db),
-): Promise<Candidate[]> {
+): Promise<Candidate[] | undefined> {
 	const now = Date.now()
 
 	// Watch seeds come from the history; liked seeds from the user's +1 ratings.
@@ -1294,8 +1353,11 @@ async function loadRecommendations(
 		.slice(0, RELATED_LOOKUPS_MAX)
 
 	const likedIds = new Set(likes.map((row) => row.videoId))
-	// oxlint-disable-next-line typescript/promise-function-async
-	const related = await mapLimit(seedsWithWeights, 4, (seed) => fetchRelated(seed.videoId))
+	const related = await lookUpRelated(seedsWithWeights, fetchRelated)
+
+	if (!related) {
+		return undefined
+	}
 
 	const cutoff = now - RECOMMENDATION_MAX_AGE
 
