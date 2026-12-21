@@ -20,6 +20,8 @@ const commaSeparated = (value: string): string[] =>
 
 const DEFAULT_SPONSORBLOCK_URL = 'https://sponsor.ajay.app'
 
+const DEFAULT_DEARROW_URL = 'https://sponsor.ajay.app'
+
 const DEFAULT_YOUTUBE_DISLIKES_URL = 'https://returnyoutubedislikeapi.com'
 
 const ipv4 = type('string.ip.v4')
@@ -164,6 +166,8 @@ export const configSchema = type({
 	SOUSVIDE_CANARY_WEBHOOK_URL: type('string.url').optional(),
 	// An empty value turns SponsorBlock off, so it survives the empty-means-unset filter below.
 	SOUSVIDE_SPONSORBLOCK_URL: serviceBaseUrl.or("''").default(DEFAULT_SPONSORBLOCK_URL),
+	// Empty turns DeArrow off, the same way.
+	SOUSVIDE_DEARROW_URL: serviceBaseUrl.or("''").default(DEFAULT_DEARROW_URL),
 	SOUSVIDE_YOUTUBE_DISLIKES_ENABLED: type
 		.enumerated('true', 'false')
 		.configure({ message: 'Invalid option: expected one of "true"|"false"' })
@@ -245,9 +249,15 @@ export const configSchema = type({
 	)
 	.onUndeclaredKey('delete')
 
+const EMPTY_MEANS_OFF = new Set([
+	'SOUSVIDE_SPONSORBLOCK_URL',
+	'SPONSORBLOCK_URL',
+	'SOUSVIDE_DEARROW_URL',
+])
+
 /*
  * Empty values count as unset, as they did before this module (`SOUSVIDE_BACKUP_DIR=` in a compose
- * file means "default"), except the SponsorBlock URL, where empty means off: an old empty
+ * file means "default"), except the SponsorBlock and DeArrow URLs, where empty means off: an old empty
  * `SPONSORBLOCK_URL` must still reach the rename check instead of turning SponsorBlock back on.
  */
 export function environmentSnapshot(
@@ -256,8 +266,7 @@ export function environmentSnapshot(
 	return Object.fromEntries(
 		Object.entries(source).filter(
 			([key, value]) =>
-				(value !== '' || key === 'SOUSVIDE_SPONSORBLOCK_URL' || key === 'SPONSORBLOCK_URL') &&
-				!kubernetesServiceLink(key, value),
+				(value !== '' || EMPTY_MEANS_OFF.has(key)) && !kubernetesServiceLink(key, value),
 		),
 	)
 }
@@ -378,6 +387,8 @@ export const config = Object.freeze({
 	canaryWebhookUrl: values.SOUSVIDE_CANARY_WEBHOOK_URL,
 	// Empty when the instance turns SponsorBlock off; otherwise the base URL without a trailing slash.
 	sponsorblockUrl: values.SOUSVIDE_SPONSORBLOCK_URL.replace(/\/+$/u, ''),
+	// Empty when the instance turns DeArrow off, like `sponsorblockUrl`.
+	dearrowUrl: values.SOUSVIDE_DEARROW_URL.replace(/\/+$/u, ''),
 	youtubeDislikesEnabled: values.SOUSVIDE_YOUTUBE_DISLIKES_ENABLED === 'true',
 	// The override or the default source, without a trailing slash.
 	youtubeDislikesUrl: (

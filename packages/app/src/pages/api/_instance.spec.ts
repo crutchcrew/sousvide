@@ -27,6 +27,7 @@ describe('GET /api/instance', () => {
 			firstAccount: true,
 			features: {
 				sponsorblock: config.sponsorblockUrl !== '',
+				dearrow: config.dearrowUrl !== '',
 				dislikes: config.youtubeDislikesEnabled,
 				aislist: config.aislist,
 				invidiousApi: config.invidiousApi,

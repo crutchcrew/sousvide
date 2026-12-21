@@ -7,7 +7,7 @@ not here, sousvide does not read it. Version-matched prose lives at
 
 Rules that apply to all of them:
 
-- Empty values count as unset (except `SOUSVIDE_SPONSORBLOCK_URL`, where empty turns the feature off).
+- Empty values count as unset (except `SOUSVIDE_SPONSORBLOCK_URL` and `SOUSVIDE_DEARROW_URL`, where empty turns the feature off).
 - Invalid configuration stops startup when `NODE_ENV=production` (the image sets it) and logs
   `Invalid configuration:` with each variable and the reason. Outside production it logs a warning
   and falls back to the default for each invalid variable.
@@ -68,6 +68,12 @@ Rules that apply to all of them:
 | Variable                    | Type / allowed values                                        | Default                    | Meaning                                                                                                                                 |
 | --------------------------- | ------------------------------------------------------------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `SOUSVIDE_SPONSORBLOCK_URL` | `http(s)` URL without query or fragment, or empty to disable | `https://sponsor.ajay.app` | Base URL of the SponsorBlock server the instance queries for segments. Empty turns the feature off: no requests, and no player setting. |
+
+## DeArrow
+
+| Variable               | Type / allowed values                                        | Default                    | Meaning                                                                                                          |
+| ---------------------- | ------------------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_DEARROW_URL` | `http(s)` URL without query or fragment, or empty to disable | `https://sponsor.ajay.app` | Base URL of the DeArrow server for voted titles and thumbnails. Empty turns lookups off. No page shows them yet. |
 
 ## YouTube dislikes
 

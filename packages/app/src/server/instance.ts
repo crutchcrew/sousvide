@@ -9,6 +9,7 @@ type InstanceSettings = Pick<
 	| 'publicDocs'
 	| 'sousvideAccess'
 	| 'sponsorblockUrl'
+	| 'dearrowUrl'
 	| 'youtubeDislikesEnabled'
 >
 
@@ -19,7 +20,10 @@ interface InstanceDocument {
 	registration: 'open' | 'invite' | 'closed'
 	/** True on a fresh instance: the next account registers whatever the mode and becomes the admin. */
 	firstAccount: boolean
-	features: Record<'sponsorblock' | 'dislikes' | 'aislist' | 'invidiousApi' | 'docs', boolean>
+	features: Record<
+		'sponsorblock' | 'dearrow' | 'dislikes' | 'aislist' | 'invidiousApi' | 'docs',
+		boolean
+	>
 }
 
 /**
@@ -40,6 +44,7 @@ export function instanceDocument(
 		firstAccount: state === 'first',
 		features: {
 			sponsorblock: settings.sponsorblockUrl !== '',
+			dearrow: settings.dearrowUrl !== '',
 			dislikes: settings.youtubeDislikesEnabled,
 			aislist: settings.aislist,
 			invidiousApi: settings.invidiousApi,

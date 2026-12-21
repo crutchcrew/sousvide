@@ -90,6 +90,12 @@ characters of the video ID's SHA-256 leave the server, with no user data, and no
 SponsorBlock's data is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/),
 which player settings credit.
 
+## DeArrow
+
+| Variable               | Default                    | Purpose and when to change it                                                                                                                                                                                                                  |
+| ---------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_DEARROW_URL` | `https://sponsor.ajay.app` | Base URL of the DeArrow server that supplies the titles and thumbnails its users voted for. Point it at your own mirror, or set it to an empty value to turn lookups off. No page shows them yet, so the instance makes no request either way. |
+
 ## YouTube dislikes
 
 | Variable                                 | Default                                       | Purpose and when to change it                                                                                                                                                                                     |
