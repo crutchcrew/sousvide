@@ -32,6 +32,9 @@ const nightly = argv.some(
 		argument === '--grep=@youtube' || (argument === '--grep' && argv[index + 1] === '@youtube'),
 )
 
+// Global setup seeds an account on the docs instance only when it runs.
+env.E2E_DOCS_SERVER = nightly ? 'off' : 'on'
+
 const baseURL = `http://127.0.0.1:${port}`
 
 env.E2E_DOCS_URL = `http://127.0.0.1:${docsPort}`

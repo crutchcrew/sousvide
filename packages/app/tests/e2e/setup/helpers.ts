@@ -24,15 +24,23 @@ export async function register(
 // Fixed prerecorded video id (no live discovery).
 export const videoId = 'DLOQOUWmRpI'
 
-/** Signs in as the admin that global setup registered. */
+/**
+ * Signs in as the admin that global setup registered: on the main instance, or with `docs` on the private
+ * docs instance (the page's base URL must be that instance's).
+ */
 // oxlint-disable-next-line typescript/explicit-module-boundary-types
-export async function signInAsAdmin(page: Page) {
+export async function signInAsAdmin(page: Page, instance: 'main' | 'docs' = 'main') {
+	const [username, password] =
+		instance === 'docs'
+			? [env.E2E_DOCS_ADMIN_USERNAME, env.E2E_DOCS_ADMIN_PASSWORD]
+			: [env.E2E_ADMIN_USERNAME, env.E2E_ADMIN_PASSWORD]
+
 	await page.goto('/signin')
-	await page.getByLabel('Username').fill(env.E2E_ADMIN_USERNAME ?? '')
+	await page.getByLabel('Username').fill(username ?? '')
 	await page
 		.getByLabel('Password')
 		.and(page.locator('input'))
-		.fill(env.E2E_ADMIN_PASSWORD ?? '')
+		.fill(password ?? '')
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 	await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible()
 }
