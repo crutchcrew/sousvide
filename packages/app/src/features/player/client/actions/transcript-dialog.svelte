@@ -1,19 +1,24 @@
 <!--
   The watch page's transcript dialog. It loads the caption cues from our own server the first time it
-  opens (never on page load), lists them with their timestamps and copies the plain text. The language
+  opens (never on page load), lists them with timestamps that seek the player, filters them with a
+  fuzzy search, copies the plain text and saves the track as WebVTT, SubRip or plain text. The language
   select shows only when the video has more than one caption track.
 -->
 <script lang="ts">
-	import { CopyIcon } from '@lucide/svelte'
+	import { ChevronDownIcon, CopyIcon, DownloadIcon } from '@lucide/svelte'
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 	import { Button } from '@sousvide/ui/button'
 	import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@sousvide/ui/dialog'
 	import { formatDuration } from '@sousvide/ui/format'
+	import { Input } from '@sousvide/ui/input'
+	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@sousvide/ui/menu'
 	import { Select } from '@sousvide/ui/select'
 	import { toast } from '@sousvide/ui/toast'
 	import * as v from 'valibot'
 
 	import { ticketHeaders } from '#/lib/playback-ticket'
+	import { seekOnPlainClick } from '#/lib/player-seek'
+	import { transcriptFile, transcriptFileName, type TranscriptFormat } from '#/lib/transcript-files'
 
 	const track = v.object({ languageCode: v.string(), name: v.string(), kind: v.string() })
 
@@ -25,9 +30,12 @@
 
 	let {
 		videoId,
+		title = null,
 		onclose,
 	}: {
 		videoId: string
+		/** The video's title, for the names of saved files. */
+		title?: string | null
 		/** Called when the dialog closes, so the opener can take focus back. */
 		onclose?: () => void
 	} = $props()
@@ -44,6 +52,81 @@
 	let cues = $state<TranscriptCue[]>([])
 
 	let controller: AbortController | null = null
+
+	let searchText = $state('')
+
+	/* UFuzzy comes with the search module, fetched the first time the search field takes focus. */
+	let searchModule = $state.raw<typeof import('#/lib/transcript-search') | null>(null)
+
+	let searchLoad: Promise<void> | null = null
+
+	const search = $derived(searchModule?.cueSearch(cues) ?? null)
+
+	/* Null while there is no query (or the search is still loading): every line shows. */
+	const matches = $derived(search && searchText.trim() !== '' ? search(searchText) : null)
+
+	const rows = $derived(
+		matches
+			? matches.map(({ index, ranges }) => ({
+					index,
+					parts: searchModule?.markedParts(cues[index]?.text ?? '', ranges) ?? [],
+				}))
+			: cues.map((cue, index) => ({ index, parts: [{ text: cue.text, marked: false }] })),
+	)
+
+	function loadSearch() {
+		searchLoad ??= import('#/lib/transcript-search').then(
+			(module) => {
+				searchModule = module
+			},
+			() => {
+				/* A failed chunk load leaves the list unfiltered; the next focus tries again. */
+				searchLoad = null
+			},
+		)
+	}
+
+	/* Esc empties a filled search field first; the next one closes the dialog. */
+	function clearOnEscape(event: KeyboardEvent) {
+		if (event.key === 'Escape' && searchText !== '') {
+			event.preventDefault()
+			searchText = ''
+		}
+	}
+
+	function seek(event: MouseEvent, startMs: number) {
+		if (seekOnPlainClick(event, startMs / 1000)) {
+			dialog?.close()
+		}
+	}
+
+	const FORMATS: { format: TranscriptFormat; label: string; type: string }[] = [
+		{ format: 'vtt', label: 'WebVTT (.vtt)', type: 'text/vtt' },
+		{ format: 'srt', label: 'SubRip (.srt)', type: 'application/x-subrip' },
+		{ format: 'txt', label: 'Plain text (.txt)', type: 'text/plain' },
+	]
+
+	function download({ format, type }: (typeof FORMATS)[number]) {
+		const chosen = tracks[Number(selected)]
+
+		if (!chosen) {
+			return
+		}
+
+		const url = URL.createObjectURL(
+			new Blob([transcriptFile(cues, format)], { type: `${type};charset=utf-8` }),
+		)
+
+		const link = document.createElement('a')
+
+		link.href = url
+		link.download = transcriptFileName({ title, videoId, track: chosen, format })
+		link.click()
+		/* Firefox reads the blob after the click returns, so it outlives this task. */
+		setTimeout(() => {
+			URL.revokeObjectURL(url)
+		}, 60_000)
+	}
 
 	/* YouTube already says "(auto-generated)" in most names; add it when it does not. */
 	function label({ name, kind }: TranscriptTrack) {
@@ -157,10 +240,32 @@
 				{/each}
 			</Select>
 		{/if}
+		{#if status === 'ready'}
+			<div class="flex flex-col gap-1.5">
+				<Input
+					type="search"
+					bind:value={searchText}
+					aria-label="Search the transcript"
+					placeholder="Search the transcript"
+					autocomplete="off"
+					onfocus={loadSearch}
+					oninput={loadSearch}
+					onkeydown={clearOnEscape}
+				/>
+				{#if matches}
+					<p role="status" class="text-caption text-muted-foreground">
+						{matches.length === 0
+							? 'No lines match'
+							: `${matches.length} of ${cues.length} ${cues.length === 1 ? 'line' : 'lines'}`}
+					</p>
+				{/if}
+			</div>
+		{/if}
+		<!-- Announces loading, empty and failed states; the list itself would be read out line by line. -->
 		<div
 			data-slot="transcript"
 			data-state={status}
-			aria-live="polite"
+			aria-live={status === 'ready' ? 'off' : 'polite'}
 			aria-busy={status === 'loading'}
 		>
 			{#if status === 'loading' || status === 'idle'}
@@ -186,12 +291,26 @@
 					class="max-h-[min(24rem,50dvh)] overflow-y-auto rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring"
 				>
 					<ol class="flex flex-col gap-2 pr-2">
-						{#each cues as cue, index (index)}
+						{#each rows as { index, parts } (index)}
+							{@const startMs = cues[index]?.startMs ?? 0}
+							{@const time = formatDuration(Math.floor(startMs / 1000))}
 							<li class="flex gap-3 text-body">
-								<span class="w-12 shrink-0 text-muted-foreground tabular-nums">
-									{formatDuration(Math.floor(cue.startMs / 1000))}
+								<a
+									href="/watch?v={videoId}&t={Math.floor(startMs / 1000)}"
+									aria-label="Seek to {time}"
+									class="w-12 shrink-0 rounded-sm text-muted-foreground tabular-nums outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
+									onclick={(event) => seek(event, startMs)}
+								>
+									{time}
+								</a>
+								<!-- Interpolated text only: the cues come from YouTube. -->
+								<span class="min-w-0">
+									{#each parts as part, at (at)}{#if part.marked}<mark
+												class="rounded-sm bg-accent/20 text-foreground"
+											>
+												{part.text}
+											</mark>{:else}{part.text}{/if}{/each}
 								</span>
-								<span class="min-w-0">{cue.text}</span>
 							</li>
 						{/each}
 					</ol>
@@ -213,6 +332,22 @@
 		</div>
 		<DialogFooter class="mt-0">
 			<Button variant="secondary" onclick={() => dialog?.close()}>Close</Button>
+			<Menu>
+				<MenuTrigger>
+					{#snippet child({ props })}
+						<Button variant="secondary" disabled={status !== 'ready'} {...props}>
+							<DownloadIcon aria-hidden="true" class="size-4" />
+							Download
+							<ChevronDownIcon aria-hidden="true" class="size-4" />
+						</Button>
+					{/snippet}
+				</MenuTrigger>
+				<MenuContent side="top" align="end" label="Download transcript">
+					{#each FORMATS as file (file.format)}
+						<MenuItem onSelect={() => download(file)}>{file.label}</MenuItem>
+					{/each}
+				</MenuContent>
+			</Menu>
 			<Button onclick={copy} disabled={status !== 'ready'}>
 				<CopyIcon aria-hidden="true" class="size-4" />
 				Copy transcript

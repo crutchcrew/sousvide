@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { onPlayerSeek, seekPlayer } from './player-seek'
+import { onPlayerSeek, seekOnPlainClick, seekPlayer } from './player-seek'
 
 describe('player seek', () => {
 	it('delivers the requested seconds to a listener', () => {
@@ -54,5 +54,60 @@ describe('player seek', () => {
 		seekPlayer(5, target)
 
 		expect(received).toEqual([])
+	})
+
+	it('seeks on a plain primary click and stops the navigation', () => {
+		const target = new EventTarget()
+		const received: number[] = []
+		onPlayerSeek((seconds) => {
+			received.push(seconds)
+		}, target)
+		let prevented = false
+
+		const click = {
+			button: 0,
+			metaKey: false,
+			ctrlKey: false,
+			shiftKey: false,
+			altKey: false,
+			preventDefault: () => {
+				prevented = true
+			},
+		}
+
+		expect(seekOnPlainClick(click, 42.5, target)).toBe(true)
+		expect(received).toEqual([42.5])
+		expect(prevented).toBe(true)
+	})
+
+	it.each([
+		{ button: 1 },
+		{ metaKey: true },
+		{ ctrlKey: true },
+		{ shiftKey: true },
+		{ altKey: true },
+	])('leaves a modified or non-primary click to the link: %p', (modifier) => {
+		const target = new EventTarget()
+		const received: number[] = []
+		onPlayerSeek((seconds) => {
+			received.push(seconds)
+		}, target)
+		let prevented = false
+
+		const click = {
+			button: 0,
+			metaKey: false,
+			ctrlKey: false,
+			shiftKey: false,
+			altKey: false,
+			preventDefault: () => {
+				prevented = true
+			},
+			...modifier,
+		}
+
+		expect(seekOnPlainClick(click, 42, target)).toBe(false)
+		expect(received).toEqual([])
+		expect(prevented).toBe(false)
 	})
 })

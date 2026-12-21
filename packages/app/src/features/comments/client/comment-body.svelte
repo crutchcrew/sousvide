@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { seekPlayer } from '#/lib/player-seek'
+	import { seekOnPlainClick } from '#/lib/player-seek'
 
 	import type { NativeComment } from '../shared/comments'
 	import { commentSegments } from './comment-runs'
@@ -19,16 +19,6 @@
 
 	// Only a body that overflows its 5 lines gets the toggle, and it keeps it once expanded.
 	let overflowing = $state(false)
-
-	// A modified click (new tab, new window, download) keeps the link's own behavior.
-	function seek(event: MouseEvent, seconds: number) {
-		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-			return
-		}
-
-		event.preventDefault()
-		seekPlayer(seconds)
-	}
 
 	// The column resizes with the viewport, so the overflow is measured again whenever the box changes.
 	function measure(body: HTMLElement) {
@@ -57,7 +47,7 @@
 				href="/watch?v={videoId}&t={segment.seconds}"
 				aria-label="Seek to {segment.text}"
 				class="font-medium tabular-nums hover:text-muted-foreground"
-				onclick={(event) => seek(event, segment.seconds)}
+				onclick={(event) => seekOnPlainClick(event, segment.seconds)}
 			>
 				{segment.text}
 			</a>{:else if segment.kind === 'link'}<a
