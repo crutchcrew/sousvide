@@ -4,17 +4,27 @@ import {
 	type ImportResult,
 	type ImportSection,
 } from '#/lib/imports'
+import { systemPlaylistTitle } from '#/server/db/schema/library'
 
 import { NoTakeoutDataError, UnrecognizedFormatError } from './format-errors'
 import { MissingNewPipeDatabaseError, type ParsedExport } from './formats/common'
 import { parseExport } from './formats/detect'
-import { importHistory, importPlaylists, importSubscriptions } from './store'
+import {
+	importDislikes,
+	importHiddenChannels,
+	importHistory,
+	importPlaylists,
+	importSubscriptions,
+	type ImportCounts,
+} from './store'
 import {
 	parsePlaylist,
 	parseSubscriptions,
 	parseWatchHistory,
 	TakeoutFormatError,
+	type Parsed,
 	type ParsedPlaylist,
+	type ParsedPlaylistVideo,
 } from './takeout'
 import { HTML_HISTORY } from './takeout-entries'
 import { readTakeoutZip } from './takeout-zip'
@@ -130,7 +140,17 @@ export function previewOf(parsed: ParsedUpload): ImportPreview {
 			subscriptions: parsed.subscriptions.items.length,
 			playlists: parsed.playlists.items.length,
 			history: parsed.history.items.length,
+			watchLater: parsed.watchLater?.items.length,
+			liked: parsed.liked?.items.length,
+			dislikes: parsed.dislikes?.items.length,
+			hiddenChannels: parsed.hiddenChannels?.items.length,
 		},
+		positions:
+			parsed.format === 'TubeHaus'
+				? parsed.history.items.filter(
+						(entry) => entry.progress !== undefined && entry.progress !== null,
+					).length
+				: undefined,
 		errors: parsed.errors,
 	}
 }
@@ -139,7 +159,7 @@ export function previewOf(parsed: ParsedUpload): ImportPreview {
 export function sectionsFound(parsed: ParsedUpload): ImportSection[] {
 	const { counts } = previewOf(parsed)
 
-	return IMPORT_SECTIONS.filter((section) => counts[section] > 0)
+	return IMPORT_SECTIONS.filter((section) => (counts[section] ?? 0) > 0)
 }
 
 /**
@@ -165,45 +185,94 @@ async function importParsed(
 	parsed: ParsedExport,
 	selected: readonly ImportSection[] = IMPORT_SECTIONS,
 ): Promise<ImportResult> {
-	const none = { added: 0, existing: 0 }
+	const none = { added: 0, existing: 0, skipped: 0 }
 
-	const subscriptions = {
-		...(selected.includes('subscriptions')
-			? await importSubscriptions(userId, parsed.subscriptions.items)
-			: none),
-		skipped: selected.includes('subscriptions') ? parsed.subscriptions.skipped : 0,
+	async function save<T>(
+		section: ImportSection,
+		data: Parsed<T>,
+		write: (id: string, items: T[]) => Promise<ImportCounts & { skipped?: number }>,
+	) {
+		if (!selected.includes(section)) {
+			return none
+		}
+
+		const counts = await write(userId, data.items)
+
+		return { ...counts, skipped: data.skipped + (counts.skipped ?? 0) }
 	}
 
-	const playlists = {
-		...(selected.includes('playlists')
-			? await importPlaylists(userId, parsed.playlists.items)
-			: { ...none, playlists: 0 }),
-		skipped: selected.includes('playlists') ? parsed.playlists.skipped : 0,
+	const subscriptions = await save('subscriptions', parsed.subscriptions, importSubscriptions)
+
+	const history = await save('history', parsed.history, async (id, entries) => {
+		const { capped, ...counts } = await importHistory(
+			id,
+			entries,
+			parsed.format === 'Invidious' ? 'insert-only' : 'latest',
+		)
+
+		return { ...counts, skipped: capped }
+	})
+
+	const playlists = selected.includes('playlists')
+		? {
+				...(await importPlaylists(userId, parsed.playlists.items, parsed.format === 'TubeHaus')),
+				skipped: parsed.playlists.skipped,
+			}
+		: { ...none, playlists: 0 }
+
+	const sections: NonNullable<ImportResult['sections']> = { subscriptions, playlists, history }
+
+	if (parsed.watchLater) {
+		sections.watchLater = await save('watchLater', parsed.watchLater, builtIn('watch_later'))
 	}
 
-	const { capped, ...historyCounts } = selected.includes('history')
-		? await importHistory(
-				userId,
-				parsed.history.items,
-				parsed.format === 'Invidious' ? 'insert-only' : 'latest',
-			)
-		: { ...none, capped: 0 }
-
-	const history = {
-		...historyCounts,
-		skipped: selected.includes('history') ? parsed.history.skipped + capped : 0,
+	if (parsed.liked) {
+		sections.liked = await save('liked', parsed.liked, builtIn('liked'))
 	}
 
-	const sections = { subscriptions, playlists, history }
+	if (parsed.dislikes) {
+		sections.dislikes = await save('dislikes', parsed.dislikes, importDislikes)
+	}
 
-	return {
+	if (parsed.hiddenChannels) {
+		sections.hiddenChannels = await save(
+			'hiddenChannels',
+			parsed.hiddenChannels,
+			importHiddenChannels,
+		)
+	}
+
+	const result: ImportResult = {
 		format: parsed.format,
 		sections,
 		playlists: playlists.playlists,
-		added: subscriptions.added + playlists.added + history.added,
-		existing: subscriptions.existing + playlists.existing + history.existing,
-		skipped: subscriptions.skipped + playlists.skipped + history.skipped,
+		...none,
 		errors: [],
+	}
+
+	for (const counts of Object.values(sections)) {
+		result.added += counts.added
+		result.existing += counts.existing
+		result.skipped += counts.skipped
+	}
+
+	return result
+}
+
+/** The backup offers each built-in playlist separately, with a count of its videos. */
+function builtIn(kind: 'watch_later' | 'liked') {
+	return async (userId: string, videos: ParsedPlaylistVideo[]): Promise<ImportCounts> => {
+		if (videos.length === 0) {
+			return { added: 0, existing: 0 }
+		}
+
+		const { added, existing } = await importPlaylists(
+			userId,
+			[{ kind, title: systemPlaylistTitle(kind), videos }],
+			true,
+		)
+
+		return { added, existing }
 	}
 }
 

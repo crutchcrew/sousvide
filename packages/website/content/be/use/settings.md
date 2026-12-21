@@ -57,7 +57,7 @@ Invidious, **Connected apps** паказвае праграмы, у якія в�
 
 ## Даныя
 
-Імпартуйце падпіскі, плэйлісты і гісторыю праглядаў з Google Takeout, Invidious, NewPipe, FreeTube або
+Імпартуйце падпіскі, плэйлісты і гісторыю праглядаў з Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube або
 файла OPML. Глядзіце [імпарт вашых даных](subscriptions.md#імпарт-вашых-даных).
 
 ## Рэкамендацыі

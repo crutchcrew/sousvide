@@ -146,6 +146,8 @@ export const playlistVideosTable = sqliteTable(
 		addedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 		/** Seconds watched; only set in the history playlist. */
 		progress: integer(),
+		/** When the position was saved. A later watch can change addedAt without saving a position. */
+		progressAt: integer({ mode: 'timestamp_ms' }),
 	},
 	(table) => [
 		primaryKey({ columns: [table.playlistId, table.videoId] }),

@@ -14,7 +14,7 @@ die dir gehört.
 - Konten mit Anmeldung, Einladungen und optionalem anonymem Surfen.
 - Ein Startseiten-Feed mit beliebten, noch nicht gesehenen Videos aus deinen Abos, gemischt mit
   Empfehlungen, und ein Feed mit den neuesten Uploads.
-- Kanal-Abos sowie Importe aus Google Takeout, Invidious, NewPipe, FreeTube und OPML.
+- Kanal-Abos sowie Importe aus Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube und OPML.
 - YouTube-Suche und Kanalseiten mit Videos, Shorts, Livestreams, Playlists und Beiträgen.
 - Adaptive Wiedergabe, Livestreams mit DVR-Fenster, Kapitel, Untertitel und das Transkript,
   Kommentare, SponsorBlock, AirPlay und Bild-in-Bild, wo der Browser sie unterstützt.

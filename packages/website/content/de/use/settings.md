@@ -59,7 +59,7 @@ anderen Benutzer.
 
 ## Daten
 
-Importiere Abos, Playlists und Wiedergabeverlauf aus Google Takeout, Invidious, NewPipe, FreeTube
+Importiere Abos, Playlists und Wiedergabeverlauf aus Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 oder einer OPML-Datei. Siehe [Deine Daten importieren](subscriptions.md#deine-daten-importieren).
 
 ## Empfehlungen

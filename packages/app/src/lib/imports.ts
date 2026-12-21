@@ -13,7 +13,7 @@ export const IMPORT_TITLES: Record<ImportKind, string> = {
 	subscriptions: 'Subscriptions',
 	playlists: 'Playlists',
 	history: 'Watch history',
-	file: 'Another app (Invidious, NewPipe, FreeTube, OPML)',
+	file: 'Another app (TubeHaus, Invidious, NewPipe, FreeTube, OPML)',
 	takeout: 'Google Takeout',
 	auto: 'Any supported export',
 }
@@ -24,9 +24,21 @@ export function isImportKind(value: string | undefined): value is ImportKind {
 }
 
 /** The kinds of data an export can hold, and so the choices when importing one. */
-export const IMPORT_SECTIONS = ['subscriptions', 'playlists', 'history'] as const
+export const IMPORT_SECTIONS = [
+	'subscriptions',
+	'playlists',
+	'history',
+	'watchLater',
+	'liked',
+	'dislikes',
+	'hiddenChannels',
+] as const
 
 export type ImportSection = (typeof IMPORT_SECTIONS)[number]
+
+/** The original three counts are always present. Formats can offer more choices. */
+type BySection<T> = Record<'subscriptions' | 'playlists' | 'history', T> &
+	Partial<Record<ImportSection, T>>
 
 export function isImportSection(value: string): value is ImportSection {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
@@ -40,8 +52,9 @@ export function isImportSection(value: string): value is ImportSection {
 export interface ImportPreview {
 	/** The source application, such as "Google Takeout" or "NewPipe". */
 	format: string
-	/** Entries found per kind: channels, playlists and watched videos. Zero for a kind the file lacks. */
-	counts: Record<ImportSection, number>
+	counts: BySection<number>
+	/** Positions travel with watch history, never as a second copy of the same watch. */
+	positions?: number
 	/** Files inside the upload that couldn't be read although the rest could. */
 	errors: string[]
 }
@@ -50,10 +63,7 @@ export interface ImportPreview {
 export interface ImportResult {
 	/** Content-detected source application for a file import. */
 	format?: string
-	sections?: Record<
-		'subscriptions' | 'playlists' | 'history',
-		{ added: number; existing: number; skipped: number; playlists?: number }
-	>
+	sections?: BySection<{ added: number; existing: number; skipped: number; playlists?: number }>
 	/** Playlists touched; only set when importing playlists. */
 	playlists?: number
 	added: number

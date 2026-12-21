@@ -14,7 +14,7 @@ należy do ciebie.
 - Konta z logowaniem, zaproszeniami i opcjonalnym anonimowym przeglądaniem.
 - Feed na stronie głównej z popularnymi nieobejrzanymi filmami z twoich subskrypcji, wymieszanymi
   z rekomendacjami, oraz feed najnowszych filmów.
-- Subskrypcje kanałów oraz import z Google Takeout, Invidious, NewPipe, FreeTube i OPML.
+- Subskrypcje kanałów oraz import z Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube i OPML.
 - Wyszukiwanie w YouTube i strony kanałów z filmami, shortsami, transmisjami na żywo, playlistami
   i postami.
 - Adaptacyjne odtwarzanie, transmisje na żywo z oknem DVR, rozdziały, napisy i transkrypcja,

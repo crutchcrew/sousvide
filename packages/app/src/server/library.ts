@@ -83,9 +83,12 @@ export interface PlaylistVideoRow {
 	updatedAt: Date | null
 }
 
-/** True when the video row is a stub: the refresh job hasn't fetched its metadata yet. */
+/** A backup can supply enough to show a title and progress while metadata is still queued. */
 export function isStubRow(row: PlaylistVideoRow): boolean {
-	return row.updatedAt === null
+	return (
+		row.updatedAt === null &&
+		(row.duration === null || (row.title === null && row.progress === null))
+	)
 }
 
 export interface VideoState {

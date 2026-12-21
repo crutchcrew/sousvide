@@ -139,17 +139,19 @@ export function markWatched(user: User, videoId: string, db: Db = defaultDb): bo
 
 	const playlistId = systemPlaylistId(user.id, 'history')
 	const progress = user.preferences.savePlayerPosition ? sql`v.duration` : sql`NULL`
+	const now = Date.now()
 
 	return db.transaction((tx) => {
 		const { changes } = tx.run(sql`
-			INSERT INTO playlist_videos (playlistId, videoId, rank, addedAt, progress)
-			SELECT ${playlistId}, v.id, ${rankAtTop(playlistId, tx)}, ${Date.now()}, ${progress}
+			INSERT INTO playlist_videos (playlistId, videoId, rank, addedAt, progress, progressAt)
+			SELECT ${playlistId}, v.id, ${rankAtTop(playlistId, tx)}, ${now}, ${progress}, ${now}
 			FROM videos v
 			WHERE v.id = ${videoId}
 			ON CONFLICT (playlistId, videoId) DO UPDATE SET
 				rank = excluded.rank,
 				addedAt = excluded.addedAt,
-				progress = excluded.progress
+				progress = excluded.progress,
+				progressAt = excluded.progressAt
 		`)
 
 		return changes > 0
@@ -158,7 +160,7 @@ export function markWatched(user: User, videoId: string, db: Db = defaultDb): bo
 
 /**
  * Save watch progress. The heartbeat of a video already in history is one statement that updates
- * only `progress` (`rank` and `addedAt` stay where `recordWatch` put them). The first heartbeat
+ * the position and its timestamp, leaving the watch time and rank alone. The first heartbeat
  * of a known, non-live video that isn't there yet creates the row at the top, which needs the
  * top key and so a transaction. Unknown videos are not stubbed: the caller creates the `videos`
  * row before the first heartbeat. Returns whether a row was written.
@@ -178,9 +180,11 @@ export function saveProgress(
 
 	const playlistId = systemPlaylistId(user.id, 'history')
 
+	const now = Date.now()
+
 	const updated = db.run(sql`
 		UPDATE playlist_videos
-		SET progress = min(${seconds}, coalesce(v.duration, ${seconds}))
+		SET progress = min(${seconds}, coalesce(v.duration, ${seconds})), progressAt = ${now}
 		FROM videos v
 		WHERE playlist_videos.playlistId = ${playlistId}
 			AND playlist_videos.videoId = ${videoId}
@@ -194,11 +198,11 @@ export function saveProgress(
 
 	return db.transaction((tx) => {
 		const { changes } = tx.run(sql`
-			INSERT INTO playlist_videos (playlistId, videoId, rank, addedAt, progress)
-			SELECT ${playlistId}, v.id, ${rankAtTop(playlistId, tx)}, ${Date.now()}, min(${seconds}, coalesce(v.duration, ${seconds}))
+			INSERT INTO playlist_videos (playlistId, videoId, rank, addedAt, progress, progressAt)
+			SELECT ${playlistId}, v.id, ${rankAtTop(playlistId, tx)}, ${now}, min(${seconds}, coalesce(v.duration, ${seconds})), ${now}
 			FROM videos v
 			WHERE v.id = ${videoId} AND v.type NOT IN ('livestream', 'station')
-			ON CONFLICT (playlistId, videoId) DO UPDATE SET progress = excluded.progress
+			ON CONFLICT (playlistId, videoId) DO UPDATE SET progress = excluded.progress, progressAt = excluded.progressAt
 		`)
 
 		return changes > 0
