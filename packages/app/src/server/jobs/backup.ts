@@ -190,9 +190,14 @@ async function discardAbandonedStaging(dir: string, now: number): Promise<void> 
  * `VACUUM INTO` copies rows as they are, so a foreign key violation in the copy is one in the live
  * database too. Every backup then fails until someone repairs the data, and the older copies stay
  * as the last ones that restore.
+ *
+ * The copy is opened read-write, though nothing writes to it. SQLite leaves CHECK constraints out of
+ * the schema it loads on a read-only connection, so `integrity_check` there passes a row that
+ * breaks one (`sqlite3AddCheckConstraint` in `src/build.c`). The staging file is private to this
+ * run, and it is deleted if the check fails.
  */
 function verify(path: string): void {
-	const backup = new Database(path, { readonly: true })
+	const backup = new Database(path, { readwrite: true })
 
 	try {
 		const rows = backup.query<{ integrity_check: string }, []>('PRAGMA integrity_check').all()
