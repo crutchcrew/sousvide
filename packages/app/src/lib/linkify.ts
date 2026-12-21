@@ -184,7 +184,7 @@ export function rewriteYoutubeUrl(rawUrl: string): string | null {
 
 // Match http/https URLs (greedy, stops at whitespace or certain punctuation)
 // oxlint-disable-next-line eslint/require-unicode-regexp
-const URL_RE = /https?:\/\/[^\s<>"'`​]+[^\s<>"'`​.,;:!?)]/g
+export const URL_RE = /https?:\/\/[^\s<>"'`​]+[^\s<>"'`​.,;:!?)]/g
 
 /**
  * Converts a plain-text description to safe HTML with URLs linkified and

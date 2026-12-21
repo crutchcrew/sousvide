@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { linkBrand, linkHost } from './link-brands'
+import { linkAccount, linkBrand, linkHost } from './link-brands'
+
+function account(url: string): string | null {
+	const brand = linkBrand(url)
+
+	return brand === null ? null : linkAccount(url, brand)
+}
 
 describe('link brands', () => {
 	it('matches a service by its host or a subdomain of it', () => {
@@ -20,5 +26,16 @@ describe('link brands', () => {
 	it('names the host without www', () => {
 		expect(linkHost('https://www.instagram.com/unknownmortalorchestra')).toBe('instagram.com')
 		expect(linkHost('not a url')).toBe('not a url')
+	})
+
+	it('reads the account from a profile path only', () => {
+		expect(account('https://www.instagram.com/foo.bar_/')).toBe('foo.bar_')
+		expect(account('https://www.tiktok.com/@foo')).toBe('foo')
+		expect(account('https://bsky.app/profile/foo.bsky.social')).toBe('foo.bsky.social')
+		expect(account('https://www.reddit.com/r/foo/')).toBe('r/foo')
+		expect(account('https://www.instagram.com/p/abc123')).toBeNull()
+		expect(account('https://vm.tiktok.com/abc123')).toBeNull()
+		expect(account('https://www.facebook.com/profile.php?id=1')).toBeNull()
+		expect(account('https://discord.gg/abc123')).toBeNull()
 	})
 })
