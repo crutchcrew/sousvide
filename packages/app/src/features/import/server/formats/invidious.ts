@@ -41,14 +41,14 @@ export function parseInvidious(value: ExportField, now = Date.now()): ParsedExpo
 		if (!title || !Array.isArray(playlist.videos)) {
 			result.playlists.skipped += 1
 		} else {
-			const videos = rows(playlist.videos).flatMap((entry, index) => {
+			const videos = rows(playlist.videos).flatMap((entry) => {
 				const id = videoId(entry)
 
 				if (id === null) {
 					result.playlists.skipped += 1
 				}
 
-				return id === null ? [] : [{ videoId: id, addedAt: now + index }]
+				return id === null ? [] : [{ videoId: id, addedAt: now }]
 			})
 
 			result.playlists.items.push({ title, kind: null, videos })
