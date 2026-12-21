@@ -183,8 +183,10 @@ jobs:
               exit 1
             fi
           done
-          # A re-run reuses the tag it created
-          target=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2> /dev/null || true)
+          # A re-run reuses the tag it created. git/ref/tags/<tag> prints its 404 body on stdout, so
+          # look the tag up in matching-refs, which lists nothing for a missing tag
+          target=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" \
+            --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
           if [ -z "$target" ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" > /dev/null
           elif [ "$target" != "$SHA" ]; then

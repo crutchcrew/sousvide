@@ -20,6 +20,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          # A release pull request's checks vouch for the commit its merge tags, so they test that
+          # commit rather than its merge with main
+          ref: ${{ startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.sha || '' }}
           # The migration check compares against the latest release tag
           fetch-depth: 0
           persist-credentials: false
@@ -100,6 +103,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          # The commit a release's merge tags, as in the checks job
+          ref: ${{ startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.sha || '' }}
           persist-credentials: false
 
       - name: Set up Bun
