@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
 import { describeLink, formatDescription } from './format-description'
+import { escapeHtml } from './linkify'
 
 function format(text: string): string {
 	return formatDescription(text, (brand) => `/logos/${brand.slug}.svg`)
-}
-
-/** The text a reader sees. */
-function visible(html: string): string {
-	return html.replaceAll(/<[^>]*>/gu, '')
 }
 
 describe('formatDescription', () => {
@@ -92,8 +88,7 @@ describe('formatDescription', () => {
 			'don`t, won`t',
 			'  two  spaces\n\n\ttab',
 		]) {
-			expect(visible(format(text)).replaceAll('&#96;', '`')).toBe(text)
-			expect(format(text)).not.toContain('<')
+			expect(format(text)).toBe(escapeHtml(text))
 		}
 	})
 
