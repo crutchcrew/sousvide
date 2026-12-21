@@ -20,18 +20,23 @@ function permissions(path: string): string {
 }
 
 /**
- * Runs a backup into `dir` and returns the modes of the backup directory, of the staging copy as
- * `VACUUM INTO` left it, and of the finished backup.
+ * Runs a backup into `dir` and returns the modes of the backup directory, of the staging directory and
+ * the copy in it as `VACUUM INTO` left them, and of the finished backup.
  */
 async function backupModes(dir: string): Promise<Record<string, string>> {
 	const run = sqlite.run.bind(sqlite)
+	const staging: string[] = []
 	const staged: string[] = []
 
 	const spy = spyOn(sqlite, 'run').mockImplementation((...args: Parameters<typeof sqlite.run>) => {
 		const changes = run(...args)
 
-		for (const name of new Glob('*.partial').scanSync({ cwd: dir })) {
-			staged.push(permissions(join(dir, name)))
+		for (const name of new Glob('*.partial').scanSync({ cwd: dir, onlyFiles: false })) {
+			staging.push(permissions(join(dir, name)))
+
+			for (const copy of new Glob('*').scanSync({ cwd: join(dir, name) })) {
+				staged.push(permissions(join(dir, name, copy)))
+			}
 		}
 
 		return changes
@@ -40,7 +45,12 @@ async function backupModes(dir: string): Promise<Record<string, string>> {
 	try {
 		const { path } = await runBackup(sqlite, dir)
 
-		return { dir: permissions(dir), partial: staged.join(','), backup: permissions(path) }
+		return {
+			dir: permissions(dir),
+			staging: staging.join(','),
+			partial: staged.join(','),
+			backup: permissions(path),
+		}
 	} finally {
 		spy.mockRestore()
 	}
@@ -67,6 +77,7 @@ describe.each([
 
 		expect(await withUmask(mask, async () => backupModes(dir))).toEqual({
 			dir: '700',
+			staging: '700',
 			partial: '600',
 			backup: '600',
 		})
@@ -79,6 +90,7 @@ describe.each([
 
 		expect(await withUmask(mask, async () => backupModes(dir))).toEqual({
 			dir: '700',
+			staging: '700',
 			partial: '600',
 			backup: '600',
 		})
@@ -94,8 +106,8 @@ describe.each([
 			const first = await withUmask(mask, async () => backupModes(dir))
 			const second = await withUmask(mask, async () => backupModes(dir))
 
-			expect(first).toEqual({ dir: '755', partial: '600', backup: '600' })
-			expect(second).toEqual({ dir: '755', partial: '600', backup: '600' })
+			expect(first).toEqual({ dir: '755', staging: '700', partial: '600', backup: '600' })
+			expect(second).toEqual({ dir: '755', staging: '700', partial: '600', backup: '600' })
 			expect(warn).toHaveBeenCalledTimes(1)
 			expect(`${warn.mock.calls[0]?.[0]}`).toContain(`${dir} is open to other users (mode 0755)`)
 		} finally {
@@ -112,6 +124,7 @@ describe.each([
 		try {
 			expect(await withUmask(mask, async () => backupModes(dir))).toEqual({
 				dir: '750',
+				staging: '700',
 				partial: '600',
 				backup: '600',
 			})
