@@ -71,7 +71,8 @@ Invidious, NewPipe, FreeTube ou un fichier OPML. Voir
 
 Choisissez quels types de vidéo peuvent apparaître dans vos recommandations : les VOD (directs
 passés), les directs et les stations (flux 24 h/24). Les VOD et les stations sont activées par
-défaut, les directs sont désactivés. Vos abonnements, eux, affichent toujours tout.
+défaut, les directs sont désactivés. Désactiver les VOD les retire aussi du fil d'accueil pour vos
+abonnements ; la page **Live** les affiche toujours dans **Past streams**.
 
 Sous **History**, **Watch History** et **Video watch progress** déterminent si les vidéos que vous
 regardez et votre position dans celles-ci sont enregistrées. Les deux sont activés par défaut.

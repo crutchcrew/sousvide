@@ -64,7 +64,8 @@ arquivo OPML. Veja [importe seus dados](subscriptions.md#importe-seus-dados).
 
 Escolha quais tipos de vídeo podem aparecer nas suas recomendações: VODs (transmissões ao vivo
 anteriores), transmissões ao vivo e estações (transmissões 24/7). VODs e estações vêm ativados por
-padrão, e transmissões ao vivo vêm desativadas. As suas inscrições continuam mostrando tudo.
+padrão, e transmissões ao vivo vêm desativadas. Desativar os VODs também tira os VODs das suas
+inscrições do feed inicial; a página **Live** continua mostrando-os em **Past streams**.
 
 Em **History**, **Watch History** e **Video watch progress** decidem se os vídeos que você assiste e a
 sua posição neles são registrados. Os dois vêm ativados por padrão. Desativar o histórico interrompe o

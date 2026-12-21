@@ -1401,6 +1401,61 @@ describe('feed', () => {
 		})
 	})
 
+	describe('fetchFeed: subscription VODs follow the VOD setting', () => {
+		let testUser: Awaited<ReturnType<typeof userRowFactory.create>>
+		let upload: ReturnType<typeof videoFactory.build>
+		let vod: ReturnType<typeof videoFactory.build>
+
+		beforeAll(async () => {
+			testUser = await userRowFactory.transient({ db }).create({ displayName: 'Test user' })
+
+			await playlistFactory.transient({ db, systemUserId: testUser.id }).createList(3)
+			const now = Date.now()
+
+			const testChannel = await channelFactory
+				.transient({ db })
+				.create({ title: 'Test channel', refreshedAt: new Date(now) })
+
+			await subscriptionFactory
+				.transient({ db })
+				.create({ userId: testUser.id, channelId: testChannel.id })
+			upload = await videoFactory.transient({ db }).create({
+				channelId: testChannel.id,
+				views: 1000,
+				publishedAt: new Date(now - 20 * DAY),
+				updatedAt: new Date(now),
+			})
+			vod = await videoFactory.transient({ db }).create({
+				channelId: testChannel.id,
+				type: 'vod',
+				views: 1000,
+				publishedAt: new Date(now - 20 * DAY - 1000),
+				updatedAt: new Date(now),
+			})
+		})
+
+		it('keeps a subscription VOD while VODs are on', async () => {
+			const videos = await fetchFeed(testUser, db, noRelated)
+			const ids = videos.map((v) => v.id)
+
+			expect(ids).toContain(upload.id)
+			expect(ids).toContain(vod.id)
+		})
+
+		it('leaves a subscription VOD out once VODs are off', async () => {
+			const user = {
+				...testUser,
+				preferences: { ...testUser.preferences, recommendVods: false },
+			}
+
+			const videos = await fetchFeed(user, db, noRelated)
+			const ids = videos.map((v) => v.id)
+
+			expect(ids).toContain(upload.id)
+			expect(ids).not.toContain(vod.id)
+		})
+	})
+
 	// ---------------------------------------------------------------------------
 	// fetchFeed: watched recommendation videos never shown (end-to-end)
 	// ---------------------------------------------------------------------------

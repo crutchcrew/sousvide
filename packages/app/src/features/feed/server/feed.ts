@@ -143,9 +143,10 @@ export function isFeedEligible(video: { type: VideoType }): boolean {
 }
 
 /**
- * Whether the user's "Show in recommendations" settings allow a recommended video of this kind.
- * Videos always pass; shorts never do. `vod` is a finished live stream, `livestream` a live one and
- * `station` a 24/7 stream (the lockup's STATION badge, see `VideoType`).
+ * Whether the user's "Show in recommendations" settings allow a home-feed video of this kind, from
+ * either half: subscriptions or recommendations. Videos always pass; shorts never do. `vod` is a
+ * finished live stream, `livestream` a live one and `station` a 24/7 stream (the lockup's STATION
+ * badge, see `VideoType`).
  */
 export function isRecommendable(
 	video: { type: VideoType },
@@ -403,11 +404,17 @@ export async function fetchFeedFull(
 		recShare = Math.max(0.2, Math.min(0.6, 0.4 * (recCTR / subCTR)))
 	}
 
+	/*
+	 * The kind settings drop subscription VODs at sample time, like the recommendations above. The
+	 * cached pool keeps them, so changing a setting needs no rebuild and VODs still seed recommendations.
+	 */
+	const subCandidates = scored.filter((c) => isRecommendable(c.video, user.preferences))
+
 	// Pools are shared and cached: copy each video to attach this account's progress.
 	// `pickFeed` creates these wrappers; only the cached video needs a per-request copy.
 	return fillLastRow(
 		pickFeed(
-			weightedSample(scored, scored.length),
+			weightedSample(subCandidates, subCandidates.length),
 			weightedSample(recCandidates, recCandidates.length),
 			recShare,
 		),
