@@ -3,7 +3,7 @@ import { CryptoHasher } from 'bun'
 import { invariant } from '@crutchcrew/invariant'
 import { type } from 'arktype'
 
-import { cachedFor, mapLimit } from './cache'
+import { cachedFor } from './cache'
 import { config } from './config'
 import { readBounded } from './guard-body'
 
@@ -18,7 +18,7 @@ const EMPTY_TTL_MS = 15 * 60_000
 
 const BACKOFF_MS = 5 * 60_000
 
-/** Prefixes asked at once: a page of cards has a different one for nearly every video. */
+/** Requests at once, instance-wide: a page of cards has a different prefix for nearly every video. */
 const CONCURRENCY = 6
 
 /** Characters of the SHA-256 hex digest sent to the server: the API returns every video sharing them. */
@@ -29,6 +29,10 @@ const HASH_PREFIX_LENGTH = 4
  * touches the network and only answers already cached are used.
  */
 let downUntil = 0
+
+let running = 0
+
+const waiting: (() => void)[] = []
 
 const submission = { original: 'boolean', votes: 'number', locked: 'boolean' } as const
 
@@ -92,6 +96,33 @@ function toBranding({ titles, thumbnails, casualVotes = [] }: VideoEntry): DeArr
 	}
 }
 
+/**
+ * Runs a request once one of the `CONCURRENCY` slots is free. The limit sits here rather than on the
+ * lookups because the cache refreshes a stale answer in the background, after its lookup returned.
+ */
+async function inTurn<T>(request: () => Promise<T>): Promise<T> {
+	if (running < CONCURRENCY) {
+		running += 1
+	} else {
+		await new Promise<void>((resolve) => {
+			waiting.push(resolve)
+		})
+	}
+
+	try {
+		return await request()
+	} finally {
+		const next = waiting.shift()
+
+		// The slot passes straight to the next in line, so `running` stays at the limit.
+		if (next === undefined) {
+			running -= 1
+		} else {
+			next()
+		}
+	}
+}
+
 async function fetchPrefix(baseUrl: string, prefix: string): Promise<BrandingByVideo> {
 	const response = await fetch(`${baseUrl}/api/branding/${prefix}`, {
 		headers: { accept: 'application/json', 'user-agent': 'sousvide' },
@@ -137,18 +168,19 @@ async function lookupPrefix(
 		return await cachedFor(
 			`dearrow:${baseUrl}:${prefix}`,
 			(answer) => (videoIds.every((id) => answer.has(id)) ? FOUND_TTL_MS : EMPTY_TTL_MS),
-			async () => {
-				invariant(Date.now() >= downUntil, 'DeArrow is backing off')
+			async () =>
+				inTurn(async () => {
+					invariant(Date.now() >= downUntil, 'DeArrow is backing off')
 
-				try {
-					return await fetchPrefix(baseUrl, prefix)
-				} catch (error) {
-					invariant.warn('[dearrow]', prefix, error)
-					downUntil = Date.now() + BACKOFF_MS
+					try {
+						return await fetchPrefix(baseUrl, prefix)
+					} catch (error) {
+						invariant.warn('[dearrow]', prefix, error)
+						downUntil = Date.now() + BACKOFF_MS
 
-					throw error
-				}
-			},
+						throw error
+					}
+				}),
 		)
 	} catch {
 		return new Map()
@@ -171,15 +203,17 @@ export async function getDeArrowBranding(
 
 	const prefixes = [...Map.groupBy(new Set(videoIds), hashPrefix)]
 
-	const found = await mapLimit(prefixes, CONCURRENCY, async ([prefix, ids]) => {
-		const answer = await lookupPrefix(baseUrl, prefix, ids)
+	const found = await Promise.all(
+		prefixes.map(async ([prefix, ids]) => {
+			const answer = await lookupPrefix(baseUrl, prefix, ids)
 
-		return ids.flatMap((id) => {
-			const branding = answer.get(id)
+			return ids.flatMap((id) => {
+				const branding = answer.get(id)
 
-			return branding ? [[id, branding] as const] : []
-		})
-	})
+				return branding ? [[id, branding] as const] : []
+			})
+		}),
+	)
 
 	return new Map(found.flat())
 }

@@ -102,7 +102,7 @@ describe('getDeArrowBranding', () => {
 			expect(requests).toEqual([`${BASE}/api/branding/88cf`, `${BASE}/api/branding/5f6b`])
 		})
 
-		it('asks a few prefixes at a time', async () => {
+		it('asks a few prefixes at a time, in background refreshes too', async () => {
 			let running = 0
 			let most = 0
 
@@ -115,9 +115,16 @@ describe('getDeArrowBranding', () => {
 				return Response.json({})
 			}
 
-			await titles(...Array.from({ length: 30 }, (_, index) => `few${index}`))
+			const videoIds = Array.from({ length: 30 }, (_, index) => `few${index}`)
 
+			await titles(...videoIds)
 			expect(requests).toHaveLength(30)
+
+			// The stale answers come back at once; a new prefix waits behind their 30 refreshes.
+			later(16)
+			await titles(...videoIds)
+			await titles(ONE)
+			expect(requests).toHaveLength(61)
 			expect(most).toBe(6)
 		})
 
