@@ -1,6 +1,7 @@
 import { $, CryptoHasher, file, Glob, sleep, write } from 'bun'
 import { Database } from 'bun:sqlite'
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, setSystemTime } from 'bun:test'
+import { getuid } from 'node:process'
 
 import { createImageCache } from './image-cache'
 
@@ -147,6 +148,75 @@ describe('createImageCache', () => {
 
 			expect(await cache.size()).toBe(0)
 			expect(await file(temporary).exists()).toBe(false)
+		})
+	})
+
+	describe('a failed start', () => {
+		// Root can delete from a read-only directory, so the failed eviction this relies on never happens.
+		it.skipIf(getuid?.() === 0)(
+			'starts again from a clean index once the directory is usable',
+			async () => {
+				const first = createImageCache({ dir, maxBytes: 1000 })
+
+				await first.put('a', bytesOf(10, 1), 'webp')
+				await sleep(20)
+				await first.put('b', bytesOf(10, 2), 'webp')
+
+				// Read-only, so the start indexes both files and then fails to evict the older one.
+				await $`chmod 555 ${dir}`
+
+				const cache = createImageCache({ dir, maxBytes: 15, retryDelayMs: 0 })
+
+				try {
+					expect(await failure(cache.size())).toBeInstanceOf(Error)
+				} finally {
+					await $`chmod 755 ${dir}`
+				}
+
+				// Only what is on disk counts: nothing the failed start indexed is counted twice or kept stale.
+				expect(await cache.size()).toBe(10)
+				expect(await cache.get('a')).toBeNull()
+				expect(await cache.get('b')).toEqual({ bytes: bytesOf(10, 2), format: 'webp' })
+				expect(await Array.fromAsync(new Glob('*').scan({ cwd: dir }))).toEqual([
+					`${nameOf('b')}.webp`,
+				])
+			},
+		)
+
+		it('waits out the retry delay instead of trying again on every call', async () => {
+			const blocker = `${dir}/blocker`
+
+			await $`mkdir -p ${dir}`
+			await write(blocker, 'not a directory')
+
+			const start = Date.now()
+
+			setSystemTime(start)
+
+			try {
+				const cache = createImageCache({
+					dir: `${blocker}/cache`,
+					maxBytes: 1000,
+					retryDelayMs: 1000,
+				})
+
+				const error = await failure(cache.size())
+
+				expect(error).toBeInstanceOf(Error)
+
+				await file(blocker).delete()
+				setSystemTime(start + 999)
+
+				// Within the delay the failure is served again without another attempt.
+				expect(await failure(cache.size())).toBe(error)
+
+				setSystemTime(start + 1000)
+
+				expect(await cache.size()).toBe(0)
+				expect(await cache.get('a')).toBeNull()
+			} finally {
+				setSystemTime()
+			}
 		})
 	})
 
