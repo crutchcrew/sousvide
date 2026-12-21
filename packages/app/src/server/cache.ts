@@ -229,14 +229,16 @@ export function getYoutubeRequestCount(): number {
 }
 
 /**
- * Maps items with at most `limit` concurrent calls. Failed items are logged and dropped.
+ * Maps items with at most `limit` concurrent calls and returns each item's outcome at its own
+ * index, so a caller can tell a lookup that failed from one that found nothing. Failed items are
+ * logged.
  */
-export async function mapLimit<T, R>(
+export async function mapLimitSettled<T, R>(
 	items: readonly T[],
 	limit: number,
 	fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-	const results = Array.from<R | undefined>({ length: items.length })
+): Promise<PromiseSettledResult<R>[]> {
+	const results = Array.from<PromiseSettledResult<R>>({ length: items.length })
 	let next = 0
 
 	async function worker() {
@@ -246,14 +248,30 @@ export async function mapLimit<T, R>(
 
 			try {
 				// oxlint-disable-next-line eslint/no-await-in-loop
-				results[index] = await fn(items[index])
+				results[index] = { status: 'fulfilled', value: await fn(items[index]) }
 			} catch (error) {
 				invariant.warn('[mapLimit] item failed:', items[index], error)
+				results[index] = { status: 'rejected', reason: error }
 			}
 		}
 	}
 
 	await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
 
-	return results.filter((result): result is R => result !== undefined)
+	return results
+}
+
+/**
+ * Maps items with at most `limit` concurrent calls. Failed items are logged and dropped.
+ */
+export async function mapLimit<T, R>(
+	items: readonly T[],
+	limit: number,
+	fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+	const results = await mapLimitSettled(items, limit, fn)
+
+	return results.flatMap((result) =>
+		result.status === 'fulfilled' && result.value !== undefined ? [result.value] : [],
+	)
 }
