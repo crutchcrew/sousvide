@@ -33,8 +33,11 @@ concurrency:
 jobs:
   build:
     name: Build the site
-    # Follows stable tag releases only (a `push` run), not the nightlies checks.yml dispatches for every push to main
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    # Follows releases only, not the nightlies checks.yml dispatches for every push to main. Releases
+    # are dispatched too (release-pr.yml), so the run's title tells them apart.
+    if: >-
+      github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' &&
+      !contains(github.event.workflow_run.display_title, '-nightly.'))
     runs-on: ubuntu-latest
     steps:
       - name: Resolve the tag

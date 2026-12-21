@@ -73,7 +73,8 @@ sousvide is pre-1.0: a release may change the schema in a way that needs a **fre
 re-import**; never assume in-place upgrades work. Process:
 
 1. Read the target release notes (<https://github.com/crutchcrew/sousvide/releases>) and
-   `CHANGELOG.md`; tell the user about breaking changes.
+   `packages/app/changelog/<version>.md` for each version in between; tell the user about breaking
+   changes.
 2. Record the current version (`docker compose images`, or the `ok v<version>` line from
    `curl http://localhost:7676/healthz`).
 3. Take a backup (above) including `auth-secret` and the configuration.
