@@ -283,29 +283,38 @@ describe('backfill-videos', () => {
 
 		it('doubles the delay after each further failure, up to the cap', async () => {
 			testVideos = await videoFactory.transient({ db }).createList(1)
-			const [{ id }] = testVideos
 
 			await failPasses(3, T0)
 
-			// Fails at every retry: delays run 1h, 2h, 4h, ... until MAX_RETRY_DELAY_MS.
-			let nowMs = T0
-			let delay = RETRY_DELAY_MS
+			const attemptedAt: number[] = []
 
-			while (delay < MAX_RETRY_DELAY_MS) {
-				nowMs += delay
-				// oxlint-disable-next-line eslint/no-await-in-loop
-				await failPasses(1, nowMs)
-				delay = Math.min(delay * 2, MAX_RETRY_DELAY_MS)
+			async function failingPassAt(nowMs: number): Promise<void> {
+				await backfillVideos({
+					db,
+					fetch: async () => {
+						attemptedAt.push(nowMs)
+						throw new Error('simulated fetch failure')
+					},
+					now: () => nowMs,
+				})
 			}
 
-			const calls: string[] = []
-			const fetch = healthyFetch(calls)
+			const delays = [1, 2, 4, 8, 16].map((hours) => hours * RETRY_DELAY_MS)
+			delays.push(MAX_RETRY_DELAY_MS, MAX_RETRY_DELAY_MS)
 
-			await backfillVideos({ db, fetch, now: () => nowMs + MAX_RETRY_DELAY_MS - 1 })
-			expect(calls).toEqual([])
+			const deadlines: number[] = []
+			let failedAt = T0
 
-			await backfillVideos({ db, fetch, now: () => nowMs + MAX_RETRY_DELAY_MS })
-			expect(calls).toEqual([id])
+			for (const delay of delays) {
+				// oxlint-disable-next-line eslint/no-await-in-loop
+				await failingPassAt(failedAt + delay - 1)
+				failedAt += delay
+				deadlines.push(failedAt)
+				// oxlint-disable-next-line eslint/no-await-in-loop
+				await failingPassAt(failedAt)
+			}
+
+			expect(attemptedAt).toEqual(deadlines)
 		})
 
 		it('counts a confirmed-unavailable retry as filled', async () => {
