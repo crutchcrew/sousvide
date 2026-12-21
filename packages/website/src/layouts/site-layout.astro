@@ -103,6 +103,7 @@ const beacon = beaconAttributes(env.SOUSVIDE_WEBSITE_CF_BEACON_TOKEN)
 		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="twitter:image" content={socialPreview} />
 		<script is:inline set:html={appearanceInit}></script>
+		<slot name="head" />
 	</head>
 	<body class="min-h-full bg-background font-sans text-foreground antialiased">
 		<a

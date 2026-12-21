@@ -24,7 +24,9 @@ const port = env.E2E_PORT ?? '4400'
 
 const docsPort = env.E2E_DOCS_PORT ?? '4401'
 
-// The nightly playback run (`--grep @youtube`) doesn't touch the docs, so it skips their server.
+env.E2E_WEBSITE_PORT ??= '4402'
+
+// The nightly playback run (`--grep @youtube`) doesn't touch the docs or the website, so it skips their servers.
 const nightly = argv.some(
 	(argument, index) =>
 		argument === '--grep=@youtube' || (argument === '--grep' && argv[index + 1] === '@youtube'),
@@ -33,6 +35,8 @@ const nightly = argv.some(
 const baseURL = `http://127.0.0.1:${port}`
 
 env.E2E_DOCS_URL = `http://127.0.0.1:${docsPort}`
+
+env.E2E_WEBSITE_URL = `http://127.0.0.1:${env.E2E_WEBSITE_PORT}`
 
 const docsServer: WebServer = {
 	command: 'bun ./tests/e2e/setup/global-setup.ts && bun ./src/start.ts',
@@ -50,6 +54,16 @@ const docsServer: WebServer = {
 		SOUSVIDE_REGISTRATION: 'closed',
 		SOUSVIDE_PUBLIC_DOCS: 'true',
 	},
+}
+
+// The built public website, for what only it serves: the 404 page GitHub Pages answers missing paths with.
+const websiteServer: WebServer = {
+	command: 'bun ./tests/e2e/setup/serve-website.ts',
+	url: `${env.E2E_WEBSITE_URL}/404.html`,
+	reuseExistingServer: false,
+	stdout: 'pipe',
+	stderr: 'pipe',
+	timeout: 30_000,
 }
 
 export default defineConfig({
@@ -86,6 +100,6 @@ export default defineConfig({
 				SOUSVIDE_TRUST_PROXY: '127.0.0.1',
 			},
 		},
-		...(nightly ? [] : [docsServer]),
+		...(nightly ? [] : [docsServer, websiteServer]),
 	],
 })
