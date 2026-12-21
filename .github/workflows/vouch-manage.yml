@@ -19,10 +19,11 @@ on:
 
 permissions: {}
 
-# Serializes changes to the vouched file
+# Serializes changes to the vouched file. queue: max keeps every waiting command; by default a new
+# run cancels the one already pending
 concurrency:
   group: vouch-manage
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   issue:
