@@ -30,7 +30,10 @@ async function openTranscript(page: Page): Promise<{ dialog: Locator; video: Loc
 	})
 	await page.goto(`/watch?v=${videoId}`)
 
-	const video = page.getByRole('region').filter({ has: page.locator('video') }).locator('video')
+	const video = page
+		.getByRole('region')
+		.filter({ has: page.locator('video') })
+		.locator('video')
 
 	await expect
 		// oxlint-disable-next-line typescript/promise-function-async
@@ -109,13 +112,14 @@ test.describe('Transcript', () => {
 		await expect(page).toHaveURL(`/watch?v=${videoId}`)
 	})
 
-	test('Download saves the track as WebVTT, SubRip or plain text @youtube', async ({ page }) => {
-		const { dialog } = await openTranscript(page)
-		for (const [item, extension, first] of [
-			['WebVTT (.vtt)', 'vtt', 'WEBVTT'],
-			['SubRip (.srt)', 'srt', '1'],
-			['Plain text (.txt)', 'txt', cues[0]?.text ?? ''],
-		] as const) {
+	for (const [item, extension, first] of [
+		['WebVTT (.vtt)', 'vtt', 'WEBVTT'],
+		['SubRip (.srt)', 'srt', '1'],
+		['Plain text (.txt)', 'txt', cues[0]?.text ?? ''],
+	] as const) {
+		test(`Download saves the track as ${item} @youtube`, async ({ page }) => {
+			const { dialog } = await openTranscript(page)
+
 			await dialog.getByRole('button', { name: 'Download' }).click()
 
 			const saved = page.waitForEvent('download')
@@ -126,12 +130,14 @@ test.describe('Transcript', () => {
 			const body = await file(await download.path()).text()
 
 			// Named after the video's title, not its id.
-			expect(download.suggestedFilename()).toMatch(new RegExp(String.raw`^.+ \[en\]\.${extension}$`, 'u'))
+			expect(download.suggestedFilename()).toMatch(
+				new RegExp(String.raw`^.+ \[en\]\.${extension}$`, 'u'),
+			)
 			expect(download.suggestedFilename()).not.toContain(videoId)
 			expect(body.split('\n')[0]).toBe(first)
 			expect(body.split('\n').filter((line) => line.includes(' --> '))).toHaveLength(
 				extension === 'txt' ? 0 : cues.length,
 			)
-		}
-	})
+		})
+	}
 })
