@@ -341,9 +341,10 @@ function markVideoUnavailable(videoId: string, database: Db): void {
 }
 
 /**
- * A DB row is used only when `video_details.fetchedAt` is fresh. Livestreams are never served
- * from the DB: whether one is still live can change at any moment, and no column records it —
- * every livestream watch always re-fetches so `isLive` is accurate. Exported for unit testing.
+ * A DB row is used only when `video_details.fetchedAt` is fresh. Livestreams and stations are never
+ * served from the DB: whether one is live can change at any moment (a station is a 24/7 stream, but
+ * it can go offline), and no column records it, so their watches re-fetch to get `isLive` right.
+ * Exported for unit testing.
  */
 // oxlint-disable-next-line eslint/complexity
 export async function readFreshVideo(
@@ -358,7 +359,7 @@ export async function readFreshVideo(
 		.where(eq(videosTable.id, videoId))
 		.get()
 
-	if (row === undefined || row.video.type === 'livestream') {
+	if (row === undefined || row.video.type === 'livestream' || row.video.type === 'station') {
 		return null
 	}
 
