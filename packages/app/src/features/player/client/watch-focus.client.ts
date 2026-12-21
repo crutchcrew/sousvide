@@ -64,6 +64,16 @@ function endGesture(): void {
 	}
 }
 
+function setAtTop(visible: boolean): void {
+	atTop = visible
+
+	if (atTop) {
+		document.addEventListener('touchmove', onTouchMove, { passive: false })
+	} else if (!gesture) {
+		document.removeEventListener('touchmove', onTouchMove)
+	}
+}
+
 function observeTop(): void {
 	const top = document.querySelector('#pull-to-refresh-top')
 
@@ -71,18 +81,11 @@ function observeTop(): void {
 		return
 	}
 
-	// Share the document-top marker above the sticky header. Moves must be cancelable before touchstart.
+	// The first touch can land before the observer reports the document-top marker.
+	setAtTop(scrollY <= 0)
 	observer = new IntersectionObserver((entries, source) => {
-		if (source !== observer) {
-			return
-		}
-
-		atTop = entries.at(-1)?.isIntersecting ?? false
-
-		if (atTop) {
-			document.addEventListener('touchmove', onTouchMove, { passive: false })
-		} else if (!gesture) {
-			document.removeEventListener('touchmove', onTouchMove)
+		if (source === observer) {
+			setAtTop(entries.at(-1)?.isIntersecting ?? false)
 		}
 	})
 	observer.observe(top)
