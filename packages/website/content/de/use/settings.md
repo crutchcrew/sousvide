@@ -66,7 +66,8 @@ oder einer OPML-Datei. Siehe [Deine Daten importieren](subscriptions.md#deine-da
 
 Wähle, welche Arten von Videos in deinen Empfehlungen auftauchen dürfen: VODs (vergangene
 Livestreams), Livestreams und Stations (24/7-Streams). VODs und Stations sind standardmäßig an,
-Livestreams sind aus. Deine Abos zeigen weiterhin alles.
+Livestreams sind aus. Sind VODs aus, verschwinden auch die VODs deiner Abos aus dem
+Startseiten-Feed; die Seite **Live** listet sie weiterhin unter **Past streams**.
 
 Unter **History** entscheiden **Watch History** und **Video watch progress**, ob die Videos, die du
 schaust, und deine Position darin gespeichert werden. Beide sind standardmäßig an. Schaltest du den

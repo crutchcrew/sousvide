@@ -67,7 +67,8 @@ TubeHaus, Invidious, NewPipe, FreeTube o un archivo OPML. Consulta
 
 Elige qué tipos de vídeo pueden aparecer en tus recomendaciones: VOD (directos pasados), directos y
 emisoras (streams 24/7). Los VOD y las emisoras están activados por defecto y los directos,
-desactivados. Tus suscripciones siguen mostrándolo todo.
+desactivados. Si desactivas los VOD, los de tus suscripciones también salen del feed de inicio; la
+página **Live** los sigue mostrando en **Past streams**.
 
 En **History**, **Watch History** y **Video watch progress** deciden si se registran los vídeos que
 ves y tu posición en ellos. Ambos están activados por defecto. Desactivar el historial detiene el

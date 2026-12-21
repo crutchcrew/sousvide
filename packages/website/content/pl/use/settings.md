@@ -65,7 +65,8 @@ lub pliku OPML. Zobacz [zaimportuj swoje dane](subscriptions.md#zaimportuj-swoje
 
 Wybierz, jakie rodzaje filmów mogą pojawiać się w twoich rekomendacjach: VOD (minione transmisje na
 żywo), transmisje na żywo i stacje (transmisje 24/7). VOD i stacje są domyślnie włączone, a
-transmisje na żywo wyłączone. Twoje subskrypcje nadal pokazują wszystko.
+transmisje na żywo wyłączone. Po wyłączeniu VOD znikają one także ze strony głównej dla twoich
+subskrypcji; strona **Live** nadal pokazuje je w **Past streams**.
 
 W sekcji **History** opcje **Watch History** i **Video watch progress** decydują, czy zapisywane są
 oglądane filmy i twoja pozycja w nich. Obie są domyślnie włączone. Wyłączenie historii zatrzymuje
