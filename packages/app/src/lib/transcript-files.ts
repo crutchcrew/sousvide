@@ -3,17 +3,20 @@ import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript
 /** The files the transcript dialog saves: WebVTT, SubRip and plain text. */
 export type TranscriptFormat = 'vtt' | 'srt' | 'txt'
 
+/* How long the last cue shows when the track gives it no duration. */
+const FALLBACK_DURATION_MS = 2000
+
 /*
  * Each cue's end. Auto-generated captions roll, so a cue often lasts past the start of the next one;
- * cutting it there keeps a player from showing two lines at once. A next cue at the same time leaves
- * the end alone, so no cue ends before it starts.
+ * cutting it at the next later start keeps a player from showing two lines at once. A cue with no
+ * duration runs to that start, or for a short while when it is the last one, so it still shows.
  */
 function ends(cues: readonly TranscriptCue[]): number[] {
 	return cues.map(({ startMs, durationMs }, index) => {
-		const end = startMs + durationMs
-		const next = cues.at(index + 1)?.startMs
+		const next = cues.slice(index + 1).find((cue) => cue.startMs > startMs)?.startMs
+		const end = durationMs > 0 ? startMs + durationMs : (next ?? startMs + FALLBACK_DURATION_MS)
 
-		return next !== undefined && next > startMs ? Math.min(end, next) : end
+		return next === undefined ? end : Math.min(end, next)
 	})
 }
 
