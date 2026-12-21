@@ -100,14 +100,14 @@ export async function parseNewPipeDatabase(
 			const title = text(row.name).trim()
 
 			if (title) {
-				const videos = (byPlaylist.get(row.uid) ?? []).flatMap((stream, index) => {
+				const videos = (byPlaylist.get(row.uid) ?? []).flatMap((stream) => {
 					const id = stream.service_id === 0 ? urlId(stream.url, 'video') : null
 
 					if (id === null) {
 						result.playlists.skipped += 1
 					}
 
-					return id === null ? [] : [{ videoId: id, addedAt: now + index }]
+					return id === null ? [] : [{ videoId: id, addedAt: now }]
 				})
 
 				result.playlists.items.push({ title, kind: null, videos })

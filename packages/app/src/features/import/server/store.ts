@@ -201,8 +201,8 @@ export interface PlaylistImportCounts extends ImportCounts {
  * others by title into the playlist of that name (or a new one). Videos are only ever added.
  * Idempotent: re-running the same import is safe.
  *
- * New videos go to the top, the most recently added first. The entries a playlist already has
- * keep their ranks: re-ranking would undo a manual order.
+ * New videos go on top, newest first and same-time ones in source order. Stored entries keep their
+ * ranks: re-ranking would undo a manual order.
  */
 export async function importPlaylists(
 	userId: string,
@@ -215,8 +215,9 @@ export async function importPlaylists(
 
 		let added = 0
 
-		// Oldest first: each chunk goes above the one before, so the newest video ends at the top.
-		const oldestFirst = videos.toSorted((a, b) => a.addedAt - b.addedAt)
+		// Oldest first: each chunk goes above the one before, so the newest video ends at the top. The
+		// source goes in reversed, so the stable sort leaves the first of same-time videos at the top.
+		const oldestFirst = lastFirst(videos).toSorted((a, b) => a.addedAt - b.addedAt)
 
 		for (const txChunk of chunks(oldestFirst, CHUNK_TX)) {
 			const before = videoCount(playlistId)
@@ -251,6 +252,14 @@ export async function importPlaylists(
 	}
 
 	return total
+}
+
+/** The source last first; a video listed twice at one time keeps its first place (NewPipe). */
+function lastFirst(videos: ParsedPlaylist['videos']): ParsedPlaylist['videos'] {
+	const reversed = videos.toReversed()
+	const last = new Map(reversed.map((v, i) => [`${v.videoId}@${v.addedAt}`, i] as const))
+
+	return reversed.filter((v, i) => last.get(`${v.videoId}@${v.addedAt}`) === i)
 }
 
 /**
