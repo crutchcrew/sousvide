@@ -106,5 +106,30 @@ test.describe('documentation at /docs', () => {
 			await expect(page).toHaveURL(/\/signin\?next=/u)
 			expect(await statusOf(page, '/api/watch/DLOQOUWmRpI?parts=counts')).toBe(401)
 		})
+
+		/* WCAG 2.1.4: a bare character must not be a page-wide shortcut, so only ⌘K / Ctrl K opens search. */
+		test('search opens with Ctrl K, and a bare slash leaves focus where it was', async ({
+			page,
+		}) => {
+			await page.goto('/docs/install/source')
+			// Search is an island: until it hydrates, no key would reach it and the first check would pass vacuously.
+			await expect(
+				page.locator('astro-island', { has: page.locator('[aria-keyshortcuts]') }),
+			).not.toHaveAttribute('ssr')
+
+			const copyPage = page.getByRole('button', { name: 'Copy page' })
+			const search = page.getByRole('combobox', { name: 'Search documentation' })
+
+			await copyPage.focus()
+			await page.keyboard.press('/')
+			await expect(copyPage).toBeFocused()
+			await expect(page.getByRole('dialog')).toHaveCount(0)
+
+			await page.keyboard.press('ControlOrMeta+k')
+			await expect(search).toBeFocused()
+
+			await page.keyboard.type('docker/compose')
+			await expect(search).toHaveValue('docker/compose')
+		})
 	})
 })

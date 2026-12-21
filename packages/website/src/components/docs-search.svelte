@@ -1,6 +1,8 @@
 <!--
 	The search trigger and its dialog. The index is the JSON the build writes next to the docs
-	(`search.json`), fetched on first open. Opens with ⌘K / Ctrl K or `/`.
+	(`search.json`), fetched on first open. Opens with ⌘K / Ctrl K. No bare-character shortcut
+	such as `/`: WCAG 2.1.4 needs one to be switchable off or remappable, and it would take focus
+	from whatever control the reader is on.
 -->
 <script lang="ts">
 	import {
@@ -149,12 +151,6 @@
 	}
 
 	function onWindowKeydown(event: KeyboardEvent) {
-		const target = event.target instanceof HTMLElement ? event.target : null
-
-		const editing =
-			target !== null &&
-			(target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName))
-
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 			event.preventDefault()
 
@@ -163,9 +159,6 @@
 			} else {
 				open()
 			}
-		} else if (event.key === '/' && !editing && !event.metaKey && !event.ctrlKey && !event.altKey) {
-			event.preventDefault()
-			open()
 		}
 	}
 
