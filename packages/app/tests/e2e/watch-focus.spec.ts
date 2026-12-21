@@ -235,6 +235,7 @@ test.describe('Watch focus', () => {
 		await expect(page.locator(siteHeader)).toBeVisible()
 		await expect(page.locator('html')).not.toHaveCSS('overflow', 'hidden')
 		await expect.poll(async () => touchMoveListeners(client)).toBe(1)
+		await page.locator('h1').tap({ trial: true })
 		await enterFocus(page)
 	})
 
