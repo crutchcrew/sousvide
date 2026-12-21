@@ -139,10 +139,8 @@ jobs:
     permissions:
       # Creates the tag
       contents: write
-      # Starts the Release workflow
+      # Starts the Release workflow and reads the commit's Checks run
       actions: write
-      # Reads the commit's required checks
-      checks: read
     steps:
       # Asks the API rather than checking out: the job only reads tags, checks and two files
       - name: Tag the branch and start Release
@@ -175,14 +173,14 @@ jobs:
             echo "::error::$notes is still a draft (TODO(release))"
             exit 1
           fi
-          for check in 'Check, test and build' 'End-to-end tests'; do
-            passed=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" -f check_name="$check" -f status=completed \
-              --jq '[.check_runs[] | select(.conclusion == "success")] | length')
-            if [ "$passed" = "0" ]; then
-              echo "::error::\"$check\" hasn't passed for $SHA; once it has, tag it $tag and push the tag"
-              exit 1
-            fi
-          done
+          # The commit's own Checks run, from a push or a dispatch (a pull_request run tests its merge
+          # with main). It can still be running when the pull request merges, so wait for it.
+          run=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs" -f head_sha="$SHA" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request")][0].id // empty')
+          if [ -z "$run" ] || ! gh run watch "$run" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status > /dev/null; then
+            echo "::error::Checks haven't passed on $SHA itself; once they have, tag it $tag and push the tag"
+            exit 1
+          fi
           # A re-run reuses the tag it created. git/ref/tags/<tag> prints its 404 body on stdout, so
           # look the tag up in matching-refs, which lists nothing for a missing tag
           target=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" \

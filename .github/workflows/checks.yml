@@ -3,7 +3,9 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main]
+    # A release branch's own commits, since merging its pull request tags the last one
+    # (release-pr.yml): a pull_request run tests the commit's merge with main instead
+    branches: [main, 'release/v*']
   # The notices, AiSList and Shaka workflows start a run after pushing to a PR branch: a push made
   # with GITHUB_TOKEN starts no pull_request run of its own, and main requires these checks
   workflow_dispatch:
@@ -20,9 +22,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # A release pull request's checks vouch for the commit its merge tags, so they test that
-          # commit rather than its merge with main
-          ref: ${{ startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.sha || '' }}
           # The migration check compares against the latest release tag
           fetch-depth: 0
           persist-credentials: false
@@ -92,19 +91,14 @@ jobs:
 
   e2e:
     name: End-to-end tests
-    # Other pull requests run the suite locally; Dependabot's get it here before merge, and a
-    # release's too: Release requires it to have passed on the commit the merge tags
-    if: >-
-      github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]' ||
-      startsWith(github.head_ref, 'release/v')
+    # Other pull requests run the suite locally; Dependabot's get it here before merge
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # The commit a release's merge tags, as in the checks job
-          ref: ${{ startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.sha || '' }}
           persist-credentials: false
 
       - name: Set up Bun
