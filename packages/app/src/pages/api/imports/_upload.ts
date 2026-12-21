@@ -1,5 +1,4 @@
 import { file, type BunFile } from 'bun'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { invariant } from '@crutchcrew/invariant'
@@ -8,6 +7,7 @@ import { createHistoryGate } from '#/features/import/server/history-gate'
 import { TakeoutFormatError, UnrecognizedFormatError } from '#/features/import/server/takeout'
 import { HttpError, type ErrorBody } from '#/server/http'
 import { IMPORT_LIMITS, saveBodyLimited } from '#/server/limits'
+import { withPrivateTempDir } from '#/server/temp'
 import type { User } from '#/server/user'
 
 import type { ImportKind } from '../../../lib/imports'
@@ -116,7 +116,8 @@ const historyGate = createHistoryGate(IMPORT_LIMITS.concurrentHistory)
  * Streams an upload to disk, within `maxBytes` whatever Content-Length claims, before claiming one
  * of the processing slots, then hands the file to `handle`. One such request per user at a time and
  * a few across the instance: the parsed file is held in memory, so these bound what a handful of
- * users can pin. The temporary file is removed afterwards, so nothing of an upload is kept.
+ * users can pin. The file goes in a private temporary directory that is removed afterwards, so
+ * nothing of an upload is kept and no other local account can read it meanwhile.
  */
 export async function withUpload(
 	{ user, request, kind, maxBytes, reads = false }: UploadRequest,
@@ -179,35 +180,34 @@ async function claimAndHandle(
 		)
 	}
 
-	const tempFile = file(join(tmpdir(), `sousvide-import-${crypto.randomUUID()}.json`))
-
 	try {
-		// oxlint-disable-next-line typescript/no-non-null-assertion
-		await saveBodyLimited(request, maxBytes, tempFile.name!)
-		const releaseSlot = historyGate.claimSlot()
+		return await withPrivateTempDir('sousvide-import-', async (dir) => {
+			const path = join(dir, 'upload.json')
 
-		if (!releaseSlot) {
-			const response = fail(
-				503,
-				'IMPORT_BUSY',
-				'Too many history imports are running. Try again shortly',
-			)
+			await saveBodyLimited(request, maxBytes, path)
+			const releaseSlot = historyGate.claimSlot()
 
-			response.headers.set('Retry-After', `${IMPORT_LIMITS.busyRetryAfterSec}`)
+			if (!releaseSlot) {
+				const response = fail(
+					503,
+					'IMPORT_BUSY',
+					'Too many history imports are running. Try again shortly',
+				)
 
-			return response
-		}
+				response.headers.set('Retry-After', `${IMPORT_LIMITS.busyRetryAfterSec}`)
 
-		try {
-			return await handle(tempFile, AbortSignal.any([request.signal, own.signal]))
-		} finally {
-			releaseSlot()
-		}
+				return response
+			}
+
+			try {
+				return await handle(file(path), AbortSignal.any([request.signal, own.signal]))
+			} finally {
+				releaseSlot()
+			}
+		})
 	} catch (error) {
 		return failure(error, kind, reads ? 'read' : 'save')
 	} finally {
-		// oxlint-disable-next-line eslint/no-empty-function
-		await tempFile.delete().catch(() => {})
 		releaseUser()
 	}
 }

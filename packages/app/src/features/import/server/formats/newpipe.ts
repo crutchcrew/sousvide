@@ -1,7 +1,8 @@
-import { file, write } from 'bun'
+import { write } from 'bun'
 import { Database } from 'bun:sqlite'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
+
+import { createPrivateFile, withPrivateTempDir } from '#/server/temp'
 
 import { TakeoutFormatError } from '../takeout'
 import {
@@ -43,16 +44,25 @@ function subscriptionExport(entries: (JsonRecord | SqliteRow)[]): ParsedExport {
 /** Schema: TeamNewPipe/NewPipe database/{subscription,stream,history,playlist} entities.
  * access_date uses Converters.offsetDateTimeToTimestamp (epoch milliseconds).
  */
-// oxlint-disable-next-line eslint/max-statements -- fixed schema queries and resource cleanup share one lifetime
 export async function parseNewPipeDatabase(
 	bytes: Uint8Array,
 	now = Date.now(),
 ): Promise<ParsedExport> {
-	const tempPath = path.join(tmpdir(), `sousvide-newpipe-${crypto.randomUUID()}.db`)
+	/* The copy, and any journal SQLite puts beside it, stays in a directory only this user can enter. */
+	return withPrivateTempDir('sousvide-newpipe-', async (dir) => {
+		const tempPath = path.join(dir, 'newpipe.db')
+		await createPrivateFile(tempPath)
+		await write(tempPath, bytes)
+
+		return readDatabase(tempPath, now)
+	})
+}
+
+/** Reads a NewPipe database file; any failure is a format error. */
+function readDatabase(tempPath: string, now: number): ParsedExport {
 	let database: Database | null = null
 
 	try {
-		await write(tempPath, bytes, { mode: 0o600 })
 		database = new Database(tempPath, { readonly: true })
 
 		const subscriptions = database
@@ -121,9 +131,5 @@ export async function parseNewPipeDatabase(
 		throw new TakeoutFormatError('Invalid or unsupported NewPipe database export')
 	} finally {
 		database?.close()
-
-		if (await file(tempPath).exists()) {
-			await file(tempPath).delete()
-		}
 	}
 }
