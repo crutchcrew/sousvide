@@ -26,6 +26,15 @@ lorsque le conteneur est remplacé. Docker initialise un nouveau volume nommé a
 des répertoires de l'image. Si vous utilisez plutôt un répertoire de l'hôte, rendez-le d'abord
 accessible en écriture à l'utilisateur de l'image.
 
+L'image crée `/data` avec le mode `0700`, si bien qu'un nouveau volume nommé est privé dès le
+départ, et le serveur crée la base de données, ses fichiers `-wal` et `-shm` et chaque sauvegarde
+avec le mode `0600`. Il ne change pas le mode d'un répertoire de l'hôte ou d'un volume qui existe
+déjà, y compris celui monté pour `SOUSVIDE_BACKUP_DIR` : donnez-lui vous-même le mode `0700`. Si
+d'autres utilisateurs peuvent lire un répertoire de sauvegardes existant, le serveur l'indique une
+fois dans le journal. Une base de données que vous restaurez à la main garde le mode du fichier
+copié et le transmet à ses nouveaux fichiers `-wal` et `-shm` : gardez donc les fichiers restaurés
+en `0600`.
+
 ## Avec docker run
 
 1. Installez Docker et choisissez la version de l'image sur GitHub Releases :

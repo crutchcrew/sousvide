@@ -2,6 +2,7 @@ import { $, file, write } from 'bun'
 import { join } from 'node:path'
 
 import { config } from '../config'
+import { createPrivateDir } from '../private-storage'
 
 const MIN_SECRET_LENGTH = 32
 
@@ -57,8 +58,10 @@ export async function loadAuthSecrets(sources: SecretSources = {}): Promise<read
 		omitPadding: true,
 	})
 
-	const target = secretFile(sources.dataDir ?? config.dataDir)
+	const dataDir = sources.dataDir ?? config.dataDir
+	const target = secretFile(dataDir)
 
+	createPrivateDir(dataDir)
 	// Write ignores `mode`, so create the file private before the secret goes in.
 	await $`install -m 600 /dev/null ${target.name}`
 	await write(target, secret)
