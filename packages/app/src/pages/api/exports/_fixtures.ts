@@ -97,8 +97,13 @@ export function seed(userId: string): void {
 		{ id: 'exportvid01', at: 30 },
 		{ id: 'exportvid02', at: 40 },
 	])
+	// Liked again since: the rating is newer than the playlist entry.
+	db.update(videoRatingsTable)
+		.set({ ratedAt: new Date(35) })
+		.where(and(eq(videoRatingsTable.userId, userId), eq(videoRatingsTable.videoId, 'exportvid01')))
+		.run()
 	fill(systemPlaylistId(userId, 'history'), [
-		{ id: 'exportvid01', at: 70, progress: 45, progressAt: 65 },
+		{ id: 'exportvid01', at: 70, progress: 45.25, progressAt: 65 },
 		{ id: 'exportvid02', at: 60, progressAt: 61 },
 		{ id: 'exportvid03', at: 50, progress: 12 },
 		{ id: 'exportvid04', at: 40 },

@@ -17,6 +17,7 @@ import { ranksAtTop, rerankByAddedAt } from '#/server/playlist-rank'
 import { selectHistoryToStore } from './history-cap'
 import { insertChannels, insertVideos, updatePlayerDurations } from './metadata'
 import {
+	dateLikes,
 	lastFirst,
 	unrated,
 	userPlaylist,
@@ -213,6 +214,10 @@ export async function importPlaylists(
 					)
 					.onConflictDoNothing({ target: PLAYLIST_ENTRY_KEY })
 					.run()
+
+				if (backup !== null && kind === 'liked') {
+					dateLikes(userId, chunk)
+				}
 			})
 			added += videoCount(playlistId) - before
 			// oxlint-disable-next-line eslint/no-await-in-loop

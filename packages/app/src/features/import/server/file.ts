@@ -10,7 +10,7 @@ import { NoTakeoutDataError, UnrecognizedFormatError } from './format-errors'
 import { MissingNewPipeDatabaseError, type ParsedExport } from './formats/common'
 import { parseExport } from './formats/detect'
 import { isZip } from './formats/zip'
-import { backupOf, type Backup } from './playlist'
+import { backupOf, type Backup, type ImportedVideo } from './playlist'
 import { importHistory, importPlaylists, importSubscriptions } from './store'
 import {
 	importDislikes,
@@ -25,7 +25,6 @@ import {
 	TakeoutFormatError,
 	type Parsed,
 	type ParsedPlaylist,
-	type ParsedPlaylistVideo,
 } from './takeout'
 import { HTML_HISTORY } from './takeout-entries'
 import { readTakeoutZip } from './takeout-zip'
@@ -268,7 +267,7 @@ async function importParsed(
 
 /** The backup offers each built-in playlist separately, with a count of its videos. */
 function builtIn(kind: 'watch_later' | 'liked', backup: Backup) {
-	return async (userId: string, videos: ParsedPlaylistVideo[]): Promise<ImportCounts> => {
+	return async (userId: string, videos: ImportedVideo[]): Promise<ImportCounts> => {
 		if (videos.length === 0) {
 			return { added: 0, existing: 0 }
 		}

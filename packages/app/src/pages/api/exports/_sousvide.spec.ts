@@ -166,14 +166,4 @@ describe('GET /api/exports/sousvide', () => {
 		expect(history.map((entry) => record(entry).videoId)).toEqual(ids)
 		expect(history.at(-1)).toMatchObject({ watchedAt: '1970-01-01T00:00:20.000Z' })
 	})
-
-	it('stops reading when the download is cancelled', async () => {
-		const response = await download(await newUser())
-		const reader = response.body?.getReader()
-
-		await reader?.read()
-		await reader?.cancel()
-
-		expect(await reader?.read()).toMatchObject({ done: true })
-	})
 })

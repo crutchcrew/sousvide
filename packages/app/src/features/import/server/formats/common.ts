@@ -2,7 +2,7 @@ import { type } from 'arktype'
 
 import type { JsonValue } from '#/lib/json'
 
-import type { ImportedPlaylist } from '../playlist'
+import type { ImportedPlaylist, ImportedVideo } from '../playlist'
 import {
 	TakeoutFormatError,
 	type Parsed,
@@ -27,7 +27,7 @@ export interface ParsedExport {
 	playlists: Parsed<ImportedPlaylist>
 	history: Parsed<ParsedHistoryEntry>
 	watchLater?: Parsed<ParsedPlaylistVideo>
-	liked?: Parsed<ParsedPlaylistVideo>
+	liked?: Parsed<ImportedVideo>
 	dislikes?: Parsed<ParsedRatedVideo>
 	hiddenChannels?: Parsed<ParsedSubscription>
 	hiddenVideos?: Parsed<ParsedPlaylistVideo>

@@ -3,7 +3,7 @@ import { type } from 'arktype'
 import { BACKUP_VERSION } from '#/lib/sousvide-backup'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
 
-import type { ImportedPlaylist } from '../playlist'
+import type { ImportedPlaylist, ImportedVideo } from '../playlist'
 import {
 	takeoutInvariant,
 	type Parsed,
@@ -25,9 +25,10 @@ import {
 	type ParsedRatedVideo,
 } from './common'
 
-const durationSeconds = type('number.integer > 0')
+const durationSeconds = type('number > 0')
 
-const playedSeconds = type('number.integer >= 0')
+// The player saves fractions of a second.
+const playedSeconds = type('number >= 0')
 
 const privacy = type.enumerated(...PLAYLIST_PRIVACY)
 
@@ -85,6 +86,12 @@ function playlistVideo(row: JsonRecord): ParsedPlaylistVideo | null {
 	return entry && addedAt !== null ? { ...entry, addedAt } : null
 }
 
+function likedVideo(row: JsonRecord): ImportedVideo | null {
+	const entry = playlistVideo(row)
+
+	return entry && { ...entry, ratedAt: timestamp(row.ratedAt) ?? undefined }
+}
+
 function watch(row: JsonRecord): ParsedHistoryEntry | null {
 	const entry = video(row)
 	const watchedAt = timestamp(row.watchedAt)
@@ -140,7 +147,7 @@ export function parseSousvide(source: JsonRecord): ParsedExport {
 		playlists: playlists(source.playlists),
 		history: list(source.history, watch),
 		watchLater: list(source.watchLater, playlistVideo),
-		liked: list(source.liked, playlistVideo),
+		liked: list(source.liked, likedVideo),
 		dislikes: list(source.dislikes, ratedVideo),
 		hiddenChannels: list(source.hiddenChannels, channel),
 		hiddenVideos: list(source.hiddenVideos, hiddenVideo),

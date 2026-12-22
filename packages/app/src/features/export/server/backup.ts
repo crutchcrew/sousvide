@@ -59,6 +59,30 @@ function playlistVideos(playlistId: string) {
 		.all()
 }
 
+/** Liked videos from the top. Liking one again dates the rating but not the entry, so both dates count. */
+function liked(userId: string) {
+	return db
+		.select({
+			videoId: playlistVideosTable.videoId,
+			addedAt: playlistVideosTable.addedAt,
+			ratedAt: videoRatingsTable.ratedAt,
+			...VIDEO,
+		})
+		.from(playlistVideosTable)
+		.innerJoin(videosTable, eq(videosTable.id, playlistVideosTable.videoId))
+		.leftJoin(channelsTable, eq(channelsTable.id, videosTable.channelId))
+		.leftJoin(
+			videoRatingsTable,
+			and(
+				eq(videoRatingsTable.userId, userId),
+				eq(videoRatingsTable.videoId, playlistVideosTable.videoId),
+			),
+		)
+		.where(eq(playlistVideosTable.playlistId, systemPlaylistId(userId, 'liked')))
+		.orderBy(asc(playlistVideosTable.rank), asc(playlistVideosTable.videoId))
+		.all()
+}
+
 /**
  * The watch history a page at a time, by video id. A video watched during the download moves to the
  * top of the history but keeps its id, so none is left out or listed twice; `watchedAt` has the order.
@@ -202,7 +226,6 @@ function* playlists(userId: string): Generator<string, undefined> {
 /** The file in pieces, each read from the database when it is asked for. */
 function* backupParts(userId: string, now: Date): Generator<string, undefined> {
 	const watchLaterId = systemPlaylistId(userId, 'watch_later')
-	const likedId = systemPlaylistId(userId, 'liked')
 
 	const head = JSON.stringify({
 		format: BACKUP_FORMAT,
@@ -217,7 +240,7 @@ function* backupParts(userId: string, now: Date): Generator<string, undefined> {
 	yield ',\n"watchLater":'
 	yield* jsonRows(playlistVideos(watchLaterId))
 	yield ',\n"liked":'
-	yield* jsonRows(playlistVideos(likedId))
+	yield* jsonRows(liked(userId))
 	yield ',\n"dislikes":'
 	yield* jsonRows(dislikes(userId))
 	yield ',\n"history":'

@@ -12,8 +12,14 @@ import {
 
 import type { ParsedPlaylist, ParsedPlaylistVideo } from './takeout'
 
+export interface ImportedVideo extends ParsedPlaylistVideo {
+	/** When a liked video was last rated: liking it again leaves `addedAt` as it was. */
+	ratedAt?: number
+}
+
 /** A playlist to import. Only a sousvide backup has more than a list; it applies to a playlist the import makes. */
 export interface ImportedPlaylist extends ParsedPlaylist {
+	videos: ImportedVideo[]
 	description?: string
 	privacy?: (typeof PLAYLIST_PRIVACY)[number]
 	createdAt?: number
@@ -32,11 +38,7 @@ export function backupOf(format: string): Backup {
  * or an explicit unrating. TubeHaus has no rating dates, so existing choices win in both directions.
  * The user's own backup brings back a rating that was removed since, as it does a removed video.
  */
-export function unrated(
-	userId: string,
-	videos: ParsedPlaylistVideo[],
-	backup: Backup,
-): ParsedPlaylistVideo[] {
+export function unrated(userId: string, videos: ImportedVideo[], backup: Backup): ImportedVideo[] {
 	const videoIds = videos.map((video) => video.videoId)
 
 	const rated = db
@@ -56,8 +58,20 @@ export function unrated(
 	return videos.filter((video) => !ids.has(video.videoId))
 }
 
+/** Dates the ratings of newly liked videos: the trigger that wrote them only knows `addedAt`. */
+export function dateLikes(userId: string, videos: ImportedVideo[]): void {
+	for (const { videoId, ratedAt } of videos) {
+		if (ratedAt !== undefined) {
+			db.update(videoRatingsTable)
+				.set({ ratedAt: new Date(ratedAt) })
+				.where(and(eq(videoRatingsTable.userId, userId), eq(videoRatingsTable.videoId, videoId)))
+				.run()
+		}
+	}
+}
+
 /** The source last first; a video listed twice at one time keeps its first place (NewPipe). */
-export function lastFirst(videos: ParsedPlaylist['videos']): ParsedPlaylist['videos'] {
+export function lastFirst(videos: ImportedVideo[]): ImportedVideo[] {
 	const reversed = videos.toReversed()
 	const last = new Map(reversed.map((v, i) => [`${v.videoId}@${v.addedAt}`, i] as const))
 
