@@ -216,6 +216,45 @@ describe('createBotGuardWindow', () => {
 			expect(factory).toHaveBeenCalledTimes(2)
 		})
 
+		it('drops the minter of the old address at once, also when a new one fails', async () => {
+			await rotateProxy()
+			expect(minters[0]?.shutdown).toHaveBeenCalledTimes(1)
+
+			const failure = new Error('BotGuard unavailable')
+			factory?.mockRejectedValueOnce(failure)
+			expect(await mintPoToken('video', factory ?? undefined).catch((error) => error)).toBe(failure)
+
+			// A rotation also ends the wait after a failure.
+			await rotateProxy()
+			expect(await mintPoToken('video', factory ?? undefined)).toBeString()
+		})
+
+		it('discards a minter that was still being built when the address changed', async () => {
+			await rotateProxy()
+			const created = minters.length
+			const { promise, resolve } = Promise.withResolvers<null>()
+			const build = factory?.getMockImplementation()
+
+			factory?.mockImplementationOnce(async () => {
+				await promise
+
+				if (build === undefined) {
+					throw new Error('The factory has no implementation')
+				}
+
+				return build()
+			})
+
+			const minted = mintPoToken('video', factory ?? undefined)
+			await rotateProxy()
+			resolve(null)
+
+			expect(await minted).toBeString()
+			expect(minters).toHaveLength(created + 2)
+			expect(minters[created]?.shutdown).toHaveBeenCalledTimes(1)
+			expect(minters[created + 1]?.shutdown).not.toHaveBeenCalled()
+		})
+
 		it('keeps minting with the previous minter if recreation fails', async () => {
 			reportIgnoredToken(tokenBytes)
 			reportIgnoredToken(tokenBytes)

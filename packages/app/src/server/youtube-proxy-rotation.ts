@@ -111,7 +111,8 @@ export function createProxyRotation({
 				redirect: 'error',
 			})
 
-			await response.body?.cancel()
+			// The status is the answer: a body that breaks off does not undo the new address.
+			await response.body?.cancel().catch(() => null)
 
 			if (!response.ok) {
 				record('failed', reason)

@@ -75,6 +75,13 @@ sousvide übergibt dem Proxy jeden Hostnamen, sodass der Proxy ihn auflöst. Was
 preisgibt, etwa DNS-Abfragen aus deinem Netzwerk, hängt vom Proxy ab. Fällt der Proxy aus, schlagen
 die Anfragen fehl: sousvide weicht nicht auf eine direkte Verbindung aus.
 
+Die IPv4-Voraussetzung und die Prüfung mit `curl -4` oben gelten für eine direkte Verbindung. Den Weg
+über den Proxy prüfst du dort, wo der Proxy erreichbar ist:
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
 ### Adressrotation
 
 `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` ist für einen Proxy gedacht, der seine Adresse wechseln kann.

@@ -75,6 +75,13 @@ servidor. sousvide entrega al proxy cada nombre de host, de modo que es el proxy
 Lo que el proxy revele a su vez, como las consultas DNS que haga desde tu red, depende del proxy. Si
 el proxy está caído, las peticiones fallan: sousvide no recurre a una conexión directa.
 
+El requisito de IPv4 y la comprobación con `curl -4` de arriba se refieren a una conexión directa. Para
+probar la ruta a través del proxy, ejecuta esto donde el proxy sea accesible:
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
 ### Rotación de dirección
 
 `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` es para un proxy que puede cambiar de dirección. Cuando la

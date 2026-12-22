@@ -41,6 +41,12 @@ YouTube 会向许多云和数据中心的地址显示机器人检查。如果你
 
 设置代理后，Google 在这些请求中看到的是代理的地址，而不是你服务器的地址。sousvide 把每个主机名交给代理，由代理负责解析。代理自身会暴露什么（例如它从你的网络发出的 DNS 查询）取决于代理。如果代理不可用，请求会失败：sousvide 不会退回到直接连接。
 
+上文的 IPv4 要求和 `curl -4` 检查针对的是直接连接。要测试经由代理的路径，请在能访问代理的地方运行：
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
 ### 地址轮换
 
 `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` 用于能够更换地址的代理。当某个视频的元数据请求或播放器请求遇到机器人检查时，sousvide 会向该 URL 发送 POST，并最多等待 45 秒。2xx 响应表示代理已经换上新地址。
