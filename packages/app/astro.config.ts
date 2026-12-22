@@ -1,6 +1,9 @@
+import { env } from 'bun'
+
 import { unified } from '@astrojs/markdown-remark'
 import node from '@astrojs/node'
 import svelte from '@astrojs/svelte'
+import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { tailwindReference } from '@sousvide/ui/tailwind-reference'
 import { rehypeCodeBlocks, rehypeTables } from '@sousvide/website/code-blocks'
 import {
@@ -58,7 +61,12 @@ export default defineConfig({
 		endpoint: { route: '/_image', entrypoint: './src/server/image-endpoint.ts' },
 	},
 	vite: {
-		plugins: [tailwindReference(`${import.meta.dirname}/src/main.css`), tailwindcss()],
+		plugins: [
+			// The bundle measurement (perf/i18n-size.ts) builds against a catalog with more languages
+			paraglideVitePlugin({ project: env.I18N_SPIKE_PROJECT ?? './project.inlang' }),
+			tailwindReference(`${import.meta.dirname}/src/main.css`),
+			tailwindcss(),
+		],
 		// The Svelte dependency crawl otherwise externalizes these source packages.
 		ssr: { noExternal: ['astro', '@sousvide/player', '@sousvide/ui', '@lucide/svelte'] },
 		// Ship hoisted scripts as files, never inline: ClientRouter appends a `data:` sentinel script

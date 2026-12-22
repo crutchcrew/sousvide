@@ -1,0 +1,20 @@
+---
+import { sleep } from 'bun'
+
+import * as m from '#/lib/paraglide/messages'
+import { getLocale } from '#/lib/paraglide/runtime'
+
+interface Props {
+	/** Milliseconds this part of the page waits, so requests overlap while they stream. */
+	delay: number
+}
+
+await sleep(Astro.props.delay)
+
+/* Reads the request's language after the wait, when the first bytes of the page are already sent. */
+const language = new Intl.DisplayNames(getLocale(), { type: 'language' }).of(getLocale()) ?? ''
+---
+
+<p data-testid="late" data-locale={getLocale()}>
+	{m.spike_page_intro({ language })}
+</p>
