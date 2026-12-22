@@ -93,7 +93,9 @@ export function keyboard(
 				(!player.playable && shortcut.anytime !== true) ||
 				shortcut.when?.(player) === false ||
 				(key === ' ' ? ownsSpace(event.target, root) : ownsKey(event.target, key)) ||
-				document.querySelector(OPEN_LAYER) !== null
+				document.querySelector(OPEN_LAYER) !== null ||
+				// The page makes the player inert under a layer of its own, such as the app's drawer.
+				root.closest('[inert]') !== null
 			) {
 				return
 			}

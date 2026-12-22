@@ -193,6 +193,13 @@ describe('keyboard', () => {
 		},
 	)
 
+	it('does nothing while the page keeps the player inert', () => {
+		document.body.setAttribute('inert', '')
+		expect(working()).toEqual([])
+		document.body.removeAttribute('inert')
+		expect(working()).toEqual(KEYS)
+	})
+
 	it('works while a menu is mounted but closed', () => {
 		add('<div role="menu" popover="manual"></div>')
 
