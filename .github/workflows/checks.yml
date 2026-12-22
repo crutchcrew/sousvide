@@ -6,8 +6,9 @@ on:
     # A release branch's own commits, since merging its pull request tags the last one
     # (release-pr.yml): a pull_request run tests the commit's merge with main instead
     branches: [main, 'release/v*']
-  # The notices, AiSList and Shaka workflows start a run after pushing to a PR branch: a push made
-  # with GITHUB_TOKEN starts no pull_request run of its own, and main requires these checks
+  # The notices, Shaka and release workflows start a run on the branch they push. It includes the
+  # end-to-end suite, and release-pr.yml waits for it before tagging, but GitHub doesn't count a
+  # dispatched run toward the checks main requires: those come from the pull_request run
   workflow_dispatch:
 
 permissions:

@@ -1,6 +1,7 @@
 # Refreshes packages/aislist/data/aislist.csv from the upstream AiSList every day and keeps one pull
 # request open with the changes. Opening it needs "Allow GitHub Actions to create and approve pull
-# requests" in the repository's Actions settings.
+# requests" in the repository's Actions settings. GitHub holds that pull request's Checks run until
+# someone with write access selects "Approve workflows to run" on it.
 name: AiSList refresh
 
 on:
@@ -11,8 +12,6 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  # To dispatch Checks for the pushed branch: main requires them to merge
-  actions: write
 
 concurrency:
   group: aislist
@@ -55,11 +54,9 @@ jobs:
           git add packages/aislist/data/aislist.csv
           git commit -m "chore(aislist): refresh channel list" -m "$SUMMARY"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" aislist/refresh
-          body="$(printf 'Refreshes `packages/aislist/data/aislist.csv` from the upstream AiSList blocklist.\n\n%s\n\nPushes made with `GITHUB_TOKEN` start no `pull_request` checks, so the workflow dispatches Checks for this branch itself. Review the diff, then merge.' "$SUMMARY")"
+          body="$(printf 'Refreshes `packages/aislist/data/aislist.csv` from the upstream AiSList blocklist.\n\n%s\n\nReview the diff, select **Approve workflows to run** to start Checks, then merge once they pass.' "$SUMMARY")"
           if [ -n "$(gh pr list --head aislist/refresh --json number --jq '.[].number')" ]; then
             gh pr edit aislist/refresh --body "$body"
           else
             gh pr create --head aislist/refresh --base main --title "chore(aislist): refresh channel list" --body "$body"
           fi
-          # A GITHUB_TOKEN push starts no pull_request run, so dispatch the checks main requires
-          gh workflow run checks.yml --ref aislist/refresh
