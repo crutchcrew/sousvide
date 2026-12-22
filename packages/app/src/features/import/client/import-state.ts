@@ -5,8 +5,8 @@
 
 import { IMPORT_SECTIONS, type ImportPreview, type ImportSection } from '#/lib/imports'
 
-/** The apps whose exports the server really recognizes; the idle copy lists exactly these. */
-export const PROVIDERS = 'Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube and OPML'
+/** The apps, this one included, whose exports the server really recognizes; the idle copy lists exactly these. */
+export const PROVIDERS = 'sousvide, Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube and OPML'
 
 export const ACCEPT = '.zip,.json,.csv,.db,.opml,.xml'
 
@@ -29,6 +29,7 @@ export const SECTION_LABELS: Record<ImportSection, string> = {
 	liked: 'Liked videos',
 	dislikes: 'Dislikes',
 	hiddenChannels: 'Hidden channels',
+	hiddenVideos: 'Hidden videos',
 }
 
 const NOUNS: Record<ImportSection, [one: string, many: string]> = {
@@ -39,6 +40,7 @@ const NOUNS: Record<ImportSection, [one: string, many: string]> = {
 	liked: ['video', 'videos'],
 	dislikes: ['video', 'videos'],
 	hiddenChannels: ['channel', 'channels'],
+	hiddenVideos: ['video', 'videos'],
 }
 
 /** "142 channels", "1 playlist", "2,310 videos". */

@@ -1,4 +1,5 @@
 ---
+import { Button } from '@sousvide/ui/button'
 import { Page } from '@sousvide/ui/page'
 
 import AppearanceSettings from '#/features/account/client/appearance-settings.svelte'
@@ -68,18 +69,38 @@ const { preferences } = user
 				)}
 				{tab === 'security' && <SecuritySettings user={user} render={render} saved={saved} />}
 				{tab === 'data' && (
-					<section aria-labelledby="data-heading" class="flex max-w-xl flex-col gap-4">
-						<div class="flex flex-col gap-1">
-							<h2 id="data-heading" class="text-body-lg font-medium">
-								Your data
-							</h2>
-							<p class="text-body leading-normal text-muted-foreground">
-								Import subscriptions, playlists and watch history from YouTube or another app: a
-								one-time copy. Nothing is synced back.
-							</p>
-						</div>
-						<ImportFile client:load />
-					</section>
+					<div class="flex flex-col gap-8">
+						<section aria-labelledby="data-heading" class="flex max-w-xl flex-col gap-4">
+							<div class="flex flex-col gap-1">
+								<h2 id="data-heading" class="text-body-lg font-medium">
+									Your data
+								</h2>
+								<p class="text-body leading-normal text-muted-foreground">
+									Import subscriptions, playlists and watch history from YouTube or another app: a
+									one-time copy. Nothing is synced back.
+								</p>
+							</div>
+							<ImportFile client:load />
+						</section>
+						<section aria-labelledby="export-heading" class="flex max-w-xl flex-col gap-4">
+							<div class="flex flex-col gap-1">
+								<h2 id="export-heading" class="text-body-lg font-medium">
+									Back up your library
+								</h2>
+								<p class="text-body leading-normal text-muted-foreground">
+									Download your subscriptions, playlists, Watch later, ratings, watch history and
+									hidden channels and videos as one JSON file. Import it above to restore your
+									library, on this server or another. Private playlists are included; your account
+									and settings are not.
+								</p>
+							</div>
+							<div>
+								<Button href="/api/exports/sousvide" download variant="secondary">
+									Download backup
+								</Button>
+							</div>
+						</section>
+					</div>
 				)}
 				{tab === 'recommendations' && <RecommendationSettings user={user} />}
 				{tab === 'hidden' && <HiddenSettings user={user} />}

@@ -55,3 +55,17 @@ and videos are listed, each with an action to bring it back.
 
 **Not interested** and **Don't recommend channel** are separate: they only affect recommendations.
 See [recommendation settings](settings.md#recommendations).
+
+## Back up your library
+
+Go to **Settings → Data** and select **Download backup** for one `.json` file with your whole
+library: subscriptions, playlists with their privacy, description and order, Watch later, liked and
+disliked videos, watch history with your position in each video, and hidden channels and videos.
+Private playlists are included, so keep the file private. Your account, your settings and your
+recommendation choices (**Not interested**, **Don't recommend channel**) are not in it.
+
+To restore it, [import the file](subscriptions.md#import-your-data) on the same page, on this server
+or another one. Importing only adds what is missing: ratings you have now and newer positions stay,
+and missing videos go to the top of your playlist with the same title. If that playlist is shared
+more widely than the one in the backup, the backup's is added separately, with “(imported)” in its
+title.

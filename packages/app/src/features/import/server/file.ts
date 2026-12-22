@@ -9,14 +9,15 @@ import { systemPlaylistTitle } from '#/server/db/schema/library'
 import { NoTakeoutDataError, UnrecognizedFormatError } from './format-errors'
 import { MissingNewPipeDatabaseError, type ParsedExport } from './formats/common'
 import { parseExport } from './formats/detect'
+import { isZip } from './formats/zip'
+import { backupOf, type Backup } from './playlist'
+import { importHistory, importPlaylists, importSubscriptions } from './store'
 import {
 	importDislikes,
 	importHiddenChannels,
-	importHistory,
-	importPlaylists,
-	importSubscriptions,
+	importHiddenVideos,
 	type ImportCounts,
-} from './store'
+} from './store-rows'
 import {
 	parsePlaylist,
 	parseSubscriptions,
@@ -45,13 +46,6 @@ export async function importExport(
 /** What an upload held, parsed but not yet written anywhere, plus the files in it that couldn't be read. */
 export interface ParsedUpload extends ParsedExport {
 	errors: string[]
-}
-
-/** A ZIP's first bytes, whatever the file is called. */
-async function isZip(source: Blob): Promise<boolean> {
-	const head = new TextDecoder().decode(await source.slice(0, 4).arrayBuffer())
-
-	return head === 'PK\u0003\u0004'
 }
 
 /** The whole Google Takeout `.zip`, or loose Takeout files packed as one: all three kinds of data. */
@@ -144,6 +138,7 @@ export function previewOf(parsed: ParsedUpload): ImportPreview {
 			liked: parsed.liked?.items.length,
 			dislikes: parsed.dislikes?.items.length,
 			hiddenChannels: parsed.hiddenChannels?.items.length,
+			hiddenVideos: parsed.hiddenVideos?.items.length,
 		},
 		positions:
 			parsed.format === 'TubeHaus'
@@ -187,6 +182,8 @@ async function importParsed(
 ): Promise<ImportResult> {
 	const none = { added: 0, existing: 0, skipped: 0 }
 
+	const backup = backupOf(parsed.format)
+
 	async function save<T>(
 		section: ImportSection,
 		data: Parsed<T>,
@@ -215,7 +212,7 @@ async function importParsed(
 
 	const playlists = selected.includes('playlists')
 		? {
-				...(await importPlaylists(userId, parsed.playlists.items, parsed.format === 'TubeHaus')),
+				...(await importPlaylists(userId, parsed.playlists.items, backup)),
 				skipped: parsed.playlists.skipped,
 			}
 		: { ...none, playlists: 0 }
@@ -223,15 +220,21 @@ async function importParsed(
 	const sections: NonNullable<ImportResult['sections']> = { subscriptions, playlists, history }
 
 	if (parsed.watchLater) {
-		sections.watchLater = await save('watchLater', parsed.watchLater, builtIn('watch_later'))
+		sections.watchLater = await save(
+			'watchLater',
+			parsed.watchLater,
+			builtIn('watch_later', backup),
+		)
 	}
 
 	if (parsed.liked) {
-		sections.liked = await save('liked', parsed.liked, builtIn('liked'))
+		sections.liked = await save('liked', parsed.liked, builtIn('liked', backup))
 	}
 
 	if (parsed.dislikes) {
-		sections.dislikes = await save('dislikes', parsed.dislikes, importDislikes)
+		sections.dislikes = await save('dislikes', parsed.dislikes, async (id, videos) =>
+			importDislikes(id, videos, backup),
+		)
 	}
 
 	if (parsed.hiddenChannels) {
@@ -240,6 +243,10 @@ async function importParsed(
 			parsed.hiddenChannels,
 			importHiddenChannels,
 		)
+	}
+
+	if (parsed.hiddenVideos) {
+		sections.hiddenVideos = await save('hiddenVideos', parsed.hiddenVideos, importHiddenVideos)
 	}
 
 	const result: ImportResult = {
@@ -260,7 +267,7 @@ async function importParsed(
 }
 
 /** The backup offers each built-in playlist separately, with a count of its videos. */
-function builtIn(kind: 'watch_later' | 'liked') {
+function builtIn(kind: 'watch_later' | 'liked', backup: Backup) {
 	return async (userId: string, videos: ParsedPlaylistVideo[]): Promise<ImportCounts> => {
 		if (videos.length === 0) {
 			return { added: 0, existing: 0 }
@@ -269,7 +276,7 @@ function builtIn(kind: 'watch_later' | 'liked') {
 		const { added, existing } = await importPlaylists(
 			userId,
 			[{ kind, title: systemPlaylistTitle(kind), videos }],
-			true,
+			backup,
 		)
 
 		return { added, existing }

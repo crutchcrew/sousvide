@@ -54,3 +54,18 @@ vídeos ocultos aparecem listados, cada um com uma ação para trazê-lo de volt
 
 **Not interested** e **Don't recommend channel** são coisas separadas: elas só afetam as
 recomendações. Veja [configurações de recomendação](settings.md#recomendações).
+
+## Faça backup da sua biblioteca
+
+Abra **Settings → Data** e escolha **Download backup** para baixar um único arquivo `.json` com toda
+a sua biblioteca: inscrições, playlists com privacidade, descrição e ordem, Watch later, vídeos de
+que você gostou e não gostou, histórico com a sua posição em cada vídeo, e canais e vídeos ocultos.
+As playlists privadas estão incluídas, então mantenha o arquivo em um lugar privado. Sua conta, suas
+configurações e suas escolhas de recomendação (**Not interested**, **Don't recommend channel**) não
+fazem parte dele.
+
+Para restaurar, [importe o arquivo](subscriptions.md#importe-seus-dados) na mesma página, neste
+servidor ou em outro. A importação só adiciona o que falta: suas avaliações atuais e as posições
+mais recentes são mantidas, e os vídeos que faltam vão para o topo da sua playlist de mesmo título.
+Se essa playlist for compartilhada com mais gente do que a do backup, a do backup é adicionada
+separadamente, com “(imported)” no título.

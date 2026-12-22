@@ -55,3 +55,18 @@ i filmy, każdy z akcją przywracającą go.
 
 **Not interested** i **Don't recommend channel** to osobna sprawa: wpływają tylko na rekomendacje.
 Zobacz [ustawienia rekomendacji](settings.md#rekomendacje).
+
+## Kopia zapasowa biblioteki
+
+Otwórz **Settings → Data** i wybierz **Download backup**, aby pobrać jeden plik `.json` z całą
+biblioteką: subskrypcjami, playlistami z ich prywatnością, opisem i kolejnością, listą Watch later,
+filmami ocenionymi pozytywnie i negatywnie, historią oglądania z pozycją w każdym filmie oraz
+ukrytymi kanałami i filmami. Plik zawiera też prywatne playlisty, więc nie udostępniaj go innym. Nie
+ma w nim konta, ustawień ani wyborów dotyczących rekomendacji (**Not interested**, **Don't recommend
+channel**).
+
+Aby przywrócić bibliotekę, [zaimportuj plik](subscriptions.md#zaimportuj-swoje-dane) na tej samej
+stronie, na tym lub innym serwerze. Import dodaje tylko to, czego brakuje: obecne oceny i nowsze
+pozycje zostają, a brakujące filmy trafiają na górę twojej playlisty o tym samym tytule. Jeśli ta
+playlista jest udostępniona szerzej niż ta w kopii, playlista z kopii zostanie dodana osobno, z
+dopiskiem „(imported)” w tytule.

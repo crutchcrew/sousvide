@@ -63,6 +63,9 @@ Importa suscripciones, listas de reproducción e historial de reproducción desd
 TubeHaus, Invidious, NewPipe, FreeTube o un archivo OPML. Consulta
 [importa tus datos](subscriptions.md#importa-tus-datos).
 
+**Download backup** guarda toda tu biblioteca en un archivo que puedes volver a importar. Consulta
+[haz una copia de tu biblioteca](library.md#haz-una-copia-de-tu-biblioteca).
+
 ## Recomendaciones
 
 Elige qué tipos de vídeo pueden aparecer en tus recomendaciones: VOD (directos pasados), directos y

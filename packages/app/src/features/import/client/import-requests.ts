@@ -17,6 +17,7 @@ const previewSchema = v.object({
 		liked: optionalCount,
 		dislikes: optionalCount,
 		hiddenChannels: optionalCount,
+		hiddenVideos: optionalCount,
 	}),
 	positions: optionalCount,
 	errors: v.array(v.string()),

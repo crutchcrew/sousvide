@@ -1,17 +1,30 @@
 import type { JsonValue } from '#/lib/json'
+import { BACKUP_FORMAT } from '#/lib/sousvide-backup'
 
 import { TakeoutFormatError } from '../csv'
 import { UnrecognizedFormatError } from '../format-errors'
-import { record, rows, type ParsedExport } from './common'
+import { record, rows, type JsonRecord, type ParsedExport } from './common'
 import { parseFreeTube } from './freetube'
 import { parseInvidious } from './invidious'
 import { parseNewPipeDatabase, parseNewPipeSubscriptions } from './newpipe'
 import { parseOpml } from './opml'
+import { parseSousvide } from './sousvide'
 import { parseTubeHaus } from './tubehaus'
 import { extractNewPipeDatabase } from './zip'
 
 const SUPPORTED =
-	'Unsupported export. Supported formats: TubeHaus backup JSON, Invidious JSON, NewPipe JSON or database ZIP, FreeTube profiles/playlists/history DB, and OPML.'
+	'Unsupported export. Supported formats: sousvide backup JSON, TubeHaus backup JSON, Invidious JSON, NewPipe JSON or database ZIP, FreeTube profiles/playlists/history DB, and OPML.'
+
+const TUBEHAUS_FORMAT = 'tubehaus-backup'
+
+/** A file that names its own format, unlike the exports recognized by their fields. */
+function isBackup(source: JsonRecord): boolean {
+	return source.format === BACKUP_FORMAT || source.format === TUBEHAUS_FORMAT
+}
+
+function parseBackup(source: JsonRecord, now: number): ParsedExport {
+	return source.format === BACKUP_FORMAT ? parseSousvide(source) : parseTubeHaus(source, now)
+}
 
 /** Detection uses bytes and document records; upload names and MIME types are irrelevant. */
 export async function parseExport(bytes: Uint8Array, now = Date.now()): Promise<ParsedExport> {
@@ -42,8 +55,8 @@ export async function parseExport(bytes: Uint8Array, now = Date.now()): Promise<
 
 	const source = record(value)
 
-	if (source.format === 'tubehaus-backup') {
-		return parseTubeHaus(source, now)
+	if (isBackup(source)) {
+		return parseBackup(source, now)
 	}
 
 	const profile = Object.hasOwn(source, 'name') || Object.hasOwn(source, '_id')

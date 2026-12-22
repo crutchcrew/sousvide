@@ -40,6 +40,8 @@ description: 个人资料、外观、播放器、安全、数据、推荐和隐�
 
 从 Google Takeout、TubeHaus、Invidious、NewPipe、FreeTube 或 OPML 文件导入订阅、播放列表和观看历史。请参阅[导入你的数据](subscriptions.md#导入你的数据)。
 
+**Download backup** 会将整个媒体库保存为一个可以重新导入的文件。请参阅[备份你的媒体库](library.md#备份你的媒体库)。
+
 ## 推荐
 
 选择哪些类型的视频可以出现在你的推荐中：VOD（过往直播）、直播和 station（24/7 全天候直播）。VOD 和 station 默认开启，直播默认关闭。关闭 VOD 后，你订阅频道的 VOD 也不会出现在首页信息流中；**Live** 页面的 **Past streams** 仍会列出它们。

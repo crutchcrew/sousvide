@@ -61,6 +61,9 @@ użytkownikowi.
 Importuj subskrypcje, playlisty i historię oglądania z Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 lub pliku OPML. Zobacz [zaimportuj swoje dane](subscriptions.md#zaimportuj-swoje-dane).
 
+**Download backup** zapisuje całą bibliotekę w jednym pliku, który można ponownie zaimportować.
+Zobacz [kopia zapasowa biblioteki](library.md#kopia-zapasowa-biblioteki).
+
 ## Rekomendacje
 
 Wybierz, jakie rodzaje filmów mogą pojawiać się w twoich rekomendacjach: VOD (minione transmisje na
