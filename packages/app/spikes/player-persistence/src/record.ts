@@ -2,7 +2,7 @@
 import { swapFunctions } from 'astro:transitions/client'
 
 import { read } from './measure'
-import { frames, note, report, samples, spike, swaps } from './spike'
+import { frames, note, report, samples, spike, swaps, visibility } from './spike'
 
 const SAMPLE_MS = 25
 
@@ -97,6 +97,15 @@ function recordSwaps(video: HTMLVideoElement): void {
 			// Docks by changing the host's box, as the mini-player will.
 			host.dataset.mode = location.pathname === '/watch' ? 'page' : 'dock'
 		}
+	})
+}
+
+/* In the event itself: a locked phone may suspend the page before a poll would see it hidden. */
+export function recordVisibility(video: HTMLVideoElement): void {
+	document.addEventListener('visibilitychange', () => {
+		const visible = document.visibilityState === 'visible'
+		note(visible ? 'page visible' : 'page hidden')
+		visibility.push({ visible, clock: Date.now(), video: read(video) })
 	})
 }
 

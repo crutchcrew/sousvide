@@ -10,9 +10,15 @@
  * ?lock=1            after the navigations, waits for the screen to be locked and unlocked
  */
 import { read } from './measure'
-import { keepHostStill, noteVideoEvents, recordPlayback, reportProgress } from './record'
+import {
+	keepHostStill,
+	noteVideoEvents,
+	recordPlayback,
+	recordVisibility,
+	reportProgress,
+} from './record'
 import { describeRun } from './result'
-import { note, show, spike, swaps, until, wait } from './spike'
+import { show, spike, swaps, until, visibility, wait } from './spike'
 
 const MATRIX = [
 	['persist-1', ''],
@@ -66,11 +72,8 @@ async function navigate(name: 'home' | 'watch'): Promise<void> {
 
 async function lockScreen(): Promise<void> {
 	show('LOCK the screen now, wait 30 s or more, then unlock and come back here.')
-	await until(() => document.visibilityState === 'hidden')
-	note('page hidden')
-	const hiddenAt = Date.now()
-	await until(() => document.visibilityState === 'visible' && Date.now() - hiddenAt > 25_000)
-	note('page visible')
+	await until(() => visibility.some(({ visible }) => !visible))
+	await until(() => visibility.at(-1)?.visible === true)
 	show('Keep the page open for 10 s more.')
 	await wait(10_000)
 }
@@ -172,6 +175,7 @@ async function run(): Promise<void> {
 	const last = read(video)
 
 	if (options.has('lock')) {
+		recordVisibility(video)
 		await lockScreen()
 	}
 

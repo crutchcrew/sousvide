@@ -8,22 +8,25 @@ import {
 	read,
 	type Sample,
 } from './measure'
-import { frames, samples, spike, swaps } from './spike'
+import { frames, samples, spike, swaps, visibility } from './spike'
 
-/* How long the screen was locked, and about one sample a second from just before it on. */
+/* The first time the page was hidden after the navigations, until it was shown again. */
 function describeLock(video: HTMLVideoElement) {
-	const [locked, unlocked] = ['page hidden', 'page visible'].map(
-		(name) => spike.events.find(([, event]) => event === name)?.[0],
-	)
+	const hidden = visibility.find(({ visible }) => !visible)
+	const shown = visibility.find(({ visible, clock }) => visible && clock >= (hidden?.clock ?? 0))
 
-	if (locked === undefined || unlocked === undefined) {
+	if (!hidden || !shown) {
 		return null
 	}
 
+	const hiddenSeconds = (shown.clock - hidden.clock) / 1000
+
 	return {
-		hiddenSeconds: (unlocked - locked) / 1000,
-		samples: samples.filter(({ at }) => at > locked - 500).filter((_, index) => index % 40 === 0),
-		final: read(video),
+		hiddenSeconds,
+		longEnough: hiddenSeconds >= 30,
+		atLock: hidden.video,
+		atUnlock: shown.video,
+		tenSecondsLater: read(video),
 	}
 }
 
@@ -43,6 +46,8 @@ export function describeRun(
 	video: HTMLVideoElement,
 	{ first, last, requests }: { first: Sample; last: Sample; requests: number[] },
 ): string {
+	// Up to the end of the navigations: a lock test after them is described on its own.
+	const played = between(samples, first.at, last.at)
 	const steadyUntil = first.at + 6500
 
 	const result = {
@@ -54,11 +59,11 @@ export function describeRun(
 		muted: video.muted,
 		mediaSource: describeSource(video),
 		sameElement: document.querySelector('video') === video && video.isConnected,
-		sameSource: first.src.startsWith('blob:') && samples.every(({ src }) => src === first.src),
+		sameSource: first.src.startsWith('blob:') && played.every(({ src }) => src === first.src),
 		// A hidden tab throttles timers and drops the view transition: such a run says nothing about a visible one.
-		hiddenSamples: samples.filter(({ visible }) => !visible).length,
-		pausedSamples: samples.filter(({ paused }) => paused).length,
-		wentBack: samples.some(({ time }, index) => time < (samples[index - 1]?.time ?? 0)),
+		hiddenSamples: played.filter(({ visible }) => !visible).length,
+		pausedSamples: played.filter(({ paused }) => paused).length,
+		wentBack: played.some(({ time }, index) => time < (played[index - 1]?.time ?? 0)),
 		run: {
 			seconds: (last.at - first.at) / 1000,
 			currentTime: [first.time, last.time],

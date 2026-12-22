@@ -22,6 +22,9 @@ export const frames: number[] = []
 
 export const swaps: Swap[] = []
 
+/** The page going to the background and back once the lock test began, by the wall clock. */
+export const visibility: { visible: boolean; clock: number; video: Sample }[] = []
+
 export function note(name: string): void {
 	spike.events.push([Math.round(performance.now()), name])
 }
