@@ -2,6 +2,7 @@ import { invariant } from '@crutchcrew/invariant'
 import { Utils } from 'youtubei.js'
 
 import { collect, gauge } from './metrics'
+import { overlapsRotation, rotationMark } from './youtube-proxy-rotation'
 
 const circuitState = gauge('circuit_state', 'Upstream circuit: 0 closed, 1 half-open, 2 open')
 
@@ -182,7 +183,19 @@ export function isUpstreamFailure(cause: unknown, depth = 0): boolean {
 	return isUpstreamFailure(cause.cause, depth + 1)
 }
 
-// oxlint-disable-next-line eslint/complexity, eslint/max-statements
+function countFailure(upstream: Upstream, probe: boolean): void {
+	const circuit = circuits[upstream]
+	circuit.failures += 1
+	const threshold = upstream === 'rss' ? RSS_THRESHOLD : DEFAULT_THRESHOLD
+
+	if (probe || circuit.failures >= threshold) {
+		circuit.openedAt = Date.now()
+		circuit.generation += 1
+		transition(upstream, 'open')
+	}
+}
+
+// oxlint-disable-next-line eslint/max-statements
 export async function guard<T>(
 	upstream: Upstream,
 	fn: () => Promise<T>,
@@ -202,6 +215,7 @@ export async function guard<T>(
 	}
 
 	const { generation } = circuit
+	const mark = rotationMark()
 
 	try {
 		let value: T
@@ -233,13 +247,9 @@ export async function guard<T>(
 	} catch (error) {
 		if (circuit.generation === generation) {
 			if (isUpstreamFailure(error)) {
-				circuit.failures += 1
-				const threshold = upstream === 'rss' ? RSS_THRESHOLD : DEFAULT_THRESHOLD
-
-				if (probe || circuit.failures >= threshold) {
-					circuit.openedAt = Date.now()
-					circuit.generation += 1
-					transition(upstream, 'open')
+				// A proxy changing its address drops every request in flight: not the upstream's failure.
+				if (!overlapsRotation(mark)) {
+					countFailure(upstream, probe)
 				}
 			} else if (!(error instanceof CircuitOpenError)) {
 				circuit.failures = 0

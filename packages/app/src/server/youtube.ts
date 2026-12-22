@@ -1,18 +1,67 @@
 // oxlint-disable eslint/max-lines
 
+import { invariant } from '@crutchcrew/invariant'
 import { Innertube, YTNodes, type Helpers } from 'youtubei.js'
 
 import { captureResponse } from './canary-response'
 import type { VideoType } from './db/schema/youtube'
+import { youtubeFetch } from './youtube-proxy'
+import { onProxyRotation } from './youtube-proxy-rotation'
 
-/** YouTube's bot check — the server's IP is flagged. */
+/**
+ * YouTube refuses the request and asks for a sign-in. `botCheck` says whether it is the bot check,
+ * where the server's address is flagged: only that one is worth a new address.
+ */
 export class YoutubeBlockedError extends Error {
 	public name = 'YoutubeBlockedError'
+
+	public readonly botCheck: boolean
+
+	public constructor(reason?: string, botCheck = true) {
+		super(reason)
+		this.botCheck = botCheck
+	}
 }
 
 /** Age gates carry video details; bot checks do not. */
 export function isBotCheck(status: string | undefined, hasDetails: boolean): boolean {
 	return status === 'LOGIN_REQUIRED' && !hasDetails
+}
+
+/** YouTube's wording for its bot check. Both InnerTube clients ask in English. */
+const BOT_CHECK_REASON = /not a bot/iu
+
+/** Refused with the same status whatever the address: a private video, and an age gate. */
+const OTHER_SIGN_IN_REASON = /private|your age/iu
+
+const MAX_UNRECOGNISED_REASONS = 20
+
+const unrecognisedReasons = new Set<string>()
+
+/**
+ * Whether the reason of a `LOGIN_REQUIRED` refusal without video details is the bot check's. A
+ * private video looks the same apart from its reason, and it would be refused from any address. A
+ * reason that is neither is logged once, so a change of YouTube's wording does not go unnoticed.
+ */
+export function isBotCheckReason(reason?: string): boolean {
+	if (reason !== undefined && BOT_CHECK_REASON.test(reason)) {
+		return true
+	}
+
+	const text = reason ?? ''
+
+	if (
+		!OTHER_SIGN_IN_REASON.test(text) &&
+		!unrecognisedReasons.has(text) &&
+		unrecognisedReasons.size < MAX_UNRECOGNISED_REASONS
+	) {
+		unrecognisedReasons.add(text)
+		invariant.warn(
+			`[youtube] sign-in required without the bot check's wording: ${JSON.stringify(text)}`,
+		)
+	}
+
+	return false
 }
 
 // ---------------------------------------------------------------------------
@@ -108,6 +157,8 @@ export function createClientHolder(options: InnertubeOptions) {
 		consecutive4xx = 0
 	}
 
+	onProxyRotation(reset)
+
 	function withFailureTracking(fetchImpl: FetchLike): FetchLike {
 		return async (input, init) => {
 			const response = await fetchImpl(input, init)
@@ -143,7 +194,7 @@ export function createClientHolder(options: InnertubeOptions) {
 				// FetchFunction is `typeof fetch`, which includes Bun's `preconnect` static; our wrapper
 				// only needs the call signature, which is all Innertube ever uses.
 				// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-				fetch: withFailureTracking(withRequestTimeout(fetch)) as typeof fetch,
+				fetch: withFailureTracking(withRequestTimeout(youtubeFetch)) as typeof fetch,
 			}).catch((error) => {
 				reset()
 				throw error

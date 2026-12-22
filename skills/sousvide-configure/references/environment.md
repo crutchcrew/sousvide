@@ -63,6 +63,18 @@ Rules that apply to all of them:
 | `SOUSVIDE_METRICS_TOKEN`        | string, >= 32 chars   | unset                  | Bearer token for `/metrics` and detailed `/readyz`. Unset: `/metrics` is 404 in production and loopback-only elsewhere.           |
 | `SOUSVIDE_CANARY_WEBHOOK_URL`   | URL                   | unset                  | When a canary check changes status, the hourly canary POSTs a JSON report (`check`, `reason`, `at`, `sample`) here.               |
 
+## YouTube outbound proxy
+
+| Variable                            | Type / allowed values                     | Default | Meaning                                                                                                                                                                              |
+| ----------------------------------- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SOUSVIDE_YOUTUBE_PROXY`            | absolute `http://` URL, no credentials    | unset   | HTTP proxy with CONNECT, such as `http://proxy:3128`. Every Google and YouTube request leaves through it; SponsorBlock, Return YouTube Dislike and the AiSList download stay direct. |
+| `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | absolute `http(s)://` URL, no credentials | unset   | POSTed for a new address on a YouTube bot check, then the failed request is retried once. Needs `SOUSVIDE_YOUTUBE_PROXY`. At least 60 s apart, at most three per 30 minutes.         |
+
+A server on a cloud address that gets YouTube's bot check can use this. The proxy must send all
+traffic from one address, because Google video URLs only work from the address that asked for them.
+A mistake in either variable stops startup in every mode; sousvide never falls back to a direct
+connection.
+
 ## SponsorBlock
 
 | Variable                    | Type / allowed values                                        | Default                    | Meaning                                                                                                                                 |
@@ -92,7 +104,8 @@ Rules that apply to all of them:
 | `SOUSVIDE_BIND_IP` | `compose.yaml` substitution only                              | `127.0.0.1`                     | Host address the published port binds to. Set to a LAN IP for LAN access.                                   |
 
 A variable in the Compose `.env` file reaches the container only if the service's `environment:` lists it.
-The shipped `compose.yaml` passes `SOUSVIDE_PUBLIC_ORIGIN`, `SOUSVIDE_ACCESS`, `SOUSVIDE_REGISTRATION` and `SOUSVIDE_TRUST_PROXY`;
+The shipped `compose.yaml` passes `SOUSVIDE_PUBLIC_ORIGIN`, `SOUSVIDE_ACCESS`, `SOUSVIDE_REGISTRATION`, `SOUSVIDE_TRUST_PROXY`, `SOUSVIDE_YOUTUBE_PROXY` and
+`SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL`;
 add any other variable to the `environment:` block yourself.
 
 ## Cross-variable rules (startup validation)

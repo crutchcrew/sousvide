@@ -1,5 +1,8 @@
 import type { LiveVp9Format } from '@sousvide/player/playback'
 
+import { onOneAddress } from '#/server/youtube-proxy-retry'
+import { onProxyRotation, overlapsRotation } from '#/server/youtube-proxy-rotation'
+
 import { fetchPlayer, playbackInnertube } from './innertube'
 import type { PlayerData } from './resolve'
 
@@ -59,6 +62,11 @@ interface PoolEntry {
 
 const pool = new Map<string, PoolEntry>()
 
+// The pooled URLs only work from the address that asked for them.
+onProxyRotation(() => {
+	pool.clear()
+})
+
 function storeEntry(videoId: string, entry: PoolEntry): void {
 	if (!pool.has(videoId) && pool.size >= MAX_POOL_VIDEOS) {
 		let oldestId: string | null = null
@@ -96,9 +104,18 @@ function evictIdle(): void {
 	}
 }
 
-/** Use the response fetched during resolution without spending another IOS /player call. */
-export function seedPool(videoId: string, data: PlayerData): void {
+/**
+ * Use the response fetched during resolution without spending another IOS /player call. `mark` is the
+ * `rotationMark` from before that request: a response that overlaps a rotation may hold URLs of the old
+ * address, so it is left out and the first segment asks for fresh ones.
+ */
+export function seedPool(videoId: string, data: PlayerData, mark: number): void {
 	evictIdle()
+
+	if (overlapsRotation(mark)) {
+		return
+	}
+
 	const urls = new Map(vp9Formats(data).map(({ itag, url }) => [itag, url]))
 
 	if (urls.size === 0) {
@@ -124,8 +141,10 @@ export function seedPool(videoId: string, data: PlayerData): void {
 
 async function refreshPool(videoId: string, entry: PoolEntry): Promise<void> {
 	try {
-		const innertube = await playbackInnertube()
-		const response = await fetchPlayer(innertube, videoId, { client: 'IOS' })
+		const response = await onOneAddress(async () =>
+			fetchPlayer(await playbackInnertube(), videoId, { client: 'IOS' }),
+		)
+
 		// The parse:false response has the raw /player wire shape shared with resolution.
 		// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
 		const data = response.data as PlayerData

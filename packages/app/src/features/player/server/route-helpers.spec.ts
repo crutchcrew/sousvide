@@ -34,6 +34,24 @@ describe('player route helpers', () => {
 			}
 		})
 
+		it('asks for a new address after the bot check, not after an age gate or a private video', () => {
+			const gate = toUnplayable(
+				{ status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm your age' },
+				true,
+			)
+
+			expect(gate).toBeInstanceOf(YoutubeBlockedError)
+			expect(gate).toMatchObject({ botCheck: false })
+
+			expect(
+				toUnplayable({ status: 'LOGIN_REQUIRED', reason: 'This video is private' }),
+			).toMatchObject({ botCheck: false })
+
+			expect(
+				toUnplayable({ status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot' }),
+			).toMatchObject({ botCheck: true })
+		})
+
 		it.each([
 			['Video unavailable', 404],
 			['Not available in your country', 451],

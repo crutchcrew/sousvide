@@ -48,8 +48,58 @@ Adresse Videos ausliefert, denn der Bot-Check wird auf die Player-Anfragen angew
 2. Stell sicher, dass ausgehendes IPv4 funktioniert und nichts auf dem Host den Verkehr deines
    Servers über verschiedene Adressen hinausschickt.
 3. Zieh mit dem Server in ein anderes Netzwerk oder auf eine andere Adresse um, zum Beispiel aus
-   einem Rechenzentrum an einen Heimanschluss. Beides funktioniert nicht garantiert.
+   einem Rechenzentrum an einen Heimanschluss, oder
+   [leite seinen YouTube-Verkehr über einen Proxy](#betrieb-auf-einer-cloud-adresse). Nichts davon
+   funktioniert garantiert.
 4. Aktualisiere auf das [neueste Release](../operate/upgrades.md), wenn der Canary eine
    Parser-Änderung meldet.
 5. Bitte mit den Log-Zeilen von oben um Hilfe; siehe
    [Probleme bei der Wiedergabe](playback.md#ein-problem-melden).
+
+## Betrieb auf einer Cloud-Adresse
+
+YouTube zeigt vielen Cloud- und Rechenzentrumsadressen seinen Bot-Check. Läuft dein Server auf einer
+solchen Adresse, kannst du seinen YouTube-Verkehr über einen HTTP-Proxy mit einer anderen Adresse
+leiten. Das ist optional: sousvide verbindet sich direkt, solange du keinen Proxy setzt.
+
+Setze `SOUSVIDE_YOUTUBE_PROXY` auf einen HTTP-Proxy, der CONNECT unterstützt. Jede Anfrage an
+Google- und YouTube-Hosts läuft dann über ihn: Metadaten, Wiedergabe, Medien, Untertitel, Bilder und
+Kanal-Feeds. SponsorBlock, Return YouTube Dislike und der AiSList-Download bleiben direkt.
+
+Der Proxy muss diesen gesamten Verkehr von einer einzigen Adresse aus senden. Google-Video-URLs
+funktionieren nur von der Adresse aus, die sie angefragt hat. Ein Proxy, der zwischen Adressen oder
+zwischen IPv4 und IPv6 wechselt, unterbricht deshalb die Wiedergabe.
+
+Mit einem Proxy sieht Google bei diesen Anfragen die Adresse des Proxys statt der deines Servers.
+sousvide übergibt dem Proxy jeden Hostnamen, sodass der Proxy ihn auflöst. Was der Proxy seinerseits
+preisgibt, etwa DNS-Abfragen aus deinem Netzwerk, hängt vom Proxy ab. Fällt der Proxy aus, schlagen
+die Anfragen fehl: sousvide weicht nicht auf eine direkte Verbindung aus.
+
+Die IPv4-Voraussetzung und die Prüfung mit `curl -4` oben gelten für eine direkte Verbindung. Den Weg
+über den Proxy prüfst du dort, wo der Proxy erreichbar ist:
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
+### Adressrotation
+
+`SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` ist für einen Proxy gedacht, der seine Adresse wechseln kann.
+Trifft die Metadaten- oder Player-Anfrage eines Videos auf den Bot-Check, sendet sousvide einen POST
+an diese URL und wartet bis zu 45 Sekunden. Eine 2xx-Antwort bedeutet, dass der Proxy eine neue
+Adresse hat.
+
+sousvide setzt dann alles zurück, was zur alten Adresse gehörte: seine YouTube-Clients, die eine
+neue Besucheridentität bekommen, und die Stream-URLs, die es aufbewahrt hatte. Danach versucht es
+die fehlgeschlagene Anfrage noch einmal. Schlägt auch das fehl, siehst du den üblichen Fehler. Eine
+neue Adresse garantiert nicht, dass YouTube sie akzeptiert.
+
+- Nur der Bot-Check fordert eine neue Adresse an. Ein privates oder altersbeschränktes Video nicht.
+- Anfragen, die gleichzeitig fehlschlagen, teilen sich eine Rotation.
+- Zwischen Rotationen liegen mindestens 60 Sekunden, und es gibt höchstens drei in 30 Minuten.
+  Weitere werden übersprungen.
+- Ein Video, das bereits lief, kann stehen bleiben, weil seine Stream-URLs zur alten Adresse
+  gehören. Lade die Seite neu.
+- Jede Rotation schreibt eine Log-Zeile `[youtube-proxy] rotation result=...` mit ihrem Grund und
+  zählt in `sousvide_youtube_proxy_rotations_total` nach `result` (`ok`, `failed` oder `skipped`).
+  Solange Rotationen übersprungen werden, wird nur die erste protokolliert.

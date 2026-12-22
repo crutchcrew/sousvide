@@ -77,6 +77,37 @@ const serviceBaseUrl = type('string.url').narrow((value, ctx) => {
 	)
 })
 
+function isAbsoluteUrl(value: string, protocols: string[]): boolean {
+	const url = new URL(value)
+
+	return (
+		protocols.includes(url.protocol) &&
+		value.startsWith(`${url.protocol}//`) &&
+		url.hostname !== '' &&
+		url.username === '' &&
+		url.password === '' &&
+		url.hash === ''
+	)
+}
+
+const httpUrl = type('string.url').narrow(
+	(value, ctx) =>
+		isAbsoluteUrl(value, ['http:', 'https:']) ||
+		ctx.mustBe('an absolute http(s) URL without credentials or a fragment'),
+)
+
+const youtubeProxyUrl = type('string.url').narrow(
+	(value, ctx) =>
+		isAbsoluteUrl(value, ['http:']) ||
+		ctx.mustBe('an absolute http:// proxy URL without credentials or a fragment'),
+)
+
+/**
+ * Settings that decide where YouTube traffic goes. A mistake in one stops the server in every mode:
+ * running without it would send that traffic from the server's own address.
+ */
+const YOUTUBE_PROXY_SETTINGS = ['SOUSVIDE_YOUTUBE_PROXY', 'SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL']
+
 const commaSeparatedType = type('string').pipe(commaSeparated)
 
 const authSecrets = commaSeparatedType.to(type('string >= 32').array()).default('')
@@ -156,6 +187,8 @@ export const configSchema = type({
 		.default('on'),
 	SOUSVIDE_AISLIST_URL: type('string.url').default(AISLIST_CSV_URL),
 	SOUSVIDE_TRUST_PROXY: trustedProxies,
+	SOUSVIDE_YOUTUBE_PROXY: youtubeProxyUrl.optional(),
+	SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL: httpUrl.optional(),
 	SOUSVIDE_PROXY_DAILY_BYTES: type('string.integer.parse')
 		.to('number.integer > 0')
 		.default('53687091200'),
@@ -243,6 +276,15 @@ export const configSchema = type({
 				path: ['SOUSVIDE_HTTP_REDIRECT_PORT'],
 			}),
 	)
+	.narrow(
+		(value, ctx) =>
+			value.SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL === undefined ||
+			value.SOUSVIDE_YOUTUBE_PROXY !== undefined ||
+			ctx.reject({
+				expected: 'SOUSVIDE_YOUTUBE_PROXY to be set',
+				path: ['SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL'],
+			}),
+	)
 	.onUndeclaredKey('delete')
 
 /*
@@ -298,14 +340,18 @@ export function parseConfig(
 		.map((issue) => `${issue.path.join('.')}: ${validationMessage(issue)}`)
 		.join('\n')}`
 
-	if (environment.NODE_ENV === 'production') {
+	const invalidKeys = new Set(result.issues.map((issue) => issue.path[0]))
+
+	if (
+		environment.NODE_ENV === 'production' ||
+		YOUTUBE_PROXY_SETTINGS.some((key) => invalidKeys.has(key))
+	) {
 		throw new Error(message)
 	}
 
 	invariant.warn(message)
 	// ArkType defaults apply to missing properties, not invalid values. Revalidate a fresh
 	// snapshot without invalid variables so defaults and CSV morphs stay owned by the schema.
-	const invalidKeys = new Set(result.issues.map((issue) => issue.path[0]))
 
 	const valid = Object.fromEntries(
 		Object.entries(environment).filter(([key]) => !invalidKeys.has(key)),
@@ -373,6 +419,8 @@ export const config = Object.freeze({
 	publicDocs: values.SOUSVIDE_PUBLIC_DOCS === 'true',
 	trustProxy: Object.freeze(values.SOUSVIDE_TRUST_PROXY),
 	proxyDailyBytes: values.SOUSVIDE_PROXY_DAILY_BYTES,
+	youtubeProxy: values.SOUSVIDE_YOUTUBE_PROXY,
+	youtubeProxyRotateUrl: values.SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL,
 	passwordConcurrency: values.SOUSVIDE_PASSWORD_CONCURRENCY,
 	metricsToken: values.SOUSVIDE_METRICS_TOKEN,
 	canaryWebhookUrl: values.SOUSVIDE_CANARY_WEBHOOK_URL,

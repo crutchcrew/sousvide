@@ -4,13 +4,14 @@ import { invariant } from '@crutchcrew/invariant'
 import { playerInvariant } from '@sousvide/player/errors'
 import { BotGuardClient } from 'bgutils-js/botguard'
 import type { WebPoSignalOutput } from 'bgutils-js/shared-types'
-import { JSDOM, type DOMWindow } from 'jsdom'
+import { JSDOM, requestInterceptor, type DOMWindow } from 'jsdom'
 
 import { captureResponse } from '#/server/canary-response'
 import { onShutdown } from '#/server/lifecycle'
 import { counter, histogram } from '#/server/metrics'
 import { guard, UpstreamHttpError } from '#/server/upstream'
 import { upstreamFetch } from '#/server/upstream-fetch'
+import { onProxyRotation } from '#/server/youtube-proxy-rotation'
 
 import { buildURL, getHeaders, parseLooseJSON, u8ToBase64, USER_AGENT } from 'bgutils-js/utils'
 
@@ -78,6 +79,9 @@ let current: Minter | null = null
 let pending: Promise<Minter> | null = null
 
 let lastFailure = 0
+
+/** Counts the proxy's addresses, so a minter built across a change of address is told apart. */
+let addressGeneration = 0
 
 let stopped = false
 
@@ -162,6 +166,17 @@ function assertSingleGlobal(window: DOMWindow): void {
 	)
 }
 
+/*
+ * BotGuard is evaluated into the window; the window has nothing to load by itself. A request of its
+ * own would leave past `upstreamFetch`, so neither through the YouTube proxy nor pinned to IPv4:
+ * it is refused and logged.
+ */
+const refuseWindowRequests = requestInterceptor((request) => {
+	invariant.warn(`[po-token] refused a request from the BotGuard window: ${request.url}`)
+
+	return new Response(null, { status: 404 })
+})
+
 export function createBotGuardWindow(): DOMWindow {
 	/* `happy-dom` is fingerprinted by BotGuard since 2026-10-08: GenerateIT rejects it or issues tokens
 	 * that googlevideo ignores. runScripts 'outside-only' gives window.eval in jsdom's own realm, so the
@@ -171,7 +186,7 @@ export function createBotGuardWindow(): DOMWindow {
 		{
 			url: 'https://www.youtube.com/',
 			referrer: 'https://www.youtube.com/',
-			resources: { userAgent: USER_AGENT },
+			resources: { userAgent: USER_AGENT, interceptors: [refuseWindowRequests] },
 			runScripts: 'outside-only',
 			pretendToBeVisual: true,
 		},
@@ -312,11 +327,20 @@ async function getMinter(factory = createMinter): Promise<Minter> {
 		'PO token minter unavailable, retrying shortly',
 	)
 
-	pending = guard('botguard', factory)
-		.then((minter) => {
+	const builtFor = addressGeneration
+
+	const building = guard('botguard', factory)
+		.then(async (minter) => {
 			if (stopped) {
 				minter.shutdown()
 				throw new Error('PO token minter is shut down')
+			}
+
+			// The address changed while this one was built: its integrity token is for the old one.
+			if (builtFor !== addressGeneration) {
+				minter.shutdown()
+
+				return getMinter(factory)
 			}
 
 			current?.shutdown()
@@ -328,6 +352,10 @@ async function getMinter(factory = createMinter): Promise<Minter> {
 			return minter
 		})
 		.catch((error) => {
+			if (builtFor !== addressGeneration) {
+				throw error
+			}
+
 			lastFailure = Date.now()
 
 			// A stale minter is better than none: keep serving it until a refresh succeeds.
@@ -340,10 +368,15 @@ async function getMinter(factory = createMinter): Promise<Minter> {
 			throw error
 		})
 		.finally(() => {
-			pending = null
+			// After a rotation another build may have taken its place.
+			if (pending === building) {
+				pending = null
+			}
 		})
 
-	return pending
+	pending = building
+
+	return building
 }
 
 /**
@@ -421,3 +454,15 @@ export function shutdownMinter(): void {
 }
 
 onShutdown(shutdownMinter)
+
+// The integrity token belongs to the address that asked for it. Its minter goes at once, unlike an
+// expired one that serves until its replacement is ready: without a new one, playback falls back to a
+// cold start token.
+onProxyRotation(() => {
+	addressGeneration += 1
+	current?.shutdown()
+	current = null
+	pending = null
+	lastFailure = 0
+	issuedTokens.clear()
+})

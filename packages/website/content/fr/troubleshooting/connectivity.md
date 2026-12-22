@@ -47,8 +47,62 @@ la vidéo à cette adresse, car la vérification anti-bot s'applique aux requêt
 2. Assurez-vous que l'IPv4 sortant fonctionne et que rien sur l'hôte ne fait sortir le trafic de
    votre serveur par des adresses différentes.
 3. Déplacez le serveur vers un autre réseau ou une autre adresse, par exemple d'un datacenter vers
-   une connexion domestique. Ni l'un ni l'autre n'est garanti.
+   une connexion domestique, ou
+   [faites passer son trafic YouTube par un proxy](#fonctionner-sur-une-adresse-cloud). Aucune de
+   ces solutions n'est garantie.
 4. Passez à la [dernière version](../operate/upgrades.md) si le canari signale un changement
    d'analyseur.
 5. Demandez de l'aide en fournissant les lignes de journal ci-dessus ; voir
    [problèmes de lecture](playback.md#signaler-un-problème).
+
+## Fonctionner sur une adresse cloud
+
+YouTube affiche sa vérification anti-bot à de nombreuses adresses de cloud et de datacenter. Si
+votre serveur en utilise une, vous pouvez faire sortir son trafic YouTube par un proxy HTTP qui a
+une autre adresse. C'est facultatif : sousvide se connecte directement tant que vous ne définissez
+pas de proxy.
+
+Définissez `SOUSVIDE_YOUTUBE_PROXY` sur un proxy HTTP qui prend en charge CONNECT. Toutes les
+requêtes vers les hôtes Google et YouTube passent alors par lui : métadonnées, lecture, médias,
+sous-titres, images et flux des chaînes. SponsorBlock, Return YouTube Dislike et le téléchargement
+de l'AiSList restent directs.
+
+Le proxy doit envoyer tout ce trafic depuis une seule adresse. Les URL vidéo de Google ne
+fonctionnent que depuis l'adresse qui les a demandées : un proxy qui alterne entre plusieurs
+adresses, ou entre IPv4 et IPv6, interrompt donc la lecture.
+
+Avec un proxy, Google voit sur ces requêtes l'adresse du proxy au lieu de celle de votre serveur.
+sousvide transmet chaque nom d'hôte au proxy, et c'est donc le proxy qui le résout. Ce que le proxy
+révèle à son tour, par exemple les requêtes DNS qu'il émet depuis votre réseau, dépend du proxy. Si
+le proxy est en panne, les requêtes échouent : sousvide ne se rabat pas sur une connexion directe.
+
+L'exigence d'IPv4 et la vérification `curl -4` ci-dessus concernent une connexion directe. Pour tester
+le chemin par le proxy, exécutez ceci là où le proxy est joignable :
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
+### Rotation d'adresse
+
+`SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` est destinée à un proxy capable de changer d'adresse. Quand la
+requête de métadonnées ou de lecteur d'une vidéo reçoit la vérification anti-bot, sousvide envoie un
+POST à cette URL et attend jusqu'à 45 secondes. Une réponse 2xx signifie que le proxy a une nouvelle
+adresse.
+
+sousvide repart alors de zéro pour tout ce qui appartenait à l'ancienne adresse : ses clients
+YouTube, avec une nouvelle identité de visiteur, et les URL de flux qu'il avait conservées. Il
+retente une fois la requête qui a échoué. Si elle échoue encore, vous voyez l'erreur habituelle. Une
+nouvelle adresse ne garantit pas que YouTube l'accepte.
+
+- Seule la vérification anti-bot demande une nouvelle adresse. Une vidéo privée ou soumise à une
+  limite d'âge ne le fait pas.
+- Les requêtes qui échouent en même temps partagent une seule rotation.
+- Les rotations sont espacées d'au moins 60 secondes, avec au plus trois par période de 30 minutes.
+  Les suivantes sont ignorées.
+- Une vidéo déjà en cours de lecture peut s'arrêter, car ses URL de flux appartiennent à l'ancienne
+  adresse. Rechargez la page.
+- Chaque rotation écrit une ligne de journal `[youtube-proxy] rotation result=...` avec sa raison et
+  est comptée dans `sousvide_youtube_proxy_rotations_total` par `result`
+  (`ok`, `failed` ou `skipped`). Tant que les rotations sont ignorées, seule la première est
+  journalisée.

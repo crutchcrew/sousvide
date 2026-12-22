@@ -7,7 +7,9 @@ import { createColdStartToken } from 'bgutils-js/webpo'
 import type { ReloadPlaybackContext } from 'googlevideo/protos'
 import { Constants, YT, type ApiResponse, type Innertube } from 'youtubei.js'
 
-import { withTimeout, YoutubeBlockedError } from '#/server/youtube'
+import { isBotCheckReason, withTimeout, YoutubeBlockedError } from '#/server/youtube'
+import { onOneAddress, retryOnNewAddress } from '#/server/youtube-proxy-retry'
+import { rotationMark } from '#/server/youtube-proxy-rotation'
 
 import { buildSabrFormat } from 'googlevideo/utils'
 
@@ -86,6 +88,15 @@ export interface PlayerData {
  * `Playback.sources` which ones the viewer can switch between.
  */
 export async function resolvePlayback(
+	videoId: string,
+	requested?: Protocol,
+): Promise<ResolvedPlayback> {
+	return retryOnNewAddress('playback', async () =>
+		onOneAddress(async () => resolvePlaybackOnce(videoId, requested)),
+	)
+}
+
+async function resolvePlaybackOnce(
 	videoId: string,
 	requested?: Protocol,
 ): Promise<ResolvedPlayback> {
@@ -280,6 +291,7 @@ async function resolveLiveOrPostLiveDvr(
 	{ requested, iosDeadline }: { requested?: Protocol; iosDeadline: number },
 ): Promise<ResolvedPlayback> {
 	const isLive = visionos.videoDetails?.isLive ?? false
+	const mark = rotationMark()
 
 	const [vrResponse, iosResponse] = await Promise.all([
 		fetchPlayer(innertube, videoId, { client: 'ANDROID_VR' }).catch(() => null),
@@ -312,7 +324,7 @@ async function resolveLiveOrPostLiveDvr(
 	)
 
 	if (playback.mode === 'live' && playback.live !== null) {
-		playback.live.vp9 = seedLiveVp9(videoId, ios, vr)
+		playback.live.vp9 = seedLiveVp9(videoId, { ios, vr, mark })
 	}
 
 	return playback
@@ -345,8 +357,7 @@ async function fetchLiveVp9(
 /** Keep the manifest's codec at its existing heights: Shaka chooses one codec per resolution. */
 function seedLiveVp9(
 	videoId: string,
-	ios: PlayerData | undefined,
-	vr: PlayerData | undefined,
+	{ ios, vr, mark }: { ios?: PlayerData; vr?: PlayerData; mark: number },
 ): LiveVp9Format[] {
 	if (ios === undefined || vr === undefined) {
 		return []
@@ -360,7 +371,7 @@ function seedLiveVp9(
 	const formats = vp9Formats(ios).filter(({ height }) => height > bestHeight)
 
 	if (formats.length > 0) {
-		seedPool(videoId, ios)
+		seedPool(videoId, ios, mark)
 	}
 
 	return formats.map(({ itag, width, height, fps, bandwidth, codecs }) => ({
@@ -464,7 +475,7 @@ async function resolveSabr(
 	const status = data.playabilityStatus
 
 	if (status?.status !== 'OK') {
-		throw toUnplayable(status)
+		throw toUnplayable(status, data.videoDetails !== undefined)
 	}
 
 	if (
@@ -558,12 +569,12 @@ export function fetchWebPlayer(
 	})
 }
 
-export function toUnplayable(status: PlayerData['playabilityStatus']): Error {
+export function toUnplayable(status: PlayerData['playabilityStatus'], hasDetails = false): Error {
 	const reason = status?.reason ?? 'This video is unavailable'
 
 	// Bot detection is our problem, not the video's.
 	if (status?.status === 'LOGIN_REQUIRED') {
-		return new YoutubeBlockedError(reason)
+		return new YoutubeBlockedError(reason, !hasDetails && isBotCheckReason(status.reason))
 	}
 
 	// oxlint-disable-next-line eslint/require-unicode-regexp

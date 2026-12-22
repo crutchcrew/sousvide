@@ -46,6 +46,52 @@ address, because the bot check is applied to the player requests.
 2. Make sure outbound IPv4 works and that nothing on the host sends your server's traffic out of
    different addresses.
 3. Move the server to another network or address, for example from a datacenter to a home
-   connection. Neither is guaranteed to work.
+   connection, or [send its YouTube traffic through a proxy](#running-on-a-cloud-address). Neither
+   is guaranteed to work.
 4. Upgrade to the [newest release](../operate/upgrades.md) if the canary reports a parser change.
 5. Ask for help with the log lines above; see [playback problems](playback.md#reporting-a-problem).
+
+## Running on a cloud address
+
+YouTube shows its bot check to many cloud and datacenter addresses. If your server runs on one, you
+can send its YouTube traffic out through an HTTP proxy that has a different address. This is
+optional: sousvide connects directly unless you set a proxy.
+
+Set `SOUSVIDE_YOUTUBE_PROXY` to an HTTP proxy that supports CONNECT. Every request to Google and
+YouTube hosts then leaves through it: metadata, playback, media, captions, images and channel feeds.
+SponsorBlock, Return YouTube Dislike and the AiSList download stay direct.
+
+The proxy has to send all of that traffic from one address. Google video URLs only work from the
+address that asked for them, so a proxy that alternates between addresses, or between IPv4 and IPv6,
+breaks playback.
+
+With a proxy set, Google sees the proxy's address on those requests instead of your server's.
+sousvide hands the proxy each host name, so the proxy looks it up. What the proxy reveals in turn,
+such as DNS lookups it makes from your network, depends on the proxy. If the proxy is down, the
+requests fail: sousvide does not fall back to a direct connection.
+
+The IPv4 requirement and the `curl -4` check above are about a direct connection. To test the path
+through the proxy, run this where the proxy is reachable:
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
+### Address rotation
+
+`SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` is for a proxy that can change its address. When a video's
+metadata or player request gets the bot check, sousvide POSTs to that URL and waits up to 45 seconds.
+A 2xx answer means the proxy has a new address.
+
+sousvide then starts over what belonged to the old address: its YouTube clients, with a new visitor
+identity, and the stream URLs it had kept. It tries the failed request once more. If that also
+fails, you see the usual error. A new address does not guarantee that YouTube accepts it.
+
+- Only the bot check asks for a new address. A private or age-restricted video does not.
+- Requests that fail at the same time share one rotation.
+- Rotations are at least 60 seconds apart and at most three in any 30 minutes. Later ones are skipped.
+- A video that was already playing may stop, because its stream URLs belong to the old address.
+  Reload the page.
+- Each rotation writes a `[youtube-proxy] rotation result=...` log line with its reason and counts in
+  `sousvide_youtube_proxy_rotations_total` by `result` (`ok`, `failed` or `skipped`). While
+  rotations are skipped, only the first one is logged.

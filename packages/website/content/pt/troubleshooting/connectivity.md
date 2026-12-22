@@ -45,8 +45,60 @@ vídeo para o endereço, porque a verificação anti-bot é aplicada às requisi
 2. Garanta que o IPv4 de saída funciona e que nada no host faz o tráfego do seu servidor sair por
    endereços diferentes.
 3. Mova o servidor para outra rede ou outro endereço, por exemplo de um datacenter para uma conexão
-   doméstica. Nenhuma das duas opções tem funcionamento garantido.
+   doméstica, ou
+   [envie o tráfego dele para o YouTube por um proxy](#rodando-em-um-endereço-de-nuvem). Nenhuma
+   dessas opções tem funcionamento garantido.
 4. Atualize para a [versão mais recente](../operate/upgrades.md) se o canário informar uma mudança no
    parser.
 5. Peça ajuda com as linhas de log acima; veja
    [problemas de reprodução](playback.md#reportando-um-problema).
+
+## Rodando em um endereço de nuvem
+
+O YouTube mostra sua verificação anti-bot para muitos endereços de nuvem e de datacenter. Se o seu
+servidor roda em um deles, você pode enviar o tráfego dele para o YouTube por um proxy HTTP com
+outro endereço. Isso é opcional: o sousvide se conecta diretamente, a menos que você defina um
+proxy.
+
+Defina `SOUSVIDE_YOUTUBE_PROXY` com um proxy HTTP com suporte a CONNECT. Toda requisição para hosts
+do Google e do YouTube passa então por ele: metadados, reprodução, mídia, legendas, imagens e feeds
+de canais. O SponsorBlock, o Return YouTube Dislike e o download da AiSList continuam diretos.
+
+O proxy precisa enviar todo esse tráfego a partir de um único endereço. As URLs de vídeo do Google
+só funcionam a partir do endereço que as pediu, então um proxy que alterna entre endereços, ou entre
+IPv4 e IPv6, interrompe a reprodução.
+
+Com um proxy definido, o Google vê nessas requisições o endereço do proxy em vez do endereço do seu
+servidor. O sousvide entrega cada nome de host ao proxy, e é o proxy que o resolve. O que o proxy
+revela por sua vez, como as consultas DNS que ele faz a partir da sua rede, depende do proxy. Se o
+proxy estiver fora do ar, as requisições falham: o sousvide não recorre a uma conexão direta.
+
+O requisito de IPv4 e a verificação com `curl -4` acima valem para uma conexão direta. Para testar o
+caminho pelo proxy, execute isto onde o proxy estiver acessível:
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
+### Rotação de endereço
+
+`SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` serve para um proxy que consegue trocar de endereço. Quando a
+requisição de metadados ou do player de um vídeo recebe a verificação anti-bot, o sousvide envia um
+POST para essa URL e espera até 45 segundos. Uma resposta 2xx significa que o proxy tem um novo
+endereço.
+
+O sousvide então recomeça tudo o que pertencia ao endereço antigo: seus clientes do YouTube, com uma
+nova identidade de visitante, e as URLs de stream que ele tinha guardado. Ele tenta mais uma vez a
+requisição que falhou. Se ela também falhar, você vê o erro de sempre. Um novo endereço não garante
+que o YouTube o aceite.
+
+- Só a verificação anti-bot pede um novo endereço. Um vídeo privado ou com restrição de idade não
+  pede.
+- Requisições que falham ao mesmo tempo compartilham uma única rotação.
+- As rotações têm pelo menos 60 segundos de intervalo e são no máximo três a cada 30 minutos. As
+  seguintes são ignoradas.
+- Um vídeo que já estava tocando pode parar, porque as URLs de stream dele pertencem ao endereço
+  antigo. Recarregue a página.
+- Cada rotação escreve uma linha de log `[youtube-proxy] rotation result=...` com o motivo e é
+  contada em `sousvide_youtube_proxy_rotations_total` por `result` (`ok`, `failed` ou `skipped`).
+  Enquanto as rotações são ignoradas, só a primeira é registrada.

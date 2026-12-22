@@ -172,6 +172,26 @@ export function primeCached<T>(key: string, ttlMs: number, value: T): T {
 	return value
 }
 
+/**
+ * Drops every entry whose key starts with `prefix`, with the loads and refreshes in flight for
+ * them: what those return was asked for before the reason to drop it. For values that stop being
+ * true all at once, such as stream URLs when the server's address changes.
+ */
+export function evictCached(prefix: string): void {
+	for (const [key, node] of store) {
+		if (key.startsWith(prefix)) {
+			remove(node)
+			store.delete(key)
+		}
+	}
+
+	for (const key of pending.keys()) {
+		if (key.startsWith(prefix)) {
+			pending.delete(key)
+		}
+	}
+}
+
 function loadEntry<T>(key: string, ttlFor: (value: T) => number, fn: () => Promise<T>): Entry<T> {
 	const entry: Entry<T> = {
 		value: Promise.resolve().then(fn),

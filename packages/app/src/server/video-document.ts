@@ -1,5 +1,5 @@
 import { withoutAislistChannels, type AislistOptions } from './aislist'
-import { cached, recordYoutubeRequest } from './cache'
+import { cached, evictCached, recordYoutubeRequest } from './cache'
 import { db as defaultDb } from './db'
 import type { LibraryDb as Db } from './db/types'
 import { probeHlsMaster } from './hls-probe'
@@ -17,7 +17,15 @@ import type {
 } from './video-document-types'
 import { classifyPlayability } from './video-playability'
 import { primeWatchNext } from './watch-next'
-import { isVideoId, withTimeout, youtube, YOUTUBE_DEFAULT_TIMEOUT_MS } from './youtube'
+import {
+	isBotCheckReason,
+	isVideoId,
+	withTimeout,
+	youtube,
+	YOUTUBE_DEFAULT_TIMEOUT_MS,
+} from './youtube'
+import { onOneAddress } from './youtube-proxy-retry'
+import { onProxyRotation, requestProxyRotation } from './youtube-proxy-rotation'
 
 export type { VideoDocument } from './video-document-types'
 
@@ -237,6 +245,34 @@ export async function fetchVideoDocument(
 }
 
 /*
+ * The bot check does not fail the document: it is a playability like any other refusal, and would
+ * be cached as one. With a new address the document is asked for once more.
+ */
+export async function loadVideoDocument(
+	videoId: string,
+	fetchDocument: (videoId: string) => Promise<VideoDocument> = fetchVideoDocument,
+): Promise<VideoDocument> {
+	async function load(): Promise<VideoDocument> {
+		return onOneAddress(async () => fetchDocument(videoId))
+	}
+
+	const document = await load()
+	const { status, reason } = document.playability
+
+	const renewed =
+		status === 'login_required' &&
+		isBotCheckReason(reason ?? undefined) &&
+		(await requestProxyRotation(`document: ${reason}`))
+
+	return renewed ? load() : document
+}
+
+// A document carries stream URLs, and those only work from the address that asked for them.
+onProxyRotation(() => {
+	evictCached('video:document:')
+})
+
+/*
  * The cached document keeps the full recommended list; channels on the AiSList are dropped on every
  * read, so a list update shows up without waiting for the cache to expire. This is the one place the
  * watch page, the native API and the Invidious API all read the list from.
@@ -250,11 +286,9 @@ export async function getVideoDocument(
 		throw new HttpError(400, 'BAD_REQUEST', 'Invalid video id')
 	}
 
-	const document = await cached(`video:document:${videoId}`, 10 * 60_000, async () => {
-		const response = await fetchVideoDocument(videoId)
-
-		return response
-	})
+	const document = await cached(`video:document:${videoId}`, 10 * 60_000, async () =>
+		loadVideoDocument(videoId),
+	)
 
 	const recommended = hideAiChannels
 		? withoutAislistChannels(document.recommended, (video) => video.authorId, db)
