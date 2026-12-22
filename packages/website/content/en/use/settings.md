@@ -55,18 +55,24 @@ delete their account; promote another user first.
 
 ## Data
 
-Import subscriptions, playlists and watch history from Google Takeout, Invidious, NewPipe, FreeTube
+Import subscriptions, playlists and watch history from Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 or an OPML file. See [import your data](subscriptions.md#import-your-data).
 
 ## Recommendations
 
 Choose which kinds of video can appear in your recommendations: VODs (past live streams), live
 streams and stations (24/7 streams). VODs and stations are on by default and live streams are off.
-Your subscriptions still show everything.
+Turning VODs off also keeps your subscriptions' VODs off the home feed; the **Live** page still
+lists them under **Past streams**.
 
 Under **History**, **Watch History** and **Video watch progress** decide whether the videos you watch
-and your position in them are recorded. Both are on by default. Turning history off stops recording;
-what is already there stays until you clear it on the History page.
+and your position in them are recorded. Both are on by default. With **Watch History** on, the home
+feed also records which videos it showed you and which you opened, and uses that to tune your
+recommendations; these records are deleted after 30 days. Turning history off stops recording both
+and keeps what is already there. Recommendations still show, and **Not interested** and **Don't
+recommend channel** still apply, but nothing new is learned from what the feed shows you or what you
+open. Clearing history on the History page deletes your watch history and the home feed's records;
+counts already added to the instance's anonymous daily totals stay.
 
 When the instance uses the [AiSList](../reference/environment-variables.md#aislist-filter), **Hide
 AI-generated channels** keeps channels on that community list of AI-generated content out of your

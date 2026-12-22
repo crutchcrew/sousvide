@@ -1,3 +1,5 @@
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises'
+
 import { createInvariant, type Invariant } from '@crutchcrew/invariant'
 import { type } from 'arktype'
 
@@ -13,32 +15,41 @@ export { TakeoutFormatError } from './csv'
 
 export { UnrecognizedFormatError } from './format-errors'
 
-/**
- * Parsers for the YouTube part of a Google Takeout export. They are pure: no I/O, and malformed
- * rows are skipped and counted rather than aborting the import.
- */
-
+/** Malformed rows are counted and skipped. An unreadable file fails the import. */
 export const takeoutInvariant: Invariant = createInvariant(TakeoutFormatError)
 
 export interface ParsedSubscription {
 	channelId: string
 	title: string
+	createdAt?: number
+}
+
+export interface ParsedVideo {
+	videoId: string
+	title?: string | null
+	channelId?: string | null
+	channelTitle?: string | null
+	duration?: number | null
+	views?: number | null
+}
+
+export interface ParsedPlaylistVideo extends ParsedVideo {
+	addedAt: number
 }
 
 export interface ParsedPlaylist {
 	title: string
 	/** Takeout files that map onto a built-in playlist; null for the user's own playlists. */
 	kind: Exclude<PlaylistKind, 'history'> | null
-	videos: { videoId: string; addedAt: number }[]
+	videos: ParsedPlaylistVideo[]
 }
 
-export interface ParsedHistoryEntry {
-	videoId: string
+export interface ParsedHistoryEntry extends ParsedVideo {
 	watchedAt: number
-	/** Null when the takeout has no real title, e.g. for videos deleted since they were watched. */
-	title: string | null
-	channelId: string | null
-	channelTitle: string | null
+	/** Seconds played. Null for a watched marker, absent for exports without positions. */
+	progress?: number | null
+	progressAt?: number
+	playerDuration?: number
 }
 
 export interface Parsed<T> {
@@ -152,12 +163,6 @@ type RawHistoryEntry = typeof rawHistoryEntry.infer
 
 /** Entries read between turns of the event loop: rare enough to cost nothing, often enough to stop within milliseconds. */
 const YIELD_EVERY = 2000
-
-// oxlint-disable-next-line typescript/promise-function-async
-function yieldToEventLoop(): Promise<void> {
-	// oxlint-disable-next-line eslint/no-promise-executor-return, eslint/no-undef, typescript/strict-void-return
-	return new Promise((resolve) => setImmediate(resolve))
-}
 
 /** What Takeout puts before a watched video's title in English; other languages have their own words. */
 const WATCHED = 'Watched '

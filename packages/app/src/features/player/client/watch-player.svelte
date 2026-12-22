@@ -1,8 +1,9 @@
 <!--
-  The watch page's player: the player with the app's backend, and the app's features in it (history,
-  saved position, SponsorBlock, chapters, comment timestamps and the Autoplay switch).
+  The watch page's player: the package's parts with the app's backend, and the app's features in it
+  (history, saved position, SponsorBlock, chapters, comment timestamps and the Autoplay switch).
 -->
 <script lang="ts">
+	import { Player } from '@sousvide/player'
 	import type { Chapter } from '@sousvide/player/chapters'
 	import type { DiagnosticsListener } from '@sousvide/player/engine/diagnostics'
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
@@ -15,8 +16,7 @@
 	import { takeAdvance } from './advance'
 	import AutoplayButton from './autoplay-button.svelte'
 	import { AppPlayerBackend } from './backend'
-	import ProgressSegment from './controls/progress-segment.svelte'
-	import Player from './player.svelte'
+	import RouterSwap from './router-swap.svelte'
 	import SavedPosition from './saved-position.svelte'
 	import SeekRequests from './seek-requests.svelte'
 	import SponsorBlock from './sponsorblock.svelte'
@@ -155,7 +155,6 @@
 	{backend}
 	live={type === 'livestream'}
 	station={type === 'station'}
-	{ambient}
 	localPosition={!isAuthenticated && savePosition}
 	resumePosition={savePosition && progress !== null ? { videoId, seconds: progress } : null}
 	startTime={startTime()}
@@ -165,18 +164,22 @@
 	{cellularQuality}
 	{minimumQuality}
 	diagnostics={playbackDiagnostics ? loadDiagnostics : undefined}
-	{segmentsOnHover}
-	{storyboard}
 	captions={live ? [] : captions}
 	{loadCues}
 	class={className}
 >
-	{#snippet controls()}
-		<AutoplayButton {autoplay} save={isAuthenticated ? saveAutoplay : undefined} />
-	{/snippet}
+	{#if ambient}
+		<!-- The focus view (watch-focus.astro) blacks out the page around the player, glow included. -->
+		<Player.Ambient class="[[data-watch-focus=on]_&]:invisible" />
+	{/if}
+	<Player.Video />
+	<Player.Captions />
+	<Player.SeekIndicator />
+	<Player.PlayPauseIndicator />
+	<Player.SpeedIndicator />
 
 	{#each chapters as chapter, index (index)}
-		<ProgressSegment
+		<Player.ProgressBarSegment
 			start={chapter.start}
 			end={chapters[index + 1]?.start ?? Number.POSITIVE_INFINITY}
 			label={chapter.title}
@@ -197,4 +200,42 @@
 	{#if isAuthenticated && savePosition && !live}<SavedPosition {videoId} />{/if}
 
 	<SeekRequests />
+	<RouterSwap />
+
+	<Player.Loading />
+	<Player.Error />
+
+	<Player.Controls>
+		<Player.PlayButton />
+		<Player.Volume />
+		<Player.LiveButton />
+		<Player.Time />
+		<Player.Spacer />
+		<AutoplayButton {autoplay} save={isAuthenticated ? saveAutoplay : undefined} />
+		<Player.Settings>
+			<Player.SettingsQuality />
+			<Player.SettingsSpeed />
+			<Player.SettingsSeparator />
+			<Player.SettingsStream />
+			<Player.SettingsCaptions />
+			<Player.SettingsAudio />
+			{#if ambient}<Player.SettingsAmbient />{/if}
+			<Player.SettingsLoop />
+			<Player.SettingsFullscreen />
+		</Player.Settings>
+		<Player.PipButton />
+		<Player.AirplayButton />
+		<Player.FullscreenButton />
+		<!-- Last, so the seek slider comes after the buttons in the tab order. -->
+		<Player.ProgressBar {segmentsOnHover}>
+			<Player.ProgressBarPreview {storyboard} />
+		</Player.ProgressBar>
+	</Player.Controls>
+
+	<Player.Keyboard />
+	<Player.MediaSession />
+	<Player.HoldSpeed />
+	<Player.SwipeDown />
+	<Player.TapSeek />
+	<Player.ScrollLock />
 </Player>

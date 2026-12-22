@@ -7,10 +7,11 @@ import { parseFreeTube } from './freetube'
 import { parseInvidious } from './invidious'
 import { parseNewPipeDatabase, parseNewPipeSubscriptions } from './newpipe'
 import { parseOpml } from './opml'
+import { parseTubeHaus } from './tubehaus'
 import { extractNewPipeDatabase } from './zip'
 
 const SUPPORTED =
-	'Unsupported export. Supported formats: Invidious JSON, NewPipe JSON or database ZIP, FreeTube profiles/playlists/history DB, and OPML.'
+	'Unsupported export. Supported formats: TubeHaus backup JSON, Invidious JSON, NewPipe JSON or database ZIP, FreeTube profiles/playlists/history DB, and OPML.'
 
 /** Detection uses bytes and document records; upload names and MIME types are irrelevant. */
 export async function parseExport(bytes: Uint8Array, now = Date.now()): Promise<ParsedExport> {
@@ -40,6 +41,11 @@ export async function parseExport(bytes: Uint8Array, now = Date.now()): Promise<
 	const value = parseJson(content)
 
 	const source = record(value)
+
+	if (source.format === 'tubehaus-backup') {
+		return parseTubeHaus(source, now)
+	}
+
 	const profile = Object.hasOwn(source, 'name') || Object.hasOwn(source, '_id')
 
 	if (Object.hasOwn(source, 'app_version') && Array.isArray(source.subscriptions)) {

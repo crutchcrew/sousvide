@@ -1,4 +1,7 @@
-/** Paging, order and query plans of `listPlaylistEntries`; `playlist-entries.spec.ts` covers the fields. */
+/**
+ * Paging, order and query plans of `listPlaylistEntries`; `playlist-entries.spec.ts` covers the fields
+ * and `playlist-entries.recent.spec.ts` the order by time added.
+ */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
@@ -197,15 +200,6 @@ describe('listPlaylistEntries paging', () => {
 				}
 			},
 		)
-
-		it('sorts only the one playlist for the order by time added', () => {
-			listPlaylistEntries(watchLaterId, { order: 'addedAt', limit: 10, viewer: alice }, db)
-
-			const detail = plan()
-
-			expect(detail).toMatch(/SEARCH playlist_videos USING (?:PRIMARY KEY|INDEX)/u)
-			expect(detail).not.toMatch(/\bSCAN\b/u)
-		})
 	})
 
 	describe('with 100,000 history entries', () => {

@@ -1,6 +1,6 @@
-import { $, file, Glob } from 'bun'
+import { file, Glob } from 'bun'
 import { Database } from 'bun:sqlite'
-import { rename } from 'node:fs/promises'
+import { chmod, mkdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { invariant } from '@crutchcrew/invariant'
@@ -8,6 +8,7 @@ import { invariant } from '@crutchcrew/invariant'
 import { config } from '../config'
 import { sqlite } from '../db'
 import { assertForeignKeys } from '../db/foreign-keys'
+import { preparePrivateDir, withPrivateUmask } from '../private-storage'
 
 // ---------------------------------------------------------------------------
 // Path helpers
@@ -144,20 +145,16 @@ export interface BackupResult {
 }
 
 /**
- * Suffix for a copy that has not been verified yet. It is not `.db`, so neither retention nor
- * `backupFirstDelayMs` ever counts an unverified copy as a backup.
+ * Suffix for the directory a copy is staged in until it is verified. It is not `.db`, so neither
+ * retention nor `backupFirstDelayMs` ever counts an unverified copy as a backup.
  */
 const STAGING_SUFFIX = '.partial'
 
-/** Deletes a staging copy, ignoring one that was never written. */
+/** Deletes a staging directory with the copy in it (or a staging file of an older version), if there. */
 async function discardStaging(stagingPath: string): Promise<void> {
 	try {
-		await file(stagingPath).delete()
+		await rm(stagingPath, { recursive: true, force: true })
 	} catch (error) {
-		if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-			return
-		}
-
 		invariant.warn(`[backup] failed to remove unverified copy ${stagingPath}:`, error)
 	}
 }
@@ -172,7 +169,9 @@ const STALE_STAGING_MS = 6 * 60 * 60_000
 
 /** Deletes staging copies older than `STALE_STAGING_MS`, judged by the timestamp in their name. */
 async function discardAbandonedStaging(dir: string, now: number): Promise<void> {
-	const names = await Array.fromAsync(new Glob(`sousvide-*.db${STAGING_SUFFIX}`).scan({ cwd: dir }))
+	const names = await Array.fromAsync(
+		new Glob(`sousvide-*.db${STAGING_SUFFIX}`).scan({ cwd: dir, onlyFiles: false }),
+	)
 
 	const abandoned = names.filter((name) => {
 		const startedAt = parseBackupDate(name.slice(0, -STAGING_SUFFIX.length))
@@ -190,9 +189,14 @@ async function discardAbandonedStaging(dir: string, now: number): Promise<void> 
  * `VACUUM INTO` copies rows as they are, so a foreign key violation in the copy is one in the live
  * database too. Every backup then fails until someone repairs the data, and the older copies stay
  * as the last ones that restore.
+ *
+ * The copy is opened read-write, though nothing writes to it. SQLite leaves CHECK constraints out of
+ * the schema it loads on a read-only connection, so `integrity_check` there passes a row that
+ * breaks one (`sqlite3AddCheckConstraint` in `src/build.c`). The staging file is private to this
+ * run, and it is deleted if the check fails.
  */
 function verify(path: string): void {
-	const backup = new Database(path, { readonly: true })
+	const backup = new Database(path, { readwrite: true })
 
 	try {
 		const rows = backup.query<{ integrity_check: string }, []>('PRAGMA integrity_check').all()
@@ -212,9 +216,10 @@ function verify(path: string): void {
 
 /**
  * Creates a nightly backup using `VACUUM INTO`:
- * 1. Creates `SOUSVIDE_BACKUP_DIR` if it doesn't exist, and deletes staging copies abandoned by
- *    earlier runs.
- * 2. Writes the copy to `sousvide-<timestamp>.db.partial` using `VACUUM INTO`.
+ * 1. Creates `SOUSVIDE_BACKUP_DIR` owner-only (0700) if it doesn't exist, and deletes staging copies
+ *    abandoned by earlier runs.
+ * 2. Writes the copy owner-only (0600) with `VACUUM INTO`, inside a `sousvide-<timestamp>.db.partial`
+ *    directory only this user can enter (0700).
  * 3. Opens the copy and runs `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.
  * 4. Renames it to `sousvide-<timestamp>.db`.
  * 5. Prunes old backups according to the 7-daily + 4-weekly retention policy.
@@ -226,7 +231,7 @@ export async function runBackup(
 	db: typeof sqlite = sqlite,
 	dir: string = backupDir(),
 ): Promise<BackupResult> {
-	await $`mkdir -p ${dir}`
+	preparePrivateDir(dir, '[backup]')
 
 	const startedAt = new Date()
 	await discardAbandonedStaging(dir, startedAt.getTime())
@@ -242,17 +247,24 @@ export async function runBackup(
 
 	const filename = `sousvide-${timestamp}.db`
 	const destPath = join(dir, filename)
-	const stagingPath = `${destPath}${STAGING_SUFFIX}`
+	const stagingDir = `${destPath}${STAGING_SUFFIX}`
+	const stagingPath = join(stagingDir, filename)
+
+	// SQLite creates the copy itself, so the umask decides its mode, and on Linux a default ACL on the
+	// backup directory overrides the umask. A directory only this user can enter keeps the copy out of
+	// reach until it is owner-only; the rename keeps that mode for the backup. Made before the `try`, so
+	// a run that finds it taken leaves the other run's copy alone.
+	await mkdir(stagingDir, { mode: 0o700 })
 
 	try {
-		// VACUUM INTO creates a fresh, compacted copy of the DB at the staging path.
-		db.run(`VACUUM INTO '${stagingPath.replaceAll("'", "''")}'`)
+		// A umask that drops the owner's own bits would leave the staging directory unwritable.
+		await chmod(stagingDir, 0o700)
+		withPrivateUmask(() => db.run(`VACUUM INTO '${stagingPath.replaceAll("'", "''")}'`))
+		await chmod(stagingPath, 0o600)
 		verify(stagingPath)
 		await rename(stagingPath, destPath)
-	} catch (error) {
-		await discardStaging(stagingPath)
-
-		throw error
+	} finally {
+		await discardStaging(stagingDir)
 	}
 
 	// Prune old backups. Only a verified copy reaches this point, so it is safe to let it take a slot.

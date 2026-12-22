@@ -1,5 +1,6 @@
 import { file } from 'bun'
 import { Database } from 'bun:sqlite'
+import { dirname } from 'node:path'
 
 import { invariant } from '@crutchcrew/invariant'
 import { drizzle } from 'drizzle-orm/bun-sqlite'
@@ -7,6 +8,7 @@ import { migrate } from 'drizzle-orm/bun-sqlite/migrator'
 
 import { config } from '../config'
 import { collect, gauge } from '../metrics'
+import { createPrivateDir, createPrivateFileIfMissing } from '../private-storage'
 import { assertForeignKeys } from './foreign-keys'
 
 const databaseBytes = gauge('sqlite_bytes', 'SQLite database file size in bytes')
@@ -18,7 +20,21 @@ collect('sqlite', () => {
 	walBytes.set(file(`${config.databasePath}-wal`).size)
 })
 
-export const sqlite = new Database(config.databasePath, { create: true })
+/**
+ * Opens the database at `path`. A new database gets its directory (0700) and file (0600) created
+ * owner-only first, so its WAL and SHM files, which take the database file's mode, are owner-only too.
+ * A directory or database that already exists keeps its mode.
+ */
+function openDatabase(path: string): Database {
+	if (path !== ':memory:' && !path.startsWith('file:')) {
+		createPrivateDir(dirname(path))
+		createPrivateFileIfMissing(path)
+	}
+
+	return new Database(path, { create: true })
+}
+
+export const sqlite = openDatabase(config.databasePath)
 
 // Wait up to 5 s for a write lock before failing with SQLITE_BUSY.
 sqlite.run('PRAGMA busy_timeout = 5000;')

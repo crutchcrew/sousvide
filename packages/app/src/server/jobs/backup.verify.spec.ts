@@ -1,7 +1,7 @@
 import { $, file } from 'bun'
 import { type Changes, Database, type SQLQueryBindings } from 'bun:sqlite'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { readFileSync, truncateSync, writeFileSync } from 'node:fs'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, setSystemTime } from 'bun:test'
+import { mkdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { digest, failure, OLDEST, seedBackups, snapshot } from '#tests/helpers/backups'
@@ -176,6 +176,24 @@ describe('runBackup with a staged copy', () => {
 			...Object.fromEntries(kept),
 			[basename(result.path)]: await digest(result.path),
 		})
+	})
+
+	it("leaves another run's staging copy alone when both start in the same second", async () => {
+		const name = 'sousvide-2026-03-01T02-00-00.db'
+		const taken = join(dir, `${name}.partial`)
+		mkdirSync(taken)
+		writeFileSync(join(taken, name), 'still being written')
+		setSystemTime(new Date('2026-03-01T02:00:00Z'))
+
+		try {
+			const error = await failure(backUp(intact))
+
+			expect(`${error}`).toContain('EEXIST')
+			expect(readFileSync(join(taken, name), 'utf8')).toBe('still being written')
+			expect(await snapshot(dir)).toEqual(originals)
+		} finally {
+			setSystemTime()
+		}
 	})
 
 	it('deletes staging copies abandoned by earlier runs, and only those', async () => {

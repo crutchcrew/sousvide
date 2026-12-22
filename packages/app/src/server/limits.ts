@@ -9,6 +9,7 @@ import type { Invitation } from '../lib/invitation-code'
 import { config } from './config'
 import { HttpError, type ErrorBody } from './http-error'
 import { PASSWORD_BUSY_RETRY_AFTER } from './password-work'
+import { createPrivateFile } from './temp'
 import type { User } from './user'
 
 /** A token bucket's shape: it holds `capacity` tokens and gains `refillPerSec` per second. */
@@ -353,12 +354,16 @@ export async function readBodyLimited(request: Request, maxBytes: number): Promi
 	return new Uint8Array(await new Response(await limitBody(request, maxBytes)).arrayBuffer())
 }
 
-/** Writes the body to `path` chunk by chunk, so memory stays flat however large the limit is. */
+/**
+ * Writes the body to a new owner-only file at `path` chunk by chunk, so memory stays flat however
+ * large the limit is.
+ */
 export async function saveBodyLimited(
 	request: Request,
 	maxBytes: number,
 	path: string,
 ): Promise<void> {
+	await createPrivateFile(path)
 	const sink = file(path).writer()
 
 	try {

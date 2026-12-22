@@ -1,0 +1,1 @@
+CREATE INDEX `playlist_videos_video_id` ON `playlist_videos` (`videoId`);

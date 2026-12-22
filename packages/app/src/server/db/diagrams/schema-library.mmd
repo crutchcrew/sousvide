@@ -1,0 +1,85 @@
+erDiagram
+    users ||--o{ subscriptions : has
+    users ||--o{ playlists : "owns (incl. WL, LL, HL)"
+    users ||--o{ video_ratings : rates
+    users ||--o| import_warmups : "import in progress"
+    channels ||--o{ subscriptions : "subscribed by"
+    channels |o--o{ videos : uploads
+    videos ||--o| video_details : "details"
+    videos ||--o{ playlist_videos : "in"
+    videos ||--o{ video_ratings : "rated"
+    playlists ||--o{ playlist_videos : contains
+
+    users {
+        text id PK "see schema-accounts"
+    }
+    channels {
+        text id PK "YouTube UC id"
+        text title
+        text handle "nullable, @handle without @"
+        text avatarUrl "nullable"
+        int deleted "boolean"
+        int hasStreams "boolean, nullable = unknown"
+        int refreshedAt "timestamp_ms, nullable; idx"
+        int createdAt "timestamp_ms"
+    }
+    videos {
+        text id PK "YouTube video id"
+        text channelId FK "nullable for stubs; idx(channelId, publishedAt), idx(channelId, type, publishedAt)"
+        text title "nullable for stubs"
+        int duration "seconds, nullable"
+        int views "nullable"
+        text type "video|short|livestream|vod|station"
+        int publishedAt "timestamp_ms, nullable"
+        int scheduledAt "timestamp_ms, nullable"
+        int startedAt "timestamp_ms, nullable; live stream start"
+        int membersOnly "boolean"
+        int unavailable "boolean"
+        int updatedAt "timestamp_ms, null = stub; partial idx"
+    }
+    video_details {
+        text videoId PK,FK "cascade"
+        text description "default ''"
+        json info "nullable"
+        int fetchedAt "timestamp_ms; idx, pruned past TTL"
+    }
+    subscriptions {
+        text userId PK,FK "cascade"
+        text channelId PK,FK "idx"
+        int createdAt "timestamp_ms"
+    }
+    playlists {
+        text id PK "nanoid(16) or WL/LL/HL+userId"
+        text userId FK "cascade; partial UK(userId, kind)"
+        text kind "watch_later|liked|history|null"
+        text title "UK(userId, title)"
+        text description "default ''"
+        text privacy "public|unlisted|private, default private"
+        int videoCount "trigger-maintained"
+        int createdAt "timestamp_ms"
+        int updatedAt "timestamp_ms, bumped by triggers"
+    }
+    playlist_videos {
+        text playlistId PK,FK "cascade; WITHOUT ROWID"
+        text videoId PK,FK
+        text rank "fractional-indexing key; idx(playlistId, rank)"
+        text indexId "16 hex digits; UK(playlistId, indexId)"
+        int addedAt "timestamp_ms"
+        int progress "seconds, nullable (history only)"
+        int progressAt "timestamp_ms, nullable (history only)"
+    }
+    video_ratings {
+        text userId PK,FK "cascade; idx(userId, ratedAt)"
+        text videoId PK,FK
+        int value "-1|0|1; LL rows kept in step by triggers"
+        int ratedAt "timestamp_ms"
+    }
+    import_warmups {
+        text userId PK,FK "cascade"
+        int startedAt "timestamp_ms, owning run"
+    }
+    job_leases {
+        text name PK "job name"
+        text owner "process holding the lease"
+        int expires_at "ms"
+    }

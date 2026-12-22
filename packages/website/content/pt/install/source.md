@@ -57,6 +57,15 @@ menos a cada 24 horas, com variação aleatória de ±10%, enquanto o servidor e
 backups do banco de dados não incluem a chave de assinatura; guarde os backups do banco de dados e
 faça também uma cópia completa de `.data`, que inclui a chave.
 
+O servidor mantém privados o banco de dados e os backups, seja qual for a umask do processo: cria
+com modo `0700` um diretório de dados ou de backups que esteja faltando, e com modo `0600` o banco
+de dados, seus arquivos `-wal` e `-shm` e cada backup. Ele não muda o modo de um diretório ou
+arquivo que já existe, então entregue os caminhos que você mesmo gerencia, como um
+`SOUSVIDE_BACKUP_DIR` em outro disco, ao usuário do serviço com modo `0700`. Se outros usuários
+puderem ler um diretório de backups existente, o servidor avisa uma vez no log. Um banco de dados
+que você restaura à mão mantém o modo do arquivo copiado e o passa para seus novos arquivos `-wal` e
+`-shm`, então mantenha os arquivos restaurados em `0600`.
+
 ```sh
 bun run start
 ```

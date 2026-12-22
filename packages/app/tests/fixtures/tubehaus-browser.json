@@ -1,0 +1,29 @@
+{
+	"format": "tubehaus-backup",
+	"version": 1,
+	"exported": 1700000400,
+	"subs": {},
+	"hist": [
+		{
+			"id": "tubehaus00E",
+			"title": "Making stock",
+			"author": "Test kitchen",
+			"authorId": "UCtttttttttttttttttttttt",
+			"len": 320,
+			"published": 0,
+			"views": 0,
+			"at": 1700000200
+		}
+	],
+	"pos": {
+		"tubehaus00E": [320, 320, 1700000200],
+		"tubehaus00M": [1, 1, 1700000300],
+		"tubehaus00Q": [45, 90, 1700000400]
+	},
+	"wl": [],
+	"likes": [],
+	"dislikes": [],
+	"playlists": {},
+	"groups": [],
+	"shorts": {}
+}

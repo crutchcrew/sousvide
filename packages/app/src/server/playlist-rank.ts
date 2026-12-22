@@ -65,7 +65,7 @@ function rowNumberRank(n: SQL): SQL {
 /**
  * Re-rank a whole playlist by when each video was added, newest first. Only for history, whose
  * order is recency and which has no manual order to lose (R4): a Takeout import adds watches
- * anywhere in time, and this puts them in their place.
+ * anywhere in time, and this puts them in their place. Only rows whose key changes are written.
  */
 export function rerankByAddedAt(playlistId: string, db: Db): void {
 	db.run(sql`
@@ -76,6 +76,8 @@ export function rerankByAddedAt(playlistId: string, db: Db): void {
 			FROM playlist_videos
 			WHERE playlistId = ${playlistId}
 		) AS ordered
-		WHERE playlist_videos.playlistId = ${playlistId} AND playlist_videos.videoId = ordered.videoId
+		WHERE playlist_videos.playlistId = ${playlistId}
+			AND playlist_videos.videoId = ordered.videoId
+			AND playlist_videos.rank <> ${rowNumberRank(sql`ordered.n`)}
 	`)
 }

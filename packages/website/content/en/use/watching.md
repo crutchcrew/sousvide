@@ -67,9 +67,11 @@ too. Captions are drawn over the bottom of the picture, at most two lines at a t
 while the controls show. Live streams have no captions.
 
 **Show transcript** in the more-actions menu below the player lists a caption track as text with
-timestamps. **Copy transcript** copies the text, and a language menu appears when the video has more
-than one track. The server fetches captions and the transcript, so your browser never contacts
-YouTube for them.
+timestamps, and a language menu appears when the video has more than one track. Click a timestamp to
+jump the video there. The search field narrows the list to the lines that match: it forgives one
+typo per word after its first letter and ignores accents, and the words can come in any order. **Copy transcript** copies the
+text, and **Download** saves the track as WebVTT (`.vtt`), SubRip (`.srt`) or plain text. The server
+fetches captions and the transcript, so your browser never contacts YouTube for them.
 
 ## SponsorBlock
 

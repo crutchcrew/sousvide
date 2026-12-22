@@ -96,10 +96,15 @@ export function createImageResolver(cache: ImageCache): ImageResolver {
 		key: string,
 		produce: () => Promise<ProducedImage | null>,
 	): Promise<ProducedImage | null> {
-		const cached = await cache.get(key)
+		// An unreadable cache must not stop the transform either: produce the image as if it missed.
+		try {
+			const cached = await cache.get(key)
 
-		if (cached !== null) {
-			return cached
+			if (cached !== null) {
+				return cached
+			}
+		} catch (error) {
+			invariant.warn('[image] cache read failed', error)
 		}
 
 		const produced = await produce()

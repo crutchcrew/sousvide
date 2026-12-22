@@ -1,6 +1,6 @@
 {
 	"name": "@sousvide/app",
-	"version": "0.1.0",
+	"version": "0.1.2",
 	"private": true,
 	"license": "AGPL-3.0-only",
 	"type": "module",
@@ -17,7 +17,7 @@
 		"notices": "bun scripts/generate-notices.ts",
 		"db:generate": "bun --bun drizzle-kit generate",
 		"mermaid": "for f in src/server/db/diagrams/*.mmd; do bunx @mermaid-js/mermaid-cli -i \"$f\" -o \"${f%.mmd}.svg\"; done",
-		"e2e": "vp run build && bun --bun playwright test --grep-invert @youtube",
+		"e2e": "vp run build && vp run @sousvide/website#build && bun --bun playwright test --grep-invert @youtube",
 		"e2e:nightly": "vp run build && bun --bun playwright test --grep @youtube",
 		"perf:load": "bun perf/load.ts",
 		"perf:js": "bun perf/js-size.ts"
@@ -28,6 +28,7 @@
 		"@crutchcrew/invariant": "^1.1.1",
 		"@crutchcrew/shaka": "5.3.8",
 		"@floating-ui/dom": "^1.8.0",
+		"@leeoniya/ufuzzy": "^1.0.19",
 		"@lucide/svelte": "^1.94.0",
 		"@sousvide/aislist": "workspace:*",
 		"@sousvide/player": "workspace:*",
@@ -55,6 +56,7 @@
 	"devDependencies": {
 		"@astrojs/check": "^0.9.12",
 		"@astrojs/markdown-remark": "^7.4.0",
+		"@axe-core/playwright": "^4.14.1",
 		"@faker-js/faker": "^10.6.0",
 		"@playwright/test": "^1.66.0",
 		"@tailwindcss/vite": "^4.3.5",

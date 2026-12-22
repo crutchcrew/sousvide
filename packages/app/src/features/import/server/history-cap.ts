@@ -15,7 +15,7 @@ export interface HistorySelection {
  */
 export function selectHistoryToStore(
 	entries: ParsedHistoryEntry[],
-	stored: ReadonlySet<string>,
+	stored: Pick<ReadonlySet<string>, 'has' | 'size'>,
 	cap: number,
 ): HistorySelection {
 	const latest = new Map<string, ParsedHistoryEntry>()

@@ -1,4 +1,4 @@
-import { DRAG_SLOP_PX } from './swipe-down'
+import { DRAG_SLOP_PX } from '@sousvide/player/ui/swipe-down'
 
 export type WatchFocusState = 'off' | 'pulling' | 'on'
 

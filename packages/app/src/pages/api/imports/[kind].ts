@@ -2,6 +2,7 @@ import type { BunFile } from 'bun'
 
 import type { APIRoute } from 'astro'
 
+import { invalidateRecommendationPool } from '#/features/feed/server/feed'
 import {
 	importExport,
 	importTakeout,
@@ -26,6 +27,7 @@ import {
 	isImportKind,
 	isImportSection,
 	type ImportKind,
+	type ImportResult,
 	type ImportSection,
 } from '../../../lib/imports'
 import { fail, failure, withUpload } from './_upload'
@@ -58,6 +60,19 @@ function selectedSections(request: Request): ImportSection[] | null {
 	return [...new Set(chosen.filter((value) => isImportSection(value)))]
 }
 
+/** Imported ratings change the same recommendation seeds as a rating on the watch page. */
+function afterImport(user: User, request: Request, result: ImportResult): Response {
+	const { subscriptions, liked, dislikes } = result.sections ?? {}
+
+	if ((liked?.added ?? 0) + (dislikes?.added ?? 0) > 0) {
+		invalidateRecommendationPool(user.id)
+	}
+
+	const saved = subscriptions ? subscriptions.added + subscriptions.existing : 0
+
+	return warmingResponse(result, warmingFor(user, request, saved))
+}
+
 /** Warms the feed after an import that saved subscriptions. */
 function warmingFor(user: User, request: Request, saved: number) {
 	return async (onProgress: Parameters<typeof warmAfterImport>[1]) => {
@@ -87,17 +102,7 @@ async function importChosen(
 
 	const result = await importUpload(user.id, parsed, { selected, signal: request.signal })
 
-	return warmingResponse(
-		result,
-		warmingFor(
-			user,
-			request,
-			selected.includes('subscriptions')
-				? (result.sections?.subscriptions.added ?? 0) +
-						(result.sections?.subscriptions.existing ?? 0)
-				: 0,
-		),
-	)
+	return afterImport(user, request, result)
 }
 
 /** Stream history and other-app uploads to disk before claiming a processing slot. */
@@ -127,16 +132,7 @@ async function importHistoryUpload(
 					? importExport(user.id, await tempFile.bytes(), request.signal)
 					: importTakeout(user.id, tempFile, request.signal))
 
-				return warmingResponse(
-					result,
-					warmingFor(
-						user,
-						request,
-						result.sections
-							? result.sections.subscriptions.added + result.sections.subscriptions.existing
-							: 0,
-					),
-				)
+				return afterImport(user, request, result)
 			}
 
 			const { items, skipped } = await parseWatchHistory(tempFile.stream(), request.signal)

@@ -60,18 +60,25 @@ cuenta de administración no puede eliminarse; asciende antes a otro usuario.
 ## Datos
 
 Importa suscripciones, listas de reproducción e historial de reproducción desde Google Takeout,
-Invidious, NewPipe, FreeTube o un archivo OPML. Consulta
+TubeHaus, Invidious, NewPipe, FreeTube o un archivo OPML. Consulta
 [importa tus datos](subscriptions.md#importa-tus-datos).
 
 ## Recomendaciones
 
 Elige qué tipos de vídeo pueden aparecer en tus recomendaciones: VOD (directos pasados), directos y
 emisoras (streams 24/7). Los VOD y las emisoras están activados por defecto y los directos,
-desactivados. Tus suscripciones siguen mostrándolo todo.
+desactivados. Si desactivas los VOD, los de tus suscripciones también salen del feed de inicio; la
+página **Live** los sigue mostrando en **Past streams**.
 
 En **History**, **Watch History** y **Video watch progress** deciden si se registran los vídeos que
-ves y tu posición en ellos. Ambos están activados por defecto. Desactivar el historial detiene el
-registro; lo que ya está guardado se queda hasta que lo borres en la página History.
+ves y tu posición en ellos. Ambos están activados por defecto. Con **Watch History** activado, el
+feed de inicio también registra qué vídeos te mostró y cuáles abriste, y lo usa para ajustar tus
+recomendaciones; estos registros se borran a los 30 días. Desactivar el historial detiene ambos
+registros y conserva lo que ya hay. Las recomendaciones se siguen mostrando, y **Not interested** y
+**Don't recommend channel** siguen aplicándose, pero no se aprende nada nuevo de lo que el feed te
+muestra ni de lo que abres. Borrar el historial en la página History elimina tu historial de
+reproducciones y los registros del feed de inicio; los recuentos ya sumados a los totales diarios
+anónimos de la instancia se quedan.
 
 Cuando la instancia usa la [AiSList](../reference/environment-variables.md#filtro-aislist), **Hide
 AI-generated channels** mantiene fuera de tus recomendaciones los canales que figuran en esa lista

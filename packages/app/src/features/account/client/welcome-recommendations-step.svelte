@@ -56,7 +56,8 @@
 		</span>
 	</Checkbox>
 	<p class="mt-1 mb-0 text-field-note text-muted-foreground">
-		Videos from channels you subscribe to always show.
+		Turning off VODs also keeps them off Home for channels you subscribe to. The Live page still
+		lists them.
 	</p>
 </div>
 <div role="group" aria-labelledby="{id}-history" class="mt-2 flex flex-col gap-0.5">

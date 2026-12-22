@@ -28,8 +28,8 @@ const videos = listNotInterestedVideos(user.id)
 			Show in recommendations
 		</h2>
 		<p class="text-body leading-normal text-muted-foreground">
-			Turn off a kind of video to keep it out of recommendations. Your subscriptions still show
-			everything.
+			Turn off a kind of video to keep it out of recommendations. Turning off VODs also keeps your
+			subscriptions' VODs off Home; the Live page still lists them.
 		</p>
 		<RecommendationKinds
 			client:load
@@ -55,8 +55,10 @@ const videos = listNotInterestedVideos(user.id)
 			History
 		</h2>
 		<p class="text-body leading-normal text-muted-foreground">
-			Turning history off stops recording new videos; existing history stays until you clear it in
-			Library → History.
+			History also keeps which home feed videos you were shown and opened, to tune your
+			recommendations; those records expire after 30 days. Turning history off stops recording both
+			and keeps what's already there. Clearing Library → History removes both, except counts already
+			added to the instance's anonymous daily totals.
 		</p>
 		<HistorySettings
 			client:load

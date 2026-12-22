@@ -47,6 +47,7 @@ export const playlistVideoFactory = Factory.define<
 		indexId: seedIndexId(sequence),
 		addedAt: new Date(Date.UTC(2026, 0, 1) + sequence),
 		progress: null,
+		progressAt: null,
 
 		...transientParams.attributes?.(sequence),
 	}

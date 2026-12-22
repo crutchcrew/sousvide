@@ -54,6 +54,14 @@ database backups go in `.data/backups` by default. The backup job first runs one
 do not include the signing key; keep the database backups and also make a full copy of `.data`,
 which includes the key.
 
+The server keeps its database and backups private, whatever the process umask: it creates a missing
+data or backup directory with mode `0700`, and the database, its `-wal` and `-shm` files and each
+backup with mode `0600`. It does not change the mode of a directory or file that already exists, so
+give the paths you manage yourself, such as a `SOUSVIDE_BACKUP_DIR` on another disk, to the service
+user with mode `0700`. If other users can read an existing backup directory, the server logs a
+warning once. A database you restore by hand keeps the mode of the copied file and passes it on to
+its new `-wal` and `-shm` files, so keep restored files at `0600`.
+
 ```sh
 bun run start
 ```

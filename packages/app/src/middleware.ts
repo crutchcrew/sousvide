@@ -16,13 +16,14 @@ import { closedResponse } from './server/client-address'
 import { compressResponse } from './server/compression'
 import { config } from './server/config'
 import { checkCsrf, csrfExempt, siteOrigin } from './server/csrf'
-import { docsCachePolicy, requestDenial } from './server/docs-access'
+import { requestDenial } from './server/docs-access'
 import { INVIDIOUS_JSON } from './server/invidious/http'
 import './bootstrap'
 import './jobs'
 import './server/jobs'
 import { beginRequest, endRequest, isDraining } from './server/lifecycle'
 import { counter, histogram } from './server/metrics'
+import { applyPageCachePolicy } from './server/page-cache'
 import { applyNoStore } from './server/route-options'
 
 const requests = counter('http_requests_total', 'HTTP requests by route, method and status')
@@ -80,18 +81,6 @@ function syncPageAppearance(context: APIContext, response: Response): void {
 		(response.headers.get('Content-Type') ?? '').includes('text/html')
 	) {
 		syncAppearanceCookies(context.locals.user, context.cookies)
-	}
-}
-
-/*
- * Documentation shown only because the viewer is an admin must not be kept by a shared cache. A hidden
- * page is a plain 404 and carries nothing a real 404 lacks.
- */
-function keepAdminDocsPrivate({ url }: APIContext, response: Response, hidden: boolean): void {
-	const policy = docsCachePolicy(url.pathname)
-
-	if (policy !== null && !hidden) {
-		response.headers.set('Cache-Control', policy)
 	}
 }
 
@@ -184,7 +173,7 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 		return routed
 	})
 
-	keepAdminDocsPrivate(context, response, denial !== null)
+	applyPageCachePolicy(context.url.pathname, response, denial !== null)
 
 	challengeUnauthenticated(context, response)
 	syncPageAppearance(context, response)

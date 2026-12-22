@@ -3,7 +3,8 @@
 Thanks for helping. This guide covers the repository layout, setup, the checks a change has to pass
 and how review works. For questions, use [GitHub Discussions](https://github.com/crutchcrew/sousvide/discussions);
 for a bug or a feature, start with an [issue](https://github.com/crutchcrew/sousvide/issues/new/choose)
-so the change can be agreed on before you write it.
+so the change can be agreed on before you write it. To open a pull request you have to be
+[vouched](#vouching) for first.
 
 ## The repository
 
@@ -84,6 +85,35 @@ For a user-facing change, try the affected flow in a browser and say what you ch
   per file. Use the Fishery factories in `packages/app/tests/factories` and one test database per file.
 - **Comments** explain why, not what, and start with a capital letter.
 
+## Vouching
+
+Pull requests are open to people a maintainer has vouched for, using
+[Vouch](https://github.com/mitchellh/vouch). The list is [.github/VOUCHED.td](.github/VOUCHED.td).
+A pull request from someone who isn't on it fails the "Pull request author" check, and a maintainer
+closes it.
+Maintainers and collaborators with write access don't need an entry. Issues and discussions are open to
+everyone.
+
+To get vouched, open an issue for the change you'd like to make, or a discussion, and say a little
+about yourself and what you plan. Once a maintainer agrees, they comment `vouch` on it. That opens a
+pull request adding you to the list, and when it merges you can open yours. If you opened yours
+first, ask a maintainer to re-run its "Pull request author" check.
+
+Maintainers manage the list with a comment whose first line is one of these, on an issue, pull
+request or discussion:
+
+| Comment                     | Effect                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------- |
+| `vouch [@user] [reason]`    | Vouches for the author, or for `@user`                                                |
+| `denounce [@user] [reason]` | Blocks the author, or `@user`: their issues close, their pull requests fail the check |
+| `unvouch [@user]`           | Removes the author, or `@user`, from the list                                         |
+
+Each one opens a pull request against `.github/VOUCHED.td` that a maintainer approves and merges
+like any other; the change takes effect once it is on `main`. GitHub Actions opens that pull
+request, so GitHub holds its Checks run: someone with write access selects **Approve workflows to
+run** on it first, which is separate from approving the pull request. Comments from anyone below
+the triage role are ignored.
+
 ## Pull requests
 
 Keep a pull request focused on one change, and fill in the template: what changed and why, the
@@ -93,6 +123,20 @@ those checks pass, a maintainer has approved it and every review thread is resol
 commits dismisses an earlier approval. Maintainers review for performance, simplicity, modularity
 and readability, in that order. Answer each review comment, fix valid findings and explain any
 suggestion you decline.
+
+## Releases
+
+Every merge to `main` that passes Checks publishes a nightly. A maintainer cuts a release:
+
+1. Run the **Release pull request** workflow from the Actions tab (or
+   `gh workflow run release-pr.yml -f bump=patch`, `minor` or `major`). It opens a
+   `release/v<version>` pull request that bumps `packages/app` and drafts
+   [`packages/app/changelog/<version>.md`](packages/app/changelog/README.md) from the pull requests
+   merged since the last release.
+2. Rewrite the draft for the people who run sousvide and delete its `TODO(release)` comment.
+   Checks fail until it's gone.
+3. Merge. CI tags the branch's last commit `v<version>`, publishes the image (`<version>`,
+   `<major>.<minor>` and `latest`) and creates the GitHub release with the file as its notes.
 
 ## Licensing of contributions
 

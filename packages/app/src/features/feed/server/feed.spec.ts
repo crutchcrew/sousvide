@@ -1,6 +1,16 @@
 // oxlint-disable eslint/max-lines
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	mock,
+	setSystemTime,
+	spyOn,
+} from 'bun:test'
 
 import { invariant } from '@crutchcrew/invariant'
 import { eq } from 'drizzle-orm'
@@ -12,6 +22,7 @@ import {
 	playlistVideosTable,
 	subscriptionsTable,
 	systemPlaylistId,
+	videoRatingsTable,
 } from '#/server/db/schema/library'
 import { channelsTable, videosTable } from '#/server/db/schema/youtube'
 import { upsertVideo } from '#/server/library'
@@ -73,8 +84,20 @@ function recordWatch(user: { id: string }, videoId: string, database: typeof db)
 
 const DAY = 86_400_000
 
+function storedRecommendations(userId: string) {
+	return db
+		.select({ videoId: feedRecommendationsTable.videoId })
+		.from(feedRecommendationsTable)
+		.where(eq(feedRecommendationsTable.userId, userId))
+		.all()
+}
+
 async function noRelated(): Promise<RelatedVideo[]> {
 	return []
+}
+
+async function failedLookup(): Promise<RelatedVideo[]> {
+	throw new Error('upstream outage')
 }
 
 describe('feed', () => {
@@ -479,6 +502,103 @@ describe('feed', () => {
 				video: { ...recommendedCard, progress: null },
 			})
 			expect(fetchRelated).toHaveBeenCalledTimes(1)
+		})
+
+		describe('when the rebuild of an expired pool', () => {
+			const RETRY_MS = 5 * 60_000
+
+			beforeEach(() => {
+				db.update(feedRecommendationPoolsTable)
+					.set({ builtAt: new Date(Date.now() - 2 * 60 * 60_000) })
+					.where(eq(feedRecommendationPoolsTable.userId, testUser.id))
+					.run()
+				resetFeedPoolsForTests()
+			})
+
+			afterEach(() => {
+				setSystemTime()
+			})
+
+			it('fails every lookup, keeps the saved pool and retries after a short delay', async () => {
+				const lookup = mock(async (): Promise<RelatedVideo[]> => {
+					throw new Error('upstream outage')
+				})
+
+				const start = Date.now()
+				setSystemTime(new Date(start))
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(lookup).toHaveBeenCalledTimes(1)
+				expect(storedRecommendations(testUser.id)).toEqual([{ videoId: recommendedCard.id }])
+
+				const duringOutage = await fetchFeedFull(testUser, db, lookup)
+
+				expect(duringOutage).toContainEqual({
+					source: 'recommendation',
+					video: { ...recommendedCard, progress: null },
+				})
+				expect(lookup).toHaveBeenCalledTimes(1)
+
+				setSystemTime(new Date(start + RETRY_MS + 1))
+				lookup.mockImplementation(async () => [])
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(lookup).toHaveBeenCalledTimes(2)
+				expect(storedRecommendations(testUser.id)).toEqual([])
+			})
+
+			it('succeeds with nothing related, it replaces the pool for the full hour', async () => {
+				const lookup = mock(async (): Promise<RelatedVideo[]> => [])
+
+				const start = Date.now()
+				setSystemTime(new Date(start))
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(storedRecommendations(testUser.id)).toEqual([])
+
+				setSystemTime(new Date(start + RETRY_MS + 1))
+				await fetchFeedFull(testUser, db, lookup)
+
+				expect(lookup).toHaveBeenCalledTimes(1)
+			})
+
+			it('fails some lookups, it publishes the successes for the full hour', async () => {
+				const secondSeed = await videoFactory.transient({ db }).create({
+					channelId: subscribedChannel.id,
+					publishedAt: new Date(Date.now() - 2 * DAY),
+					views: 4000,
+					updatedAt: new Date(),
+				})
+
+				const relatedVideo = relatedVideoFactory.build({
+					views: 10_000,
+					uploadedAt: Date.now() - DAY,
+				})
+
+				const lookup = mock(async (videoId: string): Promise<RelatedVideo[]> => {
+					if (videoId === secondSeed.id) {
+						throw new Error('upstream outage')
+					}
+
+					return [relatedVideo]
+				})
+
+				const start = Date.now()
+				setSystemTime(new Date(start))
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(lookup).toHaveBeenCalledTimes(2)
+				expect(storedRecommendations(testUser.id)).toEqual([{ videoId: relatedVideo.id }])
+
+				setSystemTime(new Date(start + RETRY_MS + 1))
+				await fetchFeedFull(testUser, db, lookup)
+
+				expect(lookup).toHaveBeenCalledTimes(2)
+			})
 		})
 
 		it('ignores a stored pool after the subscription signature changes', async () => {
@@ -1352,6 +1472,99 @@ describe('feed', () => {
 		})
 	})
 
+	describe('recommendation seed attribution', () => {
+		// The liked seed fades to half weight; the subscription seed always weighs 1.
+		const NOW = Date.UTC(2026, 5, 1)
+		const LIKED_AT = new Date(NOW - 7 * DAY)
+
+		// Its own ids, apart from the sequences the seed rows and channels are numbered from.
+		const related = relatedVideoFactory.build({
+			id: 'relatedSeed',
+			channelId: 'UCrelatedchannelxxxxxxxx',
+			views: 10_000,
+			uploadedAt: NOW - DAY,
+		})
+
+		beforeEach(() => {
+			setSystemTime(new Date(NOW))
+		})
+
+		afterEach(() => {
+			setSystemTime()
+		})
+
+		/**
+		 * Builds a pool for a user with two seeds, the liked one looked up first, and returns the
+		 * score saved for `related`. Each lookup answers with the related videos given for its seed.
+		 */
+		async function scoreRelated(lookups: {
+			liked: () => Promise<RelatedVideo[]>
+			subscription: () => Promise<RelatedVideo[]>
+		}): Promise<number | undefined> {
+			const user = await userRowFactory.transient({ db }).create()
+			const channel = await channelFactory.transient({ db }).create()
+			await subscriptionFactory.transient({ db }).create({ userId: user.id, channelId: channel.id })
+
+			const subscriptionSeed = await videoFactory.transient({ db }).create({
+				channelId: channel.id,
+				publishedAt: new Date(NOW - DAY),
+				views: 5000,
+				updatedAt: new Date(NOW),
+			})
+
+			const likedSeed = await videoFactory.transient({ db }).create()
+
+			db.insert(videoRatingsTable)
+				.values({ userId: user.id, videoId: likedSeed.id, value: 1, ratedAt: LIKED_AT })
+				.run()
+
+			await fetchFeedFull(user, db, async (videoId) => {
+				if (videoId === likedSeed.id) {
+					return lookups.liked()
+				}
+
+				expect(videoId).toBe(subscriptionSeed.id)
+
+				return lookups.subscription()
+			})
+			await settleRecommendationBuilds(user.id)
+
+			const saved = db
+				.select({
+					videoId: feedRecommendationsTable.videoId,
+					score: feedRecommendationsTable.score,
+				})
+				.from(feedRecommendationsTable)
+				.where(eq(feedRecommendationsTable.userId, user.id))
+				.all()
+
+			expect(saved.map((row) => row.videoId)).toEqual([related.id])
+
+			return saved[0]?.score
+		}
+
+		async function findsRelated(): Promise<RelatedVideo[]> {
+			return [related]
+		}
+
+		it('scores a result the same whether an earlier liked seed fails or finds nothing', async () => {
+			const afterEmpty = await scoreRelated({ liked: noRelated, subscription: findsRelated })
+			const afterFailure = await scoreRelated({ liked: failedLookup, subscription: findsRelated })
+
+			expect(afterEmpty).toBeNumber()
+			expect(afterFailure).toBe(afterEmpty)
+		})
+
+		it('keeps the like bonus and weight of a liked seed when another seed fails', async () => {
+			const fromSubscription = await scoreRelated({ liked: noRelated, subscription: findsRelated })
+			const fromLiked = await scoreRelated({ liked: findsRelated, subscription: failedLookup })
+
+			invariant(fromSubscription !== undefined, 'the subscription seed found the related video')
+			// ×1.1 like bonus, ×0.5 for a like a week old.
+			expect(fromLiked).toBeCloseTo(fromSubscription * 1.1 * 0.5, 10)
+		})
+	})
+
 	// ---------------------------------------------------------------------------
 	// fetchFeed: watched subscription videos never shown (end-to-end, real history API)
 	// ---------------------------------------------------------------------------
@@ -1398,6 +1611,61 @@ describe('feed', () => {
 			const ids = videos.map((v) => v.id)
 			expect(ids).not.toContain(watchedVideo.id)
 			expect(ids).toContain(unwatchedVideo.id)
+		})
+	})
+
+	describe('fetchFeed: subscription VODs follow the VOD setting', () => {
+		let testUser: Awaited<ReturnType<typeof userRowFactory.create>>
+		let upload: ReturnType<typeof videoFactory.build>
+		let vod: ReturnType<typeof videoFactory.build>
+
+		beforeAll(async () => {
+			testUser = await userRowFactory.transient({ db }).create({ displayName: 'Test user' })
+
+			await playlistFactory.transient({ db, systemUserId: testUser.id }).createList(3)
+			const now = Date.now()
+
+			const testChannel = await channelFactory
+				.transient({ db })
+				.create({ title: 'Test channel', refreshedAt: new Date(now) })
+
+			await subscriptionFactory
+				.transient({ db })
+				.create({ userId: testUser.id, channelId: testChannel.id })
+			upload = await videoFactory.transient({ db }).create({
+				channelId: testChannel.id,
+				views: 1000,
+				publishedAt: new Date(now - 20 * DAY),
+				updatedAt: new Date(now),
+			})
+			vod = await videoFactory.transient({ db }).create({
+				channelId: testChannel.id,
+				type: 'vod',
+				views: 1000,
+				publishedAt: new Date(now - 20 * DAY - 1000),
+				updatedAt: new Date(now),
+			})
+		})
+
+		it('keeps a subscription VOD while VODs are on', async () => {
+			const videos = await fetchFeed(testUser, db, noRelated)
+			const ids = videos.map((v) => v.id)
+
+			expect(ids).toContain(upload.id)
+			expect(ids).toContain(vod.id)
+		})
+
+		it('leaves a subscription VOD out once VODs are off', async () => {
+			const user = {
+				...testUser,
+				preferences: { ...testUser.preferences, recommendVods: false },
+			}
+
+			const videos = await fetchFeed(user, db, noRelated)
+			const ids = videos.map((v) => v.id)
+
+			expect(ids).toContain(upload.id)
+			expect(ids).not.toContain(vod.id)
 		})
 	})
 

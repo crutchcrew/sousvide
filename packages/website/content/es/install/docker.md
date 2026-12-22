@@ -25,6 +25,14 @@ de datos, la clave de firma generada, la caché de imágenes y las
 volumen con nombre nuevo con la propiedad de directorios de la imagen. Si en su lugar usas un
 directorio del host, haz antes que el usuario de la imagen pueda escribir en él.
 
+La imagen crea `/data` con modo `0700`, así que un volumen con nombre nuevo empieza siendo privado,
+y el servidor crea la base de datos, sus archivos `-wal` y `-shm` y cada copia de seguridad con modo
+`0600`. No cambia el modo de un directorio del host o un volumen que ya existe, incluido uno montado
+para `SOUSVIDE_BACKUP_DIR`: dale tú el modo `0700`. Si otros usuarios pueden leer un directorio de
+copias de seguridad existente, el servidor lo avisa una vez en el registro. Una base de datos que
+restauras a mano conserva el modo del archivo copiado y lo pasa a sus nuevos archivos `-wal` y
+`-shm`, así que deja los archivos restaurados en `0600`.
+
 ## Con docker run
 
 1. Instala Docker y elige la versión de la imagen en GitHub Releases:

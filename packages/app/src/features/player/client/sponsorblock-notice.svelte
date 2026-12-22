@@ -3,7 +3,8 @@
   button, jump to highlight), the exclusive-access badge, and a live region that announces them.
 -->
 <script lang="ts">
-	import { getPlayerContext } from './player.state'
+	import { getPlayerContext, Player } from '@sousvide/player'
+
 	import {
 		forwardSkipTarget,
 		muteButtonText,
@@ -44,17 +45,7 @@
 	const kind = $derived(contentKind())
 
 	/* A forward seek (right arrow, a tap on the right) acts like the skip button, but only while that button shows. */
-	$effect(() =>
-		player.onForwardSeek(() => {
-			const skipping = kind === 'prompt' && forwardSkipTarget(prompt) !== null
-
-			if (skipping) {
-				onprompt()
-			}
-
-			return skipping
-		}),
-	)
+	const skipTo = $derived(kind === 'prompt' ? forwardSkipTarget(prompt) : null)
 
 	/* Not reactive: only what was showing at the last change matters. */
 	let shownKind: ReturnType<typeof contentKind> = null
@@ -70,6 +61,10 @@
 		shownKind = current
 	})
 </script>
+
+{#if prompt && skipTo !== null}
+	<Player.Skip start={prompt.segment.start} end={skipTo} mode="prompt" />
+{/if}
 
 <!-- Announces what the sighted notice shows; the buttons stay outside the live region. -->
 <span role="status" class="sr-only">{badge ? 'Exclusive access' : ''}</span>

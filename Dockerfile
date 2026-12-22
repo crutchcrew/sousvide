@@ -63,8 +63,9 @@ COPY packages/app/src/server/config.ts packages/app/src/server/config-renamed.ts
 
 # Non-root user for security; create /data before VOLUME so Docker sets the
 # right ownership on first mount (volumes inherit the directory's owner/mode).
+# 0700: the database, backups and signing key in it are the sousvide user's alone.
 RUN addgroup -S sousvide && adduser -S sousvide -G sousvide && \
-    mkdir -p /data && chown sousvide:sousvide /data && \
+    install -d -o sousvide -g sousvide -m 0700 /data && \
     printf '#!/bin/sh\nexec bun /app/packages/app/dist/cli/admin.js "$@"\n' > /usr/local/bin/sousvide-admin && \
     chmod +x /usr/local/bin/sousvide-admin
 USER sousvide

@@ -1,4 +1,4 @@
-import { file, Glob } from 'bun'
+import { file } from 'bun'
 import { Database } from 'bun:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,9 +19,13 @@ import {
 import type { usersTable } from '#/server/db/schema/users'
 import { channelsTable, videosTable } from '#/server/db/schema/youtube'
 import { userRowFactory } from '#tests/factories/user'
+import { tempEntries, tempModes } from '#tests/helpers/temp'
 
 import { POST } from './[kind]'
 import { POST as preview } from './preview'
+
+/** What the upload directories in the system temp directory are named after. */
+const UPLOAD_PREFIX = 'sousvide-import-'
 
 export const channelId = `UC${'a'.repeat(22)}`
 
@@ -192,9 +196,40 @@ export async function newPipeDatabase(): Promise<Uint8Array> {
 	}
 }
 
-/** The temporary upload files an import leaves behind in the system temp directory right now. */
+/** The temporary upload directories an import leaves behind in the system temp directory right now. */
 export function leftoverUploads(): string[] {
-	return [...new Glob('sousvide-import-*').scanSync(tmpdir())].toSorted()
+	return tempEntries(UPLOAD_PREFIX)
+}
+
+/** What each upload in the temp directory and not in `before` lets others do: see `tempModes`. */
+export function uploadModes(before: string[]): Record<string, string>[] {
+	return tempModes(UPLOAD_PREFIX, before)
+}
+
+/**
+ * A request body that sends `first`, calls `during` once the server pulls for more, then sends
+ * `rest`: what the server holds of an upload can be looked at while it is still being written.
+ */
+export function pausedBody(
+	first: string,
+	rest: string,
+	during: () => void,
+): ReadableStream<Uint8Array> {
+	let pulls = 0
+
+	return new ReadableStream<Uint8Array>({
+		pull(controller) {
+			pulls += 1
+
+			if (pulls === 1) {
+				controller.enqueue(strToU8(first))
+			} else {
+				during()
+				controller.enqueue(strToU8(rest))
+				controller.close()
+			}
+		},
+	})
 }
 
 /** What reading an empty export gives, for tests that replace the read. */

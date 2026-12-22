@@ -1,6 +1,8 @@
 <!--
 	The search trigger and its dialog. The index is the JSON the build writes next to the docs
-	(`search.json`), fetched on first open. Opens with ⌘K / Ctrl K or `/`.
+	(`search.json`), fetched on first open. Opens with ⌘K / Ctrl K. No bare-character shortcut
+	such as `/`: WCAG 2.1.4 needs one to be switchable off or remappable, and it would take focus
+	from whatever control the reader is on.
 -->
 <script lang="ts">
 	import {
@@ -149,12 +151,6 @@
 	}
 
 	function onWindowKeydown(event: KeyboardEvent) {
-		const target = event.target instanceof HTMLElement ? event.target : null
-
-		const editing =
-			target !== null &&
-			(target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName))
-
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 			event.preventDefault()
 
@@ -163,9 +159,6 @@
 			} else {
 				open()
 			}
-		} else if (event.key === '/' && !editing && !event.metaKey && !event.ctrlKey && !event.altKey) {
-			event.preventDefault()
-			open()
 		}
 	}
 
@@ -278,11 +271,9 @@
 				placeholder={t(locale, 'docs.search')}
 				class="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-[1.0625rem] font-medium text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
 			/>
-			<Button
-				variant="ghost"
-				aria-label={t(locale, 'docs.searchClose')}
-				onclick={() => dialog?.close()}
-			>
+			<!-- The name comes from the content, so it keeps the visible "Esc" a speech-control user would say (WCAG 2.5.3) -->
+			<Button variant="ghost" onclick={() => dialog?.close()}>
+				<span class="sr-only">{t(locale, 'docs.searchClose')}</span>
 				<kbd class="font-sans text-caption font-medium text-muted-foreground">Esc</kbd>
 			</Button>
 		</div>
