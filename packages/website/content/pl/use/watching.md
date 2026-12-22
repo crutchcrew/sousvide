@@ -40,6 +40,10 @@ menu lub okno dialogowe:
 | /                                                  | Wyszukiwanie                                                                |
 | ?                                                  | Lista skrótów, dostępna też w menu ustawień                                 |
 
+Opcja **Keyboard shortcuts** w [ustawieniach odtwarzacza](settings.md#odtwarzacz) wyłącza klawisze
+liter, cyfr i znaków interpunkcyjnych. Gdy fokus jest na suwaku głośności, odtwarzaczem steruje
+tylko spacja.
+
 Stuknij lub kliknij dwukrotnie lewą albo prawą stronę filmu, żeby przeskoczyć wstecz lub do przodu
 o tyle samo. Stukaj dalej w szybkim tempie, żeby przeskakiwać dalej; film pokazuje łączny przeskok,
 na przykład +20 sec.
@@ -93,11 +97,11 @@ i przypomnienia o interakcji. Każda kategoria ma w ustawieniach odtwarzacza dwa
 | Skip button | Przycisk pojawia się, gdy odtwarzanie jest wewnątrz segmentu (przycisk wyciszenia dla segmentów do wyciszenia) |
 
 Gdy oba są wyłączone, kategoria nie jest używana. Nic nie jest pomijane ani wyciszane automatycznie.
-Gdy zaczyna się segment sponsora, pojawia się przycisk **Skip sponsor**; wybierz go, naciśnij strzałkę
-w prawo albo stuknij dwukrotnie prawą stronę filmu, żeby przeskoczyć za segment. Przewinięcie, które
-trafia do wnętrza segmentu, oferuje ten sam przycisk. Najciekawsze momenty oferują przycisk
-**Jump to highlight** blisko początku filmu, a oznaczenia ekskluzywnego dostępu pokazują plakietkę.
-Ekskluzywny dostęp nie ma pola Segment, bo oznacza cały film.
+Gdy zaczyna się segment sponsora, pojawia się przycisk **Skip sponsor**; wybierz go, naciśnij
+strzałkę w prawo lub L albo stuknij dwukrotnie prawą stronę filmu, żeby przeskoczyć za segment.
+Przewinięcie, które trafia do wnętrza segmentu, oferuje ten sam przycisk. Najciekawsze momenty
+oferują przycisk **Jump to highlight** blisko początku filmu, a oznaczenia ekskluzywnego dostępu
+pokazują plakietkę. Ekskluzywny dostęp nie ma pola Segment, bo oznacza cały film.
 
 Segmenty pokazują się na pasku postępu jako osobne rozdziały, w złamanym żółtym odcieniu,
 a najechanie na jeden z nich podaje jego kategorię. Segment, który obejmuje granicę rozdziału twórcy,

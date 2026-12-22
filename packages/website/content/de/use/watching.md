@@ -41,6 +41,10 @@ ein Menü oder Dialog offen ist:
 | /                                              | Suche                                                                              |
 | ?                                              | Liste der Tastenkürzel anzeigen, auch im Einstellungsmenü                          |
 
+Die Option **Keyboard shortcuts** in den [Player-Einstellungen](settings.md#player) schaltet die
+Buchstaben-, Ziffern- und Satzzeichentasten aus. Solange der Lautstärkeregler den Fokus hat, steuert
+nur die Leertaste den Player.
+
 Tippe oder klicke doppelt auf die linke oder rechte Seite des Videos, um um denselben Betrag zurück
 oder vor zu springen. Tippe weiter in schneller Folge, um weiterzuspringen; das Video zeigt den
 gesamten Sprung an, etwa +20 sec.
@@ -96,11 +100,11 @@ Checkboxen:
 
 Sind beide aus, wird die Kategorie nicht genutzt. Nichts wird automatisch übersprungen oder
 stummgeschaltet. Wenn ein Sponsor-Segment beginnt, erscheint eine Schaltfläche **Skip sponsor**;
-wähle sie, drück die rechte Pfeiltaste oder tippe doppelt auf die rechte Seite des Videos, um über
-das Segment hinwegzuspringen. Ein Sprung, der in einem Segment landet, bietet dieselbe Schaltfläche
-an. Highlights bieten nahe dem Anfang des Videos eine Schaltfläche **Jump to highlight**, und
-Exclusive-Access-Kennzeichnungen zeigen ein Badge. Exclusive Access hat keine Segment-Checkbox, weil
-es das ganze Video kennzeichnet.
+wähle sie, drück die rechte Pfeiltaste oder L oder tippe doppelt auf die rechte Seite des Videos, um
+über das Segment hinwegzuspringen. Ein Sprung, der in einem Segment landet, bietet dieselbe
+Schaltfläche an. Highlights bieten nahe dem Anfang des Videos eine Schaltfläche **Jump to
+highlight**, und Exclusive-Access-Kennzeichnungen zeigen ein Badge. Exclusive Access hat keine
+Segment-Checkbox, weil es das ganze Video kennzeichnet.
 
 Segmente erscheinen auf der Zeitleiste als eigene Kapitel, gelblich getönt, und wenn du mit der Maus
 über eines fährst, wird seine Kategorie genannt. Ein Segment, das die Grenze eines Creator-Kapitels

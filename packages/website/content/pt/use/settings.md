@@ -30,8 +30,8 @@ iguais.
   qualquer um dos lados do vídeo, saltam, de 5 a 60 segundos, em passos de 5.
   O padrão é 10.
 - **Keyboard shortcuts**: ativado por padrão. Ativa ou desativa as teclas de letras, números e
-  pontuação na página de reprodução. Espaço, Esc, Home, End e as setas sempre funcionam. Veja
-  [os controles do player](watching.md#controles-do-player).
+  pontuação na página de reprodução. Ela não afeta Espaço, Esc, Home, End nem as setas. Veja [os
+  controles do player](watching.md#controles-do-player).
 - **Preferred quality**: Auto, uma resolução de 144p a 2160p, ou Max. O padrão é Auto.
 - **Preferred quality on cellular**: as mesmas opções, usadas em conexões de dados móveis.
 - **Minimum offered quality**: a menor resolução, de 144p a 2160p, que o player oferece. O padrão é

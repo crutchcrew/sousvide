@@ -41,6 +41,9 @@ campo ou há um menu ou uma caixa de diálogo aberta:
 | /                                             | Buscar                                                               |
 | ?                                             | Mostrar a lista de atalhos, que também está no menu de configurações |
 
+A opção **Keyboard shortcuts** nas [configurações do player](settings.md#player) desativa as teclas
+de letras, números e pontuação. Enquanto o controle de volume está em foco, só Espaço age no player.
+
 Toque ou clique duas vezes no lado esquerdo ou direito do vídeo para voltar ou avançar pela mesma
 quantidade. Continue tocando em sequência rápida para continuar saltando; o vídeo mostra o salto
 total, como +20 sec.
@@ -95,10 +98,10 @@ player:
 
 Com as duas desmarcadas, a categoria não é usada. Nada é pulado nem silenciado automaticamente.
 Quando começa um segmento de patrocinador, aparece um botão **Skip sponsor**; selecione-o, pressione
-a seta para a direita ou toque duas vezes no lado direito do vídeo para pular o segmento. Um salto
-que cai dentro de um segmento oferece o mesmo botão. Destaques oferecem um botão **Jump to highlight**
-perto do início do vídeo, e marcações de acesso exclusivo mostram um selo. Acesso exclusivo não tem a
-caixa Segment, porque marca o vídeo inteiro.
+a seta para a direita ou L, ou toque duas vezes no lado direito do vídeo para pular o segmento. Um
+salto que cai dentro de um segmento oferece o mesmo botão. Destaques oferecem um botão **Jump to
+highlight** perto do início do vídeo, e marcações de acesso exclusivo mostram um selo. Acesso
+exclusivo não tem a caixa Segment, porque marca o vídeo inteiro.
 
 Os segmentos aparecem na barra de progresso como capítulos próprios, num tom de amarelo apagado, e
 passar o mouse sobre um deles mostra a categoria. Um segmento que cobre a borda de um capítulo do

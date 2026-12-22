@@ -32,8 +32,8 @@ ohne Anmeldung dazu passen.
   beiden Seiten des Videos springen, von 5 bis 60 Sekunden in Schritten von 5.
   Der Standard ist 10.
 - **Keyboard shortcuts**: standardmäßig an. Schaltet die Buchstaben-, Ziffern- und Satzzeichentasten
-  auf der Wiedergabeseite ein oder aus. Leertaste, Esc, Home, End und die Pfeiltasten funktionieren
-  immer. Siehe [Player-Steuerung](watching.md#player-steuerung).
+  auf der Wiedergabeseite ein oder aus. Leertaste, Esc, Home, End und die Pfeiltasten sind davon
+  nicht betroffen. Siehe [Player-Steuerung](watching.md#player-steuerung).
 - **Preferred quality**: Auto, eine Auflösung von 144p bis 2160p oder Max. Der Standard ist Auto.
 - **Preferred quality on cellular**: dieselben Optionen, genutzt bei einer Mobilfunkverbindung.
 - **Minimum offered quality**: die niedrigste Auflösung von 144p bis 2160p, die der Player anbietet.

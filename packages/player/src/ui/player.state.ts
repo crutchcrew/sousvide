@@ -1439,6 +1439,8 @@ export class PlayerState {
 		this.#s.speedHeld = true
 		this.#s.heldRate = HOLD_RATE
 		this.#s.revealedRate = HOLD_RATE
+		// Or a key's reveal still running at the release would go on showing the held rate.
+		this.#s.speedRevealed = false
 		this.setSpeed(HOLD_RATE)
 	}
 

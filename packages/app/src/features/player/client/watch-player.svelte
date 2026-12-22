@@ -161,8 +161,9 @@
 			label: 'Search',
 			keys: ['/'],
 			anytime: true,
-			/* Fullscreen covers the header. */
-			when: (player) => !player.fullscreen,
+			/* Fullscreen and the focus view (watch-focus.astro) hide the header. */
+			when: (player) =>
+				!player.fullscreen && document.querySelector('[data-watch-focus=on]') === null,
 			run: focusSearch,
 		},
 		{
