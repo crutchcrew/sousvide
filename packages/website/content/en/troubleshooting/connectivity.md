@@ -97,3 +97,6 @@ registers a new WARP identity and connects again. The
 [Docker guide](../install/docker.md#optional-warp-sidecar) shows how to turn it on and what it
 needs. Cloudflare sees the traffic that goes through WARP, and its
 [terms](https://www.cloudflare.com/application/terms/) apply.
+
+WARP's addresses are shared, and YouTube often shows them its bot check too. A new address then does
+not help: a proxy on an address YouTube accepts, such as a home connection, does.

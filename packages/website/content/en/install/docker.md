@@ -183,6 +183,10 @@ check, as it often does on a cloud address. Read
 
 Before you turn it on:
 
+- It may not help. WARP's exit addresses are shared by many people, and YouTube shows its bot check to
+  those as well. In a test on 2026-12-22, five WARP addresses in a row were refused for three videos
+  out of four, all of which played over a home connection. If YouTube works from your server today,
+  leave WARP off.
 - Cloudflare sees the YouTube traffic that goes through WARP, and its
   [terms](https://www.cloudflare.com/application/terms/) apply. The container does not start until
   you accept them.
@@ -215,9 +219,9 @@ Before you turn it on:
 
 The `warp` service publishes no ports: only sousvide reaches it, on the Compose network. A named
 volume keeps its WARP registration across restarts. sousvide starts once the sidecar reports that
-WARP is on. WARP runs in proxy mode, which needs no TUN device, so the service asks for no extra
-capability. If `docker compose logs warp` shows that WARP will not connect on your host, add
-`cap_add: [NET_ADMIN]` to the `warp` service.
+WARP is on. WARP runs in proxy mode, which needs no TUN device and no extra capability: it also works
+with `cap_drop: [ALL]`. If the sidecar logs `WARP did not turn on`, check that the server can send
+UDP. The client's own log is in the volume, at `/var/lib/cloudflare-warp/cfwarp_service_log.txt`.
 
 The build uses the `main` branch of sousvide's repository. To build a release's sidecar instead, set
 `SOUSVIDE_WARP_REF` in `.env` to its tag. Every build installs Cloudflare's newest client, and the
