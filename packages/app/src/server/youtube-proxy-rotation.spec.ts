@@ -190,6 +190,23 @@ describe('YouTube proxy rotation', () => {
 		expect(listener).toHaveBeenCalledTimes(1)
 	})
 
+	it('counts a rotation whose answer breaks off after the status', async () => {
+		const reset = mock(() => {
+			/* Counts the calls. */
+		})
+
+		const body = new ReadableStream({
+			start(controller) {
+				controller.error(new Error('cut off'))
+			},
+		})
+
+		spyOn(globalThis, 'fetch').mockImplementation(respond(() => new Response(body)))
+
+		expect(await createProxyRotation({ url: HOOK, reset })('bot check')).toBe(true)
+		expect(reset).toHaveBeenCalledTimes(1)
+	})
+
 	it('tells which requests overlapped a rotation', async () => {
 		const { promise, resolve } = Promise.withResolvers<Response>()
 		spyOn(globalThis, 'fetch').mockImplementation(stubFetch(async () => promise))

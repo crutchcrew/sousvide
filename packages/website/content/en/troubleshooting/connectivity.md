@@ -70,6 +70,13 @@ sousvide hands the proxy each host name, so the proxy looks it up. What the prox
 such as DNS lookups it makes from your network, depends on the proxy. If the proxy is down, the
 requests fail: sousvide does not fall back to a direct connection.
 
+The IPv4 requirement and the `curl -4` check above are about a direct connection. To test the path
+through the proxy, run this where the proxy is reachable:
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
 ### Address rotation
 
 `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` is for a proxy that can change its address. When a video's

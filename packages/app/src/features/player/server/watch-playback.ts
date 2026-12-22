@@ -5,7 +5,12 @@ import { cachedFor, evictCached } from '#/server/cache'
 import { videoplaybackUrl } from '#/server/invidious/media-urls'
 import type { DocumentFormat } from '#/server/video-document-types'
 import { YoutubeBlockedError } from '#/server/youtube'
-import { onProxyRotation } from '#/server/youtube-proxy-rotation'
+import {
+	onProxyRotation,
+	overlapsRotation,
+	rotationMark,
+	rotationSettled,
+} from '#/server/youtube-proxy-rotation'
 
 import type { WatchPart, WatchPartError } from '../api'
 import { resolvePlayback, UnplayableError } from './resolve'
@@ -63,10 +68,16 @@ export async function playbackPart(
 ): Promise<Playback> {
 	const { videoId, viewer, origin, now } = context
 
-	const [resolved, format] = await Promise.all([
+	await rotationSettled()
+	const mark = rotationMark()
+
+	const [resolved, loadedFormat] = await Promise.all([
 		resolvePlayback(videoId, protocol),
 		progressiveFormat(context),
 	])
+
+	// Resolving retries on a new address by itself; the format's URL then belongs to the old one.
+	const format = overlapsRotation(mark) ? null : loadedFormat
 
 	return {
 		...resolved,

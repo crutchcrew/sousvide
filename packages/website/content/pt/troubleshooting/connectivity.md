@@ -73,6 +73,13 @@ servidor. O sousvide entrega cada nome de host ao proxy, e é o proxy que o reso
 revela por sua vez, como as consultas DNS que ele faz a partir da sua rede, depende do proxy. Se o
 proxy estiver fora do ar, as requisições falham: o sousvide não recorre a uma conexão direta.
 
+O requisito de IPv4 e a verificação com `curl -4` acima valem para uma conexão direta. Para testar o
+caminho pelo proxy, execute isto onde o proxy estiver acessível:
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
 ### Rotação de endereço
 
 `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` serve para um proxy que consegue trocar de endereço. Quando a

@@ -15,7 +15,7 @@ import {
 	isAllowedTransform,
 	transformKey,
 } from './image-transform'
-import { youtubeFetch } from './youtube-proxy'
+import { acrossRotation, youtubeFetch } from './youtube-proxy'
 
 const UPSTREAM_TIMEOUT_MS = 10_000
 
@@ -107,23 +107,25 @@ export const GET: APIRoute = async (context) => {
 		const image = await resolver.resolve(transformKey(transform), async () => {
 			const start = performance.now()
 
-			const upstream = await fetchWithRedirects({
-				url: transform.src,
-				headers: new Headers(),
-				imageConfig,
-				fetchFn: fetchWithTimeout,
+			// The body is read in here too: a proxy that changes its address cuts it off like the request.
+			const source = await acrossRotation(async () => {
+				const upstream = await fetchWithRedirects({
+					url: transform.src,
+					headers: new Headers(),
+					imageConfig,
+					fetchFn: fetchWithTimeout,
+				})
+
+				return upstream.ok && isRemoteAllowed(upstream.url, imageConfig)
+					? new Uint8Array(await upstream.arrayBuffer())
+					: null
 			}).catch(() => null)
 
-			if (upstream === null || !upstream.ok || !isRemoteAllowed(upstream.url, imageConfig)) {
+			if (source === null) {
 				return null
 			}
 
-			const { data, format } = await imageService.transform(
-				new Uint8Array(await upstream.arrayBuffer()),
-				transform,
-				imageConfig,
-				logger,
-			)
+			const { data, format } = await imageService.transform(source, transform, imageConfig, logger)
 
 			invariant.log(
 				`[image] miss ${transformKey(transform)} ${Math.round(performance.now() - start)}ms ${data.byteLength}B`,

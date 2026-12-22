@@ -33,8 +33,10 @@ its `depends_on` and volume, and set `SOUSVIDE_YOUTUBE_PROXY=http://warp:1080`,
 `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL=http://warp:1081/rotate` and `WARP_ACCEPT_TOS=yes` in `.env` (the
 operator accepts [Cloudflare's terms](https://www.cloudflare.com/application/terms/)).
 
-On a bot check sousvide POSTs to the rotation URL, starts its InnerTube clients and cached stream
-URLs over and retries once. A private or age-restricted video does not ask for a new address.
+With a rotation URL set, sousvide POSTs to it on a bot check. After a 2xx answer it starts its InnerTube
+clients, PO token minter and cached stream URLs over and retries the request once. A request that met
+the bot check while another one's rotation ran is retried once without a POST of its own. Without a
+rotation URL there is no retry. A private or age-restricted video does not ask for a new address.
 Rotations are single-flight, at least 60 seconds apart and at most three per 30 minutes. Read
 `[youtube-proxy] rotation` log lines and `sousvide_youtube_proxy_rotations_total` by `result`. A new
 address can still get the bot check, and a video that was playing may need a reload.

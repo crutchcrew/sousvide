@@ -8,7 +8,7 @@ import type { ReloadPlaybackContext } from 'googlevideo/protos'
 import { Constants, YT, type ApiResponse, type Innertube } from 'youtubei.js'
 
 import { isBotCheckReason, withTimeout, YoutubeBlockedError } from '#/server/youtube'
-import { retryOnNewAddress } from '#/server/youtube-proxy-retry'
+import { onOneAddress, retryOnNewAddress } from '#/server/youtube-proxy-retry'
 
 import { buildSabrFormat } from 'googlevideo/utils'
 
@@ -90,7 +90,9 @@ export async function resolvePlayback(
 	videoId: string,
 	requested?: Protocol,
 ): Promise<ResolvedPlayback> {
-	return retryOnNewAddress('playback', async () => resolvePlaybackOnce(videoId, requested))
+	return retryOnNewAddress('playback', async () =>
+		onOneAddress(async () => resolvePlaybackOnce(videoId, requested)),
+	)
 }
 
 async function resolvePlaybackOnce(

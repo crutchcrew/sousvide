@@ -32,10 +32,10 @@ export function youtubeProxyFor(input: RequestInfo | URL): string | undefined {
  * it changes and drops every open one, so a request waits for a rotation in flight, and goes out once
  * more when a rotation cut it off before it had an answer.
  */
-export async function acrossRotation(
-	send: () => Promise<Response>,
+export async function acrossRotation<T>(
+	send: () => Promise<T>,
 	signal?: AbortSignal | null,
-): Promise<Response> {
+): Promise<T> {
 	await rotationSettled(signal)
 	const mark = rotationMark()
 

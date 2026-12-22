@@ -76,6 +76,13 @@ sousvide transmet chaque nom d'hôte au proxy, et c'est donc le proxy qui le ré
 révèle à son tour, par exemple les requêtes DNS qu'il émet depuis votre réseau, dépend du proxy. Si
 le proxy est en panne, les requêtes échouent : sousvide ne se rabat pas sur une connexion directe.
 
+L'exigence d'IPv4 et la vérification `curl -4` ci-dessus concernent une connexion directe. Pour tester
+le chemin par le proxy, exécutez ceci là où le proxy est joignable :
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
 ### Rotation d'adresse
 
 `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` est destinée à un proxy capable de changer d'adresse. Quand la

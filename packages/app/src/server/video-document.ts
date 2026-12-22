@@ -24,8 +24,8 @@ import {
 	youtube,
 	YOUTUBE_DEFAULT_TIMEOUT_MS,
 } from './youtube'
-import { newAddressSince } from './youtube-proxy-retry'
-import { onProxyRotation, rotationMark } from './youtube-proxy-rotation'
+import { onOneAddress } from './youtube-proxy-retry'
+import { onProxyRotation, requestProxyRotation } from './youtube-proxy-rotation'
 
 export type { VideoDocument } from './video-document-types'
 
@@ -252,19 +252,19 @@ export async function loadVideoDocument(
 	videoId: string,
 	fetchDocument: (videoId: string) => Promise<VideoDocument> = fetchVideoDocument,
 ): Promise<VideoDocument> {
-	const mark = rotationMark()
-	const document = await fetchDocument(videoId)
-	const { status, reason } = document.playability
-
-	if (
-		status === 'login_required' &&
-		isBotCheckReason(reason ?? undefined) &&
-		(await newAddressSince(mark, `document: ${reason}`))
-	) {
-		return fetchDocument(videoId)
+	async function load(): Promise<VideoDocument> {
+		return onOneAddress(async () => fetchDocument(videoId))
 	}
 
-	return document
+	const document = await load()
+	const { status, reason } = document.playability
+
+	const renewed =
+		status === 'login_required' &&
+		isBotCheckReason(reason ?? undefined) &&
+		(await requestProxyRotation(`document: ${reason}`))
+
+	return renewed ? load() : document
 }
 
 // A document carries stream URLs, and those only work from the address that asked for them.
@@ -286,11 +286,9 @@ export async function getVideoDocument(
 		throw new HttpError(400, 'BAD_REQUEST', 'Invalid video id')
 	}
 
-	const document = await cached(`video:document:${videoId}`, 10 * 60_000, async () => {
-		const response = await loadVideoDocument(videoId)
-
-		return response
-	})
+	const document = await cached(`video:document:${videoId}`, 10 * 60_000, async () =>
+		loadVideoDocument(videoId),
+	)
 
 	const recommended = hideAiChannels
 		? withoutAislistChannels(document.recommended, (video) => video.authorId, db)

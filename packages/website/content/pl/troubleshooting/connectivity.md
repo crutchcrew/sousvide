@@ -70,6 +70,13 @@ serwera. sousvide przekazuje proxy każdą nazwę hosta, więc to proxy ją rozw
 ujawnia samo proxy, na przykład zapytania DNS wysyłane z twojej sieci, zależy od proxy. Jeśli proxy
 nie działa, zapytania kończą się błędem: sousvide nie przechodzi na połączenie bezpośrednie.
 
+Wymóg IPv4 i sprawdzenie `curl -4` powyżej dotyczą połączenia bezpośredniego. Aby sprawdzić drogę przez
+proxy, uruchom to tam, skąd proxy jest osiągalne:
+
+```sh
+curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtube.com/
+```
+
 ### Rotacja adresu
 
 `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` jest dla proxy, które potrafi zmienić adres. Gdy zapytanie o

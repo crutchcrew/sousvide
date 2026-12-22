@@ -80,6 +80,9 @@ let pending: Promise<Minter> | null = null
 
 let lastFailure = 0
 
+/** Counts the proxy's addresses, so a minter built across a change of address is told apart. */
+let addressGeneration = 0
+
 let stopped = false
 
 let ignoredReports: number[] = []
@@ -324,11 +327,20 @@ async function getMinter(factory = createMinter): Promise<Minter> {
 		'PO token minter unavailable, retrying shortly',
 	)
 
-	pending = guard('botguard', factory)
-		.then((minter) => {
+	const builtFor = addressGeneration
+
+	const building = guard('botguard', factory)
+		.then(async (minter) => {
 			if (stopped) {
 				minter.shutdown()
 				throw new Error('PO token minter is shut down')
+			}
+
+			// The address changed while this one was built: its integrity token is for the old one.
+			if (builtFor !== addressGeneration) {
+				minter.shutdown()
+
+				return getMinter(factory)
 			}
 
 			current?.shutdown()
@@ -340,6 +352,10 @@ async function getMinter(factory = createMinter): Promise<Minter> {
 			return minter
 		})
 		.catch((error) => {
+			if (builtFor !== addressGeneration) {
+				throw error
+			}
+
 			lastFailure = Date.now()
 
 			// A stale minter is better than none: keep serving it until a refresh succeeds.
@@ -352,10 +368,15 @@ async function getMinter(factory = createMinter): Promise<Minter> {
 			throw error
 		})
 		.finally(() => {
-			pending = null
+			// After a rotation another build may have taken its place.
+			if (pending === building) {
+				pending = null
+			}
 		})
 
-	return pending
+	pending = building
+
+	return building
 }
 
 /**
@@ -434,10 +455,14 @@ export function shutdownMinter(): void {
 
 onShutdown(shutdownMinter)
 
-// The integrity token belongs to the address that asked for it: after a rotation the next mint
-// builds a new minter from the new address.
+// The integrity token belongs to the address that asked for it. Its minter goes at once, unlike an
+// expired one that serves until its replacement is ready: without a new one, playback falls back to a
+// cold start token.
 onProxyRotation(() => {
-	if (current) {
-		current.expiresAt = 0
-	}
+	addressGeneration += 1
+	current?.shutdown()
+	current = null
+	pending = null
+	lastFailure = 0
+	issuedTokens.clear()
 })
