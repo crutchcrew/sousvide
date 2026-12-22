@@ -90,6 +90,8 @@ Paraglide wins on parameters: they are where a hand-written list drifts from the
 
 - **Pin plugins to installed files.** Paraglide's guides load them from a CDN at `@latest`, which would run
   unreviewed code in every build. `project.inlang/settings.json` points at `node_modules` instead.
+- **Ignore `project.inlang/cache`.** The Vite plugin writes it, and in a fresh checkout nothing ignores it, so
+  the format check fails in CI while passing locally.
 - **Ownership.** The repository moved from `opral` to `generaltranslation`, a translation company. It is MIT
   licensed and had commits this month. Version 3.0 came out in November 2026.
 - **#57 needs its own language order.** The spike used Paraglide's cookie, then `Accept-Language`. `?hl=`, the

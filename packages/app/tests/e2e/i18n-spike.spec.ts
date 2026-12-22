@@ -58,7 +58,8 @@ test.describe('i18n spike', () => {
 			// The browser asks for English; only the server can see that this visitor reads Russian
 			await useLanguage(context, baseURL ?? '', true)
 			const response = await page.goto(`/spike/i18n?strings=${strings}`)
-			expect(await response?.text()).toContain(text.ru.heading)
+			// Inside the element: the island's serialized props carry the same text
+			expect(await response?.text()).toMatch(new RegExp(`<h2[^>]*>${text.ru.heading}<`, 'u'))
 
 			const queue = page.getByTestId('queue')
 			await expect(page.locator('astro-island[ssr]').filter({ has: queue })).toHaveCount(0)

@@ -3,6 +3,8 @@ dist
 .cache
 .DS_Store
 .astro
+# Paraglide's Vite plugin caches compiled output here, and only `inlang check` would ignore it
+packages/app/project.inlang/cache
 .env
 .env.*
 !.env.example
