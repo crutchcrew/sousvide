@@ -87,7 +87,8 @@ export function continueChannelSearch(
 
 	if (
 		continuation?.id !== id ||
-		continuation.query !== query ||
+		// The first page, and so its cursor, is shared by every casing of a query.
+		continuation.query.toLowerCase() !== query.toLowerCase() ||
 		continuation.expiresAt <= Date.now()
 	) {
 		return null
