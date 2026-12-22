@@ -216,9 +216,18 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 	})
 
 	document.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape' && isSearchOpen()) {
+		if (event.key !== 'Escape' || event.isComposing) {
+			return
+		}
+
+		if (isSearchOpen()) {
 			setSearchOpen(false)
 			document.querySelector<HTMLElement>('[data-search-toggle]')?.focus()
+		} else if (
+			event.target instanceof HTMLElement &&
+			event.target.matches('#header-search input')
+		) {
+			event.target.blur()
 		}
 	})
 

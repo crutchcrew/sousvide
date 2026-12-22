@@ -20,13 +20,25 @@ przyciski:
 - **AirPlay** i **Picture-in-picture** pojawiają się tam, gdzie obsługuje je przeglądarka.
 - **Fullscreen**, który przełącza też dwukrotne kliknięcie filmu.
 
-Skróty klawiszowe działają, gdy odtwarzacz jest aktywny:
+Skróty klawiszowe działają na całej stronie oglądania, chyba że piszesz w polu albo masz otwarte
+menu lub okno dialogowe:
 
-| Klawisz                   | Akcja                                                               |
-| ------------------------- | ------------------------------------------------------------------- |
-| Spacja                    | Odtwarzanie lub pauza                                               |
-| Strzałki w lewo i w prawo | Przeskok wstecz lub do przodu o krok strzałek (domyślnie 10 sekund) |
-| Strzałki w górę i w dół   | Zmiana głośności                                                    |
+| Klawisz                                            | Akcja                                                                       |
+| -------------------------------------------------- | --------------------------------------------------------------------------- |
+| Spacja lub K                                       | Odtwarzanie lub pauza                                                       |
+| J i L                                              | Przeskok o 10 sekund wstecz lub do przodu                                   |
+| Strzałki w lewo i w prawo                          | Przeskok wstecz lub do przodu o krok strzałek (domyślnie 10 sekund)         |
+| Od 0 do 9                                          | Przejście do 0–90% filmu                                                    |
+| Home i End                                         | Przejście na początek lub koniec, a w transmisji na żywo do bieżącej chwili |
+| Ctrl (Option w macOS) ze strzałką w lewo i w prawo | Poprzedni lub następny rozdział                                             |
+| , i .                                              | Jedna klatka wstecz lub do przodu podczas pauzy                             |
+| < i >                                              | Wolniej lub szybciej                                                        |
+| Strzałki w górę i w dół                            | Zmiana głośności                                                            |
+| M                                                  | Wyciszenie lub przywrócenie dźwięku                                         |
+| F                                                  | Włączenie lub wyłączenie pełnego ekranu                                     |
+| C                                                  | Włączenie lub wyłączenie napisów                                            |
+| /                                                  | Wyszukiwanie                                                                |
+| ?                                                  | Lista skrótów, dostępna też w menu ustawień                                 |
 
 Stuknij lub kliknij dwukrotnie lewą albo prawą stronę filmu, żeby przeskoczyć wstecz lub do przodu
 o tyle samo. Stukaj dalej w szybkim tempie, żeby przeskakiwać dalej; film pokazuje łączny przeskok,

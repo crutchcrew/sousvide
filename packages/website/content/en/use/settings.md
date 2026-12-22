@@ -28,6 +28,9 @@ The choice applies at once and is saved to your account and to a cookie, so sign
 - **Arrow key skip**: how far the left and right arrow keys, and a double-tap on either side of the
   video, jump, from 5 to 60 seconds in steps of 5.
   The default is 10.
+- **Keyboard shortcuts**: on by default. Turns the letter, number and punctuation keys on the watch
+  page on or off. Space, Esc, Home, End and the arrow keys always work. See
+  [player controls](watching.md#player-controls).
 - **Preferred quality**: Auto, a resolution from 144p to 2160p, or Max. The default is Auto.
 - **Preferred quality on cellular**: the same choices, used on a cellular connection.
 - **Minimum offered quality**: the lowest resolution from 144p to 2160p that the player offers. The

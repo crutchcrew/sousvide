@@ -30,6 +30,7 @@ describe('submitPlayerForm', () => {
 		['cellularQuality', '480p'],
 		['seekStep', '30'],
 		['minimumQuality', '360p'],
+		['keyboardShortcuts', 'false'],
 		['showDislikes', 'false'],
 		['sponsorblock', 'false'],
 		['sponsorblock', 'true'],
@@ -62,6 +63,7 @@ describe('submitPlayerForm', () => {
 				cellularQuality: '480p',
 				seekStep: 30,
 				minimumQuality: '360p',
+				keyboardShortcuts: false,
 				showDislikes: false,
 				sponsorblock: true,
 				sponsorblockCategories: {

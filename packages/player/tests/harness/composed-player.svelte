@@ -1,10 +1,19 @@
 <!-- A player put together from a few parts, which the specs switch on and off. -->
 <script lang="ts">
 	import type { PlayerBackend } from '../../src/backend'
+	import type { TranscriptCue } from '../../src/transcript'
 	import { Player } from '../../src/ui'
 	import type { Parts, SetParts } from './composed-parts'
 
-	let { backend, expose }: { backend: PlayerBackend; expose: (set: SetParts) => void } = $props()
+	let {
+		backend,
+		expose,
+		loadCues = async () => [],
+	}: {
+		backend: PlayerBackend
+		expose: (set: SetParts) => void
+		loadCues?: () => Promise<TranscriptCue[]>
+	} = $props()
 
 	let shown = $state<Parts>({
 		controls: false,
@@ -19,9 +28,18 @@
 	})
 </script>
 
-<Player videoId="dQw4w9WgXcQ" title="A video" poster="" {backend}>
+<Player
+	videoId="dQw4w9WgXcQ"
+	title="A video"
+	poster=""
+	{backend}
+	captions={['English', 'German'].map((name) => ({ languageCode: name, name, kind: '' }))}
+	{loadCues}
+>
 	<Player.Video />
+	<Player.SpeedIndicator />
 	{#if shown.autoSkip}<Player.Skip start={10} end={20} mode="auto" />{/if}
+	{#if shown.promptSkip}<Player.Skip start={10} end={40} mode="prompt" />{/if}
 	{#if shown.longAutoSkip}<Player.Skip start={10} end={30} mode="auto" />{/if}
 	{#if shown.touchingAutoSkip}<Player.Skip start={20} end={30} mode="auto" />{/if}
 	{#each shown.segments as segment, index (index)}

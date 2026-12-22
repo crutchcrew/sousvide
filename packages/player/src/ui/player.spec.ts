@@ -1,73 +1,8 @@
-import { sleep } from 'bun'
-import { afterEach, describe, expect, it, mock, vi } from 'bun:test'
+import { afterEach, describe, expect, it, vi } from 'bun:test'
 
-import '../../tests/harness/player-dom'
-import type { SetParts } from '../../tests/harness/composed-parts'
-import { fakeBackend } from '../engine/engine-backend-test-harness'
+import { compose, press, update } from '../../tests/harness/compose'
 
-const { flushSync, mount, unmount, tick } = await import('svelte')
-
-const { default: ComposedPlayer } = await import('../../tests/harness/composed-player.svelte')
-
-/** Where the harness hands over its setter. */
-interface Exposed {
-	set?: SetParts
-}
-
-/* Mounts the harness and waits for the fake engine to report ready. */
-async function compose(shown: Parameters<SetParts>[0], mounted: object[]) {
-	const target = document.createElement('div')
-	document.body.append(target)
-
-	const exposed: Exposed = {}
-
-	const component = mount(ComposedPlayer, {
-		target,
-		props: {
-			backend: fakeBackend(),
-			expose: (setParts: SetParts) => {
-				exposed.set = setParts
-			},
-		},
-	})
-
-	mounted.push(component)
-
-	const { set } = exposed
-
-	if (!set) {
-		throw new Error('the harness did not expose its parts')
-	}
-
-	set(shown)
-	flushSync()
-	// The engine loads lazily: let its import and `load` settle.
-	await sleep(0)
-	await tick()
-
-	const video = target.querySelector('video')
-
-	if (!video) {
-		throw new Error('no video')
-	}
-
-	const play = mock(async () => {
-		// Happy-dom has no media to play; the spec counts the calls.
-	})
-
-	video.play = play
-
-	return { set, target, video, play }
-}
-
-function update(video: HTMLVideoElement, time: number) {
-	video.currentTime = time
-	video.dispatchEvent(new Event('timeupdate'))
-}
-
-function pressSpace() {
-	document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
-}
+const { flushSync, unmount } = await import('svelte')
 
 describe('Player', () => {
 	const mounted: object[] = []
@@ -82,7 +17,7 @@ describe('Player', () => {
 		const { target, play } = await compose({}, mounted)
 
 		expect(target.querySelector('[aria-label="Play"]')).toBeNull()
-		pressSpace()
+		press(' ')
 		expect(play).toHaveBeenCalledTimes(1)
 	})
 
@@ -91,7 +26,7 @@ describe('Player', () => {
 
 		set({ keyboard: false })
 		flushSync()
-		pressSpace()
+		press(' ')
 		expect(play).not.toHaveBeenCalled()
 	})
 

@@ -21,13 +21,25 @@ Schaltflächen:
 - **AirPlay** und **Picture-in-picture** erscheinen, wo der Browser sie unterstützt.
 - **Fullscreen**, das sich auch mit einem Doppelklick auf das Video umschalten lässt.
 
-Tastenkürzel funktionieren, solange der Player aktiv ist:
+Tastenkürzel funktionieren überall auf der Wiedergabeseite, außer während du in ein Feld tippst oder
+ein Menü oder Dialog offen ist:
 
-| Taste            | Aktion                                                                             |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| Leertaste        | Wiedergabe oder Pause                                                              |
-| Links und rechts | Um den Sprung der Pfeiltasten zurück oder vor springen (standardmäßig 10 Sekunden) |
-| Hoch und runter  | Lautstärke ändern                                                                  |
+| Taste                                          | Aktion                                                                             |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Leertaste oder K                               | Wiedergabe oder Pause                                                              |
+| J und L                                        | 10 Sekunden zurück oder vor springen                                               |
+| Links und rechts                               | Um den Sprung der Pfeiltasten zurück oder vor springen (standardmäßig 10 Sekunden) |
+| 0 bis 9                                        | Zu 0 % bis 90 % des Videos springen                                                |
+| Home und End (Pos1 und Ende)                   | Zum Anfang oder Ende springen, bei einem Stream zum Live-Punkt                     |
+| Strg (Option unter macOS) mit links und rechts | Zum vorherigen oder nächsten Kapitel                                               |
+| , und .                                        | Bei Pause ein Bild zurück oder vor                                                 |
+| < und >                                        | Langsamer oder schneller                                                           |
+| Hoch und runter                                | Lautstärke ändern                                                                  |
+| M                                              | Ton aus oder an                                                                    |
+| F                                              | Vollbild ein oder aus                                                              |
+| C                                              | Untertitel ein oder aus                                                            |
+| /                                              | Suche                                                                              |
+| ?                                              | Liste der Tastenkürzel anzeigen, auch im Einstellungsmenü                          |
 
 Tippe oder klicke doppelt auf die linke oder rechte Seite des Videos, um um denselben Betrag zurück
 oder vor zu springen. Tippe weiter in schneller Folge, um weiterzuspringen; das Video zeigt den

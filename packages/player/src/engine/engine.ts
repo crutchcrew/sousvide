@@ -1164,12 +1164,24 @@ export class Player {
 		this.#publishTracks()
 	}
 
+	/** Frames per second of the variant on screen; null when the manifest doesn't say. */
+	public frameRate(): number | null {
+		const { videoWidth: width, videoHeight: height } = this.#video
+		const tracks = this.#player?.getVariantTracks() ?? []
+		const track = onScreenTrack(tracks, { width, height }) ?? tracks.find(({ active }) => active)
+		const rate = track?.frameRate ?? 0
+
+		return rate > 0 ? rate : null
+	}
+
 	public get playbackRate(): number {
 		return this.#video.playbackRate
 	}
 
 	public set playbackRate(rate: number) {
 		this.#video.playbackRate = rate
+		// While Shaka buffers it holds the video at 0, so the video's own event says nothing of this rate.
+		this.#events.onPlaybackRate?.(rate)
 	}
 
 	#publishTracks() {

@@ -223,6 +223,7 @@ test.describe('account', () => {
 		const seekStep = plain.getByRole('combobox', { name: 'Arrow key skip' })
 		const minimumQuality = plain.getByRole('combobox', { name: 'Minimum offered quality' })
 		const diagnostics = plain.getByRole('checkbox', { name: 'Send playback diagnostics' })
+		const shortcuts = plain.getByRole('checkbox', { name: 'Keyboard shortcuts' })
 		const save = plain.getByRole('button', { name: 'Save player settings' })
 
 		await plain.goto('/account/player')
@@ -230,6 +231,7 @@ test.describe('account', () => {
 		await seekStep.selectOption('30')
 		await minimumQuality.selectOption('480p')
 		await diagnostics.check()
+		await shortcuts.uncheck()
 		await save.click()
 		await expect(plain).toHaveURL(/\/account\/player\?saved=player$/u)
 		await expect(plain.getByText('Changes saved.')).toBeVisible()
@@ -238,6 +240,7 @@ test.describe('account', () => {
 		await expect(seekStep).toHaveValue('30')
 		await expect(minimumQuality).toHaveValue('480p')
 		await expect(diagnostics).toBeChecked()
+		await expect(shortcuts).not.toBeChecked()
 
 		// An unchecked box posts its hidden 'false'.
 		await diagnostics.uncheck()

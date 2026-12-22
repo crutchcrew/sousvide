@@ -88,6 +88,7 @@ export type PublicPreferences = Pick<
 	| 'autoplay'
 	| 'playbackDiagnostics'
 	| 'seekStep'
+	| 'keyboardShortcuts'
 	| 'showDislikes'
 	| 'sponsorblock'
 	| 'sponsorblockSegmentsOnHover'
@@ -117,6 +118,7 @@ export function publicPreferences(preferences: Preferences): PublicPreferences {
 		autoplay: preferences.autoplay,
 		playbackDiagnostics: preferences.playbackDiagnostics,
 		seekStep: preferences.seekStep,
+		keyboardShortcuts: preferences.keyboardShortcuts,
 		showDislikes: preferences.showDislikes,
 		sponsorblock: preferences.sponsorblock,
 		sponsorblockSegmentsOnHover: preferences.sponsorblockSegmentsOnHover,

@@ -30,6 +30,9 @@ sesión iniciada coincidan.
 - **Arrow key skip**: cuánto saltan las teclas de flecha izquierda y derecha, y un doble toque en
   cualquiera de los lados del vídeo, de 5 a 60 segundos en pasos de 5.
   El valor predeterminado es 10.
+- **Keyboard shortcuts**: activado por defecto. Activa o desactiva las teclas de letras, números y
+  signos de puntuación en la página de reproducción. Espacio, Esc, Inicio, Fin y las flechas
+  funcionan siempre. Consulta [los controles del reproductor](watching.md#controles-del-reproductor).
 - **Preferred quality**: Auto, una resolución de 144p a 2160p, o Max. El valor predeterminado es Auto.
 - **Preferred quality on cellular**: las mismas opciones, usadas con una conexión de datos móviles.
 - **Minimum offered quality**: la resolución más baja, de 144p a 2160p, que ofrece el reproductor.

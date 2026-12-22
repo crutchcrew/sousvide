@@ -32,6 +32,8 @@ export interface Preferences {
 	savePlayerPosition: boolean
 	/** Seconds the left/right arrow keys skip in the player; 5–60 in steps of 5. */
 	seekStep: number
+	/** Letter, digit and punctuation keys control the player; the other keys always do (WCAG 2.1.4). */
+	keyboardShortcuts: boolean
 	/** Show Return YouTube Dislike counts on the dislike button (when the instance offers them). */
 	showDislikes: boolean
 	/** Use SponsorBlock segments in the player (when the instance offers them). */
@@ -79,6 +81,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	watchHistory: true,
 	savePlayerPosition: true,
 	seekStep: 10,
+	keyboardShortcuts: true,
 	showDislikes: true,
 	sponsorblock: true,
 	sponsorblockSegmentsOnHover: false,

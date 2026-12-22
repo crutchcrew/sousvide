@@ -179,6 +179,7 @@ export function watchPreferences(
 	return {
 		autoplay: preferences.autoplay,
 		seekStep: preferences.seekStep,
+		keyboardShortcuts: preferences.keyboardShortcuts,
 		speed: preferences.speed,
 		captions: preferences.captions,
 		quality: preferences.quality,

@@ -21,13 +21,25 @@ progreso y estos botones:
 - **AirPlay** y **Picture-in-picture** aparecen cuando el navegador los admite.
 - **Fullscreen**, que también se activa o desactiva con un doble clic en el vídeo.
 
-Los atajos de teclado funcionan mientras el reproductor está activo:
+Los atajos de teclado funcionan en toda la página de reproducción, salvo mientras escribes en un
+campo o tienes abierto un menú o un diálogo:
 
-| Tecla               | Acción                                                                          |
-| ------------------- | ------------------------------------------------------------------------------- |
-| Espacio             | Reproducir o pausar                                                             |
-| Izquierda y derecha | Retroceder o avanzar el salto de las teclas de flecha (10 segundos por defecto) |
-| Arriba y abajo      | Cambiar el volumen                                                              |
+| Tecla                                          | Acción                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| Espacio o K                                    | Reproducir o pausar                                                             |
+| J y L                                          | Retroceder o avanzar 10 segundos                                                |
+| Izquierda y derecha                            | Retroceder o avanzar el salto de las teclas de flecha (10 segundos por defecto) |
+| 0 a 9                                          | Ir del 0 % al 90 % del vídeo                                                    |
+| Inicio y Fin                                   | Ir al principio o al final, o al directo en una emisión                         |
+| Ctrl (Option en macOS) con izquierda y derecha | Ir al capítulo anterior o siguiente                                             |
+| , y .                                          | Retroceder o avanzar un fotograma en pausa                                      |
+| < y >                                          | Reducir o aumentar la velocidad                                                 |
+| Arriba y abajo                                 | Cambiar el volumen                                                              |
+| M                                              | Silenciar o activar el sonido                                                   |
+| F                                              | Entrar o salir de pantalla completa                                             |
+| C                                              | Activar o desactivar los subtítulos                                             |
+| /                                              | Buscar                                                                          |
+| ?                                              | Mostrar la lista de atajos, que también está en el menú de ajustes              |
 
 Toca dos veces o haz doble clic en el lado izquierdo o derecho del vídeo para retroceder o avanzar
 la misma cantidad. Sigue tocando en rápida sucesión para seguir saltando; el vídeo muestra el salto

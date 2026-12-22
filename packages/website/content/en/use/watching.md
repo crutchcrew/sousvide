@@ -18,13 +18,25 @@ The control bar has play and pause, volume, the time display, the seek bar and t
 - **AirPlay** and **Picture-in-picture** appear where the browser supports them.
 - **Fullscreen**, which a double-click on the video also toggles.
 
-Keyboard shortcuts work while the player is active:
+Keyboard shortcuts work anywhere on the watch page, except while you type in a field or have a menu
+or dialog open:
 
-| Key            | Action                                                          |
-| -------------- | --------------------------------------------------------------- |
-| Space          | Play or pause                                                   |
-| Left and right | Jump back or forward by the arrow key skip (10 seconds default) |
-| Up and down    | Change the volume                                               |
+| Key                                        | Action                                                          |
+| ------------------------------------------ | --------------------------------------------------------------- |
+| Space or K                                 | Play or pause                                                   |
+| J and L                                    | Jump back or forward 10 seconds                                 |
+| Left and right                             | Jump back or forward by the arrow key skip (10 seconds default) |
+| 0 to 9                                     | Go to 0% to 90% of the video                                    |
+| Home and End                               | Go to the start or the end, or to live on a stream              |
+| Ctrl (Option on macOS) with left and right | Go to the previous or next chapter                              |
+| , and .                                    | Step one frame back or forward while paused                     |
+| < and >                                    | Slow down or speed up                                           |
+| Up and down                                | Change the volume                                               |
+| M                                          | Mute or unmute                                                  |
+| F                                          | Enter or leave fullscreen                                       |
+| C                                          | Turn captions on or off                                         |
+| /                                          | Search                                                          |
+| ?                                          | Show the list of shortcuts, which is also in the settings menu  |
 
 Double-tap or double-click the left or right side of the video to jump back or forward by the same
 amount. Keep tapping in quick succession to keep jumping; the video shows the total jump, such as

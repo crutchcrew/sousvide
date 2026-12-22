@@ -31,6 +31,9 @@ les pages hors connexion correspondent.
 - **Arrow key skip** : la distance de saut des flèches gauche et droite, et d'un double toucher de
   part et d'autre de la vidéo, de 5 à 60 secondes par pas de 5.
   La valeur par défaut est 10.
+- **Keyboard shortcuts** : activé par défaut. Active ou désactive les touches de lettres, de chiffres
+  et de ponctuation sur la page de lecture. Espace, Échap, Début, Fin et les flèches fonctionnent
+  toujours. Voir [les commandes du lecteur](watching.md#commandes-du-lecteur).
 - **Preferred quality** : Auto, une résolution de 144p à 2160p, ou Max. La valeur par défaut est
   Auto.
 - **Preferred quality on cellular** : les mêmes choix, utilisés sur une connexion cellulaire.
