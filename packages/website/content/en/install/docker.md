@@ -221,7 +221,9 @@ needs no IPv6 of its own, but its DNS resolver has to answer with IPv6 addresses
 sidecar uses IPv4. The log shows the address in use: one with colons is IPv6. `WARP_EXIT=ipv4` in
 `.env` selects IPv4.
 
-The `warp` service publishes no ports: only sousvide reaches it, on the Compose network. A named
+The `warp` service publishes no ports, and neither of its two ports asks for a password: every
+container on the same Compose network can use the proxy and ask for a new address. Keep that network
+to sousvide and the sidecar. A named
 volume keeps its WARP registration across restarts. sousvide starts once the sidecar reports that
 WARP is on. WARP runs in proxy mode, which needs no TUN device and no extra capability: it also works
 with `cap_drop: [ALL]`. If the sidecar logs `WARP did not turn on`, check that the server can send

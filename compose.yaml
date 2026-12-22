@@ -53,7 +53,8 @@ services:
   #   volumes:
   #     # The WARP registration, so a restart keeps its identity.
   #     - warp:/var/lib/cloudflare-warp
-  #   # No ports are published: the proxy (1080) and the rotation endpoint (1081) are for sousvide only.
+  #   # No ports are published, but any container on this network can use the proxy (1080) and the
+  #   # rotation endpoint (1081): neither asks for a password.
   #   # WARP needs outbound UDP. Proxy mode needs no TUN device, so no extra capability is requested.
   #   # See the Docker guide if WARP will not connect.
 
