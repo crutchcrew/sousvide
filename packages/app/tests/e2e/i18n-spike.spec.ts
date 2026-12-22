@@ -57,7 +57,8 @@ test.describe('i18n spike', () => {
 
 			// The browser asks for English; only the server can see that this visitor reads Russian
 			await useLanguage(context, baseURL ?? '', true)
-			await page.goto(`/spike/i18n?strings=${strings}`)
+			const response = await page.goto(`/spike/i18n?strings=${strings}`)
+			expect(await response?.text()).toContain(text.ru.heading)
 
 			const queue = page.getByTestId('queue')
 			await expect(page.locator('astro-island[ssr]').filter({ has: queue })).toHaveCount(0)
