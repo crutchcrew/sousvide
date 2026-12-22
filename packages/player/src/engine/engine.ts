@@ -1914,7 +1914,8 @@ export class Player {
 		video.addEventListener(
 			'error',
 			() => {
-				if (!IS_WEBKIT) {
+				// Elsewhere Shaka reports the element's errors, but only its own streams' (see below).
+				if (!IS_WEBKIT && this.#native === null) {
 					return
 				}
 
@@ -2026,7 +2027,8 @@ export class Player {
 			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
 			const error = (event as Event & { detail?: shaka.util.Error }).detail
 
-			if (!error) {
+			// Shaka also hears the element's errors while a native stream plays; the listener above has them.
+			if (!error || (this.#native !== null && error.code === shaka.util.Error.Code.VIDEO_ERROR)) {
 				return
 			}
 
@@ -2815,11 +2817,16 @@ export class Player {
 		invariant.warn('[player]', 'reloading live playback', reason)
 
 		if (!(await this.#reload(protocol, paused))) {
-			this.#liveRecoveryTimer = setTimeout(() => {
-				// oxlint-disable-next-line eslint/no-void
-				void this.#reloadLive(reason, paused)
-			}, LIVE_RECOVERY_INTERVAL_MS)
+			this.#scheduleLiveRecovery(reason, paused)
 		}
+	}
+
+	#scheduleLiveRecovery(reason: string | number, paused: boolean) {
+		clearTimeout(this.#liveRecoveryTimer)
+		this.#liveRecoveryTimer = setTimeout(() => {
+			// oxlint-disable-next-line eslint/no-void -- A failed reload schedules the next attempt itself.
+			void this.#reloadLive(reason, paused)
+		}, LIVE_RECOVERY_INTERVAL_MS)
 	}
 	//#endregion
 
@@ -2987,7 +2994,9 @@ export class Player {
 		const video = this.#video
 		const loadId = this.#loadId
 
-		const once = (type: 'loadedmetadata' | 'canplay', listener: () => void) => {
+		let started = false
+
+		const once = (type: 'loadedmetadata' | 'canplay' | 'error', listener: () => void) => {
 			video.addEventListener(
 				type,
 				() => {
@@ -3010,10 +3019,18 @@ export class Player {
 		}
 
 		once('loadedmetadata', () => {
+			started = true
 			this.#setStatus('ready')
 
 			if (!paused) {
 				video.play().catch(() => null)
+			}
+		})
+		// The element gives up after a fatal error, and no Shaka stream is there to retry.
+		once('error', () => {
+			if (this.#native === 'hls' && this.#isLive) {
+				// Until it starts, the element is paused whatever the viewer chose.
+				this.#scheduleLiveRecovery('media error', started ? video.paused : paused)
 			}
 		})
 		video.load()

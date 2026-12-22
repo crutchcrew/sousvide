@@ -4,7 +4,7 @@ import { playbackFactory } from '../../tests/factories/playback'
 import { HLS_UNSUPPORTED } from '../errors'
 import type { Playback } from '../playback'
 import { lookups } from './engine-backend-test-harness'
-import { loadingEngine, pending, setupEngineTests, settleFetch } from './engine-test-harness'
+import { loadingEngine, pending, setupEngineTests, settleFetch, shaka } from './engine-test-harness'
 
 const START = 1_800_000_000
 
@@ -155,6 +155,36 @@ describe('player engine native HLS', () => {
 		await settleFetch()
 		expect(lookup).toHaveBeenCalledTimes(2)
 		expect(video.src).toBe(`http://localhost${master(EXPIRES + 3600)}`)
+	})
+
+	it('reloads a live stream a minute after the element fails, and plays it again', async () => {
+		const { video, player, lookup, play, onError, setPaused } = await hlsEngine(hlsPlayback())
+		lookup.mockResolvedValue(hlsPlayback('live', EXPIRES + 3600))
+		setPaused(true)
+		// Happy DOM has no MediaError.
+		Object.assign(globalThis, { MediaError: { MEDIA_ERR_ABORTED: 1 } })
+		pending.push(() => {
+			Reflect.deleteProperty(globalThis, 'MediaError')
+		})
+		Object.defineProperty(video, 'error', { value: { code: 4, message: '' } })
+		video.dispatchEvent(new Event('error'))
+
+		const error = new shaka.util.Error(
+			shaka.util.Error.Severity.CRITICAL,
+			shaka.util.Error.Category.MEDIA,
+			shaka.util.Error.Code.VIDEO_ERROR,
+		)
+
+		player.dispatchEvent(new shaka.util.FakeEvent('error', new Map([['detail', error]])))
+		expect(onError.mock.calls).toEqual([['Playback failed (media error 4)']])
+
+		vi.advanceTimersByTime(59_999)
+		expect(lookup).not.toHaveBeenCalled()
+		vi.advanceTimersByTime(1)
+		await settleFetch()
+		expect(video.src).toBe(`http://localhost${master(EXPIRES + 3600)}`)
+		video.dispatchEvent(new Event('loadedmetadata'))
+		expect(play).toHaveBeenCalledTimes(1)
 	})
 
 	it.each(['dispose', 'a DASH load'])('drops the URL and its refresh on %s', async (action) => {
