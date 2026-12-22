@@ -1,0 +1,51 @@
+---
+import { ClientRouter } from 'astro:transitions'
+
+import '../../../src/main.css'
+
+import Player from './player.svelte'
+
+const { title } = Astro.props
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>{title}</title>
+		<ClientRouter />
+		{/* Before the player's island, so it sees the media source being created. */}
+		<script is:inline src="/probe.js"></script>
+	</head>
+	<body>
+		<main class="min-h-screen p-4">
+			<nav class="flex gap-4">
+				<a data-nav="home" href="/">
+					Home
+				</a>
+				<a data-nav="watch" href="/watch">
+					Watch
+				</a>
+			</nav>
+			<slot />
+		</main>
+		{/* The host #78 plans: in the layout outside <main>, placed by a class and never moved by us. */}
+		<div
+			data-host
+			data-mode="page"
+			class="fixed right-4 bottom-4 h-[183px] w-[320px] data-[mode=page]:top-28 data-[mode=page]:right-auto data-[mode=page]:left-4 data-[mode=page]:h-[calc(56.25vw*0.5+3px)] data-[mode=page]:w-[50vw]"
+			transition:persist="player"
+		>
+			<move-probe class="block size-full">
+				<Player client:only="svelte" />
+			</move-probe>
+		</div>
+		<pre data-output class="mt-[35vw] px-4 text-xs whitespace-pre-wrap"></pre>
+		<button data-start hidden class="bg-black text-white fixed inset-0 z-50 text-2xl">
+			Tap to start
+		</button>
+		<script>
+			import './run'
+		</script>
+	</body>
+</html>

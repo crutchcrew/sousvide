@@ -1,0 +1,290 @@
+{
+	"label": "ios-sim-background",
+	"userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1",
+	"moveBefore": {
+		"native": false,
+		"used": false
+	},
+	"viewTransitions": true,
+	"host": "persist",
+	"muted": true,
+	"mediaSource": {
+		"type": "ManagedMediaSource",
+		"created": 2,
+		"state": "open",
+		"sourceElements": 1
+	},
+	"sameElement": true,
+	"sameSource": true,
+	"pausedSamples": 91,
+	"wentBack": false,
+	"run": {
+		"seconds": 33.004,
+		"currentTime": [0.540288459837943, 33.54460372784161],
+		"lagMs": 0,
+		"bufferEnd": [4.010666666666666, 60],
+		"videoSegmentsByPhase": [5, 19, 21, 31]
+	},
+	"steady": {
+		"longestFreezeMs": 0,
+		"longestFrameGapMs": 51
+	},
+	"swaps": [
+		{
+			"to": "/",
+			"hostDetached": 2,
+			"hostMovedAtomically": 0,
+			"swapMs": 13,
+			"pausedAfter": false,
+			"currentTime": [7.585413636368862, 7.598626892742863],
+			"bufferEnd": [36, 36],
+			"bufferGrewTo": 38.016,
+			"staySeconds": 19,
+			"readyState": [4, 4],
+			"lagMs": 1,
+			"longestFreezeMs": 0,
+			"longestFrameGapMs": 79
+		},
+		{
+			"to": "/watch",
+			"hostDetached": 2,
+			"hostMovedAtomically": 0,
+			"swapMs": 9,
+			"pausedAfter": false,
+			"currentTime": [26.518398282384595, 26.52810495000901],
+			"bufferEnd": [38.016, 38.016],
+			"bufferGrewTo": 60,
+			"staySeconds": 7,
+			"readyState": [4, 4],
+			"lagMs": 1,
+			"longestFreezeMs": 0,
+			"longestFrameGapMs": 98
+		}
+	],
+	"lock": {
+		"hiddenSeconds": 25.017,
+		"samples": [
+			{
+				"at": 78142,
+				"time": 74.94492628909516,
+				"paused": true,
+				"ready": 4,
+				"bufferEnd": 96,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 90896,
+				"time": 75.3227641204288,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 92014,
+				"time": 76.44115676819365,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 93135,
+				"time": 77.56187634051233,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 94255,
+				"time": 78.68185846674564,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 95375,
+				"time": 79.80201589670592,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 96495,
+				"time": 80.92223707314743,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 97614,
+				"time": 82.04128626199557,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 98738,
+				"time": 83.16537999249523,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 99859.00000000001,
+				"time": 84.2860823615576,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 100978.00000000001,
+				"time": 85.40549098651695,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 102098,
+				"time": 86.52544618405351,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 103218,
+				"time": 87.64572989800114,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 104338.00000000001,
+				"time": 88.76541692370299,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 105458,
+				"time": 89.88575170916276,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 106578,
+				"time": 91.00548980359054,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 107698.00000000001,
+				"time": 92.12575262922768,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 108818,
+				"time": 93.2458680541871,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 109938,
+				"time": 94.36588776235556,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 111058,
+				"time": 95.48559628972355,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 106,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 112178,
+				"time": 96.60576035482606,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 108.01066666666667,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			},
+			{
+				"at": 113298,
+				"time": 97.72585897608758,
+				"paused": false,
+				"ready": 4,
+				"bufferEnd": 114.00533333333334,
+				"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+			}
+		],
+		"final": {
+			"at": 113639,
+			"time": 98.06621395752141,
+			"paused": false,
+			"ready": 4,
+			"bufferEnd": 114.00533333333334,
+			"src": "blob:http://127.0.0.1:4474/56c41198-a020-4a1d-a64c-f837e2c12a7c"
+		}
+	},
+	"events": [
+		[881, "emptied"],
+		[906, "loadstart"],
+		[908, "sourceopen"],
+		[916, "startstreaming"],
+		[946, "sourceclose"],
+		[946, "endstreaming"],
+		[946, "abort"],
+		[946, "emptied"],
+		[950, "loadstart"],
+		[950, "sourceopen"],
+		[1108, "startstreaming"],
+		[1115, "play"],
+		[1117, "waiting"],
+		[1216, "pause"],
+		[1384, "play"],
+		[1385, "playing"],
+		[5703, "endstreaming"],
+		[9012, "stalled"],
+		[9029, "swapped to /"],
+		[27674, "startstreaming"],
+		[27958, "swapped to /watch"],
+		[31250, "endstreaming"],
+		[34594, "stalled"],
+		[51712, "startstreaming"],
+		[55514, "endstreaming"],
+		[58771, "stalled"],
+		[75744, "startstreaming"],
+		[76389, "pause"],
+		[78610, "page hidden"],
+		[79300, "endstreaming"],
+		[82599, "stalled"],
+		[90608, "play"],
+		[90626, "playing"],
+		[103627, "page visible"],
+		[111886, "startstreaming"]
+	]
+}

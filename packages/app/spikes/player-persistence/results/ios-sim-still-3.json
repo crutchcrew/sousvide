@@ -1,0 +1,89 @@
+{
+	"label": "ios-sim-still-3",
+	"userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1",
+	"moveBefore": {
+		"native": false,
+		"used": false
+	},
+	"viewTransitions": true,
+	"host": "still",
+	"muted": true,
+	"mediaSource": {
+		"type": "ManagedMediaSource",
+		"created": 2,
+		"state": "open"
+	},
+	"sameElement": true,
+	"sameSource": true,
+	"pausedSamples": 0,
+	"wentBack": false,
+	"run": {
+		"seconds": 33.07,
+		"currentTime": [0.5225527156954259, 33.59321299754433],
+		"lagMs": -1,
+		"bufferEnd": [4.010666666666666, 60],
+		"videoSegmentsByPhase": [5, 19, 21, 31]
+	},
+	"steady": {
+		"longestFreezeMs": 0,
+		"longestFrameGapMs": 80
+	},
+	"swaps": [
+		{
+			"to": "/",
+			"hostDetached": 0,
+			"hostMovedAtomically": 0,
+			"swapMs": 7,
+			"pausedAfter": false,
+			"currentTime": [7.553967745036066, 7.560812370844364],
+			"bufferEnd": [36, 36],
+			"bufferGrewTo": 38,
+			"staySeconds": 19,
+			"readyState": [4, 4],
+			"lagMs": 0,
+			"longestFreezeMs": 0,
+			"longestFrameGapMs": 82
+		},
+		{
+			"to": "/watch",
+			"hostDetached": 0,
+			"hostMovedAtomically": 0,
+			"swapMs": 6,
+			"pausedAfter": false,
+			"currentTime": [26.569935179792235, 26.576467738963554],
+			"bufferEnd": [38.016, 38.016],
+			"bufferGrewTo": 60,
+			"staySeconds": 7,
+			"readyState": [4, 4],
+			"lagMs": -1,
+			"longestFreezeMs": 0,
+			"longestFrameGapMs": 81
+		}
+	],
+	"lock": null,
+	"events": [
+		[506, "emptied"],
+		[506, "loadstart"],
+		[507, "sourceopen"],
+		[515, "startstreaming"],
+		[545, "sourceclose"],
+		[545, "endstreaming"],
+		[545, "abort"],
+		[545, "emptied"],
+		[549, "loadstart"],
+		[550, "sourceopen"],
+		[685, "startstreaming"],
+		[692, "play"],
+		[692, "waiting"],
+		[794, "pause"],
+		[955, "play"],
+		[958, "playing"],
+		[5332, "endstreaming"],
+		[8569, "swapped to /"],
+		[8618, "stalled"],
+		[27261, "startstreaming"],
+		[27584, "swapped to /watch"],
+		[30776, "endstreaming"],
+		[34214, "stalled"]
+	]
+}

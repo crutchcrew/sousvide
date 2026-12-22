@@ -1,0 +1,95 @@
+{
+	"label": "safari-still-2",
+	"userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15",
+	"moveBefore": {
+		"native": false,
+		"used": false
+	},
+	"viewTransitions": true,
+	"host": "still",
+	"muted": true,
+	"mediaSource": {
+		"type": "ManagedMediaSource",
+		"created": 2,
+		"state": "open",
+		"sourceElements": 2
+	},
+	"sameElement": true,
+	"sameSource": true,
+	"hiddenSamples": 0,
+	"pausedSamples": 0,
+	"wentBack": false,
+	"run": {
+		"seconds": 31.133000000000003,
+		"currentTime": [0.5011029259844442, 31.63500857928278],
+		"lagMs": -1,
+		"bufferEnd": [4.010666666666666, 58],
+		"videoSegmentsByPhase": [5, 18, 19, 30]
+	},
+	"steady": {
+		"longestFreezeMs": 0,
+		"longestFrameGapMs": 89
+	},
+	"swaps": [
+		{
+			"to": "/",
+			"hostDetached": 0,
+			"hostMovedAtomically": 0,
+			"swapMs": 6,
+			"pausedAfter": false,
+			"currentTime": [7.520730294924759, 7.526622071568452],
+			"bufferEnd": [34, 34],
+			"bufferGrewTo": 36,
+			"staySeconds": 17,
+			"readyState": [4, 4],
+			"lagMs": -1,
+			"longestFreezeMs": 0,
+			"longestFrameGapMs": 193
+		},
+		{
+			"to": "/watch",
+			"hostDetached": 0,
+			"hostMovedAtomically": 0,
+			"swapMs": 7,
+			"pausedAfter": false,
+			"currentTime": [24.610686834020253, 24.617032295142945],
+			"bufferEnd": [36.010666666666665, 36.010666666666665],
+			"bufferGrewTo": 58,
+			"staySeconds": 7,
+			"readyState": [4, 4],
+			"lagMs": 0,
+			"longestFreezeMs": 0,
+			"longestFrameGapMs": 184
+		}
+	],
+	"lock": null,
+	"events": [
+		[269, "emptied"],
+		[270, "loadstart"],
+		[271, "sourceopen"],
+		[274, "startstreaming"],
+		[285, "sourceclose"],
+		[285, "endstreaming"],
+		[285, "abort"],
+		[285, "emptied"],
+		[287, "loadstart"],
+		[287, "sourceopen"],
+		[320, "startstreaming"],
+		[323, "play"],
+		[323, "waiting"],
+		[415, "pause"],
+		[416, "playing"],
+		[417, "pause"],
+		[504, "playing"],
+		[505, "pause"],
+		[507, "play"],
+		[509, "playing"],
+		[4652, "endstreaming"],
+		[7995, "stalled"],
+		[8254, "swapped to /"],
+		[24896, "startstreaming"],
+		[25344, "swapped to /watch"],
+		[28519, "endstreaming"],
+		[31844, "stalled"]
+	]
+}
