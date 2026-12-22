@@ -472,6 +472,8 @@ export class Player {
 	 * cast ends, or because the playback is HLS and the browser plays that. Null while Shaka plays.
 	 */
 	#native: 'airplay' | 'hls' | null = null
+	/** The native stream has its metadata. Until then the element is paused whatever the viewer chose. */
+	#nativeStarted = false
 	#airplayReturnTimer: ReturnType<typeof setTimeout> | undefined
 	#protocolBeforeAirplay: Protocol | undefined
 	#loadId = 0
@@ -1446,6 +1448,11 @@ export class Player {
 	}
 
 	#pausedBeforeUnload(switching: PlaybackReload | undefined): boolean {
+		// A native stream can be paused or resumed until its reload, which a failed attempt puts off.
+		if (switching && this.#native === 'hls' && this.#nativeStarted) {
+			return this.#video.paused
+		}
+
 		// The old stream can still be paused or resumed while an expiry reload resolves.
 		return switching?.cause === 'url-expiry' ? this.#video.paused : (switching?.paused ?? false)
 	}
@@ -2994,7 +3001,7 @@ export class Player {
 		const video = this.#video
 		const loadId = this.#loadId
 
-		let started = false
+		this.#nativeStarted = false
 
 		const once = (type: 'loadedmetadata' | 'canplay' | 'error', listener: () => void) => {
 			video.addEventListener(
@@ -3019,7 +3026,7 @@ export class Player {
 		}
 
 		once('loadedmetadata', () => {
-			started = true
+			this.#nativeStarted = true
 			this.#setStatus('ready')
 
 			if (!paused) {
@@ -3029,8 +3036,7 @@ export class Player {
 		// The element gives up after a fatal error, and no Shaka stream is there to retry.
 		once('error', () => {
 			if (this.#native === 'hls' && this.#isLive) {
-				// Until it starts, the element is paused whatever the viewer chose.
-				this.#scheduleLiveRecovery('media error', started ? video.paused : paused)
+				this.#scheduleLiveRecovery('media error', paused)
 			}
 		})
 		video.load()

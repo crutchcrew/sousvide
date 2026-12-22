@@ -143,18 +143,24 @@ describe('player engine native HLS', () => {
 		expect(play).not.toHaveBeenCalled()
 	})
 
-	it('tries a failed refresh again while the old stream plays on', async () => {
-		const { video, lookup } = await hlsEngine(hlsPlayback())
+	it('tries a failed refresh again, and keeps a pause made in between', async () => {
+		const { video, lookup, play, setPaused } = await hlsEngine(hlsPlayback())
+		video.dispatchEvent(new Event('loadedmetadata'))
+		play.mockClear()
+		setPaused(false)
 		lookup.mockRejectedValueOnce(new Error('offline'))
 		lookup.mockResolvedValue(hlsPlayback('live', EXPIRES + 3600))
 
 		vi.advanceTimersByTime(REFRESH_MS)
 		await settleFetch()
 		expect(video.src).toBe(`http://localhost${master()}`)
+		setPaused(true)
 		vi.advanceTimersByTime(60_000)
 		await settleFetch()
 		expect(lookup).toHaveBeenCalledTimes(2)
 		expect(video.src).toBe(`http://localhost${master(EXPIRES + 3600)}`)
+		video.dispatchEvent(new Event('loadedmetadata'))
+		expect(play).not.toHaveBeenCalled()
 	})
 
 	it('reloads a live stream a minute after the element fails, and plays it again', async () => {
