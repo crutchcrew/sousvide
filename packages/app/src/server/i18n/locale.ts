@@ -59,7 +59,7 @@ function acceptedTags(header: string): string[] {
 
 			return { tag, weight: weight === undefined ? 1 : Number(weight) }
 		})
-		.filter(({ weight }) => weight > 0)
+		.filter(({ weight }) => weight > 0 && weight <= 1)
 		.toSorted((a, b) => b.weight - a.weight)
 		.map(({ tag }) => tag)
 }
@@ -92,12 +92,13 @@ export function withRequestLocale<Result>(
 	{ request, url, cookies, locals }: Pick<APIContext, 'request' | 'url' | 'cookies' | 'locals'>,
 	render: () => Result,
 ): Result {
-	const locale = resolveLocale({
+	// A rewrite, such as to the not-found page, runs the middleware again with a URL that lost `?hl=`
+	locals.locale ??= resolveLocale({
 		query: url.searchParams.get('hl'),
 		account: locals.user?.preferences.language ?? null,
 		cookie: cookies.get(LOCALE_COOKIE)?.value ?? null,
 		acceptLanguage: request.headers.get('Accept-Language'),
 	})
 
-	return requestLocale.run(isLocale(locale) ? locale : baseLocale, render)
+	return requestLocale.run(isLocale(locals.locale) ? locals.locale : baseLocale, render)
 }

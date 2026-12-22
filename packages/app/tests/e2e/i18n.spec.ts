@@ -4,7 +4,7 @@ import { Database } from 'bun:sqlite'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { register, signInAsAdmin } from './setup/helpers'
 
 /* The not-found page is translated; the servers run with E2E_LOCALES=ar (playwright.config.ts). */
 const PAGE = '/no-such-page'
@@ -65,6 +65,14 @@ test.describe('interface language', () => {
 
 		await page.goto(`${PAGE}?hl=en`)
 		await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+	})
+
+	test('?hl= survives a rewrite to the not-found page', async ({ page }) => {
+		await signInAsAdmin(page)
+
+		await page.goto('/docs/no-such-page?hl=ar')
+		await expect(page.getByRole('heading', { name: text.ar.title })).toBeVisible()
+		await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
 	})
 
 	test('overlapping requests each keep their own language', async ({ request }) => {

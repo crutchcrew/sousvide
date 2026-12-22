@@ -14,6 +14,8 @@ declare global {
 			sessionId: string | null
 			/** How the user authenticated: the app's bearer token or the browser's cookies; null when anonymous. */
 			credential: 'bearer' | 'cookie' | null
+			/** The interface language, once the middleware resolved it; pages read `getLocale()` instead. */
+			locale?: string
 		}
 	}
 }
