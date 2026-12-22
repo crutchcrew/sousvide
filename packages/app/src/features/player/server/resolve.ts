@@ -9,6 +9,7 @@ import { Constants, YT, type ApiResponse, type Innertube } from 'youtubei.js'
 
 import { isBotCheckReason, withTimeout, YoutubeBlockedError } from '#/server/youtube'
 import { onOneAddress, retryOnNewAddress } from '#/server/youtube-proxy-retry'
+import { rotationMark } from '#/server/youtube-proxy-rotation'
 
 import { buildSabrFormat } from 'googlevideo/utils'
 
@@ -290,6 +291,7 @@ async function resolveLiveOrPostLiveDvr(
 	{ requested, iosDeadline }: { requested?: Protocol; iosDeadline: number },
 ): Promise<ResolvedPlayback> {
 	const isLive = visionos.videoDetails?.isLive ?? false
+	const mark = rotationMark()
 
 	const [vrResponse, iosResponse] = await Promise.all([
 		fetchPlayer(innertube, videoId, { client: 'ANDROID_VR' }).catch(() => null),
@@ -322,7 +324,7 @@ async function resolveLiveOrPostLiveDvr(
 	)
 
 	if (playback.mode === 'live' && playback.live !== null) {
-		playback.live.vp9 = seedLiveVp9(videoId, ios, vr)
+		playback.live.vp9 = seedLiveVp9(videoId, { ios, vr, mark })
 	}
 
 	return playback
@@ -355,8 +357,7 @@ async function fetchLiveVp9(
 /** Keep the manifest's codec at its existing heights: Shaka chooses one codec per resolution. */
 function seedLiveVp9(
 	videoId: string,
-	ios: PlayerData | undefined,
-	vr: PlayerData | undefined,
+	{ ios, vr, mark }: { ios?: PlayerData; vr?: PlayerData; mark: number },
 ): LiveVp9Format[] {
 	if (ios === undefined || vr === undefined) {
 		return []
@@ -370,7 +371,7 @@ function seedLiveVp9(
 	const formats = vp9Formats(ios).filter(({ height }) => height > bestHeight)
 
 	if (formats.length > 0) {
-		seedPool(videoId, ios)
+		seedPool(videoId, ios, mark)
 	}
 
 	return formats.map(({ itag, width, height, fps, bandwidth, codecs }) => ({
