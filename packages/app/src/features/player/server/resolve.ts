@@ -150,7 +150,7 @@ async function resolveChosenSabr(
 	// Only real SABR playback is worth not waiting for; live and post-live DVR need the direct answer.
 	const known = sabr.mode === 'sabr' ? await Promise.race([direct, timeout]) : await direct
 
-	// A live HLS result doesn't play (see `liveFromManifests`), so it only wins over SABR, not over WEB's DASH.
+	// A live HLS result plays in few browsers (see `liveFromManifests`), so it only wins over SABR, not over WEB's DASH.
 	if (
 		known &&
 		(known.mode === 'live' || known.mode === 'post-live') &&
@@ -395,8 +395,10 @@ async function liveFromManifests(
 ): Promise<ResolvedPlayback> {
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
 	const dashUrl = dashManifest && `${dashManifest}/mpd_version/7`
-	// A live HLS stream does not play: the segments download, but Shaka's transmuxer never produces
-	// media for them (TRANSMUXING_FAILED, 3018, on the main thread too). It stays the fallback when
+	// Live HLS plays only where the browser plays HLS itself, from the `airplay` master below. In Shaka
+	// the segments download, but its transmuxer rejects them (TRANSMUXING_FAILED, 3018, on the main
+	// thread too), so the player shows an error instead. The cause is unknown: a synthetic H.264 and
+	// AAC segment transmuxes (packages/shaka/scripts/smoke-transmux.ts). HLS stays the fallback when
 	// there is no DASH, but isn't offered as a choice next to it.
 	const sources: Protocol[] = []
 

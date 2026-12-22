@@ -11,7 +11,13 @@ import { Logger, LogLevel } from 'googlevideo/utils'
 
 import type { PlayerAccess, PlayerBackend } from '../backend'
 import type { DiagnosticEvent } from '../diagnostics'
-import { LOAD_FAILED, PlayerError, playerInvariant, SESSION_EXPIRED } from '../errors'
+import {
+	HLS_UNSUPPORTED,
+	LOAD_FAILED,
+	PlayerError,
+	playerInvariant,
+	SESSION_EXPIRED,
+} from '../errors'
 import type { Playback, Protocol, SabrReload, SabrSession } from '../playback'
 import { UpgradeSpliceAbrManager } from './abr-manager'
 import {
@@ -19,6 +25,7 @@ import {
 	AIRPLAY_RETURN_DELAY_MS,
 	AIRPLAY_TARGET_EVENT,
 	isWirelessTarget,
+	playsHlsNatively,
 } from './airplay'
 import {
 	BANDWIDTH_SAVE_INTERVAL_MS,
@@ -460,7 +467,11 @@ export class Player {
 	#latencyObserver: PerformanceObserver | null = null
 	/** The `playback` part of the watch document for the loaded video. */
 	#playback: Playback | null = null
-	#airplay = false
+	/**
+	 * The element plays the signed HLS master itself, without Shaka: on an AirPlay receiver, until the
+	 * cast ends, or because the playback is HLS and the browser plays that. Null while Shaka plays.
+	 */
+	#native: 'airplay' | 'hls' | null = null
 	#airplayReturnTimer: ReturnType<typeof setTimeout> | undefined
 	#protocolBeforeAirplay: Protocol | undefined
 	#loadId = 0
@@ -700,7 +711,7 @@ export class Player {
 			// An element without a box (not laid out yet, or display: none) says nothing about the picture.
 			element: width > 0 && height > 0 ? { width, height } : null,
 			elsewhere:
-				this.#airplay ||
+				this.#native === 'airplay' ||
 				isWirelessTarget(video) ||
 				('pictureInPictureElement' in document && document.pictureInPictureElement === video) ||
 				// WebKit's picture-in-picture and native fullscreen, which don't resize the element.
@@ -712,14 +723,14 @@ export class Player {
 	/**
 	 * Re-applies the viewing caps after `delayMs`. Coinciding changes share the one pending call, and
 	 * a load in progress defers it: `configure()` during a load enables ABR before Shaka has a
-	 * variant. A load reads the caps itself when it configures. AirPlay skips it: entering unloads the
-	 * stream outside a load (the AirPlay event that schedules this also starts that unload), the
-	 * receiver plays its own stream, and leaving reloads, which reads the caps.
+	 * variant. A load reads the caps itself when it configures. Native playback skips it: entering
+	 * AirPlay unloads the stream outside a load (the AirPlay event that schedules this also starts that
+	 * unload), Shaka has no variants to cap, and leaving reloads, which reads the caps.
 	 */
 	#scheduleViewing(delayMs: number) {
 		clearTimeout(this.#viewingTimer)
 		this.#viewingTimer = setTimeout(() => {
-			if (this.#airplay) {
+			if (this.#native !== null) {
 				return
 			}
 
@@ -1062,7 +1073,7 @@ export class Player {
 
 	/**
 	 * Null while dropped frames say nothing about decoding: a hidden page or fast playback drops them
-	 * by design, and AirPlay plays on the receiver.
+	 * by design, and native playback picks its own levels.
 	 */
 	#sampleFrames(): FrameSample | null {
 		const video = this.#video
@@ -1072,7 +1083,7 @@ export class Player {
 			document.visibilityState !== 'visible' ||
 			video.paused ||
 			video.playbackRate > 1 ||
-			this.#airplay
+			this.#native !== null
 		) {
 			return null
 		}
@@ -1194,7 +1205,7 @@ export class Player {
 
 	/** The range playback can seek to; live streams move it. Empty before a load. */
 	public seekRange(): TimeRange {
-		if (this.#airplay) {
+		if (this.#native !== null) {
 			const { seekable } = this.#video
 
 			return seekable.length > 0
@@ -1441,8 +1452,9 @@ export class Player {
 
 	/**
 	 * `switching`: the same video over another protocol, so the viewer's quality choice stays and a
-	 * viewer who was paused stays paused. Resolves false when the load failed after the old stream
-	 * was unloaded: nothing plays or retries then, so a live recovery schedules another attempt.
+	 * viewer who was paused stays paused. Resolves false when the load failed after the old stream was
+	 * unloaded, or while a native one plays: nothing retries then, so a live recovery schedules
+	 * another attempt.
 	 */
 	// oxlint-disable-next-line eslint/max-params, eslint/max-statements
 	async #load(
@@ -1457,7 +1469,8 @@ export class Player {
 		this.#loadAbort?.abort()
 		this.#loadAbort = new AbortController()
 		const { signal } = this.#loadAbort
-		let unloaded = false
+		// Whether nothing would retry if this load failed: only a loaded Shaka stream does.
+		let unattended = this.#native !== null
 		this.#loadingId = loadId
 		this.#videoId = videoId
 		this.#startDiagnostics(videoId, protocol)
@@ -1489,27 +1502,34 @@ export class Player {
 			this.#resetUrlExpiryRetry()
 			this.#attachDiagnostics(player, playback)
 
+			const nativeUrl = this.#nativeUrl(playback)
+
+			if (nativeUrl !== null) {
+				const paused = this.#pausedBeforeUnload(switching)
+				unattended = true
+				await this.#loadNative(playback, nativeUrl, { startTime, paused, switching, isStale })
+
+				return true
+			}
+
 			if (this.#canAirplay(playback)) {
 				this.#playback = playback
 				this.#isLive = playback.mode === 'live'
 				this.#events.onProtocol?.(playback.protocol, playback.sources)
 				this.#events.onLive?.(this.#isLive)
 				// A new video or protocol while casting still needs a fresh receiver URL.
-				this.#airplay = false
+				this.#native = null
 				this.#airplayRequested = false
 				await this.#enterAirplay(startTime)
 
 				return true
 			}
 
-			if (this.#airplay) {
-				this.#airplay = false
-				this.#video.removeAttribute('src')
-			}
-
+			// Read first: leaving a native stream pauses the element.
 			const paused = this.#pausedBeforeUnload(switching)
+			this.#leaveNative()
 			await this.#unloadVideo(switching)
-			unloaded = true
+			unattended = true
 			this.#bandwidthSeed = seed
 			this.#reselectManual = this.#manualQuality !== null
 			await this.#loadPlayback(player, playback, startTime, isStale, !paused)
@@ -1556,7 +1576,7 @@ export class Player {
 			this.#setStatus('error')
 			this.#events.onError?.(errorMessage(error))
 
-			return !unloaded
+			return !unattended
 		} finally {
 			if (!isStale()) {
 				this.#loadingId = null
@@ -1595,10 +1615,7 @@ export class Player {
 
 		this.#listeners.abort()
 
-		if (this.#airplay) {
-			this.#video.removeAttribute('src')
-		}
-
+		this.#leaveNative()
 		await this.#unloadVideo()
 		await this.#player?.destroy()
 		this.#player = null
@@ -1989,6 +2006,7 @@ export class Player {
 			{ signal },
 		)
 		this.#watchPlaybackIntent()
+		this.#watchNativeBuffering()
 
 		player.addEventListener('buffering', (event: Event) => {
 			const buffering =
@@ -2263,7 +2281,8 @@ export class Player {
 		this.#liveVp9Held = false
 	}
 
-	async #unloadVideo(switching?: PlaybackReload) {
+	/** `initializeMediaSource`: false leaves the element without Shaka's source, for a native one. */
+	async #unloadVideo(switching?: PlaybackReload, initializeMediaSource = true) {
 		this.#clearNetworkRecovery()
 		this.#resetLiveLatency()
 		this.#resetStreamingRetry(switching?.cause !== 'url-expiry')
@@ -2276,7 +2295,7 @@ export class Player {
 		this.#finishBandwidth()
 
 		if (player) {
-			await player.unload()
+			await player.unload(initializeMediaSource)
 			const networking = player.getNetworkingEngine()
 			networking?.clearAllRequestFilters()
 			networking?.clearAllResponseFilters()
@@ -2428,12 +2447,10 @@ export class Player {
 	#setupLiveEdgeMonitor() {
 		this.#cleanupLiveMonitor?.()
 		const video = this.#video
-		// oxlint-disable-next-line typescript/no-non-null-assertion
-		const player = this.#player!
 		let wasBehindFast = false
 
 		const onTimeUpdate = () => {
-			const seekEnd = player.seekRange().end
+			const seekEnd = this.seekRange().end
 			const atEdge = seekEnd > 0 && video.currentTime >= seekEnd - this.liveEdgeSlack()
 
 			if (!atEdge && video.playbackRate > 1) {
@@ -2564,7 +2581,7 @@ export class Player {
 		if (
 			this.#disposed ||
 			this.#isLive ||
-			this.#airplay ||
+			this.#native === 'airplay' ||
 			isWirelessTarget(this.#video) ||
 			this.#loadingId !== null
 		) {
@@ -2583,7 +2600,7 @@ export class Player {
 		}
 
 		if (trigger === 'play') {
-			const expiresAt = playbackExpiry(playback)
+			const expiresAt = this.#expiresAt(playback)
 
 			if (expiresAt === null || expiresAt * 1000 - now >= URL_REFRESH_MARGIN_MS) {
 				return false
@@ -2596,6 +2613,13 @@ export class Player {
 		this.#reloadExpiredUrls(playback.protocol)
 
 		return true
+	}
+
+	/** When the URLs in use stop working, in Unix seconds. The signed master can expire first. */
+	#expiresAt(playback: Playback): number | null {
+		return this.#native === 'hls' && playback.airplay !== null
+			? urlExpiry(playback.airplay.url)
+			: playbackExpiry(playback)
 	}
 
 	#reloadExpiredUrls(protocol: Protocol) {
@@ -2745,11 +2769,11 @@ export class Player {
 	#scheduleLiveRefresh(playback: Playback) {
 		clearTimeout(this.#liveRefreshTimer)
 
-		if (!this.#isLive || playback.manifest.kind !== 'url') {
+		if (!this.#isLive) {
 			return
 		}
 
-		const expiresAt = urlExpiry(playback.manifest.url)
+		const expiresAt = this.#expiresAt(playback)
 
 		if (expiresAt === null) {
 			return
@@ -2851,7 +2875,8 @@ export class Player {
 	}
 
 	async #enterAirplay(startTime?: number) {
-		if (this.#airplay) {
+		// A native stream needs no swap: the browser hands the element's own URL to the receiver.
+		if (this.#native !== null) {
 			return
 		}
 
@@ -2863,7 +2888,7 @@ export class Player {
 			return
 		}
 
-		this.#airplay = true
+		this.#native = 'airplay'
 		this.#protocolBeforeAirplay = playback.protocol
 		clearTimeout(this.#liveRecoveryTimer)
 		clearTimeout(this.#liveRefreshTimer)
@@ -2881,44 +2906,174 @@ export class Player {
 		// Unloading clears playback state and its save timer; both are needed during a cast.
 		this.#playback = playback
 		this.#startSavingPosition()
-		video.src = absoluteUrl(url)
-		video.addEventListener(
-			'loadedmetadata',
-			() => {
-				if (!this.#airplay || loadId !== this.#loadId) {
-					return
-				}
-
-				if (!this.#isLive && time > 0) {
-					video.currentTime = time
-				}
-
-				if (!paused) {
-					video.play().catch(() => null)
-				}
-			},
-			{ once: true, signal: this.#listeners.signal },
-		)
-		video.load()
+		this.#playNative(url, this.#isLive ? undefined : time, paused)
 		this.#setStatus('ready')
 		this.#refreshQualityLevels('remote')
 		this.#publishTracks()
 	}
 
 	async #exitAirplay() {
-		if (!this.#airplay) {
+		if (this.#native !== 'airplay') {
 			return
 		}
 
-		this.#airplay = false
-		const video = this.#video
-		const time = video.currentTime
-		const { paused } = video
-		video.removeAttribute('src')
-		video.load()
+		const { currentTime: time, paused } = this.#video
+		this.#leaveNative()
 		await this.#load(this.#videoId, this.#isLive ? undefined : time, this.#protocolBeforeAirplay, {
 			paused,
 		})
+	}
+	//#endregion
+
+	//#region Native HLS
+	/**
+	 * The master the element plays without Shaka, when `playback` is HLS and the browser plays that.
+	 * Throws for a live stream it can't play: Shaka fails on YouTube's live HLS (see
+	 * `liveFromManifests` in the app's resolve.ts).
+	 */
+	#nativeUrl(playback: Playback): string | null {
+		if (playback.protocol !== 'hls') {
+			return null
+		}
+
+		const native = playsHlsNatively(this.#video)
+		playerInvariant(native || playback.mode !== 'live', HLS_UNSUPPORTED)
+
+		return native ? (playback.airplay?.url ?? null) : null
+	}
+
+	/** The native counterpart of `#loadPlayback`: the browser refreshes the playlists and picks the level. */
+	async #loadNative(
+		playback: Playback,
+		url: string,
+		{
+			startTime,
+			paused,
+			switching,
+			isStale,
+		}: {
+			startTime: number | undefined
+			paused: boolean
+			switching: PlaybackReload | undefined
+			isStale: () => boolean
+		},
+	) {
+		this.#leaveNative()
+		await this.#unloadVideo(switching, false)
+
+		if (isStale()) {
+			return
+		}
+
+		this.#native = 'hls'
+		this.#playback = playback
+		this.#isLive = playback.mode === 'live'
+		this.#playNative(url, this.#startAt(playback, startTime), paused)
+		this.#scheduleLiveRefresh(playback)
+		this.#startSavingPosition()
+		this.#events.onProtocol?.(playback.protocol, playback.sources)
+		this.#events.onLive?.(this.#isLive)
+		// Shaka has no variants now, so the quality menu offers Auto only.
+		this.#refreshQualityLevels('loaded')
+		this.#publishTracks()
+
+		if (this.#isLive) {
+			this.#setupLiveEdgeMonitor()
+		}
+	}
+
+	/** Plays `url` in the element itself from `start`, which is relative to the edge (negative) when live. */
+	#playNative(url: string, start: number | undefined, paused: boolean) {
+		const video = this.#video
+		const loadId = this.#loadId
+
+		const once = (type: 'loadedmetadata' | 'canplay', listener: () => void) => {
+			video.addEventListener(
+				type,
+				() => {
+					if (this.#native !== null && this.#isCurrentLoad(loadId)) {
+						listener()
+					}
+				},
+				{ once: true, signal: this.#listeners.signal },
+			)
+		}
+
+		video.src = absoluteUrl(url)
+
+		if (start !== undefined && start !== 0) {
+			// A live stream has its seekable window for certain once it can play.
+			once(this.#isLive ? 'canplay' : 'loadedmetadata', () => {
+				const range = this.seekRange()
+				video.currentTime = this.#isLive ? Math.max(range.start, range.end + start) : start
+			})
+		}
+
+		once('loadedmetadata', () => {
+			this.#setStatus('ready')
+
+			if (!paused) {
+				video.play().catch(() => null)
+			}
+		})
+		video.load()
+	}
+
+	/** Drops the native source, so the element stops requesting its URL. */
+	#leaveNative() {
+		if (this.#native === null) {
+			return
+		}
+
+		this.#native = null
+		this.#video.removeAttribute('src')
+		this.#video.load()
+	}
+
+	/** Shaka reports buffering only for its own streams. */
+	#watchNativeBuffering() {
+		const video = this.#video
+
+		// A seek while paused ends with 'canplay' alone.
+		for (const type of ['waiting', 'canplay', 'playing']) {
+			video.addEventListener(
+				type,
+				() => {
+					if (this.#native === 'hls') {
+						const buffering = type === 'waiting'
+						this.#trackStall(buffering)
+						this.#setStatus(buffering ? 'buffering' : 'ready')
+					}
+				},
+				{ signal: this.#listeners.signal },
+			)
+		}
+	}
+	//#endregion
+
+	//#region Shaka playback
+	/** Where a load starts: the asked-for time, or where the viewer left off. */
+	#startAt({ durationSecs }: Playback, startTime: number | undefined): number | undefined {
+		// A live start is relative to the edge (negative); an absolute `?t=` means nothing there.
+		if (this.#isLive) {
+			return startTime !== undefined && startTime < 0 ? startTime : undefined
+		}
+
+		// Resume where the viewer left off, unless they had (nearly) finished the video. The position is
+		// applied by the player: asking YouTube to start mid-video changes the manifest and breaks SABR.
+		// oxlint-disable-next-line eslint/no-nested-ternary
+		const saved = this.#position.local
+			? getPlaybackPosition(this.#videoId)
+			: // oxlint-disable-next-line unicorn/no-nested-ternary
+				this.#position.resume?.videoId === this.#videoId
+				? this.#position.resume.seconds
+				: 0
+
+		const resumeAt =
+			// oxlint-disable-next-line typescript/strict-boolean-expressions
+			durationSecs && saved > 0 && saved < durationSecs * RESUME_CUTOFF_RATIO ? saved : undefined
+
+		return startTime ?? resumeAt
 	}
 
 	// oxlint-disable-next-line eslint/max-params
@@ -2966,36 +3121,11 @@ export class Player {
 				? `data:application/dash+xml;charset=utf-8,${encodeURIComponent(manifest.mpd)}`
 				: manifest.url
 
-		// Resume where the viewer left off, unless they had (nearly) finished the video. The position is
-		// applied by the player: asking YouTube to start mid-video changes the manifest and breaks SABR.
-		// oxlint-disable-next-line eslint/no-nested-ternary
-		const saved = this.#position.local
-			? getPlaybackPosition(this.#videoId)
-			: // oxlint-disable-next-line unicorn/no-nested-ternary
-				this.#position.resume?.videoId === this.#videoId
-				? this.#position.resume.seconds
-				: 0
-
-		const { durationSecs } = playback
-
-		const resumeAt =
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			durationSecs && saved > 0 && saved < durationSecs * RESUME_CUTOFF_RATIO ? saved : undefined
-
 		if (isStale()) {
 			return
 		}
 
-		// A live start is relative to the edge (negative); an absolute `?t=` means nothing there.
-		// oxlint-disable-next-line eslint/no-nested-ternary
-		const start = this.#isLive
-			? // oxlint-disable-next-line unicorn/no-nested-ternary
-				startTime !== undefined && startTime < 0
-				? startTime
-				: undefined
-			: (startTime ?? resumeAt)
-
-		await player.load(manifestUri, start)
+		await player.load(manifestUri, this.#startAt(playback, startTime))
 
 		if (isStale()) {
 			return

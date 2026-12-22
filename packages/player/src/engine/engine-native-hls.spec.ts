@@ -1,0 +1,177 @@
+import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn, vi } from 'bun:test'
+
+import { playbackFactory } from '../../tests/factories/playback'
+import { HLS_UNSUPPORTED } from '../errors'
+import type { Playback } from '../playback'
+import { lookups } from './engine-backend-test-harness'
+import { loadingEngine, pending, setupEngineTests, settleFetch } from './engine-test-harness'
+
+const START = 1_800_000_000
+
+const EXPIRES = START + 6 * 60 * 60
+
+const REFRESH_MS = (6 * 60 - 5) * 60_000
+
+function master(expires = EXPIRES): string {
+	return `/player/abcdefghijk/airplay/${expires}/signature/master.m3u8?u=upstream`
+}
+
+function hlsPlayback(mode: 'live' | 'direct' = 'live', expires = EXPIRES): Playback {
+	return playbackFactory.build({
+		mode,
+		protocol: 'hls',
+		sources: ['hls'],
+		manifest: {
+			kind: 'url',
+			url: 'https://manifest.googlevideo.com/api/manifest/hls_variant/id/abcdefghijk',
+			format: 'hls',
+		},
+		durationSecs: mode === 'live' ? null : 600,
+		airplay: { url: master(expires) },
+	})
+}
+
+/** Loads `playback` in a browser that answers `canPlay` for HLS. */
+async function hlsEngine(playback: Playback, canPlay: CanPlayTypeResult = 'maybe') {
+	const loaded = await loadingEngine()
+	const { video, player, lookup, finishLoad } = loaded
+	video.canPlayType = () => canPlay
+	const play = spyOn(video, 'play').mockResolvedValue()
+	pending.push(() => {
+		play.mockRestore()
+	})
+	await finishLoad(playback)
+	// The harness's own mock, with the call `finishLoad` may have made.
+	const load = spyOn(player, 'load')
+	pending.push(() => {
+		load.mockRestore()
+	})
+	lookup.mockClear()
+
+	/** The stream's window, as a live playlist moves it. */
+	function setSeekable(start: number, end: number) {
+		Object.defineProperty(video, 'seekable', {
+			configurable: true,
+			value: { length: 1, start: () => start, end: () => end },
+		})
+	}
+
+	function setPaused(paused: boolean) {
+		Object.defineProperty(video, 'paused', { configurable: true, value: paused })
+	}
+
+	return { ...loaded, load, play, setSeekable, setPaused }
+}
+
+describe('player engine native HLS', () => {
+	setupEngineTests()
+
+	beforeEach(() => {
+		vi.useFakeTimers()
+		setSystemTime(START * 1000)
+	})
+
+	afterEach(() => setSystemTime())
+
+	it.each(['live', 'direct'] as const)('plays a %s stream without Shaka', async (mode) => {
+		const { engine, video, load, play, onError, onStatus } = await hlsEngine(hlsPlayback(mode))
+
+		expect(video.src).toBe(`http://localhost${master()}`)
+		expect(load).not.toHaveBeenCalled()
+		expect(engine.qualityLevels()).toEqual([])
+
+		video.dispatchEvent(new Event('loadedmetadata'))
+		expect(play).toHaveBeenCalledTimes(1)
+		video.dispatchEvent(new Event('waiting'))
+		video.dispatchEvent(new Event('canplay'))
+		expect(onStatus.mock.calls.flat().slice(-3)).toEqual(['ready', 'buffering', 'ready'])
+		expect(onError).not.toHaveBeenCalled()
+	})
+
+	it('explains a live stream the browser cannot play, once', async () => {
+		const { video, load, lookup, onError, onStatus } = await hlsEngine(hlsPlayback(), '')
+
+		vi.advanceTimersByTime(6 * 60 * 60_000)
+		await settleFetch()
+
+		expect(onError.mock.calls).toEqual([[HLS_UNSUPPORTED]])
+		expect(onStatus).toHaveBeenLastCalledWith('error')
+		expect(load).not.toHaveBeenCalled()
+		expect(video.getAttribute('src')).toBeNull()
+		expect(lookup).not.toHaveBeenCalled()
+	})
+
+	it.each([
+		['a recorded HLS stream without native support', hlsPlayback('direct'), ''],
+		['DASH with native support', playbackFactory.build({ airplay: { url: master() } }), 'maybe'],
+	] as const)('leaves %s to Shaka', async (_name, playback, canPlay) => {
+		const { video, load, onError } = await hlsEngine(playback, canPlay)
+
+		expect(load).toHaveBeenCalledTimes(1)
+		expect(video.getAttribute('src')).toBeNull()
+		expect(onError).not.toHaveBeenCalled()
+	})
+
+	it('seeks a recorded stream to the start time once its metadata is in', async () => {
+		const { engine, video, lookup } = await hlsEngine(hlsPlayback('direct'))
+		lookup.mockResolvedValue(hlsPlayback('direct'))
+		await engine.load('abcdefghijk', 42)
+		expect(video.currentTime).toBe(0)
+		video.dispatchEvent(new Event('loadedmetadata'))
+		expect(video.currentTime).toBe(42)
+	})
+
+	it('reloads a live stream before its URL expires, as far behind the edge and still paused', async () => {
+		const { engine, video, lookup, play, setSeekable, setPaused } = await hlsEngine(hlsPlayback())
+		setSeekable(100, 1000)
+		expect(engine.seekRange()).toEqual({ start: 100, end: 1000 })
+		video.currentTime = 700
+		setPaused(true)
+		lookup.mockResolvedValue(hlsPlayback('live', EXPIRES + 3600))
+
+		vi.advanceTimersByTime(REFRESH_MS - 1)
+		expect(lookup).not.toHaveBeenCalled()
+		vi.advanceTimersByTime(1)
+		await settleFetch()
+
+		expect(lookups(lookup)).toEqual([['abcdefghijk', 'hls']])
+		expect(video.src).toBe(`http://localhost${master(EXPIRES + 3600)}`)
+		setSeekable(200, 1100)
+		video.dispatchEvent(new Event('loadedmetadata'))
+		video.dispatchEvent(new Event('canplay'))
+		expect(video.currentTime).toBe(800)
+		expect(play).not.toHaveBeenCalled()
+	})
+
+	it('tries a failed refresh again while the old stream plays on', async () => {
+		const { video, lookup } = await hlsEngine(hlsPlayback())
+		lookup.mockRejectedValueOnce(new Error('offline'))
+		lookup.mockResolvedValue(hlsPlayback('live', EXPIRES + 3600))
+
+		vi.advanceTimersByTime(REFRESH_MS)
+		await settleFetch()
+		expect(video.src).toBe(`http://localhost${master()}`)
+		vi.advanceTimersByTime(60_000)
+		await settleFetch()
+		expect(lookup).toHaveBeenCalledTimes(2)
+		expect(video.src).toBe(`http://localhost${master(EXPIRES + 3600)}`)
+	})
+
+	it.each(['dispose', 'a DASH load'])('drops the URL and its refresh on %s', async (action) => {
+		const { engine, video, load, lookup } = await hlsEngine(hlsPlayback())
+
+		if (action === 'dispose') {
+			await engine.dispose()
+		} else {
+			lookup.mockResolvedValue(playbackFactory.build())
+			await engine.load('lmnopqrstuv')
+			expect(load).toHaveBeenCalledTimes(1)
+		}
+
+		lookup.mockClear()
+		expect(video.getAttribute('src')).toBeNull()
+		vi.advanceTimersByTime(6 * 60 * 60_000)
+		await settleFetch()
+		expect(lookup).not.toHaveBeenCalled()
+	})
+})

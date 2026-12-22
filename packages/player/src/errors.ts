@@ -18,3 +18,7 @@ export const LOAD_FAILED = 'Could not load the video. Try again.'
 
 /** The server stopped granting the page access to the video. */
 export const SESSION_EXPIRED = 'Your viewing session expired. Reload the page to keep watching.'
+
+/** A live stream without DASH, in a browser that can't play HLS itself. */
+export const HLS_UNSUPPORTED =
+	"This live stream is only available as HLS, which this browser can't play. Try Safari."

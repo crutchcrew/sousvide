@@ -1,138 +1,13 @@
-// oxlint-disable eslint/no-bitwise -- this file writes MPEG-TS and ADTS headers bit by bit
-
 /* TS transmuxing, the app's fallback for HLS, on the main thread and in transmuxer-worker.js, which
- * nothing else here loads. The input is a synthetic AAC-in-MPEG-TS segment. */
+ * nothing else here loads. The inputs are synthetic: an AAC-only segment, and H.264 with AAC as a live
+ * HLS stream carries them. */
 
 import { sleep } from 'bun'
 
 import * as v from 'valibot'
 
 import type { Shaka, TransmuxReference, TransmuxStream } from './lib/shaka-api.ts'
-
-const PMT_PID = 0x10_00
-
-const AUDIO_PID = 0x1_01
-
-// One AAC LC frame of stereo silence
-const SILENT_FRAME = [0x21, 0x00, 0x49, 0x90, 0x02, 0x19, 0x00, 0x23, 0x80]
-
-function crc32(bytes: readonly number[]): number {
-	let crc = 0xff_ff_ff_ff
-
-	for (const byte of bytes) {
-		crc = (crc ^ (byte << 24)) >>> 0
-
-		for (let bit = 0; bit < 8; bit += 1) {
-			crc = crc & 0x80_00_00_00 ? ((crc << 1) ^ 0x04_c1_1d_b7) >>> 0 : (crc << 1) >>> 0
-		}
-	}
-
-	return crc
-}
-
-/** A PSI section with its pointer field, as PAT and PMT packets carry it. */
-function section(tableId: number, body: readonly number[]): number[] {
-	const length = 5 + body.length + 4
-
-	const bytes = [
-		tableId,
-		0xb0 | (length >> 8),
-		length & 0xff,
-		0x00,
-		0x01,
-		0xc1,
-		0x00,
-		0x00,
-		...body,
-	]
-
-	const crc = crc32(bytes)
-
-	return [0x00, ...bytes, crc >>> 24, (crc >> 16) & 0xff, (crc >> 8) & 0xff, crc & 0xff]
-}
-
-/** 188-byte TS packets for one payload unit, the last padded with adaptation-field stuffing. */
-function packets(pid: number, payload: readonly number[], counters: Map<number, number>): number[] {
-	const out: number[] = []
-
-	for (let offset = 0; offset < payload.length; offset += 184) {
-		const counter = counters.get(pid) ?? 0
-		counters.set(pid, (counter + 1) & 0x0f)
-		const chunk = payload.slice(offset, offset + 184)
-		const header = [0x47, (offset === 0 ? 0x40 : 0) | (pid >> 8), pid & 0xff]
-		const stuffing = 184 - chunk.length
-
-		if (stuffing === 0) {
-			out.push(...header, 0x10 | counter, ...chunk)
-		} else {
-			const field =
-				stuffing === 1
-					? [0]
-					: [stuffing - 1, 0x00, ...Array.from({ length: stuffing - 2 }, () => 0xff)]
-
-			out.push(...header, 0x30 | counter, ...field, ...chunk)
-		}
-	}
-
-	return out
-}
-
-function adtsFrame(): number[] {
-	const length = 7 + SILENT_FRAME.length
-
-	// MPEG-4, no CRC, AAC LC, 48 kHz, stereo
-	return [
-		0xff,
-		0xf1,
-		0x4c,
-		0x80 | (length >> 11),
-		(length >> 3) & 0xff,
-		((length & 7) << 5) | 0x1f,
-		0xfc,
-		...SILENT_FRAME,
-	]
-}
-
-function pts(value: number): number[] {
-	return [
-		0x21,
-		(value >> 22) & 0xff,
-		(((value >> 15) & 0x7f) << 1) | 1,
-		(value >> 7) & 0xff,
-		((value & 0x7f) << 1) | 1,
-	]
-}
-
-/** Six PES packets of eight ADTS frames each, about one second. */
-export function aacTsSegment(): Uint8Array {
-	const counters = new Map<number, number>()
-
-	const pmt = [
-		0xe0 | (AUDIO_PID >> 8),
-		AUDIO_PID & 0xff,
-		0xf0,
-		0x00,
-		0x0f,
-		0xe0 | (AUDIO_PID >> 8),
-		AUDIO_PID & 0xff,
-		0xf0,
-		0x00,
-	]
-
-	const bytes = [
-		...packets(0, section(0x00, [0x00, 0x01, 0xe0 | (PMT_PID >> 8), PMT_PID & 0xff]), counters),
-		...packets(PMT_PID, section(0x02, pmt), counters),
-	]
-
-	for (let pes = 0; pes < 6; pes += 1) {
-		const frames = Array.from({ length: 8 }, adtsFrame).flat()
-		const body = [0x80, 0x80, 0x05, ...pts(90_000 + pes * 8 * 1920), ...frames]
-		const unit = [0x00, 0x00, 0x01, 0xc0, body.length >> 8, body.length & 0xff, ...body]
-		bytes.push(...packets(AUDIO_PID, unit, counters))
-	}
-
-	return new Uint8Array(bytes)
-}
+import { aacTsSegment, muxedTsSegment } from './lib/ts-segments.ts'
 
 const STREAM: TransmuxStream = {
 	id: 1,
@@ -253,6 +128,33 @@ async function transmuxInWorker(workerPath: string, segment: Uint8Array): Promis
 		Object.assign(globalThis, { self: realSelf })
 		Reflect.deleteProperty(globalThis, 'DedicatedWorkerGlobalScope')
 	}
+}
+
+/** Both tracks of a muxed live segment; a failure names the Shaka error code (3018 is TRANSMUXING_FAILED). */
+export async function checkMuxedTransmux(shaka: Shaka): Promise<string[]> {
+	const failures: string[] = []
+	const segment = muxedTsSegment()
+	const reference = { ...REFERENCE, getUris: (): string[] => REFERENCE.uris }
+
+	for (const contentType of ['video', 'audio']) {
+		const transmuxer = new shaka.transmuxer.TsTransmuxer('video/mp2t')
+		const stream = { ...STREAM, codecs: 'avc1.64001f,mp4a.40.2' }
+
+		try {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- one track after the other keeps the report in order
+			const { data, init } = await transmuxer.transmux(segment, stream, reference, 10, contentType)
+
+			if (init.length === 0 || boxes(data).join(',') !== 'moof,mdat') {
+				failures.push(`muxed TS ${contentType} transmux gave ${boxes(data).join(',')}`)
+			}
+		} catch (error) {
+			failures.push(`muxed TS ${contentType} transmux failed: ${JSON.stringify(error)}`)
+		} finally {
+			transmuxer.destroy()
+		}
+	}
+
+	return failures
 }
 
 export async function checkTransmux(shaka: Shaka, workerPath: string): Promise<string[]> {
