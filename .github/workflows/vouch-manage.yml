@@ -1,0 +1,81 @@
+# Lets maintainers manage .github/VOUCHED.td (https://github.com/mitchellh/vouch) by commenting on an
+# issue, pull request or discussion. The comment's first line is one of:
+#
+#   vouch [@user] [reason]      vouch for the author, or for @user
+#   denounce [@user] [reason]   block the author, or @user, from pull requests and issues
+#   unvouch [@user]             remove the author, or @user, from the list
+#
+# Only collaborators with the triage role or above are obeyed. main requires a reviewed pull
+# request, so each change opens one on a vouch/ branch for a maintainer to approve and merge; the
+# change applies once it is on main. Opening it needs "Allow GitHub Actions to create and approve
+# pull requests" in the repository's Actions settings. GitHub holds that pull request's Checks run
+# until someone with write access selects "Approve workflows to run" on it.
+name: Vouch manage
+
+on:
+  issue_comment:
+    types: [created]
+  discussion_comment:
+    types: [created]
+
+permissions: {}
+
+# Serializes changes to the vouched file. queue: max keeps every waiting command; by default a new
+# run cancels the one already pending
+concurrency:
+  group: vouch-manage
+  queue: max
+
+jobs:
+  issue:
+    name: Issue or pull request comment
+    # The action checks the commenter's role itself; this skips the runner for every other comment
+    if: >-
+      github.repository == 'crutchcrew/sousvide' &&
+      github.event_name == 'issue_comment' &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+      (startsWith(github.event.comment.body, 'vouch') ||
+       startsWith(github.event.comment.body, 'denounce') ||
+       startsWith(github.event.comment.body, 'unvouch'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      # The action pushes its branch with the checkout's credentials, so they have to persist
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: mitchellh/vouch/action/manage-by-issue@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
+        with:
+          repo: ${{ github.repository }}
+          issue-id: ${{ github.event.issue.number }}
+          comment-id: ${{ github.event.comment.id }}
+          pull-request: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  discussion:
+    name: Discussion comment
+    if: >-
+      github.repository == 'crutchcrew/sousvide' &&
+      github.event_name == 'discussion_comment' &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+      (startsWith(github.event.comment.body, 'vouch') ||
+       startsWith(github.event.comment.body, 'denounce') ||
+       startsWith(github.event.comment.body, 'unvouch'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      discussions: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: mitchellh/vouch/action/manage-by-discussion@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
+        with:
+          discussion-number: ${{ github.event.discussion.number }}
+          comment-node-id: ${{ github.event.comment.node_id }}
+          pull-request: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -1,0 +1,62 @@
+# Checks new pull requests and issues against .github/VOUCHED.td (https://github.com/mitchellh/vouch).
+# A pull request from an author who isn't vouched, or is denounced, fails the "Pull request author"
+# check for a maintainer to close. Issues stay open to everyone; only denounced users' issues are
+# closed and locked. Maintainers, collaborators with write access and bots always pass.
+#
+# Pull requests aren't closed automatically: Vouch reads a failed permission lookup as "no access"
+# and a failed read of the list as an empty list, so an API error would close a pull request from
+# a collaborator or a vouched author. An issue only closes for a denounced entry, which needs a
+# successful read.
+name: Vouch check
+
+on:
+  # pull_request_target runs with a write token on the base branch. Neither job checks out code,
+  # so nothing from the pull request runs.
+  pull_request_target:
+    types: [opened, reopened]
+  issues:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  pull-request:
+    name: Pull request author
+    if: github.repository == 'crutchcrew/sousvide' && github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - id: vouch
+        uses: mitchellh/vouch/action/check-pr@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # Without auto-close the action still reports "closed" for a pull request it would close
+      - name: Fail for an author who isn't vouched
+        if: steps.vouch.outputs.status == 'closed'
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          echo "::error::@$AUTHOR isn't vouched for, or is denounced, in .github/VOUCHED.td. See CONTRIBUTING.md#vouching."
+          exit 1
+
+  issue:
+    name: Issue author
+    if: github.repository == 'crutchcrew/sousvide' && github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: mitchellh/vouch/action/check-issue@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
+        with:
+          issue-number: ${{ github.event.issue.number }}
+          require-vouch: false
+          auto-close: true
+          auto-lock: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
