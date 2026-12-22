@@ -34,6 +34,30 @@ let started = 0
 
 let active = 0
 
+/** Rotations in flight: more than one only in specs, which create their own. */
+const flights = new Set<Promise<boolean>>()
+
+/** Resolves once no rotation is in flight, or as soon as `signal` aborts. */
+export async function rotationSettled(signal?: AbortSignal | null): Promise<void> {
+	if (flights.size === 0 || signal?.aborted === true) {
+		return
+	}
+
+	const { promise: aborted, resolve } = Promise.withResolvers<null>()
+
+	function stop(): void {
+		resolve(null)
+	}
+
+	signal?.addEventListener('abort', stop, { once: true })
+
+	try {
+		await Promise.race([Promise.all(flights), aborted])
+	} finally {
+		signal?.removeEventListener('abort', stop)
+	}
+}
+
 /** A point in time to hand to `overlapsRotation` later. */
 export function rotationMark(): number {
 	return active > 0 ? -1 : started
@@ -135,9 +159,15 @@ export function createProxyRotation({
 
 		attempts.push(time)
 		skipLogged = false
-		flight = rotate(url, reason)
 
-		return flight
+		const current = rotate(url, reason).finally(() => {
+			flights.delete(current)
+		})
+
+		flights.add(current)
+		flight = current
+
+		return current
 	}
 }
 

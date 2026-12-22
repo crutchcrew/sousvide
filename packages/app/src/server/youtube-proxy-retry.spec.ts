@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
+import { rotateProxy } from '#tests/helpers/proxy-rotation'
+
 import { YoutubeBlockedError } from './youtube'
 import { retryOnNewAddress } from './youtube-proxy-retry'
 import * as rotation from './youtube-proxy-rotation'
@@ -35,6 +37,21 @@ describe('retry on a new proxy address', () => {
 		)
 		expect(attempt).toHaveBeenCalledTimes(2)
 		expect(request).toHaveBeenCalledTimes(1)
+	})
+
+	it('retries without another rotation when one ran since the request began', async () => {
+		const request = spyOn(rotation, 'requestProxyRotation')
+
+		const attempt = mock(async () => 'played')
+		attempt.mockImplementationOnce(async () => {
+			await rotateProxy()
+
+			throw new YoutubeBlockedError(BOT_CHECK)
+		})
+
+		expect(await retryOnNewAddress('playback', attempt)).toBe('played')
+		expect(attempt).toHaveBeenCalledTimes(2)
+		expect(request).not.toHaveBeenCalled()
 	})
 
 	it('does not retry when the rotation did not happen', async () => {

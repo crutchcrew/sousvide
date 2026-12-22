@@ -17,8 +17,15 @@ import type {
 } from './video-document-types'
 import { classifyPlayability } from './video-playability'
 import { primeWatchNext } from './watch-next'
-import { isVideoId, withTimeout, youtube, YOUTUBE_DEFAULT_TIMEOUT_MS } from './youtube'
-import { onProxyRotation } from './youtube-proxy-rotation'
+import {
+	isBotCheckReason,
+	isVideoId,
+	withTimeout,
+	youtube,
+	YOUTUBE_DEFAULT_TIMEOUT_MS,
+} from './youtube'
+import { newAddressSince } from './youtube-proxy-retry'
+import { onProxyRotation, rotationMark } from './youtube-proxy-rotation'
 
 export type { VideoDocument } from './video-document-types'
 
@@ -237,6 +244,29 @@ export async function fetchVideoDocument(
 		: document
 }
 
+/*
+ * The bot check does not fail the document: it is a playability like any other refusal, and would
+ * be cached as one. With a new address the document is asked for once more.
+ */
+export async function loadVideoDocument(
+	videoId: string,
+	fetchDocument: (videoId: string) => Promise<VideoDocument> = fetchVideoDocument,
+): Promise<VideoDocument> {
+	const mark = rotationMark()
+	const document = await fetchDocument(videoId)
+	const { status, reason } = document.playability
+
+	if (
+		status === 'login_required' &&
+		isBotCheckReason(reason ?? undefined) &&
+		(await newAddressSince(mark, `document: ${reason}`))
+	) {
+		return fetchDocument(videoId)
+	}
+
+	return document
+}
+
 // A document carries stream URLs, and those only work from the address that asked for them.
 onProxyRotation(() => {
 	evictCached('video:document:')
@@ -257,7 +287,7 @@ export async function getVideoDocument(
 	}
 
 	const document = await cached(`video:document:${videoId}`, 10 * 60_000, async () => {
-		const response = await fetchVideoDocument(videoId)
+		const response = await loadVideoDocument(videoId)
 
 		return response
 	})
