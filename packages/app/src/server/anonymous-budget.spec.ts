@@ -88,6 +88,8 @@ describe('anonymousBudgetDenial', () => {
 			expect(budget('/@handle', { ip })?.status).toBe(429)
 			expect(budget('/channel/UCQ5Ssrs48yJBfOesfDqXUeA', { ip })?.status).toBe(429)
 			expect(budget('/playlist?list=PL1', { ip })?.status).toBe(429)
+			expect(budget('/partials/playlist?list=PL1&cursor=x', { ip })?.status).toBe(429)
+			expect(budget('/partials/channel-search?q=x&cursor=x', { ip })?.status).toBe(429)
 			expect(budget(`/watch?v=${VIDEO}`, { ip: '198.51.100.2' })).toBeNull()
 		})
 

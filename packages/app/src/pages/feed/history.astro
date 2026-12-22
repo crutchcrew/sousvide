@@ -1,7 +1,4 @@
 ---
-//
-// Day boundaries use the server's local timezone (UTC in production).
-
 import { HistoryIcon } from '@lucide/svelte'
 import { Button } from '@sousvide/ui/button'
 import {
@@ -13,23 +10,17 @@ import {
 } from '@sousvide/ui/dialog'
 import { EmptyState } from '@sousvide/ui/empty-state'
 import { Page } from '@sousvide/ui/page'
-import { SectionHeading } from '@sousvide/ui/section-heading'
 import { TrashIcon } from '@sousvide/ui/trash-icon'
 
 import { hasFeedEvents } from '#/features/feed/server/metrics'
-import RemovableVideoRow from '#/features/library/removable-video-row.astro'
+import HistoryRows from '#/features/library/history-rows.astro'
 import { submitHistoryForm, type FormResult } from '#/features/library/server/forms'
-import {
-	HISTORY_PAGE_SIZE,
-	listPlaylistEntries,
-	type PlaylistEntries,
-} from '#/features/library/server/playlist-entries'
+import { loadHistoryPage } from '#/features/library/server/history-page'
 import Layout from '#/layouts/layout.astro'
 import { signInUrl } from '#/server/auth/next-path'
-import { systemPlaylistId } from '#/server/db/schema/library'
-import { HttpError } from '#/server/http'
-import { HISTORY_QUERY_MAX_LENGTH, parseHistoryQuery } from '#/server/library'
+import { HISTORY_QUERY_MAX_LENGTH } from '#/server/library'
 
+import LoadMore from '#/components/load-more.astro'
 import SearchInput from '#/components/search-input.astro'
 import TonalNotice from '#/components/tonal-notice.svelte'
 
@@ -56,90 +47,16 @@ if (Astro.request.method === 'POST') {
 	Astro.response.headers.set('Cache-Control', 'no-store')
 }
 
-const cursor = Astro.url.searchParams.get('cursor') ?? undefined
+const cursor = Astro.url.searchParams.get('cursor')
 
-const query = parseHistoryQuery(Astro.url.searchParams.get('q'))
+const page = loadHistoryPage(user, Astro.url.searchParams)
 
-if (query === null) {
+if (page === null) {
 	// oxlint-disable-next-line unicorn/prefer-module
 	return new Response(null, { status: 400 })
 }
 
-const historyId = systemPlaylistId(user.id, 'history')
-
-let page: PlaylistEntries
-
-try {
-	page = listPlaylistEntries(historyId, { cursor, limit: HISTORY_PAGE_SIZE, query })
-} catch (error) {
-	// A cursor that is not one of this list's.
-	if (error instanceof HttpError) {
-		// oxlint-disable-next-line unicorn/prefer-module
-		return new Response(null, { status: 400 })
-	}
-
-	throw error
-}
-
-const { entries: videos, nextCursor } = page
-
-// Group by calendar day (server timezone = UTC in production).
-function dayKey(date: Date): string {
-	return date.toISOString().slice(0, 10)
-}
-
-function dayLabel(key: string): string {
-	const today = dayKey(new Date())
-	const yesterday = dayKey(new Date(Date.now() - 86_400_000))
-
-	if (key === today) {
-		return 'Today'
-	}
-
-	if (key === yesterday) {
-		return 'Yesterday'
-	}
-
-	return new Date(`${key}T00:00:00Z`).toLocaleDateString('en-US', {
-		year: 'numeric',
-		month: 'long',
-		day: 'numeric',
-		timeZone: 'UTC',
-	})
-}
-
-const grouped: { label: string; rows: typeof videos }[] = []
-
-{
-	const map = new Map<string, typeof videos>()
-
-	for (const v of videos) {
-		const key = dayKey(v.addedAt)
-
-		if (!map.has(key)) {
-			map.set(key, [])
-		}
-
-		// oxlint-disable-next-line typescript/no-non-null-assertion
-		map.get(key)!.push(v)
-	}
-
-	for (const [key, rows] of map) {
-		grouped.push({ label: dayLabel(key), rows })
-	}
-}
-
-const olderParams = new URLSearchParams()
-
-if (query) {
-	olderParams.set('q', query)
-}
-
-if (nextCursor) {
-	olderParams.set('cursor', nextCursor)
-}
-
-const olderUrl = nextCursor ? `/feed/history?${olderParams}` : null
+const { videos, query, playlistId, olderSearch } = page
 
 function emptyCopy() {
 	if (query) {
@@ -224,30 +141,13 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 				</EmptyState>
 			</div>
 		) : (
-			<div id="history-list" class="flex flex-col gap-8">
-				{grouped.map(({ label, rows }) => (
-					<section>
-						{label && (
-							<SectionHeading variant="eyebrow" class="mb-3">
-								{label}
-							</SectionHeading>
-						)}
-						<ul class="flex flex-col gap-3">
-							{rows.map((row) => (
-								<RemovableVideoRow row={row} playlistId={historyId} label="Remove from history" />
-							))}
-						</ul>
-					</section>
-				))}
-			</div>
+			<HistoryRows videos={videos} playlistId={playlistId} />
 		)}
 
-		{olderUrl && (
-			<div class="flex justify-center">
-				<a href={olderUrl} class="text-label hover:text-muted-foreground">
-					Older &rarr;
-				</a>
-			</div>
+		{olderSearch && (
+			<LoadMore href={`/feed/history${olderSearch}`} partial={`/partials/history${olderSearch}`}>
+				Older &rarr;
+			</LoadMore>
 		)}
 	</Page>
 
@@ -279,6 +179,8 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 
 <script>
 	import { navigate } from 'astro:transitions/client'
+
+	import { announceListChange } from '#/lib/list-changes'
 
 	const SEARCH_DEBOUNCE_MS = 300
 
@@ -386,6 +288,7 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 
 					if (res.ok) {
 						form.closest('li[data-video-id]')?.remove()
+						announceListChange()
 					}
 				} finally {
 					btn.removeAttribute('disabled')

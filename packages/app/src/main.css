@@ -26,6 +26,23 @@
 	}
 }
 
+/*
+ * Rows that `load-more.client.ts` appended skip layout and paint while they are far off screen. The
+ * margin leaves room for focus rings and hover shadows, which the containment would cut off; browsers
+ * without it render every row.
+ */
+@supports (content-visibility: auto) and (overflow-clip-margin: 1px) {
+	[data-appended] {
+		content-visibility: auto;
+		overflow-clip-margin: 2rem;
+		contain-intrinsic-block-size: auto 6.75rem;
+	}
+
+	[data-appended][data-slot='video-card'] {
+		contain-intrinsic-block-size: auto 18rem;
+	}
+}
+
 ::view-transition-group(site-search) {
 	animation-duration: calc(var(--duration-slow) / 2);
 	animation-timing-function: ease-out;

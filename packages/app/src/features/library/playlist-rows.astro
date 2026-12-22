@@ -1,0 +1,84 @@
+---
+import { GripVerticalIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import { ListRow } from '@sousvide/ui/list-row'
+import { TrashIcon } from '@sousvide/ui/trash-icon'
+
+import { isStubRow } from '#/server/library'
+
+import PlaylistVideoRow from '#/components/playlist-video-row.astro'
+
+import RemovableVideoRow from './removable-video-row.astro'
+import { isSystemPage, type LocalPlaylistPage } from './server/playlist-page'
+
+/* One page of a local playlist's rows, for the playlist page and its partial. */
+interface Props {
+	page: LocalPlaylistPage
+	/** The list starts in the middle of the playlist (`landsOffPage` in client/playlist-reorder.ts). */
+	moreAbove: boolean
+}
+
+const { page, moreAbove } = Astro.props
+
+const isSystem = isSystemPage(page)
+---
+
+<ul
+	id="playlist-list"
+	class="space-y-3"
+	data-load-more-list
+	data-playlist-id={page.id}
+	data-more-above={moreAbove ? '' : undefined}
+	data-can-reorder={page.canEdit ? '1' : undefined}
+>
+	{page.videos.map((row) => {
+		if (isSystem) {
+			return <RemovableVideoRow row={row} playlistId={page.id} label="Remove" />
+		}
+
+		const stub = isStubRow(row)
+		return (
+			<ListRow
+				tone={row.unavailable ? 'dimmed' : 'default'}
+				class="items-center gap-0.5 data-dragging:relative data-dragging:z-10 data-dragging:rounded-xl data-dragging:bg-surface data-dragging:shadow-md"
+				data-video-id={row.videoId}
+			>
+				{page.canEdit && (
+					<Button
+						slot="leading"
+						variant="ghost"
+						size="sm"
+						icon
+						class="size-6 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+						aria-label={`Reorder ${row.title ?? 'video'}`}
+						aria-describedby="playlist-reorder-hint"
+						data-drag-handle
+					>
+						<GripVerticalIcon aria-hidden="true" class="size-4.5" />
+					</Button>
+				)}
+				<PlaylistVideoRow row={row} stub={stub} narrowThumbWidth={128} />
+				{page.canEdit && (
+					<form
+						slot="trailing"
+						data-remove-form
+						data-playlist-id={page.id}
+						data-video-id={row.videoId}
+					>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							icon
+							aria-label="Remove"
+							title="Remove"
+							data-remove-btn
+						>
+							<TrashIcon aria-hidden="true" class="size-4.5" />
+						</Button>
+					</form>
+				)}
+			</ListRow>
+		)
+	})}
+</ul>

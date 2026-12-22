@@ -11,6 +11,7 @@ import { isAdmin } from '#/server/admin'
 import { resolveAppearance } from '#/server/appearance'
 import { canaryStatus } from '#/server/canary'
 import { docsAccess } from '#/server/docs-access'
+import { viewerKey } from '#/server/partials'
 import { needsSignIn } from '#/server/policy'
 import { shareMeta } from '#/server/share-meta'
 import { isBrowseDegraded } from '#/server/upstream'
@@ -62,6 +63,7 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 <html
 	lang="en"
 	data-scheme={scheme}
+	data-viewer={viewerKey(Astro.locals.user)}
 	class="has-data-watch-focus:overscroll-y-contain has-data-[watch-focus=on]:overflow-hidden [@media(display-mode:standalone)]:overscroll-y-contain"
 >
 	<head>

@@ -1,0 +1,86 @@
+---
+import { Avatar } from '@sousvide/ui/avatar'
+
+import { channelPath } from '#/lib/channel-path'
+import { signInUrl } from '#/server/auth/next-path'
+
+import SubscribeButton from '#/components/subscribe-button.svelte'
+import VideoListItem from '#/components/video-list-item.astro'
+
+import type { SearchResults } from '../server/results'
+import type { SearchType } from '../types'
+
+/* One page of search results, for the search page and its partial. */
+interface Props {
+	results: SearchResults
+	type: SearchType | null
+	/** The search page, where signing in to subscribe returns. */
+	pageUrl: URL
+}
+
+const { results, type, pageUrl } = Astro.props
+
+const { user } = Astro.locals
+---
+
+<div data-load-more-list class="flex flex-col gap-6 not-has-[article]:hidden">
+	{results.channels.map((channel) => (
+		<article class="card flex items-center gap-4 p-4">
+			<Avatar
+				href={channelPath({ id: channel.id, handle: channel.handle || null })}
+				size="md"
+				src={channel.avatarUrl ?? undefined}
+				name={channel.displayName}
+			/>
+			<div class="min-w-0 flex-1">
+				<a
+					href={channelPath({ id: channel.id, handle: channel.handle || null })}
+					class="font-semibold hover:text-muted-foreground"
+				>
+					{channel.displayName}
+				</a>
+				<p class="text-body text-muted-foreground">
+					{channel.handle ? `@${channel.handle} · ` : ''}
+					{channel.subscriberCountText}
+				</p>
+				{channel.descriptionSnippet && (
+					<p class="mt-1 line-clamp-2 text-body text-muted-foreground">
+						{channel.descriptionSnippet}
+					</p>
+				)}
+			</div>
+			<SubscribeButton
+				channelId={channel.id}
+				initialSubscribed={results.subscribed.has(channel.id)}
+				isAuthenticated={Boolean(user)}
+				signInHref={signInUrl(pageUrl)}
+				client:load
+			/>
+		</article>
+	))}
+	{(type === null || type === 'playlists') &&
+		results.playlists.map((playlist) => (
+			<article class="card flex items-center gap-4 p-4">
+				{playlist.thumbnailUrl && (
+					<img
+						src={playlist.thumbnailUrl}
+						alt=""
+						loading="lazy"
+						class="aspect-video w-40 shrink-0 rounded-lg object-cover"
+					/>
+				)}
+				<div class="min-w-0 flex-1">
+					<a
+						href={`/playlist?list=${encodeURIComponent(playlist.id)}`}
+						class="font-semibold hover:text-muted-foreground"
+					>
+						{playlist.title}
+					</a>
+					<p class="text-body text-muted-foreground">{playlist.meta}</p>
+				</div>
+			</article>
+		))}
+	{results.videos.map((item) => (
+		<VideoListItem video={item} />
+	))}
+</div>

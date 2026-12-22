@@ -1,0 +1,69 @@
+---
+import { invariant } from '@crutchcrew/invariant'
+
+import SearchResultRows from '#/features/search/client/search-results.astro'
+import {
+	loadSearchResults,
+	resultsSearch,
+	searchLimitDenial,
+	type SearchResults,
+} from '#/features/search/server/results'
+import { parseSearchType } from '#/features/search/types'
+import { listPartialDenial } from '#/server/partials'
+
+import LoadMore from '#/components/load-more.astro'
+
+/* The next page of /search, for its `LoadMore`. */
+export const partial = true
+
+const { user } = Astro.locals
+
+const { searchParams } = Astro.url
+
+const denial =
+	listPartialDenial(Astro.url, user) ?? searchLimitDenial(user, Astro.request, Astro.clientAddress)
+
+if (denial !== null) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return denial
+}
+
+const text = searchParams.get('q')?.trim() ?? ''
+
+const typeParam = searchParams.get('type')
+
+const type = parseSearchType(typeParam)
+
+if (text === '' || (typeParam !== null && type === null)) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return new Response(null, { status: 400 })
+}
+
+let results: SearchResults
+
+try {
+	results = await loadSearchResults(user, {
+		text,
+		cursor: searchParams.get('cursor') ?? undefined,
+		type,
+	})
+} catch (error) {
+	invariant.error('[search]', error)
+
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return new Response(null, { status: 502 })
+}
+
+const more = results.nextCursor === null ? null : resultsSearch(text, type, results.nextCursor)
+---
+
+<SearchResultRows
+	results={results}
+	type={type}
+	pageUrl={new URL(`/search${resultsSearch(text, type)}`, Astro.url)}
+/>
+{more && (
+	<LoadMore href={`/search${more}`} partial={`/partials/search${more}`} variant="button">
+		More results
+	</LoadMore>
+)}

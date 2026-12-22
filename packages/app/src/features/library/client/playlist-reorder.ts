@@ -1,3 +1,5 @@
+import { announceListChange } from '#/lib/list-changes'
+
 /* Reorder: drag the grip, or focus it and press ArrowUp / ArrowDown. */
 let pending = Promise.resolve()
 
@@ -29,7 +31,9 @@ function saveOrder(list: HTMLElement, row: HTMLElement) {
 			body,
 		}).catch(() => null)
 
-		if (res?.ok !== true) {
+		if (res?.ok === true) {
+			announceListChange()
+		} else {
 			location.reload()
 		}
 	})
@@ -122,7 +126,8 @@ export function bindReorder(list: HTMLElement): void {
 		/* Capture on the list: moving the row re-inserts its handle, which would drop the capture. */
 		list.setPointerCapture(e.pointerId)
 		item.dataset.dragging = ''
-		const origin = item.nextElementSibling
+		/* The row above, not the one below: rows can be appended to the list during the drag. */
+		const origin = item.previousElementSibling
 		let moved = false
 
 		/* The row goes before the first other row whose middle is below the pointer. */
@@ -154,9 +159,9 @@ export function bindReorder(list: HTMLElement): void {
 		/* A cancelled gesture puts the row back where it started and saves nothing. */
 		function restore() {
 			if (origin) {
-				origin.before(item)
+				origin.after(item)
 			} else {
-				list.append(item)
+				list.prepend(item)
 			}
 		}
 

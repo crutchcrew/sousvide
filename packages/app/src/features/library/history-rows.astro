@@ -1,0 +1,63 @@
+---
+//
+// Day boundaries use the server's local timezone (UTC in production).
+
+import { SectionHeading } from '@sousvide/ui/section-heading'
+
+import type { PlaylistVideoRow } from '#/server/library'
+
+import RemovableVideoRow from './removable-video-row.astro'
+
+/*
+ * One page of the watch history under a heading per day, for the history page and its partial. A
+ * page can end in the middle of a day: `data-load-more-group` lets the next one carry it on.
+ */
+interface Props {
+	videos: PlaylistVideoRow[]
+	playlistId: string
+}
+
+const { videos, playlistId } = Astro.props
+
+// Group by calendar day (server timezone = UTC in production).
+function dayKey(date: Date): string {
+	return date.toISOString().slice(0, 10)
+}
+
+function dayLabel(key: string): string {
+	const today = dayKey(new Date())
+	const yesterday = dayKey(new Date(Date.now() - 86_400_000))
+
+	if (key === today) {
+		return 'Today'
+	}
+
+	if (key === yesterday) {
+		return 'Yesterday'
+	}
+
+	return new Date(`${key}T00:00:00Z`).toLocaleDateString('en-US', {
+		year: 'numeric',
+		month: 'long',
+		day: 'numeric',
+		timeZone: 'UTC',
+	})
+}
+
+const days = Map.groupBy(videos, (video) => dayKey(video.addedAt))
+---
+
+<div id="history-list" data-load-more-list class="flex flex-col gap-8">
+	{[...days].map(([day, rows]) => (
+		<section data-load-more-group={day}>
+			<SectionHeading variant="eyebrow" class="mb-3">
+				{dayLabel(day)}
+			</SectionHeading>
+			<ul class="flex flex-col gap-3">
+				{rows.map((row) => (
+					<RemovableVideoRow row={row} playlistId={playlistId} label="Remove from history" />
+				))}
+			</ul>
+		</section>
+	))}
+</div>

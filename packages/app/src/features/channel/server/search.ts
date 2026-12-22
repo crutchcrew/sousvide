@@ -75,6 +75,39 @@ function parseSearchPage(feed: SearchFeed, id: string, query: string): ChannelSe
 }
 
 /**
+ * The page after the one whose `nextCursor` is `cursor`, or null when the cursor is unknown, expired
+ * or another search's. Rejects when YouTube fails.
+ */
+export function continueChannelSearch(
+	id: string,
+	query: string,
+	cursor: string,
+): Promise<ChannelSearchPage> | null {
+	const continuation = continuations.get(cursor)
+
+	if (
+		continuation?.id !== id ||
+		continuation.query !== query ||
+		continuation.expiresAt <= Date.now()
+	) {
+		return null
+	}
+
+	// oxlint-disable-next-line typescript/promise-function-async
+	continuation.next ??= browse(() => continuation.feed.getContinuation()).then((feed) =>
+		parseSearchPage(feed, id, query),
+	)
+	const { next } = continuation
+
+	// A failed load is retried by the next request instead of staying cached.
+	next.catch(() => {
+		delete continuation.next
+	})
+
+	return next
+}
+
+/**
  * Searches one channel's videos with `Channel.search`. The first page is cached per channel and
  * query for 15 minutes; `cursor` (a previous page's `nextCursor`) loads the page after it. An
  * unknown or expired cursor falls back to the first page. Throws when YouTube fails, so the
@@ -86,24 +119,9 @@ export function searchChannel(
 	query: string,
 	cursor?: string,
 ): Promise<ChannelSearchPage> {
-	const continuation = cursor === undefined ? undefined : continuations.get(cursor)
+	const next = cursor === undefined ? null : continueChannelSearch(id, query, cursor)
 
-	if (
-		continuation?.id === id &&
-		continuation.query === query &&
-		continuation.expiresAt > Date.now()
-	) {
-		// oxlint-disable-next-line typescript/promise-function-async
-		continuation.next ??= browse(() => continuation.feed.getContinuation()).then((feed) =>
-			parseSearchPage(feed, id, query),
-		)
-		const { next } = continuation
-
-		// A failed load is retried by the next request instead of staying cached.
-		next.catch(() => {
-			delete continuation.next
-		})
-
+	if (next !== null) {
 		return next
 	}
 

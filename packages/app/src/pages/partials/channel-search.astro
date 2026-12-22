@@ -1,0 +1,64 @@
+---
+import { invariant } from '@crutchcrew/invariant'
+
+import SearchResults from '#/features/channel/client/search-results.astro'
+import { channelHasTab, loadChannel, searchMoreUrls } from '#/features/channel/load'
+import { continueChannelSearch, type ChannelSearchPage } from '#/features/channel/server'
+import { withWatchProgress } from '#/server/library'
+import { listPartialDenial } from '#/server/partials'
+
+import LoadMore from '#/components/load-more.astro'
+
+/* The next page of a channel's search tab, for its `LoadMore`. */
+export const partial = true
+
+const { user } = Astro.locals
+
+const { searchParams } = Astro.url
+
+const denial = listPartialDenial(Astro.url, user)
+
+if (denial !== null) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return denial
+}
+
+const profile = await loadChannel({ id: searchParams.get('id') ?? '' })
+
+if ('statusCode' in profile || !channelHasTab(profile, 'search')) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return new Response(null, { status: 'statusCode' in profile ? profile.statusCode : 404 })
+}
+
+const query = (searchParams.get('q') ?? '').trim()
+
+/* Unlike the page, no fallback to page one: it is on screen already. */
+const next = continueChannelSearch(profile.id, query, searchParams.get('cursor') ?? '')
+
+if (next === null) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return new Response(null, { status: 410 })
+}
+
+let results: ChannelSearchPage
+
+try {
+	results = await next
+} catch (error) {
+	invariant.error('[channel search]', error)
+
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return new Response(null, { status: 502 })
+}
+
+const videos = await withWatchProgress(user, results.videos)
+
+const more = searchMoreUrls(profile, query, results.nextCursor)
+---
+
+<SearchResults videos={videos} />
+{more && (
+	<LoadMore {...more} variant="button" class="mt-8">
+		More results
+	</LoadMore>
+)}

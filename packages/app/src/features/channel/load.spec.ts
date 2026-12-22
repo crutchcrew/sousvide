@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
-import { channelPath, loadChannel, tabPath } from './load'
+import { channelPath } from '#/lib/channel-path'
+
+import { loadChannel, tabPath } from './load'
 
 describe('load', () => {
 	describe('tabPath', () => {

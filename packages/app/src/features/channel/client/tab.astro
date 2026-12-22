@@ -1,18 +1,19 @@
 ---
 import { invariant } from '@crutchcrew/invariant'
 import { InboxIcon, SearchXIcon } from '@lucide/svelte'
-import { Button } from '@sousvide/ui/button'
 import { EmptyState } from '@sousvide/ui/empty-state'
 import { ErrorState } from '@sousvide/ui/error-state'
 
 import { withWatchProgress } from '#/server/library'
 
+import LoadMore from '#/components/load-more.astro'
 import PlaylistCardMenu from '#/components/playlist-card-menu.svelte'
 import PlaylistCard from '#/components/playlist-card.astro'
 import VideoCard from '#/components/video-card.astro'
 
-import { isChannelTab, loadChannelSearch, loadChannelTab } from '../load'
+import { isChannelTab, loadChannelSearch, loadChannelTab, searchMoreUrls } from '../load'
 import { CHANNEL_SEARCH_MAX, type ChannelProfile } from '../server'
+import SearchResults from './search-results.astro'
 
 interface Props {
 	profile: ChannelProfile
@@ -58,9 +59,7 @@ const searchVideos = searchResults
 	? await withWatchProgress(Astro.locals.user, searchResults.videos)
 	: []
 
-const moreUrl = searchResults?.nextCursor
-	? `${Astro.url.pathname}?${new URLSearchParams({ q: searchText, cursor: searchResults.nextCursor }).toString()}`
-	: null
+const more = searchMoreUrls(profile, searchText, searchResults?.nextCursor ?? null)
 
 const TAB_NAMES: Record<typeof tab, string> = {
 	videos: 'videos',
@@ -104,18 +103,14 @@ const TAB_NAMES: Record<typeof tab, string> = {
 			<>
 				<p class="mt-2 text-body text-muted-foreground">
 					{searchVideos.length}
-					{moreUrl ? '+' : ''}
-					{searchVideos.length === 1 && !moreUrl ? ' video' : ' videos'} matching “{searchText}”
+					{more ? '+' : ''}
+					{searchVideos.length === 1 && !more ? ' video' : ' videos'} matching “{searchText}”
 				</p>
-				<div class="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-					{searchVideos.map((video) => (
-						<VideoCard video={video} showChannel={false} />
-					))}
-				</div>
-				{moreUrl && (
-					<Button href={moreUrl} variant="outline" size="lg" class="mt-8 w-full">
+				<SearchResults videos={searchVideos} />
+				{more && (
+					<LoadMore {...more} variant="button" class="mt-8">
 						More results
-					</Button>
+					</LoadMore>
 				)}
 			</>
 		) : (

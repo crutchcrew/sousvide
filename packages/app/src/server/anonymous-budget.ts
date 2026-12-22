@@ -18,6 +18,8 @@ const UPSTREAM_PREFIXES = [
 	WATCH_API,
 	'/api/channels/',
 	'/api/playlists/',
+	'/partials/playlist',
+	'/partials/channel-search',
 ]
 
 /** What an anonymous request draws on: the upstream budget, or the one of Astro's image endpoint, which re-encodes on every request. */
