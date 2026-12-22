@@ -29,7 +29,9 @@ stop() {
 trap stop EXIT
 trap 'exit 0' INT TERM
 
-warp-svc &
+# Its debug log would fill the container's, about 45 MB a day. The daemon keeps the same log in the
+# volume: /var/lib/cloudflare-warp/cfwarp_service_log.txt.
+warp-svc > /dev/null &
 service_pid=$!
 
 attempt=0
@@ -53,9 +55,10 @@ connect_warp
 wait_for_warp
 
 # One serve.sh per connection, on the connection itself (nofork): socat only accepts.
-socat TCP-LISTEN:1080,reuseaddr,fork,max-children=256 'EXEC:/usr/local/lib/warp/serve.sh proxy,nofork' &
+# -d0 logs errors only: socat 1.8 otherwise warns about a child that has not exited yet, again and again.
+socat -d0 TCP-LISTEN:1080,reuseaddr,fork,max-children=256 'EXEC:/usr/local/lib/warp/serve.sh proxy,nofork' &
 proxy_pid=$!
-socat TCP-LISTEN:1081,reuseaddr,fork,max-children=4 'EXEC:/usr/local/lib/warp/serve.sh control,nofork' &
+socat -d0 TCP-LISTEN:1081,reuseaddr,fork,max-children=4 'EXEC:/usr/local/lib/warp/serve.sh control,nofork' &
 control_pid=$!
 
 # Leave when any of them dies, or when WARP has been off for two minutes (a rotation that was cut
