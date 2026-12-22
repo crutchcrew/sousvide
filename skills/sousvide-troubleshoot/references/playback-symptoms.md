@@ -27,7 +27,11 @@ Server log tags: `[sabr]` unusual SABR responses, `[proxy]` upstream failures, `
 A watch page that says YouTube is blocking the server (`503 blocked`, "Sign in to confirm you're not
 a bot") usually means a cloud address. An HTTP proxy with another address can carry sousvide's
 YouTube traffic: set `SOUSVIDE_YOUTUBE_PROXY`, and `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` if the proxy
-can change its address on request. The proxy must send everything from one address.
+can change its address on request. The proxy must send everything from one address. `compose.yaml`
+has a commented-out `warp` service that is such a proxy, a Cloudflare WARP sidecar: uncomment it with
+its `depends_on` and volume, and set `SOUSVIDE_YOUTUBE_PROXY=http://warp:1080`,
+`SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL=http://warp:1081/rotate` and `WARP_ACCEPT_TOS=yes` in `.env` (the
+operator accepts [Cloudflare's terms](https://www.cloudflare.com/application/terms/)).
 
 With a rotation URL set, sousvide POSTs to it on a bot check. After a 2xx answer it starts its InnerTube
 clients, PO token minter and cached stream URLs over and retries the request once. A request that met

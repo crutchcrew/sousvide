@@ -95,3 +95,16 @@ fails, you see the usual error. A new address does not guarantee that YouTube ac
 - Each rotation writes a `[youtube-proxy] rotation result=...` log line with its reason and counts in
   `sousvide_youtube_proxy_rotations_total` by `result` (`ok`, `failed` or `skipped`). While
   rotations are skipped, only the first one is logged.
+
+### The WARP sidecar
+
+`compose.yaml` has a `warp` service, commented out, that runs Cloudflare WARP as such a proxy and
+answers the rotation URL. On a rotation it reconnects WARP. If the address stays the same, it
+registers a new WARP identity and connects again. The
+[Docker guide](../install/docker.md#optional-warp-sidecar) shows how to turn it on and what it
+needs. Cloudflare sees the traffic that goes through WARP, and its
+[terms](https://www.cloudflare.com/application/terms/) apply.
+
+WARP's addresses are shared, and YouTube refuses some of them for hours. If the bot check stays after
+several rotations, look at the address in the sidecar's log. An address without colons is an IPv4 one,
+which YouTube refuses much more often: see the Docker guide for how to get IPv6.

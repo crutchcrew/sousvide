@@ -1,0 +1,39 @@
+name: WARP sidecar
+
+on:
+  pull_request:
+    paths:
+      - deploy/warp/**
+      - .github/workflows/warp.yml
+  push:
+    branches: [main]
+    paths:
+      - deploy/warp/**
+      - .github/workflows/warp.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sidecar:
+    name: Lint, build and smoke-test the sidecar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint the scripts
+        run: shellcheck deploy/warp/*.sh
+
+      # No image is published: this only proves that it builds. It installs Cloudflare's newest client.
+      - name: Build the image
+        run: docker build --tag sousvide-warp:smoke deploy/warp
+
+      # Runs without Cloudflare: a local SOCKS5 server stands in for WARP
+      - name: Smoke-test the proxy and the control endpoint
+        run: deploy/warp/smoke.sh sousvide-warp:smoke
