@@ -65,7 +65,7 @@ const attributes = {
 
 		document.addEventListener('astro:before-swap', () => page.abort(), { once: true })
 
-		whenInView(
+		const stopWatching = whenInView(
 			link,
 			async () => {
 				const response = fetch(partial, { signal: page.signal }).catch(() => null)
@@ -80,5 +80,7 @@ const attributes = {
 			},
 			{ rootMargin: '0px 0px 100% 0px' },
 		)
+
+		page.signal.addEventListener('abort', stopWatching)
 	})
 </script>

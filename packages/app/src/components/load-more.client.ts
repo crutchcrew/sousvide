@@ -114,6 +114,7 @@ class Pager {
 		this.#list = list
 		this.#signal = signal
 		this.#watch = watch
+		signal.addEventListener('abort', () => this.#stopWatching?.())
 	}
 
 	/** From here on a click on the link loads the next page into the list. */

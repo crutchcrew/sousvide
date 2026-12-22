@@ -221,9 +221,13 @@ test.describe('infinite scroll', () => {
 		expect(refusals).toBe(1)
 	})
 
-	test('a row moves across a page boundary of a playlist', async ({ page }) => {
+	test('a row moves across a page boundary of a playlist, and Back shows a newer order', async ({
+		page,
+	}) => {
 		const playlistId = await signUpWithVideos(page, 60)
+		const moves = `/api/playlists/${playlistId}/videos`
 
+		await stubWatchPage(page)
 		await page.goto(`/playlist?list=${playlistId}`)
 		await scrollToCount(page, PLAYLIST, 60)
 
@@ -235,11 +239,16 @@ test.describe('infinite scroll', () => {
 		const moved = await moving
 
 		expect(moved.request().postDataJSON()).toEqual({ after: videoIdAt(48) })
-		await page.reload()
+		await page.getByRole('link', { name: 'Scroll 50', exact: true }).click()
+		await expect(page.locator(PLAYLIST)).toHaveCount(0)
 
-		const reloaded = await rowIds(page, PLAYLIST)
-
-		expect(reloaded.slice(48, 50)).toEqual([videoIdAt(48), videoIdAt(50)])
+		// As another tab would: nothing on this page says so.
+		await page.request.patch(`${moves}/${videoIdAt(5)}`, {
+			data: { after: null },
+			headers: { origin: new URL(page.url()).origin },
+		})
+		await page.goBack()
+		await expect(page.locator(PLAYLIST).first()).toHaveAttribute('data-video-id', videoIdAt(5))
 	})
 
 	test('a list kept for one account is not shown to the next', async ({ page }) => {

@@ -34,6 +34,7 @@
 	import { SvelteSet } from 'svelte/reactivity'
 
 	import { markWithUndo, type MarkKind, type MarkList } from '#/lib/feed-marks'
+	import { announcePlaylistChange } from '#/lib/list-changes'
 	import { removeFromWatchLater, saveToWatchLater } from '#/lib/playlist-saves'
 	import { addToQueue } from '#/lib/queue-storage'
 
@@ -177,6 +178,10 @@
 
 			// SAFETY: our own route answers `skipped`, the fields a preference kept from being written.
 			const { skipped } = (await res.json()) as { skipped: string[] }
+
+			if (!skipped.includes('watched')) {
+				announcePlaylistChange('HL')
+			}
 
 			toast({
 				message: skipped.includes('watched')

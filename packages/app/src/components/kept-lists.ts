@@ -109,7 +109,11 @@ function keep(index: number, url: string): void {
 
 	kept.delete(index)
 
-	if (list?.dataset.loadedPages === undefined) {
+	// The answer to a removal under way would reach only the row that is left behind.
+	if (
+		list?.dataset.loadedPages === undefined ||
+		list.querySelector('[data-remove-btn][disabled]')
+	) {
 		return
 	}
 
@@ -122,12 +126,31 @@ function keep(index: number, url: string): void {
 	}
 }
 
+function videoIds(list: Element): (string | undefined)[] {
+	return [...list.querySelectorAll<HTMLElement>('li[data-video-id]')].map(
+		(row) => row.dataset.videoId,
+	)
+}
+
+/**
+ * Whether a playlist its owner can reorder changed elsewhere, as far as its first page tells: a row
+ * moved in an old order would land somewhere else than it was dropped.
+ */
+function isReordered(copy: HTMLElement, current: HTMLElement): boolean {
+	const before = videoIds(copy)
+
+	return (
+		current.dataset.canReorder !== undefined &&
+		videoIds(current).some((id, index) => id !== before[index])
+	)
+}
+
 /** Puts the kept list into the page, unless the page has no list any more or it fits on one page now. */
 function restore(page: Document, { url, list, link }: KeptList, to: URL): void {
 	const target = page.querySelector<HTMLElement>(LIST)
 	const next = page.querySelector(LINK)
 
-	if (url !== address(to) || !target || !next) {
+	if (url !== address(to) || !target || !next || isReordered(list, target)) {
 		return
 	}
 
