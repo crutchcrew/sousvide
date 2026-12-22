@@ -89,27 +89,27 @@ Declare `Player.Video` before the overlays, which paint over it.
 
 ### `Player`
 
-| Prop              | Type                                                   | Default  | What it does                                                                                   |
-| ----------------- | ------------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------- |
-| `videoId`         | `string`                                               | required | The video to play; a new one loads in place                                                    |
-| `title`           | `string`                                               | required | The player's accessible name                                                                   |
-| `poster`          | `string`                                               | required | The image shown while the video loads                                                          |
-| `backend`         | `PlayerBackend`                                        | required | [Everything the engine asks the server](#the-backend)                                          |
-| `live`            | `boolean`                                              | `false`  | A live stream is expected, so it never flashes a timer before the engine knows                 |
-| `station`         | `boolean`                                              | `false`  | A 24/7 stream: nothing to seek, so no progress bar                                             |
-| `localPosition`   | `boolean`                                              | `true`   | Keeps the viewer's positions in this browser and resumes from them                             |
-| `resumePosition`  | `{ videoId: string; seconds: number } \| null`         | `null`   | Where to resume that video, unless the viewer had all but finished it                          |
-| `startTime`       | `number`                                               | none     | Where to start, in seconds; a live stream takes a negative offset from the edge                |
-| `autoplayed`      | `boolean`                                              | `false`  | Nobody chose this start: a queue or Autoplay advance                                           |
-| `seekStep`        | `number`                                               | `10`     | Seconds the arrow keys, media keys and side taps skip                                          |
-| `quality`         | `string`                                               | `'auto'` | The preferred quality: a level such as `1080p`, `auto` or `max`                                |
-| `cellularQuality` | `string`                                               | `'auto'` | The same, on a cellular connection                                                             |
-| `minimumQuality`  | `string`                                               | `'144p'` | The lowest quality to play                                                                     |
-| `diagnostics`     | `() => Promise<DiagnosticsListener>`                   | none     | Loads what the engine reports playback diagnostics to; playback goes on without it if it fails |
-| `captions`        | `readonly TranscriptTrack[]`                           | `[]`     | The video's caption tracks; none without `loadCues`                                            |
-| `loadCues`        | `(track: TranscriptTrack) => Promise<TranscriptCue[]>` | none     | Loads the cues of one of `captions`                                                            |
-| `class`           | `string`                                               | none     | Added to the root element                                                                      |
-| `children`        | `Snippet`                                              | none     | The parts, and features that read the player's context                                         |
+| Prop              | Type                                                   | Default  | What it does                                                                                                  |
+| ----------------- | ------------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------- |
+| `videoId`         | `string`                                               | required | The video to play; a new one loads in place                                                                   |
+| `title`           | `string`                                               | required | The player's accessible name                                                                                  |
+| `poster`          | `string`                                               | required | The image shown while the video loads                                                                         |
+| `backend`         | `PlayerBackend`                                        | required | [Everything the engine asks the server](#the-backend)                                                         |
+| `live`            | `boolean`                                              | `false`  | A live stream is expected, so it never flashes a timer before the engine knows                                |
+| `station`         | `boolean`                                              | `false`  | A 24/7 stream: nothing to seek, so no progress bar                                                            |
+| `localPosition`   | `boolean`                                              | `true`   | Keeps the viewer's positions in this browser and resumes from them                                            |
+| `resumePosition`  | `{ videoId: string; seconds: number } \| null`         | `null`   | Where to resume that video, unless the viewer had all but finished it. Read only with `localPosition={false}` |
+| `startTime`       | `number`                                               | none     | Where to start, in seconds; a live stream takes a negative offset from the edge                               |
+| `autoplayed`      | `boolean`                                              | `false`  | Nobody chose this start: a queue or Autoplay advance                                                          |
+| `seekStep`        | `number`                                               | `10`     | Seconds the arrow keys, media keys and side taps skip                                                         |
+| `quality`         | `string`                                               | `'auto'` | The preferred quality: a level such as `1080p`, `auto` or `max`                                               |
+| `cellularQuality` | `string`                                               | `'auto'` | The same, on a cellular connection                                                                            |
+| `minimumQuality`  | `string`                                               | `'144p'` | The lowest quality to play                                                                                    |
+| `diagnostics`     | `() => Promise<DiagnosticsListener>`                   | none     | Loads what the engine reports playback diagnostics to; playback goes on without it if it fails                |
+| `captions`        | `readonly TranscriptTrack[]`                           | `[]`     | The video's caption tracks; none without `loadCues`                                                           |
+| `loadCues`        | `(track: TranscriptTrack) => Promise<TranscriptCue[]>` | none     | Loads the cues of one of `captions`                                                                           |
+| `class`           | `string`                                               | none     | Added to the root element                                                                                     |
+| `children`        | `Snippet`                                              | none     | The parts, and features that read the player's context                                                        |
 
 `title`, `poster` and `class` follow their props. `startTime` and `autoplayed` are read when a video
 loads. The other options are fixed for the player's lifetime: to change them, render a new player
@@ -128,21 +128,21 @@ A part takes no props unless the table names them. All of them must sit inside `
 
 **Control bar**
 
-| Part                        | Props                                         | What it does                                                                                                                                                                                         |
-| --------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Player.Controls`           | `children?`                                   | The bar along the bottom, with its children in a row; hides while playback runs idle                                                                                                                 |
-| `Player.PlayButton`         |                                               | Play or pause                                                                                                                                                                                        |
-| `Player.Volume`             |                                               | Mute, and the volume range                                                                                                                                                                           |
-| `Player.Time`               |                                               | Current time and duration; nothing for a live stream or a station                                                                                                                                    |
-| `Player.LiveButton`         |                                               | Goes to the live edge; a label on a station, nothing on a video                                                                                                                                      |
-| `Player.Spacer`             |                                               | Takes up the room in the row, so what follows sits at the right end                                                                                                                                  |
-| `Player.PipButton`          |                                               | Picture-in-picture, where the browser has it                                                                                                                                                         |
-| `Player.AirplayButton`      |                                               | Safari's AirPlay picker, while there is a target                                                                                                                                                     |
-| `Player.FullscreenButton`   |                                               | Enters or leaves fullscreen                                                                                                                                                                          |
-| `Player.QualityBadge`       | `height?: number \| string \| null`           | "HD", "2K" or "4K" for `height`, or for the level playing without it. `Player.Settings` already has one on its gear                                                                                  |
-| `Player.ProgressBar`        | `segmentsOnHover?`, `seekHover?`, `children?` | The seek bar on the control bar's top edge; none on a station. `segmentsOnHover` hides colored segments until it is hovered, focused or dragged; `seekHover` shows the hover state without a pointer |
-| `Player.ProgressBarPreview` | `storyboard: StoryboardSource \| null`        | The frame under the pointer; goes inside `Player.ProgressBar`                                                                                                                                        |
-| `Player.ProgressBarSegment` | `start`, `end`, `label?`, `color?`            | A range on the seek bar, in seconds: a chapter, or with a CSS `color` a marked range (a point when `start` equals `end`). Goes anywhere in the player                                                |
+| Part                        | Props                                         | What it does                                                                                                                                                                                                         |
+| --------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Player.Controls`           | `children?`                                   | The bar along the bottom, with its children in a row; hides while playback runs idle                                                                                                                                 |
+| `Player.PlayButton`         |                                               | Play or pause                                                                                                                                                                                                        |
+| `Player.Volume`             |                                               | Mute, and the volume range                                                                                                                                                                                           |
+| `Player.Time`               |                                               | Current time and duration; nothing for a live stream or a station                                                                                                                                                    |
+| `Player.LiveButton`         |                                               | Goes to the live edge; a label on a station, nothing on a video                                                                                                                                                      |
+| `Player.Spacer`             |                                               | Takes up the room in the row, so what follows sits at the right end                                                                                                                                                  |
+| `Player.PipButton`          |                                               | Picture-in-picture, where the browser has it                                                                                                                                                                         |
+| `Player.AirplayButton`      |                                               | Safari's AirPlay picker, while there is a target                                                                                                                                                                     |
+| `Player.FullscreenButton`   |                                               | Enters or leaves fullscreen                                                                                                                                                                                          |
+| `Player.QualityBadge`       | `height?: number \| string \| null`           | "HD", "2K" or "4K" for `height`, or for the level playing without it. `Player.Settings` already has one on its gear                                                                                                  |
+| `Player.ProgressBar`        | `segmentsOnHover?`, `seekHover?`, `children?` | The seek bar along the player's bottom edge, under the row; none on a station. `segmentsOnHover` hides colored segments until it is hovered, focused or dragged; `seekHover` shows the hover state without a pointer |
+| `Player.ProgressBarPreview` | `storyboard: StoryboardSource \| null`        | The frame under the pointer; goes inside `Player.ProgressBar`                                                                                                                                                        |
+| `Player.ProgressBarSegment` | `start`, `end`, `label?`, `color?`            | A range on the seek bar, in seconds: a chapter, or with a CSS `color` a marked range (a point when `start` equals `end`). Goes anywhere in the player                                                                |
 
 **Settings**
 
@@ -173,15 +173,15 @@ A part takes no props unless the table names them. All of them must sit inside `
 
 **Behavior.** These render nothing; each works for as long as it is there.
 
-| Part                  | Props                                       | What it does                                                                                                                                                        |
-| --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Player.Keyboard`     |                                             | Anywhere on the page, left and right seek, up and down change the volume and space plays or pauses. `f` toggles fullscreen only where the Fullscreen API is missing |
-| `Player.MediaSession` |                                             | Hardware and OS media keys seek                                                                                                                                     |
-| `Player.TapSeek`      |                                             | A click plays or pauses, a tap shows or hides the controls, a double tap on a side seeks, a double-click in the middle toggles fullscreen                           |
-| `Player.HoldSpeed`    |                                             | Pressing and holding the picture plays at 2x; on touch, sliding sideways changes the rate                                                                           |
-| `Player.SwipeDown`    |                                             | A swipe down on the picture leaves fullscreen                                                                                                                       |
-| `Player.ScrollLock`   |                                             | The page behind the in-page fullscreen doesn't scroll                                                                                                               |
-| `Player.Skip`         | `start`, `end`, `mode?: 'auto' \| 'prompt'` | Skips a range, in seconds: `auto` when playback runs into it, `prompt` (the default) on a forward seek inside it                                                    |
+| Part                  | Props                                       | What it does                                                                                                                                                                                                          |
+| --------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Player.Keyboard`     |                                             | Anywhere on the page, left and right seek, up and down change the volume and space plays or pauses. `f` toggles fullscreen only where the Fullscreen API is missing, and Esc leaves the in-page fullscreen used there |
+| `Player.MediaSession` |                                             | Hardware and OS media keys seek                                                                                                                                                                                       |
+| `Player.TapSeek`      |                                             | A click plays or pauses, a tap shows or hides the controls, a double tap on a side seeks, a double-click in the middle toggles fullscreen                                                                             |
+| `Player.HoldSpeed`    |                                             | Pressing and holding the picture plays at 2x; on touch, sliding sideways changes the rate                                                                                                                             |
+| `Player.SwipeDown`    |                                             | A swipe down on the picture leaves fullscreen                                                                                                                                                                         |
+| `Player.ScrollLock`   |                                             | The page behind the in-page fullscreen doesn't scroll                                                                                                                                                                 |
+| `Player.Skip`         | `start`, `end`, `mode?: 'auto' \| 'prompt'` | Skips a range, in seconds: `auto` when playback runs into it, `prompt` (the default) on a forward seek inside it                                                                                                      |
 
 ### Features and events
 
@@ -243,7 +243,7 @@ needs (`@sousvide/player/playback`, for one) are imported from here by the app's
 a module both sides import must stay free of browser-only and server-only imports. The engine takes
 only types from `@sousvide/player/diagnostics`: its schema is arktype, which stays out of the browser.
 
-`src/conventions.spec.ts` fails on an import from `#/`, `@sousvide/app` or `astro:*`, on a relative
+`src/conventions.spec.ts` fails on an import from `#/`, `#tests/`, `@sousvide/app` or `astro:*`, on a relative
 path that leaves the package, and on a string with an app route in it (`/api/`, `/player/`). What the
 player needs from a route goes through the backend or a prop. Comments may name routes, and specs and
 their harnesses may stand in for them.

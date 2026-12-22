@@ -7,8 +7,8 @@ import { parse } from 'svelte/compiler'
 
 const root = join(import.meta.dirname, '..')
 
-/* A module only the app has, by its name or its alias, or one only Astro serves. */
-const appModule = /^(?:@sousvide\/app(?:\/|$)|#\/|astro:)/u
+/* A module only the app has, by its name or its aliases, or one only Astro serves. */
+const appModule = /^(?:@sousvide\/app(?:\/|$)|#(?:tests)?\/|astro:)/u
 
 /* A route of the app; `appTies` lets the package's own name pass, which has the same shape. */
 const appRoute = /\/(?:api|player)\//u
@@ -112,6 +112,7 @@ describe('@sousvide/player conventions', () => {
 		["const db = import('@sousvide/app')", '@sousvide/app'],
 		["type Video = import('#/lib/video').Video", '#/lib/video'],
 		["import { navigate } from 'astro:transitions/client'", 'astro:transitions/client'],
+		["import { videoFactory } from '#tests/factories/video'", '#tests/factories/video'],
 		["import { db } from '../../app/src/db'", '../../app/src/db'],
 		["const answer = fetch('/api/watch/1')", '/api/watch/1'],
 		// oxlint-disable-next-line eslint/no-template-curly-in-string -- The planted code is a template.
