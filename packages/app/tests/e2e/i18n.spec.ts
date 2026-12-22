@@ -14,14 +14,20 @@ const text = {
 	ar: { html: '<html lang="ar" dir="rtl"', title: 'الصفحة غير موجودة', dark: 'aria-label="داكن"' },
 }
 
-/** The language a GET of the page renders in, when everything on it agrees. */
+/** The languages found in a GET of the page: one, when everything on it agrees. */
 async function languageOf(request: APIRequestContext, path: string, headers = {}) {
 	const response = await request.get(path, { headers: { Accept: 'text/html', ...headers } })
 	const html = await response.text()
 
-	return (['en', 'ar'] as const).filter((language) =>
+	const found = (['en', 'ar'] as const).filter((language) =>
 		Object.values(text[language]).some((part) => html.includes(part)),
 	)
+
+	for (const part of found.flatMap((language) => Object.values(text[language]))) {
+		expect(html).toContain(part)
+	}
+
+	return found
 }
 
 test.describe('interface language', () => {
@@ -73,6 +79,21 @@ test.describe('interface language', () => {
 		await page.goto('/docs/no-such-page?hl=ar')
 		await expect(page.getByRole('heading', { name: text.ar.title })).toBeVisible()
 		await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
+	})
+
+	test('navigating to a page in another language renders the whole page in it', async ({
+		page,
+	}) => {
+		await signInAsAdmin(page)
+		await page.goto(`${PAGE}?hl=ar`)
+		await page.getByRole('banner').getByRole('link', { name: 'Home' }).click()
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+
+		await page.getByRole('button', { name: 'Account menu' }).click()
+		await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeVisible()
+
+		// The sidebar's server islands load too, which a header swapped in by the router can't do
+		await expect(page.locator('[data-live-count]')).toBeAttached()
 	})
 
 	test('overlapping requests each keep their own language', async ({ request }) => {

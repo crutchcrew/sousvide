@@ -40,13 +40,29 @@ function canonicalTag(tag: string): string | null {
 	}
 }
 
-/** The offered language for a tag: the tag itself, then each shorter one, then their aliases. */
-function matchOffered(tag: string, offered: readonly string[]): string | null {
-	const subtags = canonicalTag(tag)?.split('-') ?? []
-	const tags = subtags.map((_, index) => subtags.slice(0, subtags.length - index).join('-'))
-	const aliases = tags.flatMap((candidate) => ALIASES.get(candidate) ?? [])
+/** The longest of `candidates` that is the tag or a shorter form of it. */
+function longestMatch(tag: string, candidates: Iterable<string>): string | null {
+	const [match = null] = [...candidates]
+		.filter((candidate) => `${tag}-`.startsWith(`${candidate}-`))
+		.toSorted((a, b) => b.length - a.length)
 
-	return [...tags, ...aliases].find((candidate) => offered.includes(candidate)) ?? null
+	return match
+}
+
+/**
+ * The offered language for a tag: the tag itself, then its shorter forms, then their alias. A request can
+ * send a tag thousands of subtags long, so the few known tags are compared with it, not its forms with them.
+ */
+function matchOffered(requested: string, offered: readonly string[]): string | null {
+	const tag = canonicalTag(requested)
+
+	if (tag === null) {
+		return null
+	}
+
+	const alias = ALIASES.get(longestMatch(tag, ALIASES.keys()) ?? '')
+
+	return longestMatch(tag, offered) ?? offered.find((locale) => locale === alias) ?? null
 }
 
 /** The tags of an `Accept-Language` header, most wanted first. */

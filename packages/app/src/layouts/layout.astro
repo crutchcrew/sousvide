@@ -156,6 +156,27 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 		<VideoCardMenu client:idle transition:persist isAuthenticated={isAuthenticated} />
 		<Toaster client:idle transition:persist />
 		<script>
+			/*
+			 * A page in another language loads in full: the header and the other persisted parts would keep the
+			 * old text. They can't be swapped instead, as this page's CSP blocks the new header's server islands.
+			 * A form's answer is left alone, since loading its address again would lose it.
+			 */
+			document.addEventListener('astro:before-preparation', (event) => {
+				const load = event.loader
+
+				event.loader = async () => {
+					await load()
+
+					if (
+						event.formData === undefined &&
+						event.newDocument.documentElement.lang !== document.documentElement.lang
+					) {
+						event.preventDefault()
+					}
+				}
+			})
+		</script>
+		<script>
 			import { toast } from '@sousvide/ui/toast'
 
 			/*
