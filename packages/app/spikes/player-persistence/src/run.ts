@@ -18,7 +18,7 @@ import {
 	reportProgress,
 } from './record'
 import { describeRun } from './result'
-import { show, spike, swaps, until, visibility, wait } from './spike'
+import { note, show, spike, swaps, until, visibility, wait } from './spike'
 
 const MATRIX = [
 	['persist-1', ''],
@@ -173,6 +173,7 @@ async function run(): Promise<void> {
 	await stay(video)
 	requests.push(segments())
 	const last = read(video)
+	note('navigations done')
 
 	if (options.has('lock')) {
 		recordVisibility(video)

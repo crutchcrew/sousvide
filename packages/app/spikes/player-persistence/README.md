@@ -45,7 +45,7 @@ about 110 ms before the swap began. Kept as `ios-sim-cold-gpu-crash.json`.
 - **iOS on a device, and the 30 s screen lock, are open.** On an iPhone 13 Pro Max (iOS 27.2.1) the page
   loaded, buffered 34 s and requested the home page; then the requests stopped, before any result was
   saved, and the phone was later found locked. That neither passes nor fails. The simulator was only sent
-  to the background for 27 s, muted (`ios-sim-background.json`): it paused there and resumed by itself on
+  to the background for 42 s, muted (`ios-sim-background.json`): it paused there and resumed by itself on
   return. That is not a screen lock.
 - Nobody listened for a gap, and Safari and Chrome may smooth `currentTime` between updates. "No gap" means the media clock kept pace and no `pause` or `waiting` fired
   around a swap. Safari refused autoplay with sound in most runs: `safari-persist-6.json` is the audible one.
@@ -79,7 +79,7 @@ Open `/watch?matrix=<browser>` and keep the tab visible. Each run saves `results
 
 The navigations pass when `sameElement` and `sameSource` are true, `pausedSamples` is 0, `wentBack` is false,
 `bufferGrewTo` is above `bufferEnd` for both swaps, and `events` has no `pause`, `waiting` or `emptied` from
-the first `swapped to` up to `page hidden`. These cover the time before the lock only.
+the first `swapped to` up to `navigations done`. These cover the time before the lock only.
 
 The lock is separate. It counts when `lock.longEnough` is true (30 s). Compare `time`, `paused` and
 `src` in `lock.atLock`, `lock.atUnlock` and `lock.tenSecondsLater` to see whether playback went on while
