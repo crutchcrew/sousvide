@@ -58,18 +58,24 @@ użytkownikowi.
 
 ## Dane
 
-Importuj subskrypcje, playlisty i historię oglądania z Google Takeout, Invidious, NewPipe, FreeTube
+Importuj subskrypcje, playlisty i historię oglądania z Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 lub pliku OPML. Zobacz [zaimportuj swoje dane](subscriptions.md#zaimportuj-swoje-dane).
 
 ## Rekomendacje
 
 Wybierz, jakie rodzaje filmów mogą pojawiać się w twoich rekomendacjach: VOD (minione transmisje na
 żywo), transmisje na żywo i stacje (transmisje 24/7). VOD i stacje są domyślnie włączone, a
-transmisje na żywo wyłączone. Twoje subskrypcje nadal pokazują wszystko.
+transmisje na żywo wyłączone. Po wyłączeniu VOD znikają one także ze strony głównej dla twoich
+subskrypcji; strona **Live** nadal pokazuje je w **Past streams**.
 
 W sekcji **History** opcje **Watch History** i **Video watch progress** decydują, czy zapisywane są
-oglądane filmy i twoja pozycja w nich. Obie są domyślnie włączone. Wyłączenie historii zatrzymuje
-zapisywanie; to, co już jest zapisane, zostaje, dopóki nie wyczyścisz tego na stronie History.
+oglądane filmy i twoja pozycja w nich. Obie są domyślnie włączone. Gdy **Watch History** jest
+włączone, feed na stronie głównej zapisuje też, które filmy ci pokazał i które otworzyłeś, i na tej
+podstawie dopasowuje rekomendacje; te wpisy są usuwane po 30 dniach. Wyłączenie historii zatrzymuje
+oba zapisy, a to, co już jest, zostaje. Rekomendacje nadal się wyświetlają, a **Not interested** i
+**Don't recommend channel** nadal działają, ale z tego, co pokazuje feed i co otwierasz, nic nowego
+nie jest wyciągane. Wyczyszczenie historii na stronie History usuwa historię oglądania i wpisy feedu
+na stronie głównej; liczby już dodane do anonimowych dziennych sum instancji zostają.
 
 Gdy instancja korzysta z [AiSList](../reference/environment-variables.md#filtr-aislist), opcja **Hide
 AI-generated channels** wyklucza z twoich rekomendacji kanały z tej społecznościowej listy treści

@@ -58,6 +58,16 @@ environ toutes les 24 heures avec une variation aléatoire de ±10 % tant que l
 sauvegardes de la base n'incluent pas la clé de signature ; conservez-les et faites aussi une copie
 complète de `.data`, qui contient la clé.
 
+Le serveur garde privées sa base de données et ses sauvegardes, quel que soit l'umask du processus :
+il crée un répertoire de données ou de sauvegardes manquant avec le mode `0700`, et la base de
+données, ses fichiers `-wal` et `-shm` et chaque sauvegarde avec le mode `0600`. Il ne change pas le
+mode d'un répertoire ou d'un fichier qui existe déjà : donnez donc les chemins que vous gérez
+vous-même, comme un `SOUSVIDE_BACKUP_DIR` sur un autre disque, à l'utilisateur du service avec le
+mode `0700`. Si d'autres utilisateurs peuvent lire un répertoire de sauvegardes existant, le serveur
+l'indique une fois dans le journal. Une base de données que vous restaurez à la main garde le mode
+du fichier copié et le transmet à ses nouveaux fichiers `-wal` et `-shm` : gardez donc les fichiers
+restaurés en `0600`.
+
 ```sh
 bun run start
 ```

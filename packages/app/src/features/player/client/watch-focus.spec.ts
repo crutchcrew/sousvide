@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
-import { DRAG_SLOP_PX } from './swipe-down'
+import { DRAG_SLOP_PX } from '@sousvide/player/ui/swipe-down'
+
 import {
 	classifyFocusDrag,
 	type FocusDragStart,

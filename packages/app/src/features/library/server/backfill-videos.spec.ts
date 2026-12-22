@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 
 import { invariant } from '@crutchcrew/invariant'
-import { and, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 
 import { cacheSize } from '#/server/cache'
 import { videosTable } from '#/server/db/schema/youtube'
@@ -11,7 +11,13 @@ import { UnavailableVideoError, type VideoInfo } from '#/server/video'
 import { videoFactory, videoInfoFactory } from '#tests/factories/video'
 import { createTestDb } from '#tests/setup/db'
 
-import { backfillVideos, BATCH_SIZE, stubVideosQuery } from './backfill-videos'
+import {
+	backfillVideos,
+	BATCH_SIZE,
+	MAX_RETRY_DELAY_MS,
+	RETRY_DELAY_MS,
+	stubVideosQuery,
+} from './backfill-videos'
 
 const { sqlite, db } = createTestDb()
 
@@ -25,6 +31,36 @@ function pendingTestVideos() {
 			testVideos.map((video) => video.id),
 		),
 	)
+}
+
+const T0 = Date.UTC(2026, 0, 1)
+
+async function failingFetch(): Promise<VideoInfo> {
+	throw new Error('simulated fetch failure')
+}
+
+// A single stub is under BATCH_SIZE, so every tick is a full pass and the cursor resets to ''.
+async function failPasses(passes: number, nowMs: number): Promise<void> {
+	for (let pass = 0; pass < passes; pass += 1) {
+		// oxlint-disable-next-line eslint/no-await-in-loop
+		await backfillVideos({ db, fetch: failingFetch, now: () => nowMs })
+	}
+}
+
+function healthyFetch(calls: string[]) {
+	return async (id: string): Promise<VideoInfo> => {
+		calls.push(id)
+
+		return videoInfoFactory.build({ id })
+	}
+}
+
+function storedTitle(id: string): string | null | undefined {
+	return db
+		.select({ title: videosTable.title })
+		.from(videosTable)
+		.where(eq(videosTable.id, id))
+		.get()?.title
 }
 
 describe('backfill-videos', () => {
@@ -186,11 +222,11 @@ describe('backfill-videos', () => {
 	})
 
 	// ---------------------------------------------------------------------------
-	// Permanent failures
+	// Repeated failures
 	// ---------------------------------------------------------------------------
 
-	describe('backfillVideos permanent failures', () => {
-		it('gives up on an always-failing id after 3 failed passes', async () => {
+	describe('backfillVideos repeated failures', () => {
+		it('backs off an always-failing id instead of refetching it every pass', async () => {
 			testVideos = await videoFactory.transient({ db }).createList(5)
 
 			let fetchCalls = 0
@@ -205,12 +241,98 @@ describe('backfill-videos', () => {
 
 			for (let tick = 0; tick < 30; tick += 1) {
 				// oxlint-disable-next-line eslint/no-await-in-loop
-				const result = await backfillVideos({ db, fetch, cursor })
+				const result = await backfillVideos({ db, fetch, cursor, now: () => T0 })
 				// oxlint-disable-next-line eslint/prefer-destructuring
 				cursor = result.cursor
 			}
 
 			expect(fetchCalls).toBeLessThanOrEqual(15)
+		})
+
+		it('retries an id once the delay after its third failure has passed, without a restart', async () => {
+			testVideos = await videoFactory.transient({ db }).createList(1)
+			const [{ id }] = testVideos
+
+			await failPasses(3, T0)
+
+			const calls: string[] = []
+			await backfillVideos({ db, fetch: healthyFetch(calls), now: () => T0 + RETRY_DELAY_MS })
+
+			expect(calls).toEqual([id])
+			expect(storedTitle(id)).toBeString()
+		})
+
+		it('still skips the id before the delay has passed', async () => {
+			testVideos = await videoFactory.transient({ db }).createList(1)
+			const [{ id }] = testVideos
+
+			await failPasses(3, T0)
+
+			const calls: string[] = []
+
+			const result = await backfillVideos({
+				db,
+				fetch: healthyFetch(calls),
+				now: () => T0 + RETRY_DELAY_MS - 1,
+			})
+
+			expect(result.count).toBe(0)
+			expect(calls).toEqual([])
+			expect(storedTitle(id)).toBeNull()
+		})
+
+		it('doubles the delay after each further failure, up to the cap', async () => {
+			testVideos = await videoFactory.transient({ db }).createList(1)
+
+			await failPasses(3, T0)
+
+			const attemptedAt: number[] = []
+
+			async function failingPassAt(nowMs: number): Promise<void> {
+				await backfillVideos({
+					db,
+					fetch: async () => {
+						attemptedAt.push(nowMs)
+						throw new Error('simulated fetch failure')
+					},
+					now: () => nowMs,
+				})
+			}
+
+			const delays = [1, 2, 4, 8, 16].map((hours) => hours * RETRY_DELAY_MS)
+			delays.push(MAX_RETRY_DELAY_MS, MAX_RETRY_DELAY_MS)
+
+			const deadlines: number[] = []
+			let failedAt = T0
+
+			for (const delay of delays) {
+				// oxlint-disable-next-line eslint/no-await-in-loop
+				await failingPassAt(failedAt + delay - 1)
+				failedAt += delay
+				deadlines.push(failedAt)
+				// oxlint-disable-next-line eslint/no-await-in-loop
+				await failingPassAt(failedAt)
+			}
+
+			expect(attemptedAt).toEqual(deadlines)
+		})
+
+		it('counts a confirmed-unavailable retry as filled', async () => {
+			testVideos = await videoFactory.transient({ db }).createList(1)
+			const [{ id }] = testVideos
+
+			await failPasses(3, T0)
+
+			// oxlint-disable-next-line eslint/func-style
+			const fetch = async (): Promise<VideoInfo> => {
+				throw new UnavailableVideoError(id)
+			}
+
+			const result = await backfillVideos({ db, fetch, now: () => T0 + RETRY_DELAY_MS })
+
+			expect(result.count).toBe(1)
+			const [row] = db.select().from(videosTable).where(pendingTestVideos()).all()
+			expect(row).toBeUndefined()
 		})
 	})
 

@@ -64,19 +64,26 @@ peut pas supprimer son compte ; promouvez d'abord un autre utilisateur.
 ## Données
 
 Importez des abonnements, des playlists et l'historique de visionnage depuis Google Takeout,
-Invidious, NewPipe, FreeTube ou un fichier OPML. Voir
+TubeHaus, Invidious, NewPipe, FreeTube ou un fichier OPML. Voir
 [importer vos données](subscriptions.md#importer-vos-données).
 
 ## Recommandations
 
 Choisissez quels types de vidéo peuvent apparaître dans vos recommandations : les VOD (directs
 passés), les directs et les stations (flux 24 h/24). Les VOD et les stations sont activées par
-défaut, les directs sont désactivés. Vos abonnements, eux, affichent toujours tout.
+défaut, les directs sont désactivés. Désactiver les VOD les retire aussi du fil d'accueil pour vos
+abonnements ; la page **Live** les affiche toujours dans **Past streams**.
 
 Sous **History**, **Watch History** et **Video watch progress** déterminent si les vidéos que vous
-regardez et votre position dans celles-ci sont enregistrées. Les deux sont activés par défaut.
-Désactiver l'historique arrête l'enregistrement ; ce qui est déjà enregistré reste jusqu'à ce que
-vous l'effaciez sur la page History.
+regardez et votre position dans celles-ci sont enregistrées. Les deux sont activés par défaut. Avec
+**Watch History** activé, le fil d'accueil enregistre aussi les vidéos qu'il vous a montrées et
+celles que vous avez ouvertes, et s'en sert pour ajuster vos recommandations ; ces enregistrements
+sont supprimés au bout de 30 jours. Désactiver l'historique arrête les deux enregistrements et
+conserve ce qui existe déjà. Les recommandations s'affichent toujours, et **Not interested** et
+**Don't recommend channel** s'appliquent toujours, mais rien de nouveau n'est appris de ce que le fil
+vous montre ni de ce que vous ouvrez. Effacer l'historique sur la page History supprime votre
+historique de visionnage et les enregistrements du fil d'accueil ; les comptes déjà ajoutés aux
+totaux quotidiens anonymes de l'instance restent.
 
 Lorsque l'instance utilise l'[AiSList](../reference/environment-variables.md#filtre-aislist),
 **Hide AI-generated channels** écarte de vos recommandations les chaînes figurant sur cette liste

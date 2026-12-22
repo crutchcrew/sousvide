@@ -5,6 +5,9 @@
 /* The docs chrome is shared with the website, so its utility classes live in that package. */
 @source '../../website/src/components';
 
+/* The player's components live in their own package, so their utility classes are found there. */
+@source '../../player/src/ui';
+
 /* The sticky header's height: sticky bars beneath it (the channel tabs) offset by it, so no content shows between them. */
 :root {
 	--header-h: 3.25rem;

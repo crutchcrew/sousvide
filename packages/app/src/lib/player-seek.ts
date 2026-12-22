@@ -12,6 +12,29 @@ export function seekPlayer(seconds: number, target: EventTarget = document): voi
 	target.dispatchEvent(new CustomEvent(SEEK_EVENT, { detail: { seconds } }))
 }
 
+/**
+ * The click handler of a timestamp link such as `/watch?v=<id>&t=90`: a plain primary click seeks the
+ * page's player instead of navigating. A modified click (new tab, new window, download) keeps the
+ * link's own behavior. Returns whether it asked for the seek.
+ */
+export function seekOnPlainClick(
+	event: Pick<
+		MouseEvent,
+		'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'preventDefault'
+	>,
+	seconds: number,
+	target: EventTarget = document,
+): boolean {
+	if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+		return false
+	}
+
+	event.preventDefault()
+	seekPlayer(seconds, target)
+
+	return true
+}
+
 /** Listens for `seekPlayer`. Returns the remover. */
 export function onPlayerSeek(
 	handler: (seconds: number) => void,

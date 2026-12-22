@@ -1,6 +1,7 @@
+import { Database } from 'bun:sqlite'
 import { afterEach, describe, expect, it, setSystemTime, vi } from 'bun:test'
 
-import { eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { strToU8, zipSync } from 'fflate'
 
 import { db } from '#/server/db'
@@ -15,6 +16,63 @@ import { userRowFactory } from '#tests/factories/user'
 import { importExport, importTakeout } from './file'
 import { historyEntry } from './formats/common'
 import { importHistory } from './store'
+
+/** An Invidious export holding one playlist. */
+function invidious(title: string, videoIds: string[]): Uint8Array {
+	return new TextEncoder().encode(JSON.stringify({ playlists: [{ title, videos: videoIds }] }))
+}
+
+/** A NewPipe database holding one playlist, its rows written in reverse to show `join_index` decides. */
+function newPipe(title: string, videoIds: string[]): Uint8Array {
+	const database = new Database(':memory:')
+
+	try {
+		database.run(
+			'CREATE TABLE subscriptions (service_id INTEGER, url TEXT, name TEXT); CREATE TABLE streams (uid INTEGER, service_id INTEGER, url TEXT, title TEXT); CREATE TABLE stream_history (stream_id INTEGER, access_date INTEGER); CREATE TABLE playlists (uid INTEGER, name TEXT); CREATE TABLE playlist_stream_join (playlist_id INTEGER, stream_id INTEGER, join_index INTEGER)',
+		)
+		database.run('INSERT INTO playlists VALUES (1, ?)', [title])
+
+		for (const [index, id] of videoIds.entries()) {
+			database.run('INSERT INTO streams VALUES (?, 0, ?, NULL)', [
+				index + 1,
+				`https://www.youtube.com/watch?v=${id}`,
+			])
+		}
+
+		for (const [index] of [...videoIds.entries()].toReversed()) {
+			database.run('INSERT INTO playlist_stream_join VALUES (1, ?, ?)', [index + 1, index])
+		}
+
+		return database.serialize()
+	} finally {
+		database.close()
+	}
+}
+
+function ids(prefix: string, count: number): string[] {
+	return Array.from({ length: count }, (_, index) => `${prefix}${`${index}`.padStart(10, '0')}`)
+}
+
+function playlistOrder(userId: string, title: string): string[] {
+	return db
+		.select({ videoId: playlistVideosTable.videoId })
+		.from(playlistVideosTable)
+		.innerJoin(playlistsTable, eq(playlistsTable.id, playlistVideosTable.playlistId))
+		.where(and(eq(playlistsTable.userId, userId), eq(playlistsTable.title, title)))
+		.orderBy(asc(playlistVideosTable.rank))
+		.all()
+		.map((row) => row.videoId)
+}
+
+async function newUser(): Promise<string> {
+	const user = await userRowFactory
+		.transient({ db })
+		.create({ id: crypto.randomUUID(), username: crypto.randomUUID() })
+
+	db.insert(playlistsTable).values(systemPlaylists(user.id)).run()
+
+	return user.id
+}
 
 describe('import file', () => {
 	afterEach(() => {
@@ -115,5 +173,59 @@ describe('import file', () => {
 
 		expect(rejected).toHaveProperty('name', 'AbortError')
 		expect(saved).toHaveLength(0)
+	})
+
+	describe('keeps the order of a playlist from a format that gives positions', () => {
+		for (const [format, encode] of [
+			['Invidious', invidious],
+			['NewPipe', newPipe],
+		] as const) {
+			it(`${format}: a playlist longer than one transaction comes back in source order`, async () => {
+				const userId = await newUser()
+				// Over two transaction chunks (200 rows each).
+				const source = ids('a', 450)
+
+				await importExport(userId, encode('Ordered', source))
+
+				expect(playlistOrder(userId, 'Ordered')).toEqual(source)
+			})
+
+			it(`${format}: a re-import puts the new videos on top in source order and keeps the stored order`, async () => {
+				const userId = await newUser()
+
+				await importExport(userId, encode('Mixed', ids('a', 3)))
+
+				// A manual order, unlike the source's: the last video first.
+				const playlistId =
+					db
+						.select({ id: playlistsTable.id })
+						.from(playlistsTable)
+						.where(and(eq(playlistsTable.userId, userId), eq(playlistsTable.title, 'Mixed')))
+						.get()?.id ?? ''
+
+				const stored = ['a0000000002', 'a0000000000', 'a0000000001']
+
+				for (const [index, videoId] of stored.entries()) {
+					db.update(playlistVideosTable)
+						.set({ rank: `a${index}` })
+						.where(
+							and(
+								eq(playlistVideosTable.playlistId, playlistId),
+								eq(playlistVideosTable.videoId, videoId),
+							),
+						)
+						.run()
+				}
+
+				// New videos around and between the stored ones, over two transaction chunks.
+				const added = ids('b', 250)
+				const reimport = [...added.slice(0, 100), 'a0000000001', ...added.slice(100), 'a0000000000']
+
+				const result = await importExport(userId, encode('Mixed', reimport))
+
+				expect(result.sections?.playlists).toMatchObject({ added: 250, existing: 2 })
+				expect(playlistOrder(userId, 'Mixed')).toEqual([...added, ...stored])
+			})
+		}
 	})
 })

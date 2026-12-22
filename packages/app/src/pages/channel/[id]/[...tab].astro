@@ -45,7 +45,7 @@ if (posts === null) {
 ---
 
 <Layout title={profile.displayName}>
-	<Page size="wide" class="gap-stack pt-4 tablet:pt-6">
+	<Page size="full" class="gap-stack px-0 pt-4 tablet:pt-6">
 		<ChannelHead {profile} />
 		<ChannelTab {profile}>{posts !== undefined && <CommunityPosts page={posts} />}</ChannelTab>
 	</Page>

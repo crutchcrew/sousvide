@@ -208,21 +208,28 @@ export const Sidebar = {
 		}
 	},
 
-	stateSync(): void {
+	/* `keepOpen`: Menu was pressed before page-load, so the open state, and the drawer's trap, are the user's. */
+	stateSync({ keepOpen = false } = {}): void {
 		invariant(Sidebar.element, 'Sidebar element not found')
-		const cookie = document.cookie.split('; ').find((part) => part.startsWith(`${SIDEBAR_COOKIE}=`))
-		const open = !Sidebar.overlay && cookie?.split('=')[1] === 'true'
 
-		if (open) {
-			Sidebar.element.dataset.sidebarOpen = 'true'
-		} else {
-			delete Sidebar.element.dataset.sidebarOpen
+		if (!keepOpen) {
+			const cookie = document.cookie
+				.split('; ')
+				.find((part) => part.startsWith(`${SIDEBAR_COOKIE}=`))
+
+			const open = !Sidebar.overlay && cookie?.split('=')[1] === 'true'
+
+			if (open) {
+				Sidebar.element.dataset.sidebarOpen = 'true'
+			} else {
+				delete Sidebar.element.dataset.sidebarOpen
+			}
+
+			Sidebar.setButtonExpanded(open)
+
+			/* A navigation ends the overlay drawer, and its trap with it. */
+			Sidebar.releaseFocus()
 		}
-
-		Sidebar.setButtonExpanded(open)
-
-		/* A navigation ends the overlay drawer, and its trap with it. */
-		Sidebar.releaseFocus()
 
 		Sidebar.element.dataset.sidebarMode = Sidebar.mode(location.pathname)
 		/* The server's cookie-based state (CSS-only, desktop push) hands over to the script. */

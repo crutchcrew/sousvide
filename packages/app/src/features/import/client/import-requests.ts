@@ -5,9 +5,20 @@ import * as v from 'valibot'
 
 import type { ImportEvent, ImportPreview, ImportResult, ImportSection } from '#/lib/imports'
 
+const optionalCount = v.optional(v.number())
+
 const previewSchema = v.object({
 	format: v.string(),
-	counts: v.object({ subscriptions: v.number(), playlists: v.number(), history: v.number() }),
+	counts: v.object({
+		subscriptions: v.number(),
+		playlists: v.number(),
+		history: v.number(),
+		watchLater: optionalCount,
+		liked: optionalCount,
+		dislikes: optionalCount,
+		hiddenChannels: optionalCount,
+	}),
+	positions: optionalCount,
 	errors: v.array(v.string()),
 })
 

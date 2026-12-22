@@ -6,7 +6,7 @@
 import { IMPORT_SECTIONS, type ImportPreview, type ImportSection } from '#/lib/imports'
 
 /** The apps whose exports the server really recognizes; the idle copy lists exactly these. */
-export const PROVIDERS = 'Google Takeout, Invidious, NewPipe, FreeTube and OPML'
+export const PROVIDERS = 'Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube and OPML'
 
 export const ACCEPT = '.zip,.json,.csv,.db,.opml,.xml'
 
@@ -25,12 +25,20 @@ export const SECTION_LABELS: Record<ImportSection, string> = {
 	subscriptions: 'Subscriptions',
 	playlists: 'Playlists',
 	history: 'Watch history',
+	watchLater: 'Watch later',
+	liked: 'Liked videos',
+	dislikes: 'Dislikes',
+	hiddenChannels: 'Hidden channels',
 }
 
 const NOUNS: Record<ImportSection, [one: string, many: string]> = {
 	subscriptions: ['channel', 'channels'],
 	playlists: ['playlist', 'playlists'],
 	history: ['video', 'videos'],
+	watchLater: ['video', 'videos'],
+	liked: ['video', 'videos'],
+	dislikes: ['video', 'videos'],
+	hiddenChannels: ['channel', 'channels'],
 }
 
 /** "142 channels", "1 playlist", "2,310 videos". */
@@ -49,7 +57,7 @@ export function formatSize(bytes: number): string {
 
 /** Only the kinds of data the file holds, with a count above zero, in the order they are shown. */
 export function foundSections(preview: ImportPreview): ImportSection[] {
-	return IMPORT_SECTIONS.filter((section) => preview.counts[section] > 0)
+	return IMPORT_SECTIONS.filter((section) => (preview.counts[section] ?? 0) > 0)
 }
 
 /** Which kinds start selected for a file: every one it holds. Rebuilt for each new file. */

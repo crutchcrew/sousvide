@@ -57,6 +57,15 @@ tiene 24 horas, y después aproximadamente cada 24 horas con una variación alea
 mientras sigue en marcha. Estas copias de la base de datos no incluyen la clave de firma; conserva
 las copias de la base de datos y haz además una copia completa de `.data`, que incluye la clave.
 
+El servidor mantiene privadas su base de datos y sus copias de seguridad, sea cual sea la umask del
+proceso: crea con modo `0700` un directorio de datos o de copias de seguridad que falte, y con modo
+`0600` la base de datos, sus archivos `-wal` y `-shm` y cada copia de seguridad. No cambia el modo
+de un directorio o archivo que ya existe, así que entrega las rutas que gestionas tú, como un
+`SOUSVIDE_BACKUP_DIR` en otro disco, al usuario del servicio con modo `0700`. Si otros usuarios
+pueden leer un directorio de copias de seguridad existente, el servidor lo avisa una vez en el
+registro. Una base de datos que restauras a mano conserva el modo del archivo copiado y lo pasa a
+sus nuevos archivos `-wal` y `-shm`, así que deja los archivos restaurados en `0600`.
+
 ```sh
 bun run start
 ```

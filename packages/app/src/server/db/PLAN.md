@@ -2,7 +2,8 @@
 
 > **Historical.** The October 2026 plan the current schema came from, kept because code comments and
 > the first migration refer to its sections. It describes the design as it was then: the in-memory
-> YouTube cache it starts from has since been replaced by the stored cache it proposes.
+> YouTube cache it starts from has since been replaced by the stored cache it proposes. For the
+> schema as it is now, see [`diagrams/README.md`](diagrams/README.md).
 
 ## Context
 
@@ -22,7 +23,8 @@ Goals:
 
 Sources: `packages/app/src/server/db/schema/users.ts` and `packages/app/src/server/db/schema/library.ts`. They match the live `sousvide.db`.
 
-Diagram: [`diagrams/current.mmd`](diagrams/current.mmd)
+Diagram: [`diagrams/current.mmd`](diagrams/current.mmd). The file was later overwritten with the
+8-table schema as first implemented, so it no longer shows the 6 tables this section describes.
 
 Also: there's no migrations folder (the schema is applied with `drizzle-kit push`). Channel info, uploads and video info are in-memory only (`cached()` in `channel.ts`, `video.ts`, `feed.ts`).
 

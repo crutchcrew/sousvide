@@ -1,5 +1,6 @@
 import { env } from 'bun'
 
+import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { cacheControlOf, headersOf, register, signInAsAdmin, statusOf } from './setup/helpers'
@@ -105,6 +106,64 @@ test.describe('documentation at /docs', () => {
 			await page.goto('/watch?v=DLOQOUWmRpI')
 			await expect(page).toHaveURL(/\/signin\?next=/u)
 			expect(await statusOf(page, '/api/watch/DLOQOUWmRpI?parts=counts')).toBe(401)
+		})
+
+		/* WCAG 2.1.4: a bare character must not be a page-wide shortcut, so only ⌘K / Ctrl K opens search. */
+		test('search opens with Ctrl K, and a bare slash leaves focus where it was', async ({
+			page,
+		}) => {
+			await page.goto('/docs/install/source')
+			// Search is an island: until it hydrates, no key would reach it and the first check would pass vacuously.
+			await expect(
+				page.locator('astro-island', { has: page.locator('[aria-keyshortcuts]') }),
+			).not.toHaveAttribute('ssr')
+
+			const copyPage = page.getByRole('button', { name: 'Copy page' })
+			const search = page.getByRole('combobox', { name: 'Search documentation' })
+
+			await copyPage.focus()
+			await page.keyboard.press('/')
+			await expect(copyPage).toBeFocused()
+			await expect(page.getByRole('dialog')).toHaveCount(0)
+
+			await page.keyboard.press('ControlOrMeta+k')
+			await expect(search).toBeFocused()
+
+			await page.keyboard.type('docker/compose')
+			await expect(search).toHaveValue('docker/compose')
+		})
+
+		/* WCAG 2.5.3: a speech-control user says what they see, so the close button's name must contain "Esc". */
+		test('the search close button is named by its visible text and closes the dialog', async ({
+			page,
+		}) => {
+			await page.goto('/docs/install/source')
+			await expect(
+				page.locator('astro-island', { has: page.locator('[aria-keyshortcuts]') }),
+			).not.toHaveAttribute('ssr')
+
+			const dialog = page.getByRole('dialog', { name: 'Search documentation' })
+			const close = dialog.getByRole('button').filter({ has: page.locator('kbd') })
+
+			await page.keyboard.press('ControlOrMeta+k')
+			await expect(dialog).toBeVisible()
+
+			// The rule is experimental in axe, so it only runs when named.
+			const audit = await new AxeBuilder({ page })
+				.include('dialog[open]')
+				.withRules(['label-content-name-mismatch', 'button-name'])
+				.analyze()
+
+			expect(audit.violations).toEqual([])
+			await expect(close).toHaveAccessibleName(/Close.*\bEsc\b/u)
+
+			await close.click()
+			await expect(dialog).toBeHidden()
+
+			await page.keyboard.press('ControlOrMeta+k')
+			await expect(dialog).toBeVisible()
+			await page.keyboard.press('Escape')
+			await expect(dialog).toBeHidden()
 		})
 	})
 })

@@ -28,9 +28,15 @@ async function signInPerfUser(baseURL: string): Promise<string> {
 	return cookie
 }
 
-/** An isolated built server and authenticated seed user, shared by both performance checks. */
+/**
+ * An isolated built server and authenticated seed user, shared by both performance checks.
+ * `preload`: modules the server loads first (`bun --preload`), such as the YouTube fixtures.
+ */
 // oxlint-disable-next-line eslint/max-statements, typescript/explicit-module-boundary-types
-export async function withPerfServer(run: (baseURL: string, cookie: string) => Promise<void>) {
+export async function withPerfServer(
+	run: (baseURL: string, cookie: string) => Promise<void>,
+	{ preload = [] }: { preload?: readonly string[] } = {},
+) {
 	const cwd = new URL('../', import.meta.url).pathname
 
 	if (!(await file(join(cwd, 'dist/server/entry.mjs')).exists())) {
@@ -78,7 +84,7 @@ export async function withPerfServer(run: (baseURL: string, cookie: string) => P
 		const port = reservation.port!
 		await reservation.stop(true)
 		const baseURL = `http://127.0.0.1:${port}`
-		server = spawn(['bun', './src/start.ts'], {
+		server = spawn(['bun', ...preload.flatMap((path) => ['--preload', path]), './src/start.ts'], {
 			cwd,
 			env: {
 				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion

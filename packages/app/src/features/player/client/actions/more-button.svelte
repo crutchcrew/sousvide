@@ -21,11 +21,14 @@
 
 	let {
 		videoId,
+		title,
 		channelId,
 		shareUrl,
 		isAuthenticated,
 	}: {
 		videoId: string
+		/** Null when the watch document has no video part. */
+		title: string | null
 		channelId: string | null
 		/** Path or URL of this video on this site. */
 		shareUrl: string
@@ -98,4 +101,10 @@
 	</MenuContent>
 </Menu>
 
-<TranscriptDialog bind:this={transcript} {videoId} onclose={() => trigger?.focus()} />
+<!-- Without scrolling: a transcript timestamp closes the dialog while the player scrolls into view. -->
+<TranscriptDialog
+	bind:this={transcript}
+	{videoId}
+	{title}
+	onclose={() => trigger?.focus({ preventScroll: true })}
+/>

@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
 import { type } from 'arktype'
+import { eq, sql } from 'drizzle-orm'
 
 import { fetchFeedFull, resetFeedPoolsForTests } from '#/features/feed/server/feed'
 import * as metrics from '#/features/feed/server/metrics'
+import { feedEventsTable, feedMetricsDailyTable } from '#/server/db/schema/feed'
+import { DEFAULT_PREFERENCES } from '#/server/db/schema/users'
+import { toUser, type User } from '#/server/user'
 import type { RelatedVideo } from '#/server/video'
 import { channelFactory } from '#tests/factories/channel'
 import { subscriptionFactory } from '#tests/factories/subscription'
@@ -19,6 +23,51 @@ const { db } = createTestDb()
 const DAY = 24 * 60 * 60 * 1000
 
 const feedDocument = type({ items: type({ video: { id: 'string' } }).array() })
+
+/** The user's feed rows, and the impressions in the instance-wide daily totals. */
+interface Recorded {
+	rows: number
+	daily: number
+}
+
+function recorded(userId: string): Recorded {
+	const rows = db
+		.select({ id: feedEventsTable.id })
+		.from(feedEventsTable)
+		.where(eq(feedEventsTable.userId, userId))
+		.all().length
+
+	const daily =
+		db
+			.select({
+				impressions: sql<number>`coalesce(sum(${feedMetricsDailyTable.impressions}), 0)`.mapWith(
+					Number,
+				),
+			})
+			.from(feedMetricsDailyTable)
+			.get()?.impressions ?? 0
+
+	return { rows, daily }
+}
+
+/** A user subscribed to one channel with one recent upload, with watch history on or off. */
+async function viewerWithFeed(watchHistory: boolean): Promise<User> {
+	const viewer = await userRowFactory.transient({ db }).create({
+		preferences: { ...DEFAULT_PREFERENCES, captions: [], watchHistory },
+	})
+
+	const channel = await channelFactory.transient({ db }).create()
+
+	await subscriptionFactory.transient({ db }).create({ userId: viewer.id, channelId: channel.id })
+
+	await videoFactory.transient({ db }).create({
+		channelId: channel.id,
+		publishedAt: new Date(Date.now() - DAY),
+		updatedAt: new Date(),
+	})
+
+	return toUser(viewer)
+}
 
 function byVideoId(a: { video: { id: string } }, b: { video: { id: string } }): number {
 	return a.video.id.localeCompare(b.video.id)
@@ -126,6 +175,43 @@ describe('GET /api/feed', () => {
 				/^https:\/\/video\.example\/ggpht\/.*=s176\?/u,
 			)
 			expect(text).not.toMatch(/ggpht\.com|ytimg\.com|googleusercontent\.com|\/img\//u)
+		})
+	})
+
+	describe('learning from what it shows', () => {
+		const fetchRelated = mock<(videoId: string) => Promise<RelatedVideo[]>>().mockResolvedValue([])
+
+		beforeEach(() => {
+			resetFeedPoolsForTests()
+		})
+
+		async function load(viewer: User): Promise<number> {
+			const response = await createGetHandler(
+				db,
+				fetchRelated,
+			)(apiContextStub(new Request('http://localhost/api/feed'), { locals: { user: viewer } }))
+
+			return feedDocument.assert(await response.json()).items.length
+		}
+
+		it('records each video shown, for the user and in the daily totals, with watch history on', async () => {
+			const viewer = await viewerWithFeed(true)
+			const before = recorded(viewer.id)
+
+			const shown = await load(viewer)
+			const after = recorded(viewer.id)
+
+			expect([shown, after.rows, after.daily - before.daily]).toEqual([1, 1, 1])
+		})
+
+		it('still shows the feed but saves nothing, not even in the daily totals, with watch history off', async () => {
+			const viewer = await viewerWithFeed(false)
+			const before = recorded(viewer.id)
+
+			const shown = await load(viewer)
+			const after = recorded(viewer.id)
+
+			expect([shown, after.rows, after.daily - before.daily]).toEqual([1, 0, 0])
 		})
 	})
 

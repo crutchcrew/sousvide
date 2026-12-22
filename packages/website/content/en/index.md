@@ -13,7 +13,7 @@ history and playlists live in one SQLite file you own.
 - Accounts with sign-in, invites and optional anonymous browsing.
 - A home feed of popular unwatched videos from your subscriptions, mixed with recommendations, and
   a feed of recent uploads.
-- Channel subscriptions, and imports from Google Takeout, Invidious, NewPipe, FreeTube and OPML.
+- Channel subscriptions, and imports from Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube and OPML.
 - YouTube search, and channel pages with videos, shorts, live streams, playlists and posts.
 - Adaptive playback, live streams with a DVR window, chapters, captions and the transcript,
   comments, SponsorBlock, AirPlay and picture-in-picture where the browser supports them.

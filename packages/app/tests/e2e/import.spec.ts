@@ -60,6 +60,69 @@ test.describe('file-first import', () => {
 		await expect(report).toContainText('Playlists')
 	})
 
+	test('restores a TubeHaus backup with its lists, ratings and saved position', async ({
+		page,
+		baseURL,
+	}) => {
+		await register(page, credentialsFactory.build())
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		await page.goto('/account/data')
+		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-server.json')
+		await expect(page.getByText(/^TubeHaus export · /u)).toBeVisible()
+		await expect(page.getByText(/1 saved position/u)).toContainText(
+			'Subscription groups, Shorts recommendations and YouTube Music',
+		)
+		await expect(page.getByRole('checkbox', { name: /Watch later 2 videos/u })).toBeChecked()
+		await expect(page.getByRole('checkbox', { name: /Liked videos 2 videos/u })).toBeChecked()
+		await expect(page.getByRole('checkbox', { name: /Dislikes 1 video/u })).toBeChecked()
+		await expect(page.getByRole('checkbox', { name: /Hidden channels 1 channel/u })).toBeChecked()
+
+		// Skip the only section that would fetch from YouTube in the offline suite.
+		await page.getByRole('checkbox', { name: /Subscriptions/u }).uncheck()
+		await page.getByRole('button', { name: 'Import selected' }).click()
+		await expect(page.getByText('Import finished.')).toBeVisible()
+		await expect(page.locator('main').getByRole('listitem')).toHaveCount(6)
+
+		await page.goto('/feed/history')
+		await expect(page.locator('#history-list')).toContainText('Winter salad')
+		await expect(page.getByRole('progressbar', { name: 'Watch progress' })).toHaveAttribute(
+			'aria-valuenow',
+			'25',
+		)
+		await page.goto('/playlist?list=LL')
+		await expect(page.locator('#playlist-list > li')).toHaveText([/Winter salad/u, /Making stock/u])
+		await page.goto('/playlist?list=WL')
+		await expect(page.locator('#playlist-list > li')).toHaveText([/Making stock/u, /Winter salad/u])
+		await page.goto('/account/hidden')
+		await expect(page.getByText('Quiet channel', { exact: true })).toBeVisible()
+
+		// An empty patch reads back viewer state without looking up the video on YouTube.
+		const state = await page.request.patch('/api/watch/tubehaus00I', {
+			data: {},
+			headers: { origin: baseURL ?? '' },
+		})
+
+		expect(await state.json()).toMatchObject({ viewer: { rating: -1 } })
+	})
+
+	test('shows TubeHaus progress even when the video has fallen out of history', async ({
+		page,
+	}) => {
+		await register(page, credentialsFactory.build())
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		await page.goto('/account/data')
+		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-browser.json')
+		await page.getByRole('button', { name: 'Import watch history' }).click()
+		await expect(page.getByText('Import finished.')).toBeVisible()
+
+		await page.goto('/feed/history')
+		const row = page.locator('#history-list li[data-video-id="tubehaus00Q"]')
+		await expect(row).toContainText('tubehaus00Q')
+		await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
+	})
+
 	test('an unknown file gets its own state with the issue link, and nothing to choose', async ({
 		page,
 	}) => {

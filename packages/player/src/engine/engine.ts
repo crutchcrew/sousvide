@@ -524,6 +524,8 @@ export class Player {
 	#streamingRetryAttempts = 0
 	#streamingRetryPending = false
 	#sabrEnforcementRecoveryAttempted = false
+	/** Survives same-video reloads so a SABR fallback cannot loop back from DASH. */
+	#forbiddenSabrSwitchAttempted = false
 	#sabrRecoveryAttempted = false
 	#sabrProbeAttempted = false
 	#sabrProbeReloading = false
@@ -1280,10 +1282,7 @@ export class Player {
 		/* `#playback` stays until `#unloadVideo`: the old stream still requests media, and its
 		 * requests must stay proxied while the replacement is fetched. */
 		if (!switching) {
-			this.#sabrEnforcementRecoveryAttempted = false
-			this.#manualQuality = null
-			this.#sabrRecoveryAttempted = false
-			this.#sabrProbeAttempted = false
+			this.#resetVideoRecovery()
 		}
 
 		this.#resetQualityState(switching !== undefined)
@@ -1302,6 +1301,15 @@ export class Player {
 		this.#bufferCapped = false
 		this.#setStatus('loading')
 		this.#watchColdStartStall()
+	}
+
+	/** Budgets that last for one video: same-video reloads keep them, so fallbacks can't ping-pong. */
+	#resetVideoRecovery() {
+		this.#forbiddenSabrSwitchAttempted = false
+		this.#sabrEnforcementRecoveryAttempted = false
+		this.#manualQuality = null
+		this.#sabrRecoveryAttempted = false
+		this.#sabrProbeAttempted = false
 	}
 
 	/** A switch to another protocol keeps what the viewer chose and what decoding showed of this video. */
@@ -1375,10 +1383,27 @@ export class Player {
 		}
 
 		try {
-			return await this.#backend.playback(videoId, protocol, {
+			const playback = await this.#backend.playback(videoId, protocol, {
 				reload: switching !== undefined,
 				signal,
 			})
+
+			/* The SABR switch got the server's direct fallback: keep the old stream playing and retry SABR
+			 * quietly while attempts remain; the final attempt accepts fresh direct playback. */
+			if (
+				switching?.cause === 'url-expiry' &&
+				protocol === 'sabr' &&
+				this.#playback?.protocol !== 'sabr' &&
+				playback.protocol !== 'sabr' &&
+				this.#urlExpiryRetryAttempts < URL_EXPIRY_RETRY_DELAYS_MS.length &&
+				!isStale()
+			) {
+				this.#scheduleUrlExpiryRetry(this.#loadId, protocol)
+
+				return null
+			}
+
+			return playback
 		} catch (error) {
 			if (error instanceof PlayerError) {
 				throw error
@@ -1386,7 +1411,7 @@ export class Player {
 
 			// Retry only the lookup, while the old stream is still installed.
 			if (switching?.cause === 'url-expiry' && !isStale()) {
-				this.#scheduleUrlExpiryRetry(this.#loadId)
+				this.#scheduleUrlExpiryRetry(this.#loadId, protocol)
 			}
 
 			throw new Error(LOAD_FAILED, { cause: error })
@@ -2460,6 +2485,10 @@ export class Player {
 				return true
 			}
 
+			if (this.#recoverForbiddenSabr(error, reportedErrors)) {
+				return true
+			}
+
 			if (!this.#refreshExpiredUrls('forbidden')) {
 				return false
 			}
@@ -2491,6 +2520,30 @@ export class Player {
 		this.#retryAfterAccessRecovery(renewal).catch((error_) => {
 			invariant.warn('[player]', 'access recovery failed', error_)
 		})
+
+		return true
+	}
+
+	#recoverForbiddenSabr(
+		error: shaka.util.Error,
+		reportedErrors: WeakSet<shaka.util.Error>,
+	): boolean {
+		if (
+			this.#playback?.protocol !== 'dash' ||
+			!this.#playback.sources.includes('sabr') ||
+			this.#forbiddenSabrSwitchAttempted ||
+			this.#sabrRecoveryAttempted ||
+			this.#playbackForUrlExpiry() === null
+		) {
+			return false
+		}
+
+		this.#forbiddenSabrSwitchAttempted = true
+		reportedErrors.add(error)
+		this.#diagnostics?.record('recovery', { action: 'forbidden-sabr-reload' })
+		this.#urlsRecoveredAt = Date.now()
+		this.#resetUrlExpiryRetry()
+		this.#reloadExpiredUrls('sabr')
 
 		return true
 	}
@@ -2545,7 +2598,7 @@ export class Player {
 		this.#urlExpiryRetryAttempts = 0
 	}
 
-	#scheduleUrlExpiryRetry(loadId: number) {
+	#scheduleUrlExpiryRetry(loadId: number, protocol: Protocol | undefined) {
 		const delay = URL_EXPIRY_RETRY_DELAYS_MS.at(this.#urlExpiryRetryAttempts)
 
 		if (delay === undefined) {
@@ -2561,7 +2614,7 @@ export class Player {
 			}
 
 			this.#urlExpiryRetryAttempts += 1
-			this.#reloadExpiredUrls(playback.protocol)
+			this.#reloadExpiredUrls(protocol ?? playback.protocol)
 		}, delay)
 	}
 

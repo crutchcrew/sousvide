@@ -137,6 +137,7 @@ describe('library watch writers', () => {
 			const after = entry('ccccccccccc')
 
 			expect([saved, totalChanges() - changes, after?.progress]).toEqual([true, 1, 45])
+			expect(after?.progressAt).toEqual(new Date())
 			expect([after?.rank, after?.addedAt]).toEqual([before?.rank, before?.addedAt])
 		})
 
@@ -176,6 +177,7 @@ describe('library watch writers', () => {
 				ranked(historyId)[0]?.videoId,
 				entry('ccccccccccc')?.progress,
 			]).toEqual([true, 'ccccccccccc', 600])
+			expect(entry('ccccccccccc')?.progressAt).toEqual(new Date())
 		})
 
 		it('creates the entry at the top for a video that is not in history', () => {

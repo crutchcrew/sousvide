@@ -3,7 +3,9 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main]
+    # A release branch's own commits, since merging its pull request tags the last one
+    # (release-pr.yml): a pull_request run tests the commit's merge with main instead
+    branches: [main, 'release/v*']
   # The notices, AiSList and Shaka workflows start a run after pushing to a PR branch: a push made
   # with GITHUB_TOKEN starts no pull_request run of its own, and main requires these checks
   workflow_dispatch:
@@ -18,14 +20,38 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The migration check compares against the latest release tag
           fetch-depth: 0
           persist-credentials: false
 
+      # Merging a release pull request tags its last commit and publishes
+      # packages/app/changelog/<version>.md as the release notes (release-pr.yml), so the notes and
+      # the app's version must be final first
+      - name: Release notes are written
+        if: startsWith(github.head_ref || github.ref_name, 'release/v')
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          version=${BRANCH#release/v}
+          notes="packages/app/changelog/$version.md"
+          app=$(jq -r .version packages/app/package.json)
+          if [ "$app" != "$version" ]; then
+            echo "::error file=packages/app/package.json::The version is $app; the release is $version"
+            exit 1
+          fi
+          if [ ! -s "$notes" ]; then
+            echo "::error::$notes is missing or empty"
+            exit 1
+          fi
+          if grep -qF 'TODO(release)' "$notes"; then
+            echo "::error file=$notes::Rewrite the drafted notes and delete the TODO(release) comment"
+            exit 1
+          fi
+
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
 
@@ -34,7 +60,7 @@ jobs:
 
       - name: Restore task cache
         id: task-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.vite/task-cache
           key: vite-task-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -58,7 +84,7 @@ jobs:
 
       - name: Save task cache
         if: success()
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.vite/task-cache
           key: ${{ steps.task-cache.outputs.cache-primary-key }}
@@ -71,12 +97,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
 
@@ -93,7 +119,7 @@ jobs:
 
       - name: Upload the Playwright report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright
           path: packages/app/playwright-report/

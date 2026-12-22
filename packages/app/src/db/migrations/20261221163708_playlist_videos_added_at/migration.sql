@@ -1,0 +1,1 @@
+CREATE INDEX `playlist_videos_added_at` ON `playlist_videos` (`playlistId`,"addedAt" DESC,`rank`,`videoId`);

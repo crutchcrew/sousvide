@@ -146,11 +146,29 @@ export const playlistVideosTable = sqliteTable(
 		addedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 		/** Seconds watched; only set in the history playlist. */
 		progress: integer(),
+		/** When the position was saved. A later watch can change addedAt without saving a position. */
+		progressAt: integer({ mode: 'timestamp_ms' }),
 	},
 	(table) => [
 		primaryKey({ columns: [table.playlistId, table.videoId] }),
 		index('playlist_videos_rank').on(table.playlistId, table.rank),
 		uniqueIndex('playlist_videos_index_id').on(table.playlistId, table.indexId),
+		/*
+		 * "Is this video on anyone's playlist?" for cache pruning, and the foreign key check when a
+		 * video row is deleted. Without it both scan every user's playlists once per video.
+		 */
+		index('playlist_videos_video_id').on(table.videoId),
+		/*
+		 * Most recently added first, for the Watch later and Liked previews of the library overview
+		 * (`listPlaylistEntries` with `order: 'addedAt'`). It holds the whole order, ties included,
+		 * so a preview reads its few entries off the index instead of sorting the playlist.
+		 */
+		index('playlist_videos_added_at').on(
+			table.playlistId,
+			sql`${table.addedAt} DESC`,
+			table.rank,
+			table.videoId,
+		),
 	],
 )
 

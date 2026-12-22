@@ -1,7 +1,7 @@
 import type { Playback } from '@sousvide/player/playback'
 import { Factory } from 'fishery'
 
-/* A direct DASH VOD with its manifest inline: what `GET /api/watch/<id>` answers for most videos. */
+/* A direct DASH VOD with its manifest inline, as returned for an explicit DASH choice. */
 export const playbackFactory = Factory.define<Playback>(() => ({
 	videoId: 'abcdefghijk',
 	mode: 'direct',

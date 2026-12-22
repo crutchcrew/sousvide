@@ -78,13 +78,7 @@ const searchHref = profile.hasSearch ? tabPath(profile, 'search') : null
 		<Avatar size="lg" src={avatar ?? undefined} name={profile.displayName ?? profile.handle} />
 	</div>
 	{visibleTabs.length > 0 && (
-		<Tabs
-			slot="tabs"
-			client:load
-			label="Channel sections"
-			variant="underline"
-			class="[scrollbar-width:none] border-b-0 [mask-image:none] [&::-webkit-scrollbar]:hidden"
-		>
+		<Tabs slot="tabs" client:load label="Channel sections" variant="underline" class="border-b-0">
 			{visibleTabs.map((t) => (
 				<Tab href={tabPath(profile, t.tab)} selected={tab === t.tab}>
 					{t.label}

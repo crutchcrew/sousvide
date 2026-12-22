@@ -10,7 +10,7 @@ import { migrate } from 'drizzle-orm/bun-sqlite/migrator'
 import { Utils, YTNodes, type Innertube, type YT } from 'youtubei.js'
 
 import { aislistChannelRowFactory } from '#tests/factories/aislist'
-import { relatedVideoFactory } from '#tests/factories/video'
+import { relatedVideoFactory, videoInfoFactory } from '#tests/factories/video'
 import { youtubeBasicInfoFactory, youtubePlayerInfoFactory } from '#tests/factories/youtube'
 import { createTestDb } from '#tests/setup/db'
 
@@ -18,6 +18,7 @@ import { clearAislistCache } from './aislist'
 import { cached } from './cache'
 import { channelsTable, videoDetailsTable, videosTable } from './db/schema/youtube'
 import {
+	fillVideo,
 	getRelatedVideos,
 	getVideoInfo,
 	isUnavailableInfo,
@@ -119,6 +120,17 @@ async function loadVideoInfo(caseName: 'members-only' | 'video') {
 			: { videoId: 'DLOQOUWmRpI', title: 'A regular test video' }
 
 	return youtubePlayerInfoFactory.transient(params).build()
+}
+
+/** A station on the `getVideoInfo` specs' channel, broadcasting or not. */
+function station(videoId: string, isLive: boolean): VideoInfo {
+	return videoInfoFactory.build({
+		id: videoId,
+		channelId: 'UCgvitest',
+		channelName: 'GVI Test Channel',
+		type: 'station',
+		isLive,
+	})
 }
 
 // ---------------------------------------------------------------------------
@@ -451,6 +463,49 @@ describe('video', () => {
 			await getVideoInfo('notifyVid01', { db: testDb, fetchFromYoutube })
 
 			expect(listener.mock.calls).toEqual([[{ id: 'notifyVid01', isLive: true }]])
+		})
+
+		/** `fillVideo` persists the station while it broadcasts; `getVideoInfo` then answers with `now`. */
+		async function readAfterPersisting(videoId: string, now: VideoInfo) {
+			await fillVideo(videoId, { db: testDb, fetch: async () => station(videoId, true) })
+
+			let fetches = 0
+
+			const info = await getVideoInfo(videoId, {
+				db: testDb,
+				fetchFromYoutube: async () => {
+					fetches += 1
+
+					return now
+				},
+			})
+
+			return { info, fetches, fresh: await readFreshVideo(videoId, testDb) }
+		}
+
+		it('a station saved broadcasting is still live while it broadcasts', async () => {
+			const videoId = 'stationLive'
+
+			const { info, fetches, fresh } = await readAfterPersisting(videoId, station(videoId, true))
+
+			expect({ type: info.type, isLive: info.isLive, fetches, fresh }).toEqual({
+				type: 'station',
+				isLive: true,
+				fetches: 1,
+				fresh: null,
+			})
+		})
+
+		it('a station saved broadcasting is not live once it has gone offline', async () => {
+			const videoId = 'stationOff1'
+
+			const { info, fetches } = await readAfterPersisting(videoId, station(videoId, false))
+
+			expect({ type: info.type, isLive: info.isLive, fetches }).toEqual({
+				type: 'station',
+				isLive: false,
+				fetches: 1,
+			})
 		})
 
 		it('an unavailable fetch marks the existing row unavailable and sets updatedAt', async () => {

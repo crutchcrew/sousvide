@@ -204,6 +204,12 @@ describe('GET, POST /api/playlists', () => {
 				])
 			})
 
+			it('previews only the most recent Watch later add for items=1', async () => {
+				const { text } = await list('?items=1')
+
+				expect(playlistsOf(text)[0]?.videos?.map((video) => video.videoId)).toEqual([newerVideoId])
+			})
+
 			it.each(['0', '21', 'abc', '1.5', ''])('answers 400 for items=%s', async (items) => {
 				const { response } = await list(`?items=${items}`)
 

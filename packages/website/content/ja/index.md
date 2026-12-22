@@ -10,7 +10,7 @@ sousvide は、セルフホスト型でマルチユーザー対応の YouTube �
 
 - サインイン、招待、任意の匿名閲覧に対応したアカウント。
 - 登録チャンネルの人気の未視聴動画におすすめを混ぜたホームフィードと、最近のアップロードのフィード。
-- チャンネル登録と、Google Takeout、Invidious、NewPipe、FreeTube、OPML からのインポート。
+- チャンネル登録と、Google Takeout、TubeHaus、Invidious、NewPipe、FreeTube、OPML からのインポート。
 - YouTube 検索と、動画・ショート・ライブ配信・プレイリスト・投稿を表示するチャンネルページ。
 - アダプティブ再生、DVR ウィンドウ付きのライブ配信、チャプター、字幕と文字起こし、コメント、
   SponsorBlock、そしてブラウザーが対応していれば AirPlay とピクチャーインピクチャー。

@@ -1,0 +1,44 @@
+---
+import { RefreshCwIcon } from '@lucide/svelte'
+---
+
+{/* idle → pulling → armed → refreshing → idle. `--pull` is how far the badge has come down
+	   (px, set by the script) and `--pull-progress` is that as a share of the distance that arms a
+	   refresh. It rests above the header's lower edge, faded out. While a finger drives it, it must
+	   follow with no transition; once released it eases to the armed spot or back. It sits under the
+	   header (z-1) and over the page. The arrow turns with the pull and spins while the page loads.
+	   Only the installed app (`display-mode: standalone`) has the gesture: a browser keeps its own
+	   pull-to-refresh, so the indicator isn't shown there and the script isn't even downloaded. */}
+<div
+	id="pull-to-refresh"
+	transition:persist="pull-to-refresh"
+	transition:animate="none"
+	data-state="idle"
+	aria-hidden="true"
+	class="group/pull pointer-events-none fixed inset-x-0 top-(--header-h) z-0 hidden justify-center [@media(display-mode:standalone)]:flex"
+>
+	<div class="grid size-10 [translate:0_calc(var(--pull,0px)-2.5rem)] place-items-center rounded-full border border-border bg-surface-raised text-foreground [opacity:var(--pull-progress,0)] shadow-md group-data-[state=idle]/pull:transition-[translate,opacity] group-data-[state=idle]/pull:duration-normal group-data-[state=idle]/pull:ease-out group-data-[state=refreshing]/pull:transition-[translate,opacity] group-data-[state=refreshing]/pull:duration-normal group-data-[state=refreshing]/pull:ease-out">
+		<RefreshCwIcon
+			aria-hidden="true"
+			class="size-5 [rotate:calc(var(--pull-progress,0)*270deg)] group-data-[state=refreshing]/pull:rotate-0 group-data-[state=refreshing]/pull:animate-spin motion-reduce:animate-none"
+		/>
+	</div>
+</div>
+
+{/* A 1px mark at the very top of the document. The gesture's blocking `touchmove` listener is only attached while it is on screen. */}
+<div
+	id="pull-to-refresh-top"
+	transition:persist="pull-to-refresh-top"
+	aria-hidden="true"
+	class="pointer-events-none absolute top-0 left-0 size-px"
+></div>
+
+<script>
+	if (matchMedia('(display-mode: standalone)').matches) {
+		// A separate chunk, so a browser visitor never downloads the gesture.
+		// oxlint-disable-next-line unicorn/prefer-top-level-await -- Vite's default build target rejects top-level await in a page script.
+		import('./pull-to-refresh.client').then(({ trackPullToRefresh }) => {
+			trackPullToRefresh()
+		})
+	}
+</script>

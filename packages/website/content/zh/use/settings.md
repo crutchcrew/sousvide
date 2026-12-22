@@ -38,13 +38,13 @@ description: 个人资料、外观、播放器、安全、数据、推荐和隐�
 
 ## 数据
 
-从 Google Takeout、Invidious、NewPipe、FreeTube 或 OPML 文件导入订阅、播放列表和观看历史。请参阅[导入你的数据](subscriptions.md#导入你的数据)。
+从 Google Takeout、TubeHaus、Invidious、NewPipe、FreeTube 或 OPML 文件导入订阅、播放列表和观看历史。请参阅[导入你的数据](subscriptions.md#导入你的数据)。
 
 ## 推荐
 
-选择哪些类型的视频可以出现在你的推荐中：VOD（过往直播）、直播和 station（24/7 全天候直播）。VOD 和 station 默认开启，直播默认关闭。你的订阅中仍会显示所有内容。
+选择哪些类型的视频可以出现在你的推荐中：VOD（过往直播）、直播和 station（24/7 全天候直播）。VOD 和 station 默认开启，直播默认关闭。关闭 VOD 后，你订阅频道的 VOD 也不会出现在首页信息流中；**Live** 页面的 **Past streams** 仍会列出它们。
 
-在 **History** 下，**Watch History** 和 **Video watch progress** 决定是否记录你观看的视频以及你在其中的播放进度。两者默认都开启。关闭历史记录会停止记录；已有的记录会一直保留，直到你在 History 页面上清除它们。
+在 **History** 下，**Watch History** 和 **Video watch progress** 决定是否记录你观看的视频以及你在其中的播放进度。两者默认都开启。开启 **Watch History** 时，首页信息流还会记录它向你展示了哪些视频、你打开了哪些，并据此调整你的推荐；这些记录会在 30 天后删除。关闭历史记录会停止这两种记录，已有的内容会保留。推荐照常显示，**Not interested** 和 **Don't recommend channel** 也照常生效，但不会再从信息流展示的内容或你打开的视频中学习新东西。在 History 页面上清除历史记录会删除你的观看历史和首页信息流的记录；已计入实例匿名每日汇总的数字会保留。
 
 当实例使用 [AiSList](../reference/environment-variables.md#aislist-过滤器) 时，**Hide AI-generated channels** 会把这份社区维护的 AI 生成内容列表上的频道排除在你的推荐之外。它默认开启；关闭后即可再次看到这些频道。如果实例关闭了 AiSList，这个复选框不会显示。
 

@@ -1,0 +1,198 @@
+# Cuts a release through a pull request. Running it (Actions tab, or
+# `gh workflow run release-pr.yml -f bump=minor`) branches `release/v<version>` off main, bumps
+# packages/app/package.json, drafts packages/app/changelog/<version>.md from the pull requests
+# merged since the latest release and opens the pull request. Rewrite the draft there: Checks fail
+# until its `TODO(release)` comment is gone. Merging tags the branch's last commit `v<version>` and
+# starts the Release workflow, which publishes the image and the GitHub release with the file as
+# its notes. Opening the pull request needs "Allow GitHub Actions to create and approve pull
+# requests" in the repository's Actions settings.
+name: Release pull request
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Open a {0} release', inputs.bump) || format('{0} closed', github.head_ref) }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Part of the latest release's version to bump"
+        required: true
+        default: patch
+        type: choice
+        options: [patch, minor, major]
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  open:
+    name: Open the release pull request
+    if: github.repository == 'crutchcrew/sousvide' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      # To dispatch Checks for the pushed branch: main requires them to merge
+      actions: write
+    concurrency:
+      group: release-pr
+      cancel-in-progress: false
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # The tags, for the latest release
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Work out the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          latest=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -1 || true)
+          if [ -z "$latest" ]; then
+            echo "::error::No v<major>.<minor>.<patch> tag yet to bump from"
+            exit 1
+          fi
+          IFS=. read -r major minor patch <<< "$latest"
+          case "$BUMP" in
+            major) next="$((major + 1)).0.0" ;;
+            minor) next="$major.$((minor + 1)).0" ;;
+            *) next="$major.$minor.$((patch + 1))" ;;
+          esac
+          if git ls-remote --exit-code --heads origin "release/v$next" > /dev/null; then
+            echo "::error::release/v$next already exists: merge its pull request, or delete the branch to start over"
+            exit 1
+          fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Bump the version and draft the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.version.outputs.latest }}
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          set -euo pipefail
+          notes="packages/app/changelog/$NEXT.md"
+          jq --tab --arg v "$NEXT" '.version = $v' packages/app/package.json > "$RUNNER_TEMP/package.json"
+          mv "$RUNNER_TEMP/package.json" packages/app/package.json
+          generated=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="v$NEXT" \
+            -f target_commitish="$(git rev-parse HEAD)" -f previous_tag_name="v$LATEST" --jq .body)
+          {
+            echo "<!-- TODO(release): rewrite these notes for the people who run sousvide, then delete this"
+            echo "comment. Open with a sentence or two on what the release brings, list the changes under"
+            echo "## Added, ## Changed and ## Fixed, and leave out refactors, CI, build and website-only"
+            echo "changes (packages/app/changelog/README.md). Checks fail while this comment is here. -->"
+            echo
+            printf '%s\n' "$generated"
+          } > "$notes"
+          bun --bun vp fmt packages/app/package.json "$notes"
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.version.outputs.latest }}
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          set -euo pipefail
+          branch="release/v$NEXT"
+          notes="packages/app/changelog/$NEXT.md"
+          git switch -c "$branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packages/app/package.json "$notes"
+          git commit -m "chore(release): v$NEXT"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          body=$(cat <<EOF
+          Releases \`$NEXT\`: bumps \`packages/app\` to \`$NEXT\` and adds \`$notes\`, drafted from the pull requests merged since \`v$LATEST\`.
+
+          Before merging, rewrite \`$notes\` for the people who run sousvide and delete its \`TODO(release)\` comment: Checks fail while it's there.
+
+          Merging tags this branch's last commit \`v$NEXT\` and starts the Release workflow, which publishes the image (\`$NEXT\`, \`${NEXT%.*}\`, \`latest\`) and the GitHub release with \`$notes\` as its notes.
+          EOF
+          )
+          gh pr create --head "$branch" --base main --title "chore(release): v$NEXT" --body "$body"
+          # A GITHUB_TOKEN push starts no pull_request run, so dispatch the checks main requires
+          gh workflow run checks.yml --ref "$branch"
+          echo "### Opened the pull request for \`v$NEXT\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # Tags the last commit of the branch, so the release is what the pull request reviewed and
+  # tested. Release then publishes it.
+  tag:
+    name: Tag the release
+    if: >-
+      github.repository == 'crutchcrew/sousvide' && github.event_name == 'pull_request' &&
+      github.event.pull_request.merged && startsWith(github.head_ref, 'release/v') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      # Creates the tag
+      contents: write
+      # Starts the Release workflow and reads the commit's Checks run
+      actions: write
+    steps:
+      # Asks the API rather than checking out: the job only reads tags, checks and two files
+      - name: Tag the branch and start Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$BRANCH" =~ ^release/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Expected a branch release/v<major>.<minor>.<patch>; got $BRANCH"
+            exit 1
+          fi
+          version=${BASH_REMATCH[1]}
+          tag="v$version"
+          raw() { gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/$1?ref=$SHA"; }
+          # Tags `v*` can't be moved or deleted, so check what Release needs before creating one
+          app=$(raw packages/app/package.json | jq -r .version)
+          if [ "$app" != "$version" ]; then
+            echo "::error::packages/app/package.json is at $app, not $version"
+            exit 1
+          fi
+          notes="packages/app/changelog/$version.md"
+          if ! text=$(raw "$notes") || [ -z "$text" ]; then
+            echo "::error::$SHA has no $notes, or it is empty"
+            exit 1
+          fi
+          if grep -qF 'TODO(release)' <<< "$text"; then
+            echo "::error::$notes is still a draft (TODO(release))"
+            exit 1
+          fi
+          # The commit's own Checks run, from a push or a dispatch (a pull_request run tests its merge
+          # with main). It can still be running when the pull request merges, so wait for it.
+          run=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs" -f head_sha="$SHA" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request")][0].id // empty')
+          if [ -z "$run" ] || ! gh run watch "$run" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status > /dev/null; then
+            echo "::error::Checks haven't passed on $SHA itself; once they have, tag it $tag and push the tag"
+            exit 1
+          fi
+          # A re-run reuses the tag it created. git/ref/tags/<tag> prints its 404 body on stdout, so
+          # look the tag up in matching-refs, which lists nothing for a missing tag
+          target=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" \
+            --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
+          if [ -z "$target" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" > /dev/null
+          elif [ "$target" != "$SHA" ]; then
+            echo "::error::$tag already points at $target"
+            exit 1
+          fi
+          # A GITHUB_TOKEN tag push starts no workflow, so start Release for it
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f version="$tag" -f sha="$SHA" -f title="$TITLE"
+          echo "### Tagged \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Started Release for \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"

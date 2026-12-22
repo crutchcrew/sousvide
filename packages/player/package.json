@@ -5,6 +5,7 @@
 	"license": "AGPL-3.0-only",
 	"type": "module",
 	"exports": {
+		".": "./src/ui/index.ts",
 		"./backend": "./src/backend.ts",
 		"./chapters": "./src/chapters.ts",
 		"./diagnostics": "./src/diagnostics.ts",
@@ -22,6 +23,7 @@
 		"./testing/engine": "./src/engine/engine-test-harness.ts",
 		"./testing/factories/*": "./tests/factories/*.ts",
 		"./transcript": "./src/transcript.ts",
+		"./ui/swipe-down": "./src/ui/swipe-down.ts",
 		"./ump": "./src/ump.ts"
 	},
 	"dependencies": {
@@ -37,6 +39,8 @@
 		"@faker-js/faker": "^10.6.0",
 		"fishery": "^2.4.0",
 		"happy-dom": "^21.0.4",
-		"svelte": "^5.61.1"
+		"svelte": "^5.61.1",
+		"svelte-check": "^4.8.1",
+		"typescript": "^6.0.3"
 	}
 }

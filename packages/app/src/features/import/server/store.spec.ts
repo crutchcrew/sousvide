@@ -165,6 +165,32 @@ describe('import store', () => {
 			])
 		})
 
+		it('keeps the source order among videos added at the same time, each video at its first place', async () => {
+			await importPlaylists(userId, [
+				{
+					title: 'Same time',
+					kind: null,
+					videos: [
+						{ videoId: 'same0000001', addedAt: 1000 },
+						{ videoId: 'same0000002', addedAt: 1000 },
+						{ videoId: 'same0000003', addedAt: 2000 },
+						{ videoId: 'same0000004', addedAt: 1000 },
+						// Listed twice at the same time: it keeps its first place.
+						{ videoId: 'same0000001', addedAt: 1000 },
+						// Listed twice at different times: it keeps the older.
+						{ videoId: 'same0000003', addedAt: 500 },
+					],
+				},
+			])
+
+			expect(order(customPlaylistId(userId, 'Same time'))).toEqual([
+				'same0000001',
+				'same0000002',
+				'same0000004',
+				'same0000003',
+			])
+		})
+
 		it('likes every video imported into Liked videos', async () => {
 			await importPlaylists(userId, [
 				{

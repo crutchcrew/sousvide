@@ -10,7 +10,7 @@ sousvide 是一个自托管、多用户的 YouTube 前端。由你的服务器�
 
 - 支持登录、邀请和可选匿名浏览的账户系统。
 - 一个首页信息流，汇集订阅中热门且未观看的视频，并混入推荐内容；另有一个最新上传的信息流。
-- 频道订阅，以及从 Google Takeout、Invidious、NewPipe、FreeTube 和 OPML 导入。
+- 频道订阅，以及从 Google Takeout、TubeHaus、Invidious、NewPipe、FreeTube 和 OPML 导入。
 - YouTube 搜索，以及包含视频、Shorts、直播、播放列表和帖子的频道页面。
 - 自适应播放、带 DVR 回看窗口的直播、章节、字幕和文字稿、评论、SponsorBlock，以及在浏览器支持时可用的 AirPlay 和画中画。
 - 观看历史、点赞、Watch Later、播放列表和播放队列。

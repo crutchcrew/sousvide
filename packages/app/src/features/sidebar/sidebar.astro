@@ -109,8 +109,6 @@ const { open, mode } = Sidebar.getServerState(Astro)
 </aside>
 
 <script>
-	import { invariant } from '@crutchcrew/invariant'
-
 	import { Sidebar } from './sidebar.state'
 
 	/* Crossing the 1000 px breakpoint keeps the sidebar open or closed; only the drawer's focus trap follows the mode. */
@@ -118,25 +116,32 @@ const { open, mode } = Sidebar.getServerState(Astro)
 		.matchMedia('(min-width: 62.5rem)')
 		.addEventListener('change', Sidebar.breakpointSync.bind(Sidebar))
 
-	document.addEventListener('astro:page-load', () => {
-		Sidebar.stateSync()
-		const sidebarButton = document.querySelector<HTMLButtonElement>('[data-toggle]')
-		invariant(sidebarButton, 'Sidebar: Button element is missing')
+	/* Set by a press on Menu after a page lands and before its page-load: the press already chose the open state, so the sync keeps it. */
+	let pressed = false
 
-		/* The header persists across navigations, so the button keeps its listener: bind it once. */
-		if (!Object.hasOwn(sidebarButton.dataset, 'bound')) {
-			sidebarButton.addEventListener('click', Sidebar.toggle.bind(Sidebar))
-			sidebarButton.dataset.bound = ''
-		}
+	document.addEventListener('astro:page-load', () => {
+		Sidebar.stateSync({ keepOpen: pressed })
+		pressed = false
 	})
 
-	/* A click outside the overlay drawer and Escape close it; the header persists, so these bind once. */
+	/*
+	 * Bound once, as the module runs, like the listeners below: Menu toggles from its first press, even
+	 * before page-load (which waits for the window's load event), and the persisted header never binds twice.
+	 * A click outside the overlay drawer closes it.
+	 */
 	document.addEventListener('click', (event) => {
-		if (!Sidebar.open || !Sidebar.overlay || !(event.target instanceof Element)) {
+		if (!(event.target instanceof Element)) {
 			return
 		}
 
-		if (Sidebar.element?.contains(event.target) || event.target.closest('[data-toggle]')) {
+		if (event.target.closest('[data-toggle]')) {
+			pressed = true
+			Sidebar.toggle()
+
+			return
+		}
+
+		if (!Sidebar.open || !Sidebar.overlay || Sidebar.element?.contains(event.target)) {
 			return
 		}
 
@@ -156,8 +161,10 @@ const { open, mode } = Sidebar.getServerState(Astro)
 		Sidebar.scrollSync.beforeSwap.bind(Sidebar.scrollSync),
 	)
 
-	document.addEventListener(
-		'astro:after-swap',
-		Sidebar.scrollSync.afterSwap.bind(Sidebar.scrollSync),
-	)
+	/* A new page has landed: sync to it now, so a press before its page-load toggles from its state, not the last page's. */
+	document.addEventListener('astro:after-swap', () => {
+		Sidebar.scrollSync.afterSwap()
+		Sidebar.stateSync()
+		pressed = false
+	})
 </script>

@@ -1,6 +1,6 @@
-import { onPlayerSeek } from '#/lib/player-seek'
+import type { PlayerState } from '@sousvide/player'
 
-import type { PlayerState } from './player.state'
+import { onPlayerSeek } from '#/lib/player-seek'
 
 /**
  * Answers `seekPlayer` requests from elsewhere on the page, such as a comment timestamp: jumps,
