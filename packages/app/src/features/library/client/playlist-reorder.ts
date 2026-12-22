@@ -1,4 +1,4 @@
-import { announceListChange } from '#/lib/list-changes'
+import { announcePlaylistChange } from '#/lib/list-changes'
 
 /* Reorder: drag the grip, or focus it and press ArrowUp / ArrowDown. */
 let pending = Promise.resolve()
@@ -32,7 +32,7 @@ function saveOrder(list: HTMLElement, row: HTMLElement) {
 		}).catch(() => null)
 
 		if (res?.ok === true) {
-			announceListChange()
+			announcePlaylistChange(playlistId)
 		} else {
 			location.reload()
 		}

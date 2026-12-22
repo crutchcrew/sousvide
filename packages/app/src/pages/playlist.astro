@@ -342,7 +342,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 
 <script>
 	import { bindReorder } from '#/features/library/client/playlist-reorder'
-	import { announceListChange } from '#/lib/list-changes'
+	import { announcePlaylistChange } from '#/lib/list-changes'
 
 	function bind() {
 		// ---- Remove video ----
@@ -381,7 +381,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 
 						if (res.ok) {
 							form.closest('li[data-video-id]')?.remove()
-							announceListChange()
+							announcePlaylistChange(playlistId)
 						}
 					} finally {
 						removeBtn.removeAttribute('disabled')

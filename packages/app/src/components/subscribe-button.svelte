@@ -2,6 +2,8 @@
 	import { LoaderCircleIcon } from '@lucide/svelte'
 	import { Button } from '@sousvide/ui/button'
 
+	import { announceSubscription } from '#/lib/list-changes'
+
 	let {
 		channelId,
 		initialSubscribed,
@@ -37,6 +39,7 @@
 
 			if (response.ok) {
 				subscribed = nextSubscribed
+				announceSubscription({ channelId, subscribed })
 			}
 		} finally {
 			pending = false

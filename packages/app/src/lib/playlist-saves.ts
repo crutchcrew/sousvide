@@ -1,7 +1,7 @@
 import { invariant } from '@crutchcrew/invariant'
 import * as v from 'valibot'
 
-import { announceListChange } from './list-changes'
+import { announcePlaylistChange } from './list-changes'
 
 /*
  * The requests behind saving a video to playlists, for the Save video dialog and the watch page's
@@ -102,8 +102,8 @@ export async function applyChanges(
 
 	const applied = changes.filter((_, index) => results[index])
 
-	if (applied.some((change) => !change.add)) {
-		announceListChange()
+	for (const change of applied) {
+		announcePlaylistChange(change.id)
 	}
 
 	return {
@@ -199,7 +199,13 @@ export async function saveToWatchLater(
 			return 'failed'
 		}
 
-		return response.status === 201 ? 'saved' : 'already'
+		if (response.status !== 201) {
+			return 'already'
+		}
+
+		announcePlaylistChange(WATCH_LATER.id)
+
+		return 'saved'
 	} catch {
 		return 'failed'
 	}

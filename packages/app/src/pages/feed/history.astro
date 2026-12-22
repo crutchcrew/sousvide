@@ -180,7 +180,7 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 <script>
 	import { navigate } from 'astro:transitions/client'
 
-	import { announceListChange } from '#/lib/list-changes'
+	import { announcePlaylistChange } from '#/lib/list-changes'
 
 	const SEARCH_DEBOUNCE_MS = 300
 
@@ -288,7 +288,7 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 
 					if (res.ok) {
 						form.closest('li[data-video-id]')?.remove()
-						announceListChange()
+						announcePlaylistChange(playlistId)
 					}
 				} finally {
 					btn.removeAttribute('disabled')

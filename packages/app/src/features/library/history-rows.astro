@@ -47,7 +47,12 @@ function dayLabel(key: string): string {
 const days = Map.groupBy(videos, (video) => dayKey(video.addedAt))
 ---
 
-<div id="history-list" data-load-more-list class="flex flex-col gap-8">
+<div
+	id="history-list"
+	data-load-more-list
+	data-playlist-id={playlistId}
+	class="flex flex-col gap-8"
+>
 	{[...days].map(([day, rows]) => (
 		<section data-load-more-group={day}>
 			<SectionHeading variant="eyebrow" class="mb-3">

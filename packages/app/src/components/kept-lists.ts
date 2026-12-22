@@ -1,4 +1,4 @@
-import { LIST_CHANGED } from '#/lib/list-changes'
+import { PLAYLIST_CHANGED, SUBSCRIPTION_CHANGED } from '#/lib/list-changes'
 
 /*
  * The router puts the scroll position back right after it swaps a page in, when a list that had
@@ -45,24 +45,25 @@ function address({ pathname, search }: URL): string {
 	return pathname + search
 }
 
-/*
- * A copied island has to hydrate again, which `ssr` asks for. Its component is server-rendered from
- * the props, so a subscription changed since then goes back into them.
- */
+/** Has a copied subscribe button (`subscribe-button.svelte`) start from `subscribed` when it hydrates. */
+function setSubscribed(island: Element, subscribed: boolean): void {
+	island.setAttribute(
+		'props',
+		(island.getAttribute('props') ?? '').replace(
+			/"initialSubscribed":\[0,(?:true|false)\]/u,
+			`"initialSubscribed":[0,${subscribed}]`,
+		),
+	)
+}
+
+/** A copied island has to hydrate again, which `ssr` asks for, from what its button showed last. */
 function resetIsland(island: Element): void {
 	const button = island.querySelector('[aria-pressed]')
-	const props = island.getAttribute('props')
 
 	island.setAttribute('ssr', '')
 
-	if (button !== null && props !== null) {
-		island.setAttribute(
-			'props',
-			props.replace(
-				/"initialSubscribed":\[0,(?:true|false)\]/u,
-				`"initialSubscribed":[0,${button.getAttribute('aria-pressed')}]`,
-			),
-		)
+	if (button) {
+		setSubscribed(island, button.getAttribute('aria-pressed') === 'true')
 	}
 }
 
@@ -154,8 +155,20 @@ export function keepLists(
 	keeping = true
 	shown = historyIndex()
 
-	document.addEventListener(LIST_CHANGED, () => {
-		kept.clear()
+	document.addEventListener(PLAYLIST_CHANGED, ({ detail: playlistId }) => {
+		for (const [index, { list }] of kept) {
+			if (list.dataset.playlistId?.startsWith(playlistId) === true) {
+				kept.delete(index)
+			}
+		}
+	})
+
+	document.addEventListener(SUBSCRIPTION_CHANGED, ({ detail: { channelId, subscribed } }) => {
+		for (const { list } of kept.values()) {
+			for (const island of list.querySelectorAll(`astro-island[props*="${channelId}"]`)) {
+				setSubscribed(island, subscribed)
+			}
+		}
 	})
 
 	document.addEventListener('astro:before-preparation', (event) => {
