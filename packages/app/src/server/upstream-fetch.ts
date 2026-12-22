@@ -1,7 +1,7 @@
 import { Agent, request } from 'node:https'
 import { Readable } from 'node:stream'
 
-import { youtubeProxyFor } from './youtube-proxy'
+import { acrossRotation, youtubeProxyFor } from './youtube-proxy'
 
 /**
  * `googlevideo` stream URLs are locked to the IP that asked for them (`ip=` in the URL), and every
@@ -39,15 +39,19 @@ async function fetchThroughProxy(url: URL, init: UpstreamInit, proxy: string): P
 		}
 	}
 
-	return fetch(url, {
-		method: init.method,
-		headers,
-		body: init.body === undefined ? undefined : new Uint8Array(init.body),
-		signal: init.signal,
-		proxy,
-		redirect: 'manual',
-		decompress: false,
-	})
+	return acrossRotation(
+		async () =>
+			fetch(url, {
+				method: init.method,
+				headers,
+				body: init.body === undefined ? undefined : new Uint8Array(init.body),
+				signal: init.signal,
+				proxy,
+				redirect: 'manual',
+				decompress: false,
+			}),
+		init.signal,
+	)
 }
 
 /**
