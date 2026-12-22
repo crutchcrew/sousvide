@@ -17,18 +17,21 @@ islands wouldn't change, because they only see props. Each `m.key()` call would.
 ## What an island costs
 
 One Svelte island with six messages, one of them a plural, in a production build of the whole app. Sizes
-are the JavaScript the island loads before it hydrates, each file gzipped on its own.
+are the JavaScript the island loads before it hydrates, including Svelte's renderer, each file gzipped on
+its own.
 
 | Where the island gets its strings         | 2 languages | 10 languages | Over props, 2 → 10  |
 | ----------------------------------------- | ----------: | -----------: | ------------------- |
-| Props, resolved on the server             |    25,597 B |     25,597 B | 0                   |
-| Paraglide messages imported by the island |    27,845 B |     29,099 B | +2,248 B → +3,502 B |
-| ICU text as props, `intl-messageformat`   |    35,493 B |     35,493 B | +9,896 B → +9,896 B |
+| Props, resolved on the server             |    26,143 B |     26,143 B | 0                   |
+| Paraglide messages imported by the island |    28,391 B |     29,645 B | +2,248 B → +3,502 B |
+| ICU text as props, `intl-messageformat`   |    36,039 B |     36,039 B | +9,896 B → +9,896 B |
 
 - Paraglide puts **every language** in the island. Messages the island doesn't use are left out.
 - Eight more languages added 1,254 B, about 26 B for each message in each language. At that rate an island
   with 100 messages in 11 languages would carry roughly 29 kB, against the 100 kB budget for a page. That
   is an extrapolation, not a measurement.
+- Only Paraglide was measured against ten real languages. The dictionary in both builds holds English and
+  Russian; its island can't grow with more, because the page passes it one language's text.
 - Props move the text into the HTML, in one language only: the island's tag is 507 B gzipped in Russian,
   against 225 B when the island imports its messages.
 - Paraglide's one-build-per-language option doesn't work here. The build stops with "cannot compose with an

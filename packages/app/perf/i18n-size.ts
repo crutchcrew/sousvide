@@ -41,16 +41,20 @@ async function writeProject(extra: readonly string[]): Promise<string> {
 	return join(directory, 'project.inlang')
 }
 
-/** Every module the island's entry loads up front, by file name. */
-async function islandModules(variant: string): Promise<Map<string, string>> {
+/** Every module the island loads before it hydrates, by file name: its component's and Svelte's renderer's. */
+async function islandModules(tag: string): Promise<Map<string, string>> {
 	const directory = join(app, 'dist/client/_astro')
-	const entries = await $`ls ${directory}`.text()
-	const entry = entries.split('\n').find((name) => name.startsWith(`queue-${variant}.`))
-	invariant(entry !== undefined, `No built island for ${variant}`)
+
+	const entries = ['component-url', 'renderer-url'].map((attribute) => {
+		const url = new RegExp(` ${attribute}="/_astro/([^"]+)"`, 'u').exec(tag)?.[1]
+		invariant(url !== undefined, `No ${attribute} on the island`)
+
+		return url
+	})
 
 	const transpiler = new Transpiler({ loader: 'js' })
 	const modules = new Map<string, string>()
-	const pending = [entry]
+	const pending = [...entries]
 
 	for (const name of pending) {
 		if (!modules.has(name)) {
@@ -99,22 +103,23 @@ async function measure(extra: readonly string[]) {
 	await $`I18N_SPIKE_PROJECT=${project} bun --bun astro build`.cwd(app).quiet()
 
 	const languages = settings.locales.length + extra.length
-	const shared = await islandModules('props')
-
 	await withPerfServer(async (baseURL) => {
+		const shared = await islandModules(await islandTag(baseURL, 'props'))
+
 		for (const variant of variants) {
 			// oxlint-disable-next-line eslint/no-await-in-loop -- one line of the report at a time
-			const modules = await islandModules(variant)
+			const tag = await islandTag(baseURL, variant)
+			// oxlint-disable-next-line eslint/no-await-in-loop -- one line of the report at a time
+			const modules = await islandModules(tag)
 			const total = size(modules.values())
 
 			// What this way of getting strings adds: modules the props island doesn't load
 			const own = size([...modules].flatMap(([name, source]) => (shared.has(name) ? [] : [source])))
 
-			// oxlint-disable-next-line eslint/no-await-in-loop -- one line of the report at a time
-			const tag = size([await islandTag(baseURL, variant)])
+			const html = size([tag])
 
 			invariant.log(
-				`${languages} languages, ${variant}: ${total.raw} B, ${total.gzip} B gzip of JavaScript; not shared with props: ${own.raw} B, ${own.gzip} B gzip; island tag in the Russian page: ${tag.raw} B, ${tag.gzip} B gzip`,
+				`${languages} languages, ${variant}: ${total.raw} B, ${total.gzip} B gzip of JavaScript; not shared with props: ${own.raw} B, ${own.gzip} B gzip; island tag in the Russian page: ${html.raw} B, ${html.gzip} B gzip`,
 			)
 		}
 
