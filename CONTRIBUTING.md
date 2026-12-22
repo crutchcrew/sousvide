@@ -89,23 +89,24 @@ For a user-facing change, try the affected flow in a browser and say what you ch
 
 Pull requests are open to people a maintainer has vouched for, using
 [Vouch](https://github.com/mitchellh/vouch). The list is [.github/VOUCHED.td](.github/VOUCHED.td).
-A pull request from someone who isn't on it is closed automatically, with a comment linking here.
+A pull request from someone who isn't on it fails the "Pull request author" check, and a maintainer
+closes it.
 Maintainers and collaborators with write access don't need an entry. Issues and discussions are open to
 everyone.
 
 To get vouched, open an issue for the change you'd like to make, or a discussion, and say a little
 about yourself and what you plan. Once a maintainer agrees, they comment `vouch` on it. That opens a
-pull request adding you to the list, and when it merges you can open yours. If your pull request was
-closed before you were vouched, ask a maintainer to reopen it.
+pull request adding you to the list, and when it merges you can open yours. If you opened yours
+first, ask a maintainer to re-run its "Pull request author" check.
 
 Maintainers manage the list with a comment whose first line is one of these, on an issue, pull
 request or discussion:
 
-| Comment                     | Effect                                                              |
-| --------------------------- | ------------------------------------------------------------------- |
-| `vouch [@user] [reason]`    | Vouches for the author, or for `@user`                              |
-| `denounce [@user] [reason]` | Blocks the author, or `@user`; their pull requests and issues close |
-| `unvouch [@user]`           | Removes the author, or `@user`, from the list                       |
+| Comment                     | Effect                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------- |
+| `vouch [@user] [reason]`    | Vouches for the author, or for `@user`                                                |
+| `denounce [@user] [reason]` | Blocks the author, or `@user`: their issues close, their pull requests fail the check |
+| `unvouch [@user]`           | Removes the author, or `@user`, from the list                                         |
 
 Each one opens a pull request against `.github/VOUCHED.td` that a maintainer approves and merges
 like any other; the change takes effect once it is on `main`. Comments from anyone below the triage
