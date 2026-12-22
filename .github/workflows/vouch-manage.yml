@@ -8,7 +8,8 @@
 # Only collaborators with the triage role or above are obeyed. main requires a reviewed pull
 # request, so each change opens one on a vouch/ branch for a maintainer to approve and merge; the
 # change applies once it is on main. Opening it needs "Allow GitHub Actions to create and approve
-# pull requests" in the repository's Actions settings.
+# pull requests" in the repository's Actions settings. GitHub holds that pull request's Checks run
+# until someone with write access selects "Approve workflows to run" on it.
 name: Vouch manage
 
 on:
@@ -41,14 +42,11 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-      # To dispatch Checks for the pushed branch: main requires them to merge
-      actions: write
     steps:
       # The action pushes its branch with the checkout's credentials, so they have to persist
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - id: vouch
-        uses: mitchellh/vouch/action/manage-by-issue@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
+      - uses: mitchellh/vouch/action/manage-by-issue@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
         with:
           repo: ${{ github.repository }}
           issue-id: ${{ github.event.issue.number }}
@@ -56,17 +54,6 @@ jobs:
           pull-request: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Start Checks for the pull request
-        if: steps.vouch.outputs.status != 'unchanged'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # The action leaves the checkout on the vouch/ branch it pushed. A GITHUB_TOKEN push starts no
-        # pull_request run, so dispatch the checks main requires
-        run: |
-          set -euo pipefail
-          branch="$(git branch --show-current)"
-          if [[ "$branch" == vouch/* ]]; then gh workflow run checks.yml --ref "$branch"; fi
 
   discussion:
     name: Discussion comment
@@ -82,26 +69,13 @@ jobs:
       contents: write
       discussions: write
       pull-requests: write
-      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - id: vouch
-        uses: mitchellh/vouch/action/manage-by-discussion@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
+      - uses: mitchellh/vouch/action/manage-by-discussion@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
         with:
           discussion-number: ${{ github.event.discussion.number }}
           comment-node-id: ${{ github.event.comment.node_id }}
           pull-request: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Start Checks for the pull request
-        if: steps.vouch.outputs.status != 'unchanged'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # The action leaves the checkout on the vouch/ branch it pushed. A GITHUB_TOKEN push starts no
-        # pull_request run, so dispatch the checks main requires
-        run: |
-          set -euo pipefail
-          branch="$(git branch --show-current)"
-          if [[ "$branch" == vouch/* ]]; then gh workflow run checks.yml --ref "$branch"; fi

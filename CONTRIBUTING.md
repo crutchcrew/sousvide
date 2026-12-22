@@ -109,8 +109,10 @@ request or discussion:
 | `unvouch [@user]`           | Removes the author, or `@user`, from the list                                         |
 
 Each one opens a pull request against `.github/VOUCHED.td` that a maintainer approves and merges
-like any other; the change takes effect once it is on `main`. Comments from anyone below the triage
-role are ignored.
+like any other; the change takes effect once it is on `main`. GitHub Actions opens that pull
+request, so GitHub holds its Checks run: someone with write access selects **Approve workflows to
+run** on it first, which is separate from approving the pull request. Comments from anyone below
+the triage role are ignored.
 
 ## Pull requests
 
