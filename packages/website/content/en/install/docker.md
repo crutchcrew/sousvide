@@ -183,10 +183,9 @@ check, as it often does on a cloud address. Read
 
 Before you turn it on:
 
-- It may not help. WARP's exit addresses are shared by many people, and YouTube shows its bot check to
-  those as well. In a test on 2026-12-22, five WARP addresses in a row were refused for three videos
-  out of four, all of which played over a home connection. If YouTube works from your server today,
-  leave WARP off.
+- It does not always help. Many people share WARP's addresses, and YouTube refuses some of them for
+  hours at a time. sousvide then asks for a new one, which may be refused too. If YouTube works from
+  your server today, you don't need WARP.
 - Cloudflare sees the YouTube traffic that goes through WARP, and its
   [terms](https://www.cloudflare.com/application/terms/) apply. The container does not start until
   you accept them.
@@ -216,6 +215,11 @@ Before you turn it on:
    docker compose up -d --wait
    docker compose logs warp
    ```
+
+YouTube sees WARP's IPv6 address, which it refuses far less often than the IPv4 one. Your server
+needs no IPv6 of its own, but its DNS resolver has to answer with IPv6 addresses. Without them the
+sidecar uses IPv4. The log shows the address in use: one with colons is IPv6. `WARP_EXIT=ipv4` in
+`.env` selects IPv4.
 
 The `warp` service publishes no ports: only sousvide reaches it, on the Compose network. A named
 volume keeps its WARP registration across restarts. sousvide starts once the sidecar reports that

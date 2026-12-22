@@ -48,6 +48,8 @@ services:
   #   restart: unless-stopped
   #   environment:
   #     WARP_ACCEPT_TOS: ${WARP_ACCEPT_TOS:?set WARP_ACCEPT_TOS=yes in .env to accept Cloudflare's terms at https://www.cloudflare.com/application/terms/}
+  #     # The WARP address YouTube sees: ipv6 (it refuses those less often) or ipv4.
+  #     WARP_EXIT: ${WARP_EXIT:-ipv6}
   #   volumes:
   #     # The WARP registration, so a restart keeps its identity.
   #     - warp:/var/lib/cloudflare-warp

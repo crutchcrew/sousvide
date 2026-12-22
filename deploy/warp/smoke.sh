@@ -31,8 +31,9 @@ FROM $image
 RUN apt-get update && apt-get install -y --no-install-recommends microsocks
 DOCKERFILE
 
-# The two listeners as entrypoint.sh starts them, with microsocks on WARP's port.
-container=$(docker run --detach --publish 127.0.0.1::1080 --publish 127.0.0.1::1081 \
+# The two listeners as entrypoint.sh starts them, with microsocks on WARP's port. It leaves from this
+# machine, which may have no IPv6.
+container=$(docker run --detach --env WARP_EXIT=ipv4 --publish 127.0.0.1::1080 --publish 127.0.0.1::1081 \
     --entrypoint /bin/sh "$image-front" -c '
         microsocks -i 127.0.0.1 -p 40000 &
         socat TCP-LISTEN:1080,reuseaddr,fork "EXEC:/usr/local/lib/warp/serve.sh proxy,nofork" &
@@ -66,6 +67,13 @@ trace=$(curl --fail --silent --show-error --max-time 20 --proxy "$proxy" \
 printf '%s\n' "$trace" | grep -Eq '^ip=[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' ||
     fail "the tunnel did not leave over IPv4: $trace"
 pass 'a tunnel to port 443 works and leaves over IPv4'
+
+address=$(docker exec --env WARP_EXIT= "$container" \
+    sh -c '. /usr/local/lib/warp/common.sh; bracket "$(resolve www.youtube.com)"')
+case "$address" in
+    '['*:*']') pass 'hosts resolve to IPv6 by default' ;;
+    *) fail "www.youtube.com did not resolve to IPv6: $address" ;;
+esac
 
 [ "$(connect_status https://example.com:8443/)" = 405 ] || fail 'CONNECT to another port is not 405'
 pass 'CONNECT to another port answers 405'

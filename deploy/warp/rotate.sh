@@ -42,7 +42,7 @@ connect_warp > /dev/null
 new=$(wait_for_warp 3) || new=''
 
 # The same registration often gets the same address back: start over with a new one.
-if [ -z "$new" ] || [ "$new" = "$old" ]; then
+if [ -z "$new" ] || [ "$(network "$new")" = "$(network "$old")" ]; then
     warp-cli --accept-tos disconnect > /dev/null || true
     warp-cli --accept-tos registration delete > /dev/null
     register_warp > /dev/null
@@ -50,7 +50,7 @@ if [ -z "$new" ] || [ "$new" = "$old" ]; then
     new=$(wait_for_warp 4) || new=''
 fi
 
-if [ -z "$new" ] || [ "$new" = "$old" ]; then
+if [ -z "$new" ] || [ "$(network "$new")" = "$(network "$old")" ]; then
     echo "WARP address did not change: $old -> ${new:-none}" >&2
     exit 1
 fi
