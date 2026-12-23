@@ -1,6 +1,8 @@
 import { file } from 'bun'
+import { Database } from 'bun:sqlite'
 
 import { expect, test } from '@playwright/test'
+import { unzipSync } from 'fflate'
 
 import { credentialsFactory } from './setup/factories'
 import { register } from './setup/helpers'
@@ -97,6 +99,45 @@ test.describe('export', () => {
 		})
 		expect(exported).not.toHaveProperty('watch_history')
 		expect(exported).not.toHaveProperty('preferences')
+	})
+
+	test('exports to NewPipe as a database, and says that importing it replaces everything', async ({
+		page,
+	}) => {
+		await register(page, credentialsFactory.build())
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		await page.goto('/account/data')
+		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-server.json')
+		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
+		await importing(page)
+			.getByRole('checkbox', { name: /Subscriptions/u })
+			.uncheck()
+		await page.getByRole('button', { name: 'Import selected' }).click()
+		await expect(page.getByText('Import finished.')).toBeVisible()
+
+		const section = page.getByRole('region', { name: 'Export your library' })
+		const format = section.getByLabel('Format')
+		await format.selectOption('NewPipe')
+		await expect(format).toHaveAccessibleDescription(/replaces all.*Export database/u)
+
+		const downloading = page.waitForEvent('download')
+		await section.getByRole('link', { name: 'Download NewPipe file' }).click()
+		const download = await downloading
+		expect(download.suggestedFilename()).toMatch(/^newpipe-export-\d{4}-\d{2}-\d{2}\.zip$/u)
+
+		const saved = test.info().outputPath(download.suggestedFilename())
+		await download.saveAs(saved)
+		const files = unzipSync(await file(saved).bytes())
+		expect(Object.keys(files)).toEqual(['newpipe.db'])
+
+		const database = Database.deserialize(files['newpipe.db'])
+		expect(database.query('SELECT name FROM playlists ORDER BY display_index').values()).toEqual([
+			['Recipes'],
+			['Liked videos'],
+			['Watch later'],
+		])
+		database.close()
 	})
 
 	test('an export offers only what the format holds, and nothing to download without a choice', async ({
