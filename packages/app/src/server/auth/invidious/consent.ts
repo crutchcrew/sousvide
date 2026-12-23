@@ -1,3 +1,5 @@
+import { EXPORT_FORMATS } from '#/lib/exports'
+
 import { checkCsrf, siteOrigin } from '../../csrf'
 import { HttpError } from '../../http'
 import { INVIDIOUS_JSON } from '../../invidious/http'
@@ -5,7 +7,7 @@ import type { User } from '../../user'
 import { summarizeUserAgent } from '../tokens'
 import { API_TOKEN_IDLE_MS, apiTokens } from './api-tokens'
 import { callbackDestination, validateCallback } from './callback'
-import { parseScopes } from './scopes'
+import { parseScopes, scopeCoversExport } from './scopes'
 
 interface ConsentParameters {
 	scopes: string[]
@@ -20,20 +22,33 @@ interface ConsentView {
 
 const EVERYTHING = 'your subscriptions, playlists and watch history'
 
+const EXPORTED =
+	'your subscriptions, playlists, likes and dislikes, watch history, and hidden channels and videos'
+
+/** Whether a scope lets an app download an export, as `GET /api/v1/auth/export/<format>` checks it. */
+function coversExport(scope: string): boolean {
+	return Object.keys(EXPORT_FORMATS).some((format) =>
+		scopeCoversExport(scope, `GET:export/${format}`),
+	)
+}
+
 /**
  * A scope as the consent page words it. A wildcard over every endpoint is spelled out, since `:*`
- * tells nobody that it reads and changes the whole account; a narrower scope is shown as asked.
+ * tells nobody that it reads and changes the whole account. It doesn't cover the exports, which have
+ * more in them, so their scope says what the file can hold. Any other scope is shown as asked.
  */
 export function scopeLabel(scope: string): string {
 	const [methods, endpoint] = scope.split(':')
 
-	if (endpoint !== '*') {
-		return scope
+	if (endpoint === '*') {
+		return methods === ''
+			? `Full access: read and change ${EVERYTHING}`
+			: `${methods} on everything: ${EVERYTHING}`
 	}
 
-	return methods === ''
-		? `Full access: read and change ${EVERYTHING}`
-		: `${methods} on everything: ${EVERYTHING}`
+	return coversExport(scope)
+		? `${scope}: download a copy of your library, which can include ${EXPORTED}`
+		: scope
 }
 
 /** Where the token goes once approved, as the consent page names it: the callback's scheme and host, never its path or query. */

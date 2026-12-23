@@ -465,7 +465,14 @@ parametry zapytania, łącznie z `hl`, są ignorowane; `region` odczytuje tylko 
   losowy, jak w upstreamie, i przeniesienie go zachowuje. Tytuł, który użytkownik już ma, daje 400,
   jak każde odrzucone wejście tutaj. W przeciwieństwie do upstreamu nie ma limitu liczby playlist
   ani filmów na jednej playliście.
-- **Celowo pominięte (404):** `auth/preferences`, `auth/tokens*`, `auth/export` i `import`,
+- **Eksport (po zalogowaniu):** `GET auth/export/:format` zwraca ten sam plik co natywne
+  `GET /api/exports/:format`, w każdym z jego formatów i z tym samym parametrem `types`. Upstream ma
+  tylko `auth/export/invidious`. Token potrzebuje zakresu, który wymienia eksport:
+  `GET:export/<format>`, na przykład `GET:export/invidious`, albo `GET:export/*` dla wszystkich
+  formatów. Bez niego odpowiedzią jest 403 `Invalid scope`; bez prawidłowych danych logowania 403
+  `Request must be authenticated`; dla nieznanego formatu 404; a gdy lista `types` jest pusta,
+  zawiera nieznaną nazwę lub rodzaj, którego format nie mieści, 400.
+- **Celowo pominięte (404):** `auth/preferences`, `auth/tokens*`, `auth/import/invidious`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` i `mixes`.
 
 **Limity żądań.** Cztery trasy korzystają z puli swojego natywnego odpowiednika, więc klient nie może
@@ -475,6 +482,14 @@ puli natywnej trasy komentarzy, a `POST auth/history/:id` z puli natywnych zapis
 postępu. Pusta pula odpowiada 429 `{"error": "Too many requests. Try again later"}` z `Retry-After`.
 
 **Pamięć podręczna.** Każda odpowiedź `auth/*` ma `Cache-Control: no-store`, łącznie z odmowami i 429.
+
+**Zakresy tokenów.** To, co token może robić w `auth/*`, określają jego zakresy (scopes), każdy w
+postaci `METHOD:path`. Zakres bez metody obejmuje każdą metodę, a `*` na końcu ścieżki pasuje do
+wszystkiego, co następuje dalej. Wyjątkiem jest `auth/export`: obejmuje go tylko zakres, który
+wymienia `export/`, więc nie `:*`, `GET:*` ani `GET:e*`. Upstream nie ma takiego wyjątku. Tutaj
+eksport może zawierać filmy ocenione negatywnie oraz ukryte kanały i filmy, których nie zwraca żadna
+inna trasa `/api/v1`. `/authorize_token` prosi o `:*`, gdy żądanie nie podaje zakresów, więc
+aplikacja, która potrzebuje obu, musi poprosić o `:*,GET:export/*`.
 
 **Adresy URL multimediów.** Wideo, DASH/HLS, napisy, miniatury i storyboardy są przepisywane na tę
 instancję i podpisywane. Podpisy są ważne najwyżej 6 godzin (klienci pobierają dokument filmu

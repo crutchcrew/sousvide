@@ -463,7 +463,14 @@ parámetros de query desconocidos, incluido `hl`, se ignoran; `region` solo lo l
   entrada es aleatorio, como en upstream, y se conserva al moverla. Un título que el usuario ya
   tiene da 400, como toda entrada rechazada aquí. A diferencia de upstream, no hay límite en el
   número de playlists ni de vídeos por playlist.
-- **Omitidas a propósito (404):** `auth/preferences`, `auth/tokens*`, `auth/export` e `import`,
+- **Exportación (con sesión iniciada):** `GET auth/export/:format` devuelve el mismo archivo que la
+  ruta nativa `GET /api/exports/:format`, en todos sus formatos y con el mismo parámetro `types`.
+  Upstream solo tiene `auth/export/invidious`. Un token necesita un scope que nombre la exportación:
+  `GET:export/<format>`, por ejemplo `GET:export/invidious`, o `GET:export/*` para todos los
+  formatos. Sin él, la respuesta es 403 `Invalid scope`; sin credenciales válidas, 403
+  `Request must be authenticated`; con un formato desconocido, 404; y si la lista `types` está
+  vacía, tiene un nombre desconocido o un tipo que el formato no admite, 400.
+- **Omitidas a propósito (404):** `auth/preferences`, `auth/tokens*`, `auth/import/invidious`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` y `mixes`.
 
 **Límites de peticiones.** Cuatro rutas consumen el cupo de su gemela nativa, para que un cliente no
@@ -475,6 +482,14 @@ nativas de historial y progreso. Un cupo vacío responde 429
 
 **Caché.** Todas las respuestas de `auth/*` llevan `Cache-Control: no-store`, incluidos los rechazos y
 el 429.
+
+**Scopes de los tokens.** Lo que un token puede hacer en `auth/*` lo fijan sus scopes, cada uno con
+la forma `METHOD:path`. Sin método, vale para cualquiera, y un `*` al final de la ruta coincide con
+todo lo que siga. La excepción es `auth/export`: solo la cubre un scope que nombre `export/`, así
+que `:*`, `GET:*` y `GET:e*` no sirven. Upstream no tiene esta excepción. Aquí una exportación puede
+contener los vídeos que no te gustan y los canales y vídeos ocultos, que ninguna otra ruta de
+`/api/v1` devuelve. `/authorize_token` pide `:*` cuando la petición no indica scopes, así que una
+app que necesite ambas cosas debe pedir `:*,GET:export/*`.
 
 **URL de medios.** El vídeo, DASH/HLS, los subtítulos, las miniaturas y los storyboards se reescriben
 hacia esta instancia y se firman. Las firmas duran 6 horas como máximo (los clientes vuelven a
