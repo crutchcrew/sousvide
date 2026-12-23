@@ -8,6 +8,7 @@ const allOn = {
 	...config,
 	sousvideAccess: 'private',
 	sponsorblockUrl: 'https://sponsor.example',
+	dearrowUrl: 'https://dearrow.example',
 	youtubeDislikesEnabled: true,
 	aislist: true,
 	invidiousApi: true,
@@ -18,6 +19,7 @@ const allOff = {
 	...config,
 	sousvideAccess: 'public',
 	sponsorblockUrl: '',
+	dearrowUrl: '',
 	youtubeDislikesEnabled: false,
 	aislist: false,
 	invidiousApi: false,
@@ -33,6 +35,7 @@ describe('instanceDocument', () => {
 			firstAccount: false,
 			features: {
 				sponsorblock: true,
+				dearrow: true,
 				dislikes: true,
 				aislist: true,
 				invidiousApi: true,
@@ -49,6 +52,7 @@ describe('instanceDocument', () => {
 			firstAccount: false,
 			features: {
 				sponsorblock: false,
+				dearrow: false,
 				dislikes: false,
 				aislist: false,
 				invidiousApi: false,
