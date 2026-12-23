@@ -75,6 +75,9 @@ las posiciones más recientes, y los vídeos que faltan se colocan al principio 
 mismo título. Si esa playlist está compartida con más gente que la de la copia, la de la copia se
 añade por separado, con «(imported)» en el título.
 
+Un archivo de otra aplicación nunca añade vídeos a una playlist que compartes. Si la tuya con el mismo
+título es pública o no listada, los vídeos van a otra privada, con «(imported)» en el título.
+
 ## Exporta a otra aplicación
 
 Para llevarte tu biblioteca a otra aplicación, elige su formato en la misma sección de **Settings →

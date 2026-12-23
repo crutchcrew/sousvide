@@ -80,6 +80,10 @@ plus récentes sont conservés, et les vidéos manquantes sont placées en haut 
 même titre. Si cette playlist est partagée plus largement que celle de la sauvegarde, celle de la
 sauvegarde est ajoutée séparément, avec « (imported) » dans son titre.
 
+Un fichier venant d'une autre application n'ajoute jamais de vidéos à une playlist que vous partagez.
+Si votre playlist du même titre est publique ou non listée, elles vont dans une playlist privée
+distincte, avec « (imported) » dans son titre.
+
 ## Exporter vers une autre application
 
 Pour emporter votre bibliothèque dans une autre application, choisissez son format dans la même

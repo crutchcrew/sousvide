@@ -79,6 +79,10 @@ jetzigen Bewertungen und neuere Positionen bleiben erhalten, und fehlende Videos
 Playlist mit demselben Titel nach oben. Ist diese Playlist für mehr Personen sichtbar als die in der
 Sicherung, wird die gesicherte getrennt angelegt, mit „(imported)“ im Titel.
 
+Eine Datei aus einer anderen App fügt einer Playlist, die du teilst, nie Videos hinzu. Ist deine
+Playlist mit demselben Titel öffentlich oder nicht gelistet, kommen sie in eine eigene private
+Playlist mit „(imported)“ im Titel.
+
 ## In eine andere App exportieren
 
 Um deine Bibliothek in eine andere App mitzunehmen, wähle im selben Abschnitt unter **Settings →

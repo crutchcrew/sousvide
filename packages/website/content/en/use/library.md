@@ -73,6 +73,9 @@ and missing videos go to the top of your playlist with the same title. If that p
 more widely than the one in the backup, the backup's is added separately, with “(imported)” in its
 title.
 
+A file from another app never adds videos to a playlist you share. If your playlist with the same
+title is public or unlisted, they go to a separate private one, with “(imported)” in its title.
+
 ## Export to another app
 
 To take your library to another app, pick its format in the same section of **Settings → Data**,
