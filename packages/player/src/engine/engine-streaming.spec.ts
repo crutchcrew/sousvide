@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, spyOn, vi } from 'bun:test'
 
+import { playbackFactory } from '../../tests/factories/playback'
 import { PlaybackDiagnostics } from './diagnostics'
 import { loadingEngine, pending, setupEngineTests, shaka } from './engine-test-harness'
 
@@ -194,4 +195,44 @@ describe('player engine streaming failures', () => {
 			expect(retry.mock.calls).toEqual([[0]])
 		})
 	})
+
+	it.each([false, true])(
+		'keeps the position when a switch replaces a reload of an unloaded video (paused: %s)',
+		async (paused) => {
+			const playback = playbackFactory.build()
+			const { engine, lookup, player, video } = await loadingEngine(false, playback)
+			const element = { readyState: 4, currentTime: 42, paused }
+
+			for (const key of ['readyState', 'currentTime', 'paused'] as const) {
+				Object.defineProperty(video, key, { configurable: true, get: () => element[key] })
+			}
+
+			const play = spyOn(video, 'play').mockResolvedValue()
+			const unloading = Promise.withResolvers<undefined>()
+			const unloaded = Promise.withResolvers<undefined>()
+			const load = spyOn(player, 'load')
+
+			const unload = spyOn(player, 'unload').mockImplementationOnce(async () => {
+				// As in a browser: the emptied element is paused at 0, without a pause event.
+				Object.assign(element, { readyState: 0, currentTime: 0, paused: true })
+				unloading.resolve()
+				await unloaded.promise
+			})
+
+			pending.push(() => {
+				play.mockRestore()
+				unload.mockRestore()
+			})
+			lookup.mockResolvedValue(playback)
+
+			const recovery = engine.switchProtocol('dash')
+			await unloading.promise
+			const switched = engine.switchProtocol('hls')
+			unloaded.resolve()
+			await Promise.all([recovery, switched])
+
+			expect(load.mock.calls.at(-1)?.[1]).toBe(42)
+			expect(play).toHaveBeenCalledTimes(paused ? 0 : 1)
+		},
+	)
 })

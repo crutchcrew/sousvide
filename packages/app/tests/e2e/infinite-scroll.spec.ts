@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { generateNKeysBetween } from 'fractional-indexing'
 
 import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { centreRow, register } from './setup/helpers'
 
 const CHANNEL_ID = 'UCInfiniteScrollE2eTest0'
 
@@ -144,9 +144,7 @@ test.describe('infinite scroll', () => {
 
 		const row = page.locator(HISTORY).filter({ hasText: /Scroll 77$|Scroll 77\D/u })
 
-		await row.evaluate((element) => {
-			element.scrollIntoView({ block: 'center' })
-		})
+		await centreRow(row)
 
 		const before = await row.boundingBox()
 

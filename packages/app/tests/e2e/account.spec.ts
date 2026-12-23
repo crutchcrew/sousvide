@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import sharp from 'sharp'
 
 import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { openAccountMenu, register } from './setup/helpers'
 
 /* Signs up through the plain form, in a context of its own address so the registration limit holds. */
 async function registerWithoutScript(plain: Page) {
@@ -33,7 +33,7 @@ test.describe('account', () => {
 		await expect(
 			page.getByRole('heading', { name: 'Start your feed with subscriptions' }),
 		).toBeVisible()
-		await page.getByRole('button', { name: 'Account menu' }).click()
+		await openAccountMenu(page)
 		await page.getByRole('menuitem', { name: 'Sign out' }).click()
 		await expect(page.getByRole('button', { name: 'Account menu' })).toHaveCount(0)
 		await page.goto('/account')
