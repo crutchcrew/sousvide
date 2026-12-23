@@ -167,15 +167,16 @@ describe('Invidious and TubeHaus exports', () => {
 			const response = await exported(owner, format)
 			await events(await confirm({ body: await response.text(), user: other, types: 'playlists' }))
 
-			expect(
-				stored(other.id).playlists.map(({ title, videos }) => [
-					title,
-					videos.map(({ videoId }) => videoId),
-				]),
-			).toEqual([
-				['Liked videos (imported)', ['invidious01']],
-				['Liked videos (2)', ['invidious03']],
+			const lists = stored(other.id).playlists.map(({ title, videos }) => [
+				title,
+				videos.map(({ videoId }) => videoId),
 			])
+
+			expect(lists).toHaveLength(2)
+			expect(Object.fromEntries(lists)).toEqual({
+				'Liked videos (imported)': ['invidious01'],
+				'Liked videos (2)': ['invidious03'],
+			})
 		},
 	)
 
