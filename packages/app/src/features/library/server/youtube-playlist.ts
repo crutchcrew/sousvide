@@ -2,14 +2,14 @@ import { Misc, Utils, YTNodes, type YT } from 'youtubei.js'
 
 import type { VideoCardData } from '#/lib/video-card'
 import { recordYoutubeRequest } from '#/server/cache'
-import { decodeCursor, encodeCursor } from '#/server/cursor'
 import { guard } from '#/server/upstream'
 import { fromLockupVideo } from '#/server/video-card'
 import { parseLockup, withTimeout, youtube, YOUTUBE_DEFAULT_TIMEOUT_MS } from '#/server/youtube'
 
 import {
-	continuationCursor,
 	continuationToken,
+	decodeContinuation,
+	encodeContinuation,
 	fetchContinuationFromYoutube,
 } from './youtube-playlist-continuation'
 
@@ -142,7 +142,7 @@ export async function getYoutubePlaylist(
 		fetchContinuation = fetchContinuationFromYoutube,
 	}: YoutubePlaylistPageDeps & { cursor?: string } = {},
 ): Promise<YoutubePlaylistResult> {
-	const token = cursor === undefined ? null : decodeCursor(continuationCursor(id), cursor).token
+	const token = cursor === undefined ? null : decodeContinuation(id, cursor)
 	const playlist = await loadYoutubePlaylist(id, fetchPlaylist)
 
 	const page =
@@ -171,7 +171,7 @@ export async function getYoutubePlaylist(
 	return {
 		header,
 		videos,
-		nextCursor: next === null ? null : encodeCursor(continuationCursor(id), { token: next }),
+		nextCursor: next === null ? null : encodeContinuation(id, next),
 	}
 }
 

@@ -97,6 +97,33 @@ describe('loadPlaylistPage', () => {
 			expect(await loadPlaylistPage(null, 'PLlong', cursor, youtube.deps)).toEqual(denied)
 		})
 
+		it('refuses a cursor that pairs it with the token of another playlist', async () => {
+			const youtube = youtubeWithPlaylist()
+			const other = await loadPlaylistPage(null, 'PLother', null, youtube.deps)
+
+			const { searchParams } = new URL(
+				`http://localhost/${other.kind === 'youtube' ? other.olderSearch : ''}`,
+			)
+
+			// As anyone can: a cursor is readable, and names its list in plain text.
+			const forged = new TextDecoder()
+				.decode(
+					Uint8Array.fromBase64((searchParams.get('cursor') ?? '').slice('sv1.'.length), {
+						alphabet: 'base64url',
+					}),
+				)
+				.replace('PLother', 'PLlong')
+
+			const cursor = `sv1.${new TextEncoder().encode(forged).toBase64({ alphabet: 'base64url', omitPadding: true })}`
+
+			expect(forged).toContain('PLlong')
+			expect(await loadPlaylistPage(null, 'PLlong', cursor, youtube.deps)).toEqual({
+				kind: 'status',
+				status: 400,
+			})
+			expect(youtube.deps.fetchContinuation).not.toHaveBeenCalled()
+		})
+
 		it('answers 400 for a malformed cursor and for one of another playlist', async () => {
 			const youtube = youtubeWithPlaylist()
 			const { cursor } = await openYoutube(null, youtube)

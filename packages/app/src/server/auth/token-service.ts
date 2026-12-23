@@ -24,6 +24,13 @@ export const invidiousMediaSigner = await createSigner({
 	maxTtlSeconds: 6 * 60 * 60,
 })
 
+/** Ties YouTube's token for the next videos of a playlist to that playlist, in the web page's cursor. */
+export const playlistCursorSigner = await createSigner({
+	secrets,
+	info: 'sousvide playlist cursor v1',
+	maxTtlSeconds: 30 * 24 * 60 * 60,
+})
+
 /** Cache credentials without retaining a password or an unkeyed password hash in memory. */
 export function credentialCacheKey(header: string): string {
 	return new CryptoHasher('sha256', secrets[0]).update(header).digest('hex')
