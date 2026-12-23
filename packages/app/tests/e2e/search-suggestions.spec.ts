@@ -229,12 +229,23 @@ test.describe('search suggestions', () => {
 
 		const setting = page.getByRole('checkbox', { name: 'Search suggestions' })
 		await expect(page.locator('astro-island', { has: setting })).not.toHaveAttribute('ssr')
+		// A page opened while the choice is being saved comes with the old one, until the save is done.
+		const saving = Promise.withResolvers<undefined>()
+
+		await page.route('**/api/account/preferences', async (route) => {
+			await saving.promise
+			await route.continue()
+		})
 		await setting.uncheck()
-		await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible()
+		await page.getByRole('link', { name: 'Appearance', exact: true }).click()
+		await expect(page).toHaveURL(/\/account\/appearance$/u)
+		await expect(page.getByRole('combobox', { name: 'Search' })).toBeVisible()
+		saving.resolve()
+		await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible()
 
 		// The account decides, not what this browser remembers.
 		await page.context().clearCookies({ name: 'sousvide:search-suggestions' })
-		await page.reload()
+		await page.goto('/account/recommendations')
 		await expect(setting).not.toBeChecked()
 		await page.getByRole('searchbox', { name: 'Search' }).fill('cats')
 		// oxlint-disable-next-line playwright/no-wait-for-timeout -- what is checked is that nothing happens

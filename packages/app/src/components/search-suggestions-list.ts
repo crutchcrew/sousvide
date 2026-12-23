@@ -31,6 +31,11 @@ function announce(input: HTMLInputElement, text: string) {
 	line.textContent = text
 }
 
+/** Tells a screen reader how many options there are. */
+function announceCount(input: HTMLInputElement, count: number) {
+	announce(input, `${count} ${count === 1 ? 'suggestion' : 'suggestions'}`)
+}
+
 /** Takes the list off the page. */
 export function closeList(): void {
 	if (!open) {
@@ -100,10 +105,7 @@ export function showList(
 	open = { input, list }
 	input.setAttribute('aria-expanded', 'true')
 	input.setAttribute('aria-controls', LIST_ID)
-	announce(
-		input,
-		`${suggestions.length} ${suggestions.length === 1 ? 'suggestion' : 'suggestions'}`,
-	)
+	announceCount(input, suggestions.length)
 }
 
 /** The option the arrow keys are on. */
@@ -158,5 +160,7 @@ export function narrowList(text: string): void {
 
 	if (list.childElementCount === 0) {
 		closeList()
+	} else {
+		announceCount(input, list.childElementCount)
 	}
 }

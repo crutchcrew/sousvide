@@ -29,10 +29,14 @@
 
 	const id = $props.id()
 
-	async function save() {
+	function applyToPage() {
 		document.documentElement.toggleAttribute('data-search-suggestions', enabled)
-		writeSuggestionsCookie(enabled)
 		syncSuggestions()
+	}
+
+	async function save() {
+		applyToPage()
+		writeSuggestionsCookie(enabled)
 
 		if (props.authenticated !== true) {
 			return
@@ -53,6 +57,8 @@
 				throw new Error('Could not save your changes')
 			}
 
+			// A page opened during the save was still rendered with the old choice.
+			applyToPage()
 			message = 'Changes saved.'
 		} catch {
 			failed = true

@@ -92,10 +92,10 @@ suas recomendações. Vem ativado por padrão; desative para vê-los de novo. A 
 aparece quando a instância está com a AiSList desativada.
 
 **Search suggestions** sugere pesquisas enquanto você digita nos campos de pesquisa do site. Vem
-ativado por padrão. O servidor então envia a consulta incompleta ao YouTube, e seu navegador só entra
-em contato com o servidor; um link colado não é enviado. Desative para que nada seja enviado até você
-pesquisar. Visitantes sem login têm a mesma caixa de seleção no fim de cada página, e a escolha fica
-guardada no navegador deles.
+ativado por padrão. O servidor então envia a consulta incompleta ao YouTube, e seu navegador só
+entra em contato com o servidor; um link colado não é enviado. Desative para que nada seja enviado
+até você pesquisar. Em uma instância pública, visitantes sem login têm a mesma caixa de seleção no
+fim de cada página, e a escolha fica guardada no navegador deles.
 
 Esta aba também lista os canais e vídeos que você pediu para o sousvide não recomendar, com uma ação
 **Allow** para cada um.

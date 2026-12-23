@@ -96,8 +96,8 @@ Checkbox wird nicht angezeigt, wenn die AiSList auf der Instanz abgeschaltet ist
 **Search suggestions** schlägt Suchanfragen vor, während du in den Suchfeldern der Seite tippst. Das
 ist standardmäßig an. Der Server sendet dann die unfertige Suchanfrage an YouTube, und dein Browser
 kontaktiert nur den Server; ein eingefügter Link wird nicht gesendet. Schalte es aus, damit vor dem
-Absenden der Suche nichts gesendet wird. Besucher ohne Anmeldung haben dieselbe Checkbox unten auf
-jeder Seite; ihre Wahl bleibt in ihrem Browser gespeichert.
+Absenden der Suche nichts gesendet wird. Auf einer öffentlichen Instanz haben Besucher ohne
+Anmeldung dieselbe Checkbox unten auf jeder Seite; ihre Wahl bleibt in ihrem Browser gespeichert.
 
 Dieser Tab listet außerdem die Kanäle und Videos, die sousvide dir nicht empfehlen soll, jeweils mit
 einer Aktion **Allow**.

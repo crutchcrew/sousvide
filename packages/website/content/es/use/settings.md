@@ -97,8 +97,8 @@ verlos. La casilla no se muestra cuando la instancia tiene desactivada la AiSLis
 **Search suggestions** sugiere búsquedas mientras escribes en los campos de búsqueda del sitio. Está
 activado por defecto. El servidor envía entonces a YouTube la consulta sin terminar, y tu navegador
 solo contacta con el servidor; un enlace pegado no se envía. Desactívalo para que no se envíe nada
-hasta que busques. Quienes no han iniciado sesión tienen la misma casilla al final de cada página, y
-su elección se guarda en su navegador.
+hasta que busques. En una instancia pública, quienes no han iniciado sesión tienen la misma casilla
+al final de cada página, y su elección se guarda en su navegador.
 
 Esta pestaña también muestra los canales y vídeos que le dijiste a sousvide que no recomendara, con
 una acción **Allow** para cada uno.
