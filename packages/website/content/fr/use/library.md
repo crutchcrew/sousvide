@@ -71,6 +71,9 @@ vidéo, chaînes et vidéos masquées. Les playlists privées sont incluses : ga
 vous. Votre compte, vos paramètres et vos choix de recommandation (**Not interested**, **Don't
 recommend channel**) n'y figurent pas.
 
+Au départ, tout est coché. La sauvegarde ne contient que ce qui est coché : pour qu'elle soit
+complète, laissez toutes les cases cochées.
+
 Pour la restaurer, [importez le fichier](subscriptions.md#importer-vos-données) sur la même page,
 sur ce serveur ou un autre. L'import n'ajoute que ce qui manque : vos votes actuels et les positions
 plus récentes sont conservés, et les vidéos manquantes sont placées en haut de votre playlist du

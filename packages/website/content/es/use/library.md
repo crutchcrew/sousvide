@@ -66,6 +66,9 @@ ocultos. Incluye las playlists privadas, así que guarda el archivo en un lugar 
 tu cuenta, tus ajustes ni tus decisiones sobre recomendaciones (**Not interested**, **Don't
 recommend channel**).
 
+Al principio está todo marcado. La copia solo contiene lo que esté marcado, así que, para que sea
+completa, deja marcadas todas las casillas.
+
 Para restaurarla, [importa el archivo](subscriptions.md#importa-tus-datos) en la misma página, en
 este servidor o en otro. La importación solo añade lo que falta: se conservan tus votos actuales y
 las posiciones más recientes, y los vídeos que faltan se colocan al principio de tu playlist con el

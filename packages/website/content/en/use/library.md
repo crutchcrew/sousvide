@@ -64,6 +64,9 @@ disliked videos, watch history with your position in each video, and hidden chan
 Private playlists are included, so keep the file private. Your account, your settings and your
 recommendation choices (**Not interested**, **Don't recommend channel**) are not in it.
 
+Everything is ticked at first. The backup has only what is ticked, so for a full one leave every box
+ticked.
+
 To restore it, [import the file](subscriptions.md#import-your-data) on the same page, on this server
 or another one. Importing only adds what is missing: ratings you have now and newer positions stay,
 and missing videos go to the top of your playlist with the same title. If that playlist is shared
