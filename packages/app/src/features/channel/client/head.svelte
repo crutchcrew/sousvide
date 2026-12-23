@@ -6,10 +6,11 @@
 	import { MediaQuery } from 'svelte/reactivity'
 	import type { TransitionConfig } from 'svelte/transition'
 
+	import { describeLink, formatDescription } from '#/lib/format-description'
+
 	import SubscribeButton from '#/components/subscribe-button.svelte'
 
-	import { linkBrand, linkHost } from './link-brands'
-	import LinkLogo from './link-logo.svelte'
+	import LinkLogo, { logoUrl } from './link-logo.svelte'
 
 	interface Profile {
 		id: string
@@ -68,9 +69,11 @@
 			.join(' • '),
 	)
 
-	const description = $derived(profile.description || profile.about?.description)
+	/* YouTube flattens the header's own description to one line and cuts it short, links included. */
+	const description = $derived((profile.about?.description || profile.description).trim())
 
-	const aboutDescription = $derived(profile.about?.description || description)
+	/* A blank line would take one of the two lines the collapsed view has. */
+	const preview = $derived(description.replaceAll(/\n\s*\n/gu, '\n'))
 
 	/* Svelte allows one $props.id() per component; derive both ids from it. */
 	const id = $props.id()
@@ -160,9 +163,9 @@
 		<div class="max-w-2xl text-body leading-normal">
 			<div id={descriptionId} class="flex flex-col gap-2">
 				{#if expanded}
-					{#if aboutDescription}<p class="wrap-anywhere whitespace-pre-wrap">
-							{aboutDescription}
-						</p>{/if}
+					{#if description}<div class="wrap-anywhere whitespace-pre-wrap">
+							{@html formatDescription(description, logoUrl)}
+						</div>{/if}
 					{#if profile.about}
 						{#if profile.about.country}
 							<dl class="flex gap-1 text-muted-foreground">
@@ -173,18 +176,18 @@
 						{#if profile.about.links.length > 0}
 							<ul class="flex flex-wrap gap-2">
 								{#each profile.about.links as link (link.url)}
-									{@const brand = linkBrand(link.url)}
+									{@const target = describeLink(link.url)}
 									<li class="min-w-0">
 										<Chip
-											href={link.url}
-											rel="noopener noreferrer nofollow"
-											target="_blank"
-											title={linkHost(link.url)}
+											href={target.href}
+											rel={target.internal ? undefined : 'noreferrer noopener nofollow'}
+											target={target.internal ? undefined : '_blank'}
+											title={target.host}
 											class="max-w-full"
 										>
-											<LinkLogo {brand} />
+											<LinkLogo brand={target.brand} />
 											<span class="truncate">
-												{link.title || brand?.name || linkHost(link.url)}
+												{link.title || target.label}
 											</span>
 										</Chip>
 									</li>
@@ -193,7 +196,9 @@
 						{/if}
 					{/if}
 				{:else if description}
-					<p class="line-clamp-2 wrap-anywhere whitespace-pre-wrap">{description}</p>
+					<div class="line-clamp-2 wrap-anywhere whitespace-pre-wrap">
+						{@html formatDescription(preview, logoUrl)}
+					</div>
 				{/if}
 			</div>
 			<button
