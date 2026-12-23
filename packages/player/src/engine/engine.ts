@@ -469,6 +469,8 @@ export class Player {
 	#loadId = 0
 	#loadingId: number | null = null
 	#airplayRequested = false
+	/** The Shaka player taking the element, which `#player` holds once it has it. */
+	#attaching: Promise<void> | null = null
 	/** Aborted on dispose: the video element outlives the engine. */
 	readonly #listeners = new AbortController()
 	#disposed = false
@@ -1636,6 +1638,8 @@ export class Player {
 		}
 
 		await this.#unloadVideo()
+		// A player still attaching would take the element from the next engine; attached, it can be destroyed.
+		await this.#attaching?.catch(() => null)
 		await this.#player?.destroy()
 		this.#player = null
 		this.#abr = null
@@ -2127,7 +2131,8 @@ export class Player {
 			video.disableRemotePlayback = true
 		}
 
-		await player.attach(video)
+		this.#attaching = player.attach(video)
+		await this.#attaching
 
 		this.#player = player
 

@@ -34,24 +34,22 @@ that isn't rendered isn't there: without `Player.Keyboard` the keys do nothing, 
 
 ```svelte
 <script lang="ts">
-	import { Player } from '@sousvide/player'
+	import { Player, type PlayerSpec } from '@sousvide/player'
 	import type { PlayerBackend } from '@sousvide/player/backend'
 	import type { Chapter } from '@sousvide/player/chapters'
 
 	import SavePosition from './save-position.svelte'
 
 	interface Props {
-		videoId: string
-		title: string
-		poster: string
+		spec: PlayerSpec
 		backend: PlayerBackend
 		chapters: readonly Chapter[]
 	}
 
-	let { videoId, title, poster, backend, chapters }: Props = $props()
+	let { spec, backend, chapters }: Props = $props()
 </script>
 
-<Player {videoId} {title} {poster} {backend}>
+<Player {spec} {backend}>
 	<Player.Video />
 	<Player.Loading />
 	<Player.Error />
@@ -89,31 +87,41 @@ Declare `Player.Video` before the overlays, which paint over it.
 
 ### `Player`
 
-| Prop              | Type                                                   | Default  | What it does                                                                                                                                |
-| ----------------- | ------------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `videoId`         | `string`                                               | required | The video to play; a new one loads in place                                                                                                 |
-| `title`           | `string`                                               | required | The player's accessible name                                                                                                                |
-| `poster`          | `string`                                               | required | The image shown while the video loads                                                                                                       |
-| `backend`         | `PlayerBackend`                                        | required | [Everything the engine asks the server](#the-backend)                                                                                       |
-| `live`            | `boolean`                                              | `false`  | A live stream is expected, so it never flashes a timer before the engine knows                                                              |
-| `station`         | `boolean`                                              | `false`  | A 24/7 stream: nothing to seek, so no progress bar                                                                                          |
-| `localPosition`   | `boolean`                                              | `true`   | Keeps the viewer's positions in this browser and resumes from them                                                                          |
-| `resumePosition`  | `{ videoId: string; seconds: number } \| null`         | `null`   | Where to resume that video, unless the viewer had all but finished it. Read only with `localPosition={false}`, and `startTime` wins over it |
-| `startTime`       | `number`                                               | none     | Where to start, in seconds; a live stream takes a negative offset from the edge                                                             |
-| `autoplayed`      | `boolean`                                              | `false`  | Nobody chose this start: a queue or Autoplay advance                                                                                        |
-| `seekStep`        | `number`                                               | `10`     | Seconds the arrow keys, media keys and side taps skip                                                                                       |
-| `quality`         | `string`                                               | `'auto'` | The preferred quality: a level such as `1080p`, `auto` or `max`                                                                             |
-| `cellularQuality` | `string`                                               | `'auto'` | The same, on a cellular connection                                                                                                          |
-| `minimumQuality`  | `string`                                               | `'144p'` | The lowest quality to play                                                                                                                  |
-| `diagnostics`     | `() => Promise<DiagnosticsListener>`                   | none     | Loads what the engine reports playback diagnostics to; playback goes on without it if it fails                                              |
-| `captions`        | `readonly TranscriptTrack[]`                           | `[]`     | The video's caption tracks; none without `loadCues`                                                                                         |
-| `loadCues`        | `(track: TranscriptTrack) => Promise<TranscriptCue[]>` | none     | Loads the cues of one of `captions`                                                                                                         |
-| `class`           | `string`                                               | none     | Added to the root element                                                                                                                   |
-| `children`        | `Snippet`                                              | none     | The parts, and features that read the player's context                                                                                      |
+| Prop              | Type                                                                    | Default  | What it does                                                                                   |
+| ----------------- | ----------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `spec`            | `PlayerSpec`                                                            | required | The video to play                                                                              |
+| `backend`         | `PlayerBackend`                                                         | required | [Everything the engine asks the server](#the-backend)                                          |
+| `localPosition`   | `boolean`                                                               | `true`   | Keeps the viewer's positions in this browser and resumes from them                             |
+| `seekStep`        | `number`                                                                | `10`     | Seconds the arrow keys, media keys and side taps skip                                          |
+| `quality`         | `string`                                                                | `'auto'` | The preferred quality: a level such as `1080p`, `auto` or `max`                                |
+| `cellularQuality` | `string`                                                                | `'auto'` | The same, on a cellular connection                                                             |
+| `minimumQuality`  | `string`                                                                | `'144p'` | The lowest quality to play                                                                     |
+| `diagnostics`     | `() => Promise<DiagnosticsListener>`                                    | none     | Loads what the engine reports playback diagnostics to; playback goes on without it if it fails |
+| `loadCues`        | `(videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>` | none     | Loads the cues of one of a video's caption tracks                                              |
+| `class`           | `string`                                                                | none     | Added to the root element                                                                      |
+| `children`        | `Snippet`                                                               | none     | The parts, and features that read the player's context                                         |
 
-`title`, `poster` and `class` follow their props. `startTime` and `autoplayed` are read when a video
-loads. The other options are fixed for the player's lifetime: to change them, render a new player
-(`{#key …}`).
+`spec` and `class` follow their props. The other options are fixed for the player's lifetime: to change
+them, render a new player (`{#key …}`).
+
+### `PlayerSpec`
+
+One video. A `spec` with another `videoId` takes the place of the loaded video on the same `<video>`
+element: its engine and state go, and the new one loads. With the same `videoId` nothing reloads, so
+a change to the rest of the spec waits for the next video. `PlayerState.load(spec)` does the same from
+code.
+
+| Field            | Type                                                       | Default  | What it does                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `videoId`        | `string`                                                   | required | The video's id                                                                                                                                      |
+| `type`           | `'video' \| 'short' \| 'vod' \| 'livestream' \| 'station'` | required | A `livestream` never flashes a timer before the engine knows; a `station` is a 24/7 stream with nothing to seek, so no progress bar                 |
+| `title`          | `string`                                                   | required | The player's accessible name, which does follow the prop                                                                                            |
+| `poster`         | `string`                                                   | required | The image shown while the video loads                                                                                                               |
+| `storyboard`     | `StoryboardSource \| null`                                 | `null`   | The frames `Player.ProgressBarPreview` shows                                                                                                        |
+| `captions`       | `readonly TranscriptTrack[]`                               | `[]`     | The video's caption tracks; none without `loadCues`                                                                                                 |
+| `startTime`      | `number`                                                   | none     | Where to start, in seconds; a live stream takes a negative offset from the edge                                                                     |
+| `resumePosition` | `number \| null`                                           | `null`   | Where to resume, in seconds, unless the viewer had all but finished the video. Read only with `localPosition={false}`, and `startTime` wins over it |
+| `autoplayed`     | `boolean`                                                  | `false`  | Nobody chose this start: a queue or Autoplay advance                                                                                                |
 
 ### Parts
 
@@ -141,7 +149,7 @@ A part takes no props unless the table names them. All of them must sit inside `
 | `Player.FullscreenButton`   |                                               | Enters or leaves fullscreen                                                                                                                                                                                                                      |
 | `Player.QualityBadge`       | `height?: number \| string \| null`           | "HD", "2K" or "4K" for `height`, or for the level playing without it. `Player.Settings` already has one on its gear                                                                                                                              |
 | `Player.ProgressBar`        | `segmentsOnHover?`, `seekHover?`, `children?` | The seek bar along the player's bottom edge, under the row; none on a station. `segmentsOnHover` hides colored segments until it is hovered, focused or dragged (on touch they always show); `seekHover` shows the hover state without a pointer |
-| `Player.ProgressBarPreview` | `storyboard: StoryboardSource \| null`        | The frame under the pointer; goes inside `Player.ProgressBar`                                                                                                                                                                                    |
+| `Player.ProgressBarPreview` |                                               | The spec's `storyboard` frame under the pointer; goes inside `Player.ProgressBar`                                                                                                                                                                |
 | `Player.ProgressBarSegment` | `start`, `end`, `label?`, `color?`            | A range on the seek bar, in seconds: a chapter, or with a CSS `color` a marked range (a point when `start` equals `end`). Goes anywhere in the player                                                                                            |
 
 **Settings**
@@ -206,12 +214,12 @@ can return it:
 </script>
 ```
 
-| Event          | Payload                         | When                                                                                                                                                                                    |
-| -------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `videochange`  | `{ videoId }`                   | A video starts loading                                                                                                                                                                  |
-| `firstplaying` | `{ videoId }`                   | The video plays for the first time                                                                                                                                                      |
-| `position`     | `{ videoId, seconds, leaving }` | A moment to save the position at: every 10 seconds of playback, a pause, the end, and with `leaving: true` when the page is hidden or closed. Never before the first play or while live |
-| `ended`        | `{ videoId }`                   | The video ended                                                                                                                                                                         |
+| Event          | Payload                         | When                                                                                                                                                                                                                     |
+| -------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `videochange`  | `{ videoId }`                   | A video starts loading, the first one or another in its place                                                                                                                                                            |
+| `firstplaying` | `{ videoId }`                   | The video plays for the first time                                                                                                                                                                                       |
+| `position`     | `{ videoId, seconds, leaving }` | A moment to save the position at: every 10 seconds of playback, a pause, the end, and with `leaving: true` when the page is hidden or closed or another video takes its place. Never before the first play or while live |
+| `ended`        | `{ videoId }`                   | The video ended                                                                                                                                                                                                          |
 
 There are no callback props: `PlayerEventMap` is the whole list.
 

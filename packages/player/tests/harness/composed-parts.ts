@@ -1,4 +1,4 @@
-import type { ProgressSegment } from '../../src/ui'
+import type { PlayerSpec, ProgressSegment } from '../../src/ui'
 
 /** The parts `composed-player.svelte` can switch on and off. */
 export interface Parts {
@@ -7,6 +7,8 @@ export interface Parts {
 	longAutoSkip?: boolean
 	touchingAutoSkip?: boolean
 	tapSeek?: boolean
+	/** The video; another one loads in place. */
+	spec: PlayerSpec
 	controls: boolean
 	keyboard: boolean
 	segments: ProgressSegment[]

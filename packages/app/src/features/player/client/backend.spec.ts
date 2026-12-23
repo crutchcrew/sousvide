@@ -172,12 +172,13 @@ describe('AppPlayerBackend', () => {
 	})
 
 	describe('access', () => {
-		it('is the ticket, and none without one', () => {
-			const access = new AppPlayerBackend({ ticket: TICKET }).access()
-			expect(access?.videoId).toBe(VIDEO_ID)
-			expect(access?.expiresAt).toBe(1_800_000_900_000)
-			expect(new AppPlayerBackend({ ticket: null }).access()).toBeNull()
-			expect(new AppPlayerBackend({ ticket: null }).headers()).toEqual({})
+		it('is the ticket of the video it follows, and none without one', () => {
+			const backend = new AppPlayerBackend({ ticket: null })
+			expect(backend.access()).toBeNull()
+			expect(backend.headers()).toEqual({})
+			backend.follow({ ticket: TICKET })
+			expect(backend.access()).toMatchObject({ videoId: VIDEO_ID, expiresAt: 1_800_000_900_000 })
+			expect(ticketHeaders()).toEqual({ [TICKET_HEADER]: TICKET })
 		})
 
 		it('holds a renewed ticket only once told to, and for the page too', async () => {
