@@ -82,14 +82,27 @@ Um deine Bibliothek in eine andere App mitzunehmen, wähle im selben Abschnitt u
 Data** deren Format, entferne die Häkchen bei allem, was nicht mit soll, und lade die Datei
 herunter. Was ein Format nicht aufnehmen kann, steht dort mit dem Grund.
 
-| Format          | Für                                            | Was erhalten bleibt                                                                                                                                   |
-| --------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, auf diesem oder einem anderen Server | Alles: Abos, Playlists, positiv und negativ bewertete Videos, Watch later, Verlauf mit Zeiten und Positionen, ausgeblendete Kanäle und Videos         |
-| Invidious       | Invidious                                      | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos und Watch later als private Playlists, Verlauf ohne Zeiten und Positionen |
-| TubeHaus        | TubeHaus                                       | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists, Verlauf ohne Zeiten und Positionen                                           |
-| OPML            | Feedreader und jede App, die OPML importiert   | Nur Abos                                                                                                                                              |
+| Format          | Für                                                                            | Was erhalten bleibt                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, auf diesem oder einem anderen Server                                 | Alles: Abos, Playlists, positiv und negativ bewertete Videos, Watch later, Verlauf mit Zeiten und Positionen, ausgeblendete Kanäle und Videos         |
+| Google Takeout  | Apps, die ein Google Takeout importieren, etwa LibreTube, NewPipe und TubeHaus | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos, Watch later, Verlauf mit Zeiten, aber ohne Positionen                    |
+| FreeTube        | FreeTube                                                                       | Abos, Playlists mit Beschreibung, positiv bewertete Videos als Favorites, Watch later, Verlauf mit Zeiten und Positionen                              |
+| Invidious       | Invidious                                                                      | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos und Watch later als private Playlists, Verlauf ohne Zeiten und Positionen |
+| TubeHaus        | TubeHaus                                                                       | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists, Verlauf ohne Zeiten und Positionen                                           |
+| OPML            | Feedreader und jede App, die OPML importiert                                   | Nur Abos                                                                                                                                              |
 
 Öffne in Invidious **Settings → Import/export data** und wähle **Import Invidious JSON data**.
 Invidious nimmt höchstens 500 Videos pro Playlist an, deshalb kommt eine längere in Teilen an, etwa
 „Mix“ und „Mix (part 2)“; bei TubeHaus liegt die Grenze bei 5.000. Wer dieselbe Datei zweimal in
 Invidious importiert, bekommt ihre Playlists doppelt.
+
+Die Dateien für Google Takeout und FreeTube sind ZIP-Archive. Entpacke sie zuerst: Die meisten Apps
+nehmen die enthaltenen Dateien einzeln an. Öffne in FreeTube **Settings → Data** und wähle
+`freetube-profiles.db` für **Import Subscriptions**, `freetube-playlists.db` für **Import
+Playlists** und `freetube-history.db` für **Import History**.
+
+Um deine Bibliothek zwischen sousvide-Servern umzuziehen, nimm die sousvide-Sicherung. Wird eine
+Google-Takeout- oder FreeTube-Datei wieder in sousvide importiert, gehen Positionen sowie
+Beschreibung und Sichtbarkeit der Playlists verloren: Ein Takeout enthält keine Positionen, und den
+Rest liest sousvide nicht. Außerdem lehnt es ein Takeout mit mehr als 200 Playlist-Dateien ab; Watch
+later, positiv bewertete Videos und `playlists.csv` zählen mit.
