@@ -65,10 +65,10 @@ Rules that apply to all of them:
 
 ## YouTube outbound proxy
 
-| Variable                            | Type / allowed values                     | Default | Meaning                                                                                                                                                                                          |
-| ----------------------------------- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SOUSVIDE_YOUTUBE_PROXY`            | absolute `http://` URL, no credentials    | unset   | HTTP proxy with CONNECT, such as `http://proxy:3128`. Every Google and YouTube request leaves through it; SponsorBlock, Return YouTube Dislike and the AiSList download stay direct.             |
-| `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | absolute `http(s)://` URL, no credentials | unset   | POSTed for a new address on a YouTube bot check or a refused search, then the failed request is retried once. Needs `SOUSVIDE_YOUTUBE_PROXY`. At least 60 s apart, at most three per 30 minutes. |
+| Variable                            | Type / allowed values                     | Default | Meaning                                                                                                                                                                                                                    |
+| ----------------------------------- | ----------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_YOUTUBE_PROXY`            | absolute `http://` URL, no credentials    | unset   | HTTP proxy with CONNECT, such as `http://proxy:3128`. Every Google and YouTube request leaves through it; SponsorBlock, Return YouTube Dislike and the AiSList download stay direct.                                       |
+| `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | absolute `http(s)://` URL, no credentials | unset   | POSTed for a new address on a YouTube bot check or a refused search, then the failed request is retried once. Needs `SOUSVIDE_YOUTUBE_PROXY`. At least 60 s apart, at most three per 30 minutes, one of them for searches. |
 
 A server on a cloud address that gets YouTube's bot check can use this. The proxy must send all
 traffic from one address, because Google video URLs only work from the address that asked for them.

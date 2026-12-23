@@ -92,11 +92,14 @@ nova identidade de visitante, e as URLs de stream que ele tinha guardado. Ele te
 requisição que falhou. Se ela também falhar, você vê o erro de sempre. Um novo endereço não garante
 que o YouTube o aceite.
 
-- Só a verificação anti-bot pede um novo endereço. Um vídeo privado ou com restrição de idade não
+- A verificação anti-bot pede um novo endereço, assim como uma busca que o Google responde com a
+  página "Sorry...". Um vídeo privado ou com restrição de idade não
   pede.
 - Requisições que falham ao mesmo tempo compartilham uma única rotação.
 - As rotações têm pelo menos 60 segundos de intervalo e são no máximo três a cada 30 minutos. As
   seguintes são ignoradas.
+- As buscas ficam com no máximo uma dessas três. A busca de uma pessoa pode parar os vídeos que outras
+  estão assistindo na mesma instância.
 - Um vídeo que já estava tocando pode parar, porque as URLs de stream dele pertencem ao endereço
   antigo. Recarregue a página.
 - Cada rotação escreve uma linha de log `[youtube-proxy] rotation result=...` com o motivo e é

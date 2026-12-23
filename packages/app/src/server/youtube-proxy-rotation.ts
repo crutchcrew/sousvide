@@ -12,6 +12,12 @@ const WINDOW_MS = 30 * 60_000
 
 const MAX_PER_WINDOW = 3
 
+/**
+ * A rotation cuts off videos that still play for everyone on the instance, and a refused search does not
+ * mean videos are refused. So searches get one per window, which leaves two for the bot check.
+ */
+const MAX_FOR_SEARCH_PER_WINDOW = 1
+
 const rotations = counter('youtube_proxy_rotations_total', 'YouTube proxy rotations by result')
 
 const listeners = new Set<() => void>()
@@ -79,6 +85,10 @@ function record(result: 'ok' | 'failed' | 'skipped', reason: string, log = true)
 	}
 }
 
+interface RotationRequest {
+	forSearch?: boolean
+}
+
 interface RotationOptions {
 	url?: string
 	now?: () => number
@@ -94,10 +104,10 @@ export function createProxyRotation({
 	url,
 	now = Date.now,
 	reset = notifyRotation,
-}: RotationOptions): (reason: string) => Promise<boolean> {
+}: RotationOptions): (reason: string, request?: RotationRequest) => Promise<boolean> {
 	let flight: Promise<boolean> | undefined
 	let lastFinished = -Infinity
-	let attempts: number[] = []
+	let attempts: { at: number; forSearch: boolean }[] = []
 	let skipLogged = false
 
 	async function rotate(endpoint: string, reason: string): Promise<boolean> {
@@ -137,7 +147,7 @@ export function createProxyRotation({
 	}
 
 	// oxlint-disable-next-line typescript/promise-function-async -- Returns the shared flight itself.
-	return (reason) => {
+	return (reason, { forSearch = false } = {}) => {
 		if (url === undefined) {
 			return Promise.resolve(false)
 		}
@@ -147,9 +157,13 @@ export function createProxyRotation({
 		}
 
 		const time = now()
-		attempts = attempts.filter((at) => time - at < WINDOW_MS)
+		attempts = attempts.filter(({ at }) => time - at < WINDOW_MS)
 
-		if (time - lastFinished < COOLDOWN_MS || attempts.length >= MAX_PER_WINDOW) {
+		const searchSpent =
+			forSearch &&
+			attempts.filter((earlier) => earlier.forSearch).length >= MAX_FOR_SEARCH_PER_WINDOW
+
+		if (time - lastFinished < COOLDOWN_MS || attempts.length >= MAX_PER_WINDOW || searchSpent) {
 			// Every request that meets the bot check lands here while the limits hold: count them all,
 			// log the first.
 			record('skipped', reason, !skipLogged)
@@ -158,7 +172,7 @@ export function createProxyRotation({
 			return Promise.resolve(false)
 		}
 
-		attempts.push(time)
+		attempts.push({ at: time, forSearch })
 		skipLogged = false
 
 		const current = rotate(url, reason).finally(() => {

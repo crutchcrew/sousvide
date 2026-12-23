@@ -5,7 +5,7 @@ import { Utils } from 'youtubei.js'
 import { rotateProxy, sorryError } from '#tests/helpers/proxy-rotation'
 
 import { YoutubeBlockedError } from './youtube'
-import { retryOnNewAddress } from './youtube-proxy-retry'
+import { retryOnNewAddress, retrySearchOnNewAddress } from './youtube-proxy-retry'
 import * as rotation from './youtube-proxy-rotation'
 
 const BOT_CHECK = 'Sign in to confirm you’re not a bot'
@@ -27,15 +27,16 @@ describe('retry on a new proxy address', () => {
 		expect(request).toHaveBeenCalledWith(`playback: ${BOT_CHECK}`)
 	})
 
-	it('runs the request once more after Google refused the address with its Sorry page', async () => {
+	it('runs a search once more after Google refused the address, on the rotation searches get', async () => {
 		const request = spyOn(rotation, 'requestProxyRotation').mockResolvedValue(true)
 
 		const attempt = mock(async () => 'results')
 		attempt.mockRejectedValueOnce(sorryError())
 
-		expect(await retryOnNewAddress('search', attempt)).toBe('results')
+		expect(await retrySearchOnNewAddress(attempt)).toBe('results')
 		expect(attempt).toHaveBeenCalledTimes(2)
 		expect(request).toHaveBeenCalledTimes(1)
+		expect(request).toHaveBeenCalledWith(expect.stringMatching(/^search: /u), { forSearch: true })
 	})
 
 	it('retries only once, then reports the bot check', async () => {
@@ -80,10 +81,22 @@ describe('retry on a new proxy address', () => {
 		expect(attempt).toHaveBeenCalledTimes(1)
 	})
 
+	it('leaves the proxy alone for a search 403 without the Sorry page', async () => {
+		const request = spyOn(rotation, 'requestProxyRotation').mockResolvedValue(true)
+		const failure = new Utils.InnertubeError('status code 403', '{"error":{}}')
+
+		const attempt = mock(async () => {
+			throw failure
+		})
+
+		expect(await retrySearchOnNewAddress(attempt).catch((error) => error)).toBe(failure)
+		expect(request).not.toHaveBeenCalled()
+	})
+
 	it.each([
 		['a private video', new YoutubeBlockedError('This video is private', false)],
 		['an age gate', new YoutubeBlockedError('Sign in to confirm your age', false)],
-		['a 403 without the Sorry page', new Utils.InnertubeError('status code 403', '{"error":{}}')],
+		['the page that refuses a search', sorryError()],
 		['any other failure', new Error('Connection reset')],
 	])('leaves the proxy alone for %s', async (_name, failure) => {
 		const request = spyOn(rotation, 'requestProxyRotation').mockResolvedValue(true)

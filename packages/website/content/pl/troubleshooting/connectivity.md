@@ -88,11 +88,14 @@ nową tożsamością odwiedzającego, oraz zachowane adresy URL strumieni. Ponaw
 jeden raz. Jeśli i ono się nie powiedzie, widzisz zwykły błąd. Nowy adres nie gwarantuje, że YouTube
 go zaakceptuje.
 
-- Tylko sprawdzenie pod kątem botów prosi o nowy adres. Film prywatny albo z ograniczeniem wiekowym
+- O nowy adres prosi sprawdzenie pod kątem botów, a także wyszukiwanie, na które Google odpowiada
+  stroną „Sorry...”. Film prywatny albo z ograniczeniem wiekowym
   tego nie robi.
 - Zapytania, które zawodzą w tym samym czasie, współdzielą jedną rotację.
 - Rotacje dzieli co najmniej 60 sekund i jest ich najwyżej trzy w ciągu dowolnych 30 minut. Kolejne
   są pomijane.
+- Wyszukiwania dostają najwyżej jedną z tych trzech rotacji. Wyszukiwanie jednej osoby może zatrzymać
+  filmy, które inni oglądają na tej samej instancji.
 - Film, który już był odtwarzany, może się zatrzymać, bo adresy URL jego strumieni należą do starego
   adresu. Odśwież stronę.
 - Każda rotacja zapisuje linię logu `[youtube-proxy] rotation result=...` z powodem i jest liczona w

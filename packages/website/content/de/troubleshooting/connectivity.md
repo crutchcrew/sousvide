@@ -94,10 +94,13 @@ neue Besucheridentität bekommen, und die Stream-URLs, die es aufbewahrt hatte. 
 die fehlgeschlagene Anfrage noch einmal. Schlägt auch das fehl, siehst du den üblichen Fehler. Eine
 neue Adresse garantiert nicht, dass YouTube sie akzeptiert.
 
-- Nur der Bot-Check fordert eine neue Adresse an. Ein privates oder altersbeschränktes Video nicht.
+- Der Bot-Check fordert eine neue Adresse an, ebenso eine Suche, die Google mit seiner Seite
+  „Sorry...“ beantwortet. Ein privates oder altersbeschränktes Video nicht.
 - Anfragen, die gleichzeitig fehlschlagen, teilen sich eine Rotation.
 - Zwischen Rotationen liegen mindestens 60 Sekunden, und es gibt höchstens drei in 30 Minuten.
   Weitere werden übersprungen.
+- Suchen bekommen höchstens eine dieser drei Rotationen. Die Suche einer Person kann Videos anhalten,
+  die andere auf derselben Instanz gerade ansehen.
 - Ein Video, das bereits lief, kann stehen bleiben, weil seine Stream-URLs zur alten Adresse
   gehören. Lade die Seite neu.
 - Jede Rotation schreibt eine Log-Zeile `[youtube-proxy] rotation result=...` mit ihrem Grund und

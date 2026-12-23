@@ -11,7 +11,7 @@ import {
 	youtube,
 	YOUTUBE_SEARCH_TIMEOUT_MS,
 } from '#/server/youtube'
-import { retryOnNewAddress } from '#/server/youtube-proxy-retry'
+import { retrySearchOnNewAddress } from '#/server/youtube-proxy-retry'
 
 import { parseSearchChannel } from './channel'
 import { searchVideoExtras } from './extras'
@@ -138,7 +138,7 @@ export function searchItemsPage(args: { query: string; sp: string }): Promise<Se
 
 	// oxlint-disable-next-line typescript/promise-function-async -- Forward the retry's promise.
 	function loadOnGoodAddress(): Promise<SearchItemsPage> {
-		return retryOnNewAddress('search', load)
+		return retrySearchOnNewAddress(load)
 	}
 
 	return isFirstSearchPage(args.sp)

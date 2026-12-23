@@ -1,7 +1,7 @@
 import { withWatchProgress } from '#/server/library'
 import { checkLimits, LIMITS, subjectGroup, subjectKey, tooManyRequests } from '#/server/limits'
 import { isSubscribed, type User } from '#/server/user'
-import { retryOnNewAddress } from '#/server/youtube-proxy-retry'
+import { retrySearchOnNewAddress } from '#/server/youtube-proxy-retry'
 
 import type { SearchType } from '../types'
 import { searchPage, type SearchPage } from './search'
@@ -32,7 +32,7 @@ export async function loadSearchResults(
 	user: User | null,
 	{ text, cursor, type }: { text: string; cursor?: string; type: SearchType | null },
 ): Promise<SearchResults> {
-	const page = await retryOnNewAddress('search', async () => searchPage(text, cursor, type))
+	const page = await retrySearchOnNewAddress(async () => searchPage(text, cursor, type))
 	const videos = await withWatchProgress(user, page.videos)
 
 	const states = await Promise.all(

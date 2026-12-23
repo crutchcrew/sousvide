@@ -94,11 +94,14 @@ una nueva identidad de visitante, y las URL de streaming que había guardado. In
 petición que falló. Si también falla, ves el error habitual. Una dirección nueva no garantiza que
 YouTube la acepte.
 
-- Solo la comprobación antibots pide una dirección nueva. Un vídeo privado o con restricción de edad
+- La comprobación antibots pide una dirección nueva, y también una búsqueda a la que Google responde
+  con su página «Sorry...». Un vídeo privado o con restricción de edad
   no lo hace.
 - Las peticiones que fallan al mismo tiempo comparten una sola rotación.
 - Entre rotaciones pasan al menos 60 segundos y hay como máximo tres en 30 minutos. Las siguientes
   se omiten.
+- Las búsquedas reciben como máximo una de esas tres. La búsqueda de una persona puede detener los
+  vídeos que otras están viendo en la misma instancia.
 - Un vídeo que ya se estaba reproduciendo puede detenerse, porque sus URL de streaming pertenecen a
   la dirección anterior. Recarga la página.
 - Cada rotación escribe una línea de log `[youtube-proxy] rotation result=...` con su motivo y se

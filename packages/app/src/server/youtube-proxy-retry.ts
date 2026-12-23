@@ -24,30 +24,56 @@ export async function onOneAddress<T>(attempt: () => Promise<T>): Promise<T> {
 	return attempt()
 }
 
+interface Refusal {
+	/** Whether the failure is about the address, so a new one may help. */
+	refused: (error: Error) => boolean
+	rotate: (reason: string) => Promise<boolean>
+}
+
 /**
- * Runs a YouTube request, and once more when YouTube refused the address (the bot check, or Google's
- * "Sorry..." page) and the proxy then got a new one. A rotation that ran since the request began already
- * changed the refused address, so then none is asked for. `label` names the request in the rotation's
- * log line.
+ * Runs a YouTube request, and once more when YouTube refused the address and the proxy then got a new
+ * one. A rotation that ran since the request began already changed the refused address, so then none is
+ * asked for. `label` names the request in the rotation's log line.
  */
-export async function retryOnNewAddress<T>(label: string, attempt: () => Promise<T>): Promise<T> {
+async function retryAfterRotation<T>(
+	label: string,
+	attempt: () => Promise<T>,
+	{ refused, rotate }: Refusal,
+): Promise<T> {
 	const mark = rotationMark()
 
 	try {
 		return await attempt()
 	} catch (error) {
-		const botCheck = error instanceof YoutubeBlockedError && error.botCheck
-
-		if (!(error instanceof Error) || (!botCheck && !isRefusedAddress(error))) {
+		if (!(error instanceof Error) || !refused(error)) {
 			throw error
 		}
 
 		if (overlapsRotation(mark)) {
 			await rotationSettled()
-		} else if (!(await requestProxyRotation(`${label}: ${error.message}`))) {
+		} else if (!(await rotate(`${label}: ${error.message}`))) {
 			throw error
 		}
 
 		return attempt()
 	}
+}
+
+/** Retries a video's metadata or player request that met the bot check on a new address. */
+export async function retryOnNewAddress<T>(label: string, attempt: () => Promise<T>): Promise<T> {
+	return retryAfterRotation(label, attempt, {
+		refused: (error) => error instanceof YoutubeBlockedError && error.botCheck,
+		rotate: async (reason) => requestProxyRotation(reason),
+	})
+}
+
+/**
+ * Retries a search that Google refused on a new address. Videos may still play on the refused one, so
+ * searches get fewer rotations.
+ */
+export async function retrySearchOnNewAddress<T>(attempt: () => Promise<T>): Promise<T> {
+	return retryAfterRotation('search', attempt, {
+		refused: isRefusedAddress,
+		rotate: async (reason) => requestProxyRotation(reason, { forSearch: true }),
+	})
 }

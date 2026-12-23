@@ -80,17 +80,19 @@ curl -x http://proxy:3128 -sS -o /dev/null -w '%{http_code}\n' https://www.youtu
 ### Address rotation
 
 `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` is for a proxy that can change its address. When a video's
-metadata or player request gets the bot check, or Google answers a search with its "Sorry..." page,
-sousvide POSTs to that URL and waits up to 45 seconds.
+metadata or player request gets the bot check, sousvide POSTs to that URL and waits up to 45 seconds.
 A 2xx answer means the proxy has a new address.
 
 sousvide then starts over what belonged to the old address: its YouTube clients, with a new visitor
 identity, and the stream URLs it had kept. It tries the failed request once more. If that also
 fails, you see the usual error. A new address does not guarantee that YouTube accepts it.
 
-- Only those two refusals ask for a new address. A private or age-restricted video does not.
+- The bot check asks for a new address, and so does a search that Google answers with its "Sorry..."
+  page. A private or age-restricted video does not.
 - Requests that fail at the same time share one rotation.
 - Rotations are at least 60 seconds apart and at most three in any 30 minutes. Later ones are skipped.
+- Searches get at most one of those three. One person's search can stop videos that others on the
+  instance are watching.
 - A video that was already playing may stop, because its stream URLs belong to the old address.
   Reload the page.
 - Each rotation writes a `[youtube-proxy] rotation result=...` log line with its reason and counts in
