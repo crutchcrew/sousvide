@@ -49,6 +49,18 @@ function options(page: Page): Locator {
 	return page.getByRole('listbox', { name: 'Search suggestions' }).getByRole('option')
 }
 
+/** Registers an account and opens its setting. Registration is limited to three per address, so each test has its own. */
+async function openAccountSetting(page: Page, address: string): Promise<Locator> {
+	await page.setExtraHTTPHeaders({ 'x-forwarded-for': address })
+	await register(page)
+	await page.goto('/account/recommendations')
+
+	const setting = page.getByRole('checkbox', { name: 'Search suggestions' })
+	await expect(page.locator('astro-island', { has: setting })).not.toHaveAttribute('ssr')
+
+	return setting
+}
+
 test.describe('search suggestions', () => {
 	test('are picked with the arrow keys and Enter, and closed with Escape', async ({ page }) => {
 		const hosts = new Set<string>()
@@ -220,34 +232,57 @@ test.describe('search suggestions', () => {
 	})
 
 	test('can be turned off on the account', async ({ page }) => {
-		// Registration is limited to three per address, so this one comes from its own.
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': '10.189.0.1' })
-		await register(page)
-
+		const setting = await openAccountSetting(page, '10.189.0.1')
 		const asked = await stubServer(page)
-		await page.goto('/account/recommendations')
 
-		const setting = page.getByRole('checkbox', { name: 'Search suggestions' })
-		await expect(page.locator('astro-island', { has: setting })).not.toHaveAttribute('ssr')
-		// A page opened while the choice is being saved comes with the old one, until the save is done.
+		await setting.uncheck()
+		await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible()
+
+		// The account decides, not what this browser remembers.
+		await page.context().clearCookies({ name: 'sousvide:search-suggestions' })
+		await page.reload()
+		await expect(setting).not.toBeChecked()
+		await page.getByRole('searchbox', { name: 'Search' }).fill('cats')
+		// oxlint-disable-next-line playwright/no-wait-for-timeout -- what is checked is that nothing happens
+		await page.waitForTimeout(600)
+		expect(asked).toEqual([])
+	})
+
+	test('stay off on pages rendered before the choice was saved', async ({ page }) => {
+		const setting = await openAccountSetting(page, '10.189.0.2')
+		const asked = await stubServer(page)
 		const saving = Promise.withResolvers<undefined>()
+		const arrival = Promise.withResolvers<undefined>()
+		const stale = await page.request.get('/account/recommendations')
+		expect(await stale.text()).toContain('data-search-suggestions')
 
 		await page.route('**/api/account/preferences', async (route) => {
 			await saving.promise
 			await route.continue()
 		})
-		await setting.uncheck()
-		await page.getByRole('link', { name: 'Appearance', exact: true }).click()
-		await expect(page).toHaveURL(/\/account\/appearance$/u)
-		await expect(page.getByRole('combobox', { name: 'Search' })).toBeVisible()
-		saving.resolve()
-		await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible()
+		await page.route('**/account/recommendations', async (route) => {
+			await arrival.promise
+			await route.fulfill({ response: stale })
+		})
 
-		// The account decides, not what this browser remembers.
-		await page.context().clearCookies({ name: 'sousvide:search-suggestions' })
-		await page.goto('/account/recommendations')
-		await expect(setting).not.toBeChecked()
+		const saved = page.waitForResponse('**/api/account/preferences')
+		await setting.uncheck()
+
+		// One page arrives while the choice is being saved.
+		await page.getByRole('link', { name: 'Appearance', exact: true }).click()
+		await expect(page.getByRole('heading', { name: 'Theme' })).toBeVisible()
 		await page.getByRole('searchbox', { name: 'Search' }).fill('cats')
+
+		// The next one was rendered before that too, but arrives after it.
+		await page.getByRole('link', { name: 'Recommendations', exact: true }).click()
+		saving.resolve()
+
+		const response = await saved
+		expect(response.status()).toBe(200)
+		arrival.resolve()
+		await expect(page.getByRole('heading', { name: 'Show in recommendations' })).toBeVisible()
+		await expect(setting).not.toBeChecked()
+		await page.getByRole('searchbox', { name: 'Search' }).fill('dogs')
 		// oxlint-disable-next-line playwright/no-wait-for-timeout -- what is checked is that nothing happens
 		await page.waitForTimeout(600)
 		expect(asked).toEqual([])

@@ -31,6 +31,14 @@ let request: AbortController | null = null
 /** Until when a 429 asked to wait. */
 let pausedUntil = 0
 
+/** What this tab's viewer chose, until a page from the server says the same. */
+let choice: { enabled: boolean; viewer: string | undefined } | null = null
+
+/** Whether the search fields may suggest anything now. */
+export function suggestionsEnabled(): boolean {
+	return Object.hasOwn(document.documentElement.dataset, 'searchSuggestions')
+}
+
 /** Closes the list and drops what is still on its way. */
 export function dismissSuggestions(): void {
 	clearTimeout(timer)
@@ -99,7 +107,7 @@ function suggestFor(input: HTMLInputElement) {
 
 	const text = searchText(input)
 
-	if (text === null || !Object.hasOwn(document.documentElement.dataset, 'searchSuggestions')) {
+	if (text === null || !suggestionsEnabled()) {
 		dismissSuggestions()
 
 		return
@@ -187,7 +195,7 @@ function bind(form: HTMLFormElement, input: HTMLInputElement) {
 export function syncSuggestions(): void {
 	dismissSuggestions()
 
-	const enabled = Object.hasOwn(document.documentElement.dataset, 'searchSuggestions')
+	const enabled = suggestionsEnabled()
 
 	for (const slot of document.querySelectorAll<HTMLElement>(SLOT)) {
 		const form = slot.closest('form')
@@ -200,5 +208,27 @@ export function syncSuggestions(): void {
 			slot.dataset.bound = ''
 			bind(form, input)
 		}
+	}
+}
+
+/** Turns suggestions on or off on this page, and on the ones opened from it. */
+export function chooseSuggestions(enabled: boolean): void {
+	const root = document.documentElement
+
+	choice = { enabled, viewer: root.dataset.viewer }
+	root.toggleAttribute('data-search-suggestions', enabled)
+	syncSuggestions()
+}
+
+/** A page rendered before the choice was saved still carries the old one, whenever it arrives. */
+export function keepChoice(): void {
+	const root = document.documentElement
+
+	if (choice?.viewer !== root.dataset.viewer || choice?.enabled === suggestionsEnabled()) {
+		choice = null
+	}
+
+	if (choice) {
+		root.toggleAttribute('data-search-suggestions', choice.enabled)
 	}
 }

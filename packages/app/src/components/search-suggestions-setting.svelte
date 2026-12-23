@@ -4,10 +4,11 @@
 -->
 <script lang="ts">
 	import { Checkbox } from '@sousvide/ui/checkbox'
+	import { onMount } from 'svelte'
 
 	import { writeSuggestionsCookie } from '#/lib/search-suggestions'
 
-	import { syncSuggestions } from './search-suggestions.client'
+	import { chooseSuggestions, suggestionsEnabled } from './search-suggestions.client'
 
 	interface Props {
 		enabled: boolean
@@ -29,13 +30,13 @@
 
 	const id = $props.id()
 
-	function applyToPage() {
-		document.documentElement.toggleAttribute('data-search-suggestions', enabled)
-		syncSuggestions()
-	}
+	/* A choice made in this tab outlives a page that was rendered before it was saved. */
+	onMount(() => {
+		enabled = suggestionsEnabled()
+	})
 
 	async function save() {
-		applyToPage()
+		chooseSuggestions(enabled)
 		writeSuggestionsCookie(enabled)
 
 		if (props.authenticated !== true) {
@@ -57,8 +58,6 @@
 				throw new Error('Could not save your changes')
 			}
 
-			// A page opened during the save was still rendered with the old choice.
-			applyToPage()
 			message = 'Changes saved.'
 		} catch {
 			failed = true
