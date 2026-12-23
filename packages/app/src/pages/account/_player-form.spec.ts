@@ -37,6 +37,9 @@ describe('submitPlayerForm', () => {
 		['sponsorblock_intro_segment', 'false'],
 		['sponsorblock_intro_button', 'false'],
 		['sponsorblock_intro_button', 'true'],
+		['dearrowTitles', 'false'],
+		['dearrowCasual', 'false'],
+		['dearrowCasual', 'true'],
 	]
 
 	let aliceRow: typeof usersTable.$inferSelect
@@ -66,6 +69,10 @@ describe('submitPlayerForm', () => {
 				keyboardShortcuts: false,
 				showDislikes: false,
 				sponsorblock: true,
+				dearrowTitles: false,
+				// Not posted: the page leaves the box out when the instance has no thumbnail server.
+				dearrowThumbnails: true,
+				dearrowCasual: true,
 				sponsorblockCategories: {
 					intro: { segment: false, button: true },
 					sponsor: alice.preferences.sponsorblockCategories.sponsor,

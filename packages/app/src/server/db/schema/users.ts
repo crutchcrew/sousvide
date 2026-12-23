@@ -42,6 +42,12 @@ export interface Preferences {
 	sponsorblockSegmentsOnHover: boolean
 	/** Whether the player draws and prompts for each SponsorBlock category; `toUser` fills categories the row lacks. */
 	sponsorblockCategories: SponsorBlockPreferences
+	/** Show the titles DeArrow users voted for (when the instance offers them). */
+	dearrowTitles: boolean
+	/** Show the thumbnails DeArrow users voted for (when the instance has a thumbnail server). */
+	dearrowThumbnails: boolean
+	/** Keep an original that DeArrow's casual votes call fine. */
+	dearrowCasual: boolean
 	colorScheme: ColorScheme
 	defaultHome: 'home' | 'subscriptions' | 'playlists' | 'history'
 	/** The first-sign-in flow (`/welcome`) was finished or skipped; it is shown only until then. */
@@ -86,6 +92,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	sponsorblock: true,
 	sponsorblockSegmentsOnHover: false,
 	sponsorblockCategories: resolveSponsorBlockPreferences(),
+	dearrowTitles: true,
+	dearrowThumbnails: true,
+	dearrowCasual: false,
 	colorScheme: 'system',
 	defaultHome: 'home',
 	onboarded: false,
