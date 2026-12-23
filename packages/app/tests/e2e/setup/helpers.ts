@@ -1,7 +1,7 @@
 import { env } from 'bun'
 import { Database } from 'bun:sqlite'
 
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 import { credentialsFactory } from './factories'
 
@@ -19,6 +19,42 @@ export async function register(
 	// A new account lands on the onboarding page (ACUX-5).
 	await expect(page).toHaveURL(/\/welcome\/name$/u)
 	await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible()
+}
+
+/** Opens the account menu. It is an island: until it hydrates, a click on its button does nothing. */
+export async function openAccountMenu(page: Page): Promise<void> {
+	const button = page.getByRole('button', { name: 'Account menu' })
+
+	await expect(page.locator('astro-island', { has: button })).not.toHaveAttribute('ssr')
+	await button.click()
+}
+
+/**
+ * Puts a row of a long list in the middle of the screen and waits for it to stay there. Rows that
+ * loaded on scroll have an estimated height until they are near the screen, so after a jump the
+ * ones above take their real height and move the row a few pixels. A click during that move makes
+ * Playwright scroll the row somewhere else first.
+ */
+export async function centreRow(row: Locator): Promise<void> {
+	await row.evaluate(async (element) => {
+		element.scrollIntoView({ block: 'center' })
+
+		const contentAbove = element.previousElementSibling?.firstElementChild
+
+		let settledFrames = 0
+
+		// Once the row above has rendered, the scroll position makes up for the new heights by the next frame.
+		while (settledFrames < 3) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- frames come one after another
+			await new Promise((resolve) => {
+				requestAnimationFrame(resolve)
+			})
+			settledFrames =
+				contentAbove?.checkVisibility({ contentVisibilityAuto: true }) === false
+					? 0
+					: settledFrames + 1
+		}
+	})
 }
 
 // Fixed prerecorded video id (no live discovery).

@@ -46,6 +46,8 @@ test.describe('cold Bonjour shutdown', () => {
 			expect(await file(database).exists()).toBe(false)
 			child.kill('SIGTERM')
 			await Promise.race([draining.promise, child.exited])
+			// A process that a signal killed has no exit code either.
+			expect(child.signalCode).toBeNull()
 			expect(child.exitCode).toBeNull()
 
 			const response = await fetch(`http://127.0.0.1:${port}/healthz`, {
