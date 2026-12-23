@@ -96,7 +96,9 @@ cria as playlists dele duas vezes.
 Os arquivos do Google Takeout e do FreeTube são ZIP. Descompacte-os primeiro: a maioria dos
 aplicativos aceita os arquivos de dentro um por vez. No FreeTube, abra **Settings → Data** e escolha
 `freetube-profiles.db` em **Import Subscriptions**, `freetube-playlists.db` em **Import Playlists**
-e `freetube-history.db` em **Import History**.
+e `freetube-history.db` em **Import History**. Um vídeo importado substitui a entrada dele no
+histórico do FreeTube, mesmo que ela seja mais recente, então salve antes uma cópia com **Export
+History**.
 
 Para levar sua biblioteca de um servidor sousvide para outro, use o backup do sousvide. Importado de
 volta no sousvide, um arquivo do Google Takeout ou do FreeTube perde as posições e a descrição e a

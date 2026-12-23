@@ -98,7 +98,8 @@ Invidious приймає щонайбільше 500 відео в плейлис
 Файли Google Takeout і FreeTube — це архіви ZIP. Спершу розпакуйте їх: більшість застосунків приймає
 файли з архіву по одному. У FreeTube відкрийте **Settings → Data** і виберіть `freetube-profiles.db`
 в **Import Subscriptions**, `freetube-playlists.db` в **Import Playlists** і `freetube-history.db` в
-**Import History**.
+**Import History**. Імпортоване відео замінює свій запис в історії FreeTube, навіть новіший, тому
+спершу збережіть копію історії через **Export History**.
 
 Щоб перенести бібліотеку між серверами sousvide, скористайтеся резервною копією sousvide. Якщо
 імпортувати файл Google Takeout або FreeTube назад у sousvide, зникнуть позиції, а також описи й

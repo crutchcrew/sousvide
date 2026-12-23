@@ -104,6 +104,8 @@ Les fichiers Google Takeout et FreeTube sont des archives ZIP. Décompressez-les
 des applications prennent les fichiers qu'elles contiennent un par un. Dans FreeTube, ouvrez
 **Settings → Data** et choisissez `freetube-profiles.db` pour **Import Subscriptions**,
 `freetube-playlists.db` pour **Import Playlists** et `freetube-history.db` pour **Import History**.
+Une vidéo importée remplace son entrée dans l'historique de FreeTube, même si celle-ci est plus
+récente : enregistrez d'abord une copie avec **Export History**.
 
 Pour déplacer votre bibliothèque d'un serveur sousvide à un autre, utilisez la sauvegarde sousvide.
 Réimporté dans sousvide, un fichier Google Takeout ou FreeTube perd les positions ainsi que la

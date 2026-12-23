@@ -64,6 +64,6 @@ YouTube のラジオミックスには対応していません。
 
 Invidious では **Settings → Import/export data** を開き、**Import Invidious JSON data** を選びます。Invidious のプレイリストは 500 本までなので、それより長いものは「Mix」と「Mix (part 2)」のように分割されます。TubeHaus の上限は 5,000 本です。同じファイルを Invidious に 2 回インポートすると、プレイリストも 2 つずつ作成されます。
 
-Google Takeout と FreeTube のファイルは ZIP アーカイブです。多くのアプリは中のファイルを 1 つずつ読み込むため、先に展開してください。FreeTube では **Settings → Data** を開き、**Import Subscriptions** に `freetube-profiles.db`、**Import Playlists** に `freetube-playlists.db`、**Import History** に `freetube-history.db` を選びます。
+Google Takeout と FreeTube のファイルは ZIP アーカイブです。多くのアプリは中のファイルを 1 つずつ読み込むため、先に展開してください。FreeTube では **Settings → Data** を開き、**Import Subscriptions** に `freetube-profiles.db`、**Import Playlists** に `freetube-playlists.db`、**Import History** に `freetube-history.db` を選びます。インポートした動画は、FreeTube の履歴にある同じ動画の項目を、そちらのほうが新しくても置き換えます。先に **Export History** で履歴のコピーを保存してください。
 
 sousvide サーバー間でライブラリを移すには、sousvide のバックアップを使ってください。Google Takeout や FreeTube のファイルを sousvide にインポートし直すと、再生位置と、プレイリストの説明と公開設定が失われます。Takeout には再生位置がなく、残りは sousvide が読み込まないためです。また、プレイリストのファイルが 200 個を超える Takeout は受け付けません。この数には Watch later、高評価の動画、`playlists.csv` も含まれます。

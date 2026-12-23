@@ -61,6 +61,6 @@ description: 观看历史、点赞的视频、Watch Later、播放列表和隐�
 
 在 Invidious 中打开 **Settings → Import/export data**，选择 **Import Invidious JSON data**。Invidious 的每个播放列表最多 500 个视频，更长的会分成几部分，例如“Mix”和“Mix (part 2)”；TubeHaus 的上限是 5,000 个。将同一文件导入 Invidious 两次，其中的播放列表也会创建两次。
 
-Google Takeout 和 FreeTube 的文件是 ZIP 压缩包。请先解压：大多数应用只能逐个导入其中的文件。在 FreeTube 中打开 **Settings → Data**，在 **Import Subscriptions** 中选择 `freetube-profiles.db`，在 **Import Playlists** 中选择 `freetube-playlists.db`，在 **Import History** 中选择 `freetube-history.db`。
+Google Takeout 和 FreeTube 的文件是 ZIP 压缩包。请先解压：大多数应用只能逐个导入其中的文件。在 FreeTube 中打开 **Settings → Data**，在 **Import Subscriptions** 中选择 `freetube-profiles.db`，在 **Import Playlists** 中选择 `freetube-playlists.db`，在 **Import History** 中选择 `freetube-history.db`。导入的视频会替换 FreeTube 历史记录中同一视频的条目，即使原有条目更新，因此请先用 **Export History** 保存一份副本。
 
 要在 sousvide 服务器之间迁移媒体库，请使用 sousvide 备份。将 Google Takeout 或 FreeTube 文件重新导入 sousvide 时，会丢失播放进度以及播放列表的说明和隐私设置：Takeout 不含播放进度，其余内容 sousvide 不会读取。它也不接受播放列表文件超过 200 个的 Takeout，其中 Watch later、赞过的视频和 `playlists.csv` 也计算在内。

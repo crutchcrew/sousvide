@@ -98,7 +98,9 @@ Invidious, sus playlists se crean dos veces.
 Los archivos de Google Takeout y FreeTube son ZIP. Descomprímelos primero: la mayoría de las
 aplicaciones aceptan los archivos que contienen de uno en uno. En FreeTube, abre **Settings → Data**
 y elige `freetube-profiles.db` en **Import Subscriptions**, `freetube-playlists.db` en **Import
-Playlists** y `freetube-history.db` en **Import History**.
+Playlists** y `freetube-history.db` en **Import History**. Un vídeo importado sustituye su entrada
+en el historial de FreeTube, aunque esta sea más reciente, así que guarda antes una copia con
+**Export History**.
 
 Para llevar tu biblioteca de un servidor de sousvide a otro, usa la copia de seguridad de sousvide.
 Al volver a importar en sousvide un archivo de Google Takeout o FreeTube se pierden las posiciones y
