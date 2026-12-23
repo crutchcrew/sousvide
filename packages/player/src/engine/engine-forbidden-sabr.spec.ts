@@ -186,6 +186,26 @@ describe('player engine direct media forbidden recovery', () => {
 		])
 	})
 
+	it('gives the reason when YouTube refuses the DASH index during the fallback load', async () => {
+		const { player, load, lookup, onError } = await expiringEngine(sabrVod())
+		lookup.mockResolvedValue(directVod())
+		load.mockRejectedValueOnce(
+			new shaka.util.Error(
+				shaka.util.Error.Severity.CRITICAL,
+				shaka.util.Error.Category.NETWORK,
+				shaka.util.Error.Code.BAD_HTTP_STATUS,
+				VOD_SEGMENT,
+				403,
+			),
+		)
+		player.getConfiguration().streaming.failureCallback(attestationStallError())
+		await settleFetch()
+
+		expect(onError.mock.calls).toEqual([
+			["YouTube stopped this stream because the server couldn't verify itself. Try again later."],
+		])
+	})
+
 	it('asks Shaka to retry DASH media 403s unless YouTube refused the SABR session', async () => {
 		const { player, lookup } = await expiringEngine(sabrVod())
 		lookup.mockResolvedValue(directVod())
@@ -210,10 +230,11 @@ describe('player engine direct media forbidden recovery', () => {
 		expect(retried()).toBe(true)
 		player.getConfiguration().streaming.failureCallback(attestationStallError())
 		await settleFetch()
-		// Other DASH failures can still switch to another variant; a refusal meets them all.
-		expect(player.getConfiguration().streaming.maxDisabledTime).toBeGreaterThan(0)
+		const variants = spyOn(player, 'getVariantTracks').mockReturnValue([])
+		pending.push(variants.mockRestore.bind(variants))
+		// Configure() before Shaka has picked a variant breaks the load.
 		expect(retried()).toBe(false)
-		expect(player.getConfiguration().streaming.maxDisabledTime).toBe(0)
+		expect(player.getConfiguration().streaming.maxDisabledTime).toBeGreaterThan(0)
 		// Expired URLs are worth a reload, so their 403s keep the usual handling.
 		setSystemTime((EXPIRES + 1) * 1000)
 		expect(retried()).toBe(true)

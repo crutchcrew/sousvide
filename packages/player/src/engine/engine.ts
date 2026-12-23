@@ -1554,7 +1554,7 @@ export class Player {
 
 			invariant.error('[player]', error)
 			this.#setStatus('error')
-			this.#events.onError?.(errorMessage(error))
+			this.#events.onError?.(this.#failureMessage(error))
 
 			return !unloaded
 		} finally {
@@ -2010,8 +2010,13 @@ export class Player {
 
 			if (error && this.#mediaRefused(error)) {
 				event.preventDefault()
-				// YouTube refuses every variant alike, so don't try them in turn. The next load resets this.
-				player.configure('streaming.maxDisabledTime', 0)
+
+				/* YouTube refuses every variant alike, so don't try them in turn; the next load resets this.
+				 * An index request can fail before Shaka picks a variant, when configure() breaks the load
+				 * (see `#refreshQualityLevels`). */
+				if (player.getVariantTracks().some(({ active }) => active)) {
+					player.configure('streaming.maxDisabledTime', 0)
+				}
 			}
 		})
 		player.addEventListener('error', (event: Event) => {
@@ -2513,8 +2518,10 @@ export class Player {
 		)
 	}
 
-	#failureMessage(error: shaka.util.Error): string {
-		return this.#mediaRefused(error) ? SABR_ATTESTATION_ERROR : errorMessage(error)
+	#failureMessage(cause: unknown): string {
+		return cause instanceof shaka.util.Error && this.#mediaRefused(cause)
+			? SABR_ATTESTATION_ERROR
+			: errorMessage(cause)
 	}
 
 	#recoverSabr(error: shaka.util.Error, reportedErrors?: WeakSet<shaka.util.Error>): boolean {
