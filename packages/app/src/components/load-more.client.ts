@@ -209,8 +209,8 @@ class Pager {
 
 		if (rows.length > 0) {
 			status.textContent = `${rows.length} more ${rows.length === 1 ? 'result' : 'results'}`
-		} else if (!next) {
-			status.textContent = 'No more results'
+		} else {
+			status.textContent = next ? '' : 'No more results'
 		}
 
 		if (next) {

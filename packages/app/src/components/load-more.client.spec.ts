@@ -217,9 +217,15 @@ describe('loadMore', () => {
 		expect([row?.hidden, retry?.hidden]).toEqual([false, false])
 		expect(document.activeElement).toBe(retry ?? null)
 
-		send.mockResolvedValueOnce(html(historyPage([{ day: 'one', ids: ['b'] }], 'three')))
+		// A page whose videos are all unplayable has no rows.
+		send.mockResolvedValueOnce(html(historyPage([], 'three')))
 		retry?.click()
 		await settle()
+
+		expect(document.querySelector('[role="status"]')?.textContent).toBe('')
+
+		send.mockResolvedValueOnce(html(historyPage([{ day: 'one', ids: ['b'] }], 'four')))
+		await scroll()
 
 		expect(listedIds()).toEqual(['a', 'b'])
 		expect([row?.hidden, retry?.hidden]).toEqual([true, true])
