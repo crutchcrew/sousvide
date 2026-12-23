@@ -146,6 +146,8 @@ async function sabrEngine(
 	/* The same `playback` object, so a spec can compare what the engine holds against it. */
 	backend.playback.mockResolvedValue(playback)
 	const video = document.createElement('video')
+	// Happy DOM never loads media; a session counts as playing.
+	Object.defineProperty(video, 'readyState', { value: 4 })
 	const remote = new EventTarget()
 	Object.defineProperty(remote, 'state', { value: 'connecting' })
 	Object.defineProperty(video, 'remote', { value: remote })

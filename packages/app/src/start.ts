@@ -150,13 +150,14 @@ const stopBeforeFirstRequest = createEarlyShutdown(() => {
 
 if (config.bonjour !== undefined) {
 	if (guardColdShutdown) {
+		// Before Bonjour starts: until a signal has a handler, it kills the process and skips the goodbye.
+		process.on('SIGTERM', stopBeforeFirstRequest)
+		process.on('SIGINT', stopBeforeFirstRequest)
+
 		const { startBonjour } = await import('./server/bonjour')
 		const bonjour = startBonjour({ ...config.bonjour, port })
 
 		onProcessShutdown(bonjour.stop)
-
-		process.on('SIGTERM', stopBeforeFirstRequest)
-		process.on('SIGINT', stopBeforeFirstRequest)
 	} else if (autostart === 'disabled') {
 		invariant.log('[bonjour] not announcing: ASTRO_NODE_AUTOSTART is disabled')
 	} else {
