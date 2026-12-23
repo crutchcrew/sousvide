@@ -8,6 +8,7 @@ and measures itself, so stock browsers need no automation. Every run is in [resu
 ## Findings (2026-12-22, macOS 26.6.2, Astro 7.5.2)
 
 Playback survives in every desktop browser tested, including Safari's detach and reattach.
+A completed physical iPhone run on 2026-12-23 also passed both navigation checks.
 
 | Browser                           | How Astro moved the host                  | Paused | Playhead vs wall clock¹ | `blob:` source, element | Buffer grew after each swap |
 | --------------------------------- | ----------------------------------------- | ------ | ----------------------- | ----------------------- | --------------------------- |
@@ -17,9 +18,9 @@ Playback survives in every desktop browser tested, including Safari's detach and
 | Chrome 159                        | `moveBefore`                              | Never  | 0 ms                    | Same                    | Yes                         |
 | Chrome 159, `moveBefore` removed  | Detached twice per swap                   | Never  | 0 ms                    | Same                    | Yes                         |
 | iOS 26.5 **Simulator**, Safari    | Detached twice per swap                   | Never² | ±1 ms                   | Same²                   | Yes²                        |
-| **iPhone, physical**              | Not established                           | —      | —                       | —                       | —                           |
+| **iPhone, physical**, Safari      | Detached twice per swap (no `moveBefore`) | Never  | ±1 ms                   | Same                    | Yes                         |
 
-Three runs per row (Safari: seven), two swaps per run.
+Three runs per row (desktop Safari: seven; physical iPhone: one completed run), two swaps per run.
 
 ¹ The largest drift either way, from 1 s before to 3 s after each swap. A stop in playback would show as
 that much lag; Firefox drifts by the same few tens of ms with a host that never moves.
@@ -27,9 +28,28 @@ that much lag; Firefox drifts by the same few tens of ms with a host that never 
 own hung GPU process (`GPUProcessProxy::gpuProcessExited: reason=Unresponsive`), and the source was gone
 about 110 ms before the swap began. Kept as `ios-sim-cold-gpu-crash.json`.
 
+### Physical iPhone and screen lock (2026-12-23)
+
+One completed audible run in Safari on a physical iPhone, using ManagedMediaSource:
+[recorded result](results/iphone-lock-retry-20261223.json). The local blob URL was redacted consistently
+in the JSON; the original was identical at all three lock checkpoints.
+
+- Watch → home → watch: no `pause`, `waiting` or `emptied` events during navigation; zero paused/hidden
+  samples, unchanged video element and source, no backward seek, and buffer growth on both swaps.
+  Each swap detached the host twice; the swaps took 10 ms and 3 ms, with zero measured lag.
+- Screen locked for 66.109 s: playback paused at 136.633 s and was at 136.680 s on return. The tester
+  heard no sound while locked. The source was unchanged, playback resumed automatically (including
+  sound, confirmed by the tester), and reached 146.421 s roughly ten seconds later. The buffer grew
+  from 152 s to 176 s.
+- Navigation persistence passed. Lock/unlock recovery passed, but continuous playback while the
+  screen is locked did not. This is not evidence of background audio support.
+- This is one synthetic-media run, not a guarantee for all devices or actual playback paths.
+  Audible gaps during the two navigation swaps were not separately confirmed.
+
 ### What the player host (#78) can rely on
 
-- `transition:persist` on the host is enough on desktop. `play()` on `astro:after-swap` has nothing to recover.
+- `transition:persist` on the host was sufficient on desktop and in the completed physical iPhone run.
+  `play()` on `astro:after-swap` had nothing to recover during navigation.
 - A host outside `<main>` **is still moved** on every navigation: Astro replaces the whole `<body>` and
   carries persisted elements across. Without `moveBefore` that is two detaches. So "never a DOM move" in
   #78 doesn't hold with `transition:persist` alone, though the move did no harm here.
@@ -42,13 +62,13 @@ about 110 ms before the swap began. Kept as `ios-sim-cold-gpu-crash.json`.
 
 ### Limits
 
-- **iOS on a device, and the 30 s screen lock, are open.** On an iPhone 13 Pro Max (iOS 27.2.1) the page
-  loaded, buffered 34 s and requested the home page; then the requests stopped, before any result was
-  saved, and the phone was later found locked. That neither passes nor fails. The simulator was only sent
-  to the background for 42 s, muted (`ios-sim-background.json`): it paused there and resumed by itself on
-  return. That is not a screen lock.
-- Nobody listened for a gap, and Safari and Chrome may smooth `currentTime` between updates. "No gap" means the media clock kept pace and no `pause` or `waiting` fired
-  around a swap. Safari refused autoplay with sound in most runs: `safari-persist-6.json` is the audible one.
+- The initial physical iPhone attempt was inconclusive: requests stopped before a complete result
+  was saved. A subsequent attempt also lost access to the fixture when the test server stopped.
+  The successful retry above is the evidence for the physical-device result. The simulator was sent
+  to the background for 42 s, muted (`ios-sim-background.json`); it paused and resumed, but that was not
+  a screen lock.
+- Audible gaps during navigation were not confirmed, and Safari and Chrome may smooth `currentTime` between updates.
+  "No gap" means the media clock kept pace and no `pause` or `waiting` fired around a swap. Safari refused autoplay with sound in most runs: `safari-persist-6.json` is the audible one.
 - Whether the picture skips wasn't observed. In Safari the longest interval between
   `requestVideoFrameCallback` calls around a swap was 86–170 ms, and 90–193 ms with the still host, against
   36–89 ms while no swap ran. So a gap appears without a detach too; whether a detach adds to it is not known.
