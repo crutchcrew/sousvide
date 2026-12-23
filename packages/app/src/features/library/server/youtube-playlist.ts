@@ -102,6 +102,11 @@ export async function loadYoutubePlaylist(
 	try {
 		const playlist = await fetchPlaylist(id)
 
+		// The constructor looks at the first alert only, and an INFO one can come before the refusal.
+		if (playlist.page.alerts?.some((alert) => alert.alert_type === 'ERROR') === true) {
+			throw new PlaylistNotFoundError(id)
+		}
+
 		// Some deleted/unknown playlists pass through with no title and no items.
 		if ((playlist.info.title ?? '') === '' && playlist.items.length === 0) {
 			throw new PlaylistNotFoundError(id)

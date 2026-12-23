@@ -18,11 +18,11 @@ describe('loadPlaylistPage', () => {
 	const { db } = createTestDb()
 
 	/** YouTube with a playlist of 250 videos, until `withdraw`: from then on it is private. */
-	function youtubeWithPlaylist() {
+	function youtubeWithPlaylist(answer = playlistResponse()) {
 		// SAFETY: only a request would use it, and the loaders below make none.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
 		const actions = {} as Actions
-		let respond = playlistResponse
+		let current = answer
 
 		function parse(data: ApiResponse['data']): YT.Playlist {
 			return new YT.Playlist(actions, { success: true, status_code: 200, data })
@@ -31,12 +31,12 @@ describe('loadPlaylistPage', () => {
 		return {
 			deps: {
 				db,
-				fetchPlaylist: mock(async () => parse(respond())),
+				fetchPlaylist: mock(async () => parse(current)),
 				// Goes on answering after `withdraw`: a token must not be enough.
 				fetchContinuation: mock(async (token: string) => parse(continuationResponse(token))),
 			},
 			withdraw() {
-				respond = deniedPlaylistResponse
+				current = deniedPlaylistResponse()
 			},
 		}
 	}
@@ -95,6 +95,23 @@ describe('loadPlaylistPage', () => {
 
 			expect(await loadPlaylistPage(null, 'PLlong', null, youtube.deps)).toEqual(denied)
 			expect(await loadPlaylistPage(null, 'PLlong', cursor, youtube.deps)).toEqual(denied)
+		})
+
+		it('takes a refusal that comes after another alert, whatever else the answer holds', async () => {
+			const { deps } = youtubeWithPlaylist({
+				...playlistResponse(),
+				alerts: [
+					{
+						alertRenderer: { type: 'INFO', text: { simpleText: 'Unavailable videos are hidden' } },
+					},
+					...(deniedPlaylistResponse().alerts ?? []),
+				],
+			})
+
+			expect(await loadPlaylistPage(null, 'PLlong', null, deps)).toEqual({
+				kind: 'status',
+				status: 404,
+			})
 		})
 
 		it('refuses a cursor that pairs it with the token of another playlist', async () => {
