@@ -31,8 +31,8 @@ let request: AbortController | null = null
 /** Until when a 429 asked to wait. */
 let pausedUntil = 0
 
-/** What this tab's viewer chose, until a page from the server says the same. */
-let choice: { enabled: boolean; viewer: string | undefined } | null = null
+/** The viewer who turned suggestions off in this tab. */
+let optedOut: string | undefined
 
 /** Whether the search fields may suggest anything now. */
 export function suggestionsEnabled(): boolean {
@@ -211,24 +211,25 @@ export function syncSuggestions(): void {
 	}
 }
 
-/** Turns suggestions on or off on this page, and on the ones opened from it. */
+/** Turns suggestions on or off on this page. Off also holds on the pages opened from it. */
 export function chooseSuggestions(enabled: boolean): void {
 	const root = document.documentElement
 
-	choice = { enabled, viewer: root.dataset.viewer }
+	optedOut = enabled ? undefined : root.dataset.viewer
 	root.toggleAttribute('data-search-suggestions', enabled)
 	syncSuggestions()
 }
 
-/** A page rendered before the choice was saved still carries the old one, whenever it arrives. */
-export function keepChoice(): void {
+/**
+ * A page rendered before the opt-out was saved still has suggestions on, whenever it arrives. Only
+ * off is kept: a page that has them off may know of a newer choice, made in another tab.
+ */
+export function keepOptOut(): void {
 	const root = document.documentElement
 
-	if (choice?.viewer !== root.dataset.viewer || choice?.enabled === suggestionsEnabled()) {
-		choice = null
-	}
-
-	if (choice) {
-		root.toggleAttribute('data-search-suggestions', choice.enabled)
+	if (optedOut === root.dataset.viewer) {
+		delete root.dataset.searchSuggestions
+	} else {
+		optedOut = undefined
 	}
 }

@@ -229,6 +229,13 @@ test.describe('search suggestions', () => {
 		await page.getByRole('combobox', { name: 'Search' }).fill('birds')
 		await expect(options(page)).toHaveCount(3)
 		expect(asked).toEqual(['birds'])
+
+		// Turning them on here doesn't outlive turning them off in another tab, which the cookie tells.
+		const off = { name: 'sousvide:search-suggestions', value: 'off', url: page.url() }
+		await page.context().addCookies([off])
+		await page.getByRole('link', { name: 'Sign In', exact: true }).click()
+		await expect(page).toHaveURL(/\/signin$/u)
+		await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible()
 	})
 
 	test('can be turned off on the account', async ({ page }) => {
@@ -272,6 +279,9 @@ test.describe('search suggestions', () => {
 		await page.getByRole('link', { name: 'Appearance', exact: true }).click()
 		await expect(page.getByRole('heading', { name: 'Theme' })).toBeVisible()
 		await page.getByRole('searchbox', { name: 'Search' }).fill('cats')
+		// oxlint-disable-next-line playwright/no-wait-for-timeout -- what is checked is that nothing happens
+		await page.waitForTimeout(600)
+		expect(asked).toEqual([])
 
 		// The next one was rendered before that too, but arrives after it.
 		await page.getByRole('link', { name: 'Recommendations', exact: true }).click()

@@ -23,11 +23,11 @@
 </div>
 
 <script>
-	import { dismissSuggestions, keepChoice, syncSuggestions } from './search-suggestions.client'
+	import { dismissSuggestions, keepOptOut, syncSuggestions } from './search-suggestions.client'
 
 	document.addEventListener('astro:after-swap', () => {
 		dismissSuggestions()
-		keepChoice()
+		keepOptOut()
 	})
 
 	document.addEventListener('astro:page-load', syncSuggestions)

@@ -30,7 +30,7 @@
 
 	const id = $props.id()
 
-	/* A choice made in this tab outlives a page that was rendered before it was saved. */
+	/* Turned off in this tab, it stays off on a page that was rendered before that was saved. */
 	onMount(() => {
 		enabled = suggestionsEnabled()
 	})
