@@ -1,5 +1,6 @@
 import type { ExportFormatId } from '#/lib/exports'
 
+import { writeFreeTube } from './formats/freetube'
 import { writeSousvide } from './formats/sousvide'
 import type { ExportWriter } from './writer'
 
@@ -9,7 +10,7 @@ export const EXPORT_WRITERS: Record<ExportFormatId, ExportWriter> = {
 
 	// `takeout`
 
-	// `freetube`
+	freetube: writeFreeTube,
 
 	// `invidious`
 

@@ -34,7 +34,23 @@ const FORMATS = {
 
 	// `takeout`
 
-	// `freetube`
+	freetube: {
+		title: 'FreeTube',
+		note: 'Unpack the ZIP first: FreeTube imports subscriptions, playlists and history from separate files. Liked videos go to Favorites.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: HELD,
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: { held: false, reason: 'FreeTube has no dislikes.' },
+			hiddenChannels: {
+				held: false,
+				reason: 'FreeTube keeps hidden channels in its settings, not in these files.',
+			},
+			hiddenVideos: { held: false, reason: 'FreeTube has no hidden videos.' },
+		},
+	},
 
 	// `invidious`
 
