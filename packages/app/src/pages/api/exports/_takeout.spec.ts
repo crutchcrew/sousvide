@@ -12,8 +12,7 @@ import { subscriptionFactory } from '#tests/factories/subscription'
 import { ask, confirm, events, newUser } from '../imports/_fixtures'
 import * as warm from '../imports/_warm'
 import { newChannelId, seedAwkward, TITLES } from './_awkward-library'
-import { download, downloadFiles } from './_download'
-import { fill, stored } from './_fixtures'
+import { exported, exportedFiles, fill, stored } from './_fixtures'
 
 const ROOT = 'Takeout/YouTube and YouTube Music'
 
@@ -46,7 +45,7 @@ describe('GET /api/exports/takeout', () => {
 	it('is read by our own import with every title, channel and time a Takeout holds', async () => {
 		const user = await newUser()
 		const { channel, known, unknown, orphan } = await seedAwkward(user.id)
-		const response = await download(user, 'takeout')
+		const response = await exported(user, 'takeout')
 
 		const parsed = await parseUpload(await response.blob())
 
@@ -124,7 +123,7 @@ describe('GET /api/exports/takeout', () => {
 	it('restores the same library in another account, and changes nothing the second time', async () => {
 		const [owner, other] = await Promise.all([newUser(), newUser()])
 		await seedAwkward(owner.id)
-		const response = await download(owner, 'takeout')
+		const response = await exported(owner, 'takeout')
 		const body = await response.blob()
 		const types = 'subscriptions,playlists,history'
 
@@ -182,7 +181,7 @@ describe('GET /api/exports/takeout', () => {
 		const [{ updatedAt }] = stored(user.id).playlists
 		const updated = `${updatedAt.toISOString().slice(0, 19)}+00:00`
 
-		const files = await downloadFiles(user, 'takeout')
+		const files = await exportedFiles(user, 'takeout')
 
 		expect(files).toEqual({
 			[SUBSCRIPTIONS]: `Channel Id,Channel Url,Channel Title\n${channel.id},http://www.youtube.com/channel/${channel.id},"Kitchen, ""live"""\n`,
@@ -199,7 +198,7 @@ describe('GET /api/exports/takeout', () => {
 		const user = await newUser()
 		await seedAwkward(user.id)
 
-		const files = await downloadFiles(user, 'takeout', '?types=playlists')
+		const files = await exportedFiles(user, 'takeout', 'playlists')
 		const { records } = parseCsvTable(files[INDEX] ?? '')
 
 		// `parseCsvTable` trims the cells.
@@ -218,7 +217,7 @@ describe('GET /api/exports/takeout', () => {
 		const user = await newUser()
 		const { channel, known, unknown, orphan } = await seedAwkward(user.id)
 
-		const files = await downloadFiles(user, 'takeout', '?types=history')
+		const files = await exportedFiles(user, 'takeout', 'history')
 		const history: JsonValue = JSON.parse(files[HISTORY] ?? '')
 
 		const common = {
@@ -255,8 +254,8 @@ describe('GET /api/exports/takeout', () => {
 		const user = await newUser()
 		await seedAwkward(user.id)
 
-		const liked = await downloadFiles(user, 'takeout', '?types=liked')
-		const response = await download(user, 'takeout', '?types=playlists')
+		const liked = await exportedFiles(user, 'takeout', 'liked')
+		const response = await exported(user, 'takeout', 'playlists')
 		const own = await parseUpload(await response.blob())
 
 		expect(Object.keys(liked)).toEqual([`${ROOT}/playlists/Liked videos-videos.csv`])
@@ -266,7 +265,7 @@ describe('GET /api/exports/takeout', () => {
 
 	it('downloads as a dated ZIP, a Takeout for our import also when the library is empty', async () => {
 		const user = await newUser()
-		const response = await download(user, 'takeout')
+		const response = await exported(user, 'takeout')
 
 		const asked = await ask(await response.blob(), user)
 
@@ -288,7 +287,7 @@ describe('GET /api/exports/takeout', () => {
 		fill(systemPlaylistId(user.id, 'watch_later'), entries)
 		fill(systemPlaylistId(user.id, 'history'), entries)
 
-		const response = await download(user, 'takeout', '?types=watchLater,history')
+		const response = await exported(user, 'takeout', 'watchLater,history')
 		const parsed = await parseUpload(await response.blob())
 
 		expect(parsed.playlists.items[0].videos.map(({ videoId }) => videoId)).toEqual(ids)

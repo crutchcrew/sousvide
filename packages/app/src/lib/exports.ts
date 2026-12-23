@@ -40,34 +40,33 @@ const FORMATS = {
 
 	takeout: {
 		title: 'Google Takeout',
-		note: 'The same files as in a Takeout from Google, which many apps can import. YouTube itself can’t. Most apps take the files one by one, so unpack the ZIP first.',
+		note: 'The files of a Google Takeout, which many apps import. Most take them one at a time, so unpack the ZIP first. YouTube itself can’t import them. Watch positions are left out.',
 		sections: {
 			subscriptions: HELD,
 			playlists: HELD,
 			history: HELD,
 			watchLater: HELD,
 			liked: HELD,
-			dislikes: { held: false, reason: 'A Takeout has no dislikes.' },
-			hiddenChannels: { held: false, reason: 'A Takeout has no hidden channels.' },
-			hiddenVideos: { held: false, reason: 'A Takeout has no hidden videos.' },
+			dislikes: missing('A Takeout has no dislikes.'),
+			hiddenChannels: missing('A Takeout has no hidden channels.'),
+			hiddenVideos: missing('A Takeout has no hidden videos.'),
 		},
 	},
 
 	freetube: {
 		title: 'FreeTube',
-		note: 'Unpack the ZIP first: FreeTube imports subscriptions, playlists and history from separate files. Liked videos go to Favorites.',
+		note: 'Unpack the ZIP first, then open Settings → Data in FreeTube and import each file on its own: profiles as subscriptions, then playlists and history. Liked videos go to Favorites. Playlist privacy is left out.',
 		sections: {
 			subscriptions: HELD,
 			playlists: HELD,
 			history: HELD,
 			watchLater: HELD,
 			liked: HELD,
-			dislikes: { held: false, reason: 'FreeTube has no dislikes.' },
-			hiddenChannels: {
-				held: false,
-				reason: 'FreeTube keeps hidden channels in its settings, not in these files.',
-			},
-			hiddenVideos: { held: false, reason: 'FreeTube has no hidden videos.' },
+			dislikes: missing('FreeTube has no dislikes.'),
+			hiddenChannels: missing(
+				'FreeTube keeps hidden channels in its settings, not in these files.',
+			),
+			hiddenVideos: missing('FreeTube has no hidden videos.'),
 		},
 	},
 

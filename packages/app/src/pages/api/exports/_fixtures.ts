@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull } from 'drizzle-orm'
+import { strFromU8, unzipSync } from 'fflate'
 
 import { db } from '#/server/db'
 import { hiddenChannelsTable, hiddenVideosTable } from '#/server/db/schema/feed'
@@ -199,4 +200,14 @@ export async function exported(user: User, format: string, types?: string): Prom
 	const response = await GET(apiContextStub(request, { params: { format }, locals: { user } }))
 
 	return response
+}
+
+/** The files of an export that is a ZIP, as text by path. */
+export async function exportedFiles(
+	...request: Parameters<typeof exported>
+): Promise<Partial<Record<string, string>>> {
+	const response = await exported(...request)
+	const files = unzipSync(await response.bytes())
+
+	return Object.fromEntries(Object.entries(files).map(([name, file]) => [name, strFromU8(file)]))
 }

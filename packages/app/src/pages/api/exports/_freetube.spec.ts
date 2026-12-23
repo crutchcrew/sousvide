@@ -6,8 +6,7 @@ import { systemPlaylistId } from '#/server/db/schema/library'
 
 import { newUser } from '../imports/_fixtures'
 import { seedAwkward, TITLES } from './_awkward-library'
-import { download, downloadFiles } from './_download'
-import { fill, seed } from './_fixtures'
+import { exported, exportedFiles, fill, seed } from './_fixtures'
 
 const PROFILES = 'freetube-profiles.db'
 
@@ -28,7 +27,7 @@ describe('GET /api/exports/freetube', () => {
 		const user = await newUser()
 		const { channel, known, unknown, orphan } = await seedAwkward(user.id)
 
-		const files = await downloadFiles(user, 'freetube')
+		const files = await exportedFiles(user, 'freetube')
 
 		const [profiles, playlists, history] = await Promise.all(
 			[PROFILES, PLAYLISTS, HISTORY].map(async (name) =>
@@ -82,7 +81,7 @@ describe('GET /api/exports/freetube', () => {
 		const user = await newUser()
 		await seedAwkward(user.id)
 
-		const files = await downloadFiles(user, 'freetube')
+		const files = await exportedFiles(user, 'freetube')
 		const [favorites, watchLater, ...own] = lines(files[PLAYLISTS])
 
 		expect(favorites).toMatchObject({ _id: 'favorites', playlistName: 'Favorites' })
@@ -98,7 +97,7 @@ describe('GET /api/exports/freetube', () => {
 		const user = await newUser()
 		const { channel, known, unknown } = await seedAwkward(user.id)
 
-		const files = await downloadFiles(user, 'freetube')
+		const files = await exportedFiles(user, 'freetube')
 		const [profile] = lines(files[PROFILES])
 		const playlist = lines(files[PLAYLISTS]).at(2)
 		const history = lines(files[HISTORY])
@@ -169,7 +168,7 @@ describe('GET /api/exports/freetube', () => {
 		const other = await newUser()
 		fill(systemPlaylistId(other.id, 'history'), [{ id: known.id, at: 1000 }])
 
-		const { [HISTORY]: history } = await downloadFiles(other, 'freetube')
+		const { [HISTORY]: history } = await exportedFiles(other, 'freetube')
 
 		expect(lines(history)).toMatchObject([{ videoId: known.id, watchProgress: 90.4 }])
 	})
@@ -178,8 +177,8 @@ describe('GET /api/exports/freetube', () => {
 		const [owner, newcomer] = await Promise.all([newUser(), newUser()])
 		seed(owner.id)
 
-		const files = await downloadFiles(owner, 'freetube')
-		const empty = await downloadFiles(newcomer, 'freetube')
+		const files = await exportedFiles(owner, 'freetube')
+		const empty = await exportedFiles(newcomer, 'freetube')
 
 		expect(Object.keys(files)).toEqual([PROFILES, PLAYLISTS, HISTORY])
 
@@ -200,8 +199,8 @@ describe('GET /api/exports/freetube', () => {
 		const user = await newUser()
 		await seedAwkward(user.id)
 
-		const liked = await downloadFiles(user, 'freetube', '?types=liked')
-		const own = await downloadFiles(user, 'freetube', '?types=playlists,subscriptions')
+		const liked = await exportedFiles(user, 'freetube', 'liked')
+		const own = await exportedFiles(user, 'freetube', 'playlists,subscriptions')
 
 		expect(Object.keys(liked)).toEqual([PLAYLISTS])
 		expect(lines(liked[PLAYLISTS])).toMatchObject([{ _id: 'favorites' }])
@@ -218,7 +217,7 @@ describe('GET /api/exports/freetube', () => {
 			ids.map((id, n) => ({ id, at: 10_000 - n })),
 		)
 
-		const files = await downloadFiles(user, 'freetube', '?types=watchLater')
+		const files = await exportedFiles(user, 'freetube', 'watchLater')
 		const [{ videos }] = lines(files[PLAYLISTS])
 
 		expect(rows(videos)).toHaveLength(2001)
@@ -226,7 +225,7 @@ describe('GET /api/exports/freetube', () => {
 	})
 
 	it('downloads as a dated ZIP', async () => {
-		const response = await download(await newUser(), 'freetube')
+		const response = await exported(await newUser(), 'freetube')
 		await response.body?.cancel()
 
 		expect(response.headers.get('Content-Type')).toBe('application/zip')
