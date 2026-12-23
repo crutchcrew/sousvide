@@ -89,7 +89,12 @@ describe('GET /api/exports/newpipe', () => {
 	it('imports a position into a known history only where it is the newer one', async () => {
 		const [owner, other] = await Promise.all([newUser(), newUser()])
 		db.insert(videosTable)
-			.values(['npmerge_001', 'npmerge_002', 'npmerge_003'].map((id) => ({ id, duration: 90 })))
+			.values(
+				['npmerge_001', 'npmerge_002', 'npmerge_003', 'npmerge_004'].map((id) => ({
+					id,
+					duration: 90,
+				})),
+			)
 			.onConflictDoNothing()
 			.run()
 		// The export dates each position 500, when the video was watched.
@@ -97,6 +102,7 @@ describe('GET /api/exports/newpipe', () => {
 			{ id: 'npmerge_001', at: 500, progress: 45 },
 			{ id: 'npmerge_002', at: 500, progress: 45 },
 			{ id: 'npmerge_003', at: 500, progress: 45 },
+			{ id: 'npmerge_004', at: 500, progress: 0 },
 		])
 		fill(systemPlaylistId(other.id, 'history'), [
 			{ id: 'npmerge_001', at: 400, progress: 10, progressAt: 600 },
@@ -114,6 +120,7 @@ describe('GET /api/exports/newpipe', () => {
 			{ videoId: 'npmerge_001', addedAt: new Date(500), progress: 10, progressAt: new Date(600) },
 			{ videoId: 'npmerge_002', addedAt: new Date(600), progress: 45, progressAt: new Date(500) },
 			{ videoId: 'npmerge_003', addedAt: new Date(600), progress: 45, progressAt: new Date(500) },
+			{ videoId: 'npmerge_004', addedAt: new Date(500), progress: 0, progressAt: new Date(500) },
 		])
 	})
 
@@ -183,6 +190,7 @@ describe('GET /api/exports/newpipe', () => {
 		fill(systemPlaylistId(owner.id, 'history'), [
 			{ id: 'npwatched01', at: 30 },
 			{ id: 'nppastend01', at: 20, progress: 101 },
+			{ id: 'npatstart01', at: 10, progress: 0 },
 		])
 
 		const source = await exportedDatabase(owner)
@@ -201,6 +209,7 @@ describe('GET /api/exports/newpipe', () => {
 			{ id: 'exportvid04', access_date: 40, repeat_count: 1, progress_time: null },
 			{ id: 'npwatched01', access_date: 30, repeat_count: 1, progress_time: 200_000 },
 			{ id: 'nppastend01', access_date: 20, repeat_count: 1, progress_time: 100_000 },
+			{ id: 'npatstart01', access_date: 10, repeat_count: 1, progress_time: 0 },
 		])
 	})
 

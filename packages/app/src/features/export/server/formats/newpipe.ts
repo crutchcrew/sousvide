@@ -30,13 +30,14 @@ function videoUrl(videoId: string): string {
 
 /**
  * Where playback stopped, in milliseconds, or null for nothing to save. An entry without a position
- * counts as watched here (`isWatched`); in NewPipe that is a position at the end.
+ * counts as watched here (`isWatched`); in NewPipe that is a position at the end. One at 0 is written
+ * too, or our own import would take the video for watched.
  */
 function position({ progress, duration }: LibraryWatch): number | null {
 	const end = duration === null || duration <= 0 ? null : duration
-	const seconds = Math.min(progress ?? end ?? 0, end ?? Infinity)
+	const seconds = progress === null ? end : Math.min(progress, end ?? Infinity)
 
-	return seconds > 0 ? Math.round(seconds * 1000) : null
+	return seconds === null ? null : Math.round(seconds * 1000)
 }
 
 /** Writes pages of rows, each in a transaction of its own, and lets other requests run in between. */
