@@ -8,8 +8,7 @@ import type { User } from '#/server/user'
 import { tempEntries, tempModes } from '#tests/helpers/temp'
 
 import { newUser } from '../imports/_fixtures'
-import { fill } from './_fixtures'
-import { download } from './_library'
+import { exported, fill } from './_fixtures'
 
 /** What the directories the database is made in are named after. */
 const PREFIX = 'sousvide-export-'
@@ -34,7 +33,7 @@ describe('the temporary file of a NewPipe export', () => {
 			})),
 		)
 
-		const response = await download(owner, 'newpipe')
+		const response = await exported(owner, 'newpipe')
 		await response.bytes()
 
 		left = tempEntries(PREFIX)
@@ -42,7 +41,7 @@ describe('the temporary file of a NewPipe export', () => {
 	})
 
 	it('is only the owner’s while it is written, and goes when the client leaves then', async () => {
-		const { body } = await download(owner, 'newpipe')
+		const { body } = await exported(owner, 'newpipe')
 		const reader = body?.getReader()
 		const read = reader?.read()
 
@@ -61,7 +60,7 @@ describe('the temporary file of a NewPipe export', () => {
 	})
 
 	it('is gone before the first byte is sent, and closed when the client leaves', async () => {
-		const { body } = await download(owner, 'newpipe')
+		const { body } = await exported(owner, 'newpipe')
 		const reader = body?.getReader()
 		const first = await reader?.read()
 
@@ -75,7 +74,7 @@ describe('the temporary file of a NewPipe export', () => {
 	})
 
 	it('is closed after the whole download', async () => {
-		const response = await download(owner, 'newpipe')
+		const response = await exported(owner, 'newpipe')
 		await response.bytes()
 
 		expect(tempEntries(PREFIX)).toEqual(left)
@@ -88,7 +87,7 @@ describe('the temporary file of a NewPipe export', () => {
 		})
 
 		try {
-			const response = await download(owner, 'newpipe')
+			const response = await exported(owner, 'newpipe')
 
 			expect(async () => response.bytes()).toThrow('The database is gone')
 		} finally {

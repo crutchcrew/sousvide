@@ -5,10 +5,16 @@ import { subscriptionsJson } from './newpipe-subscriptions'
 import { plainPlaylists } from './plain-playlists'
 
 /** What fits in the name column of Piped's database: 200 characters, an emoji counting as one. */
-const NAME = /^.{0,200}/su
+const NAME = /^.{1,200}/su
 
+/** Piped refuses a blank name, and its database a NUL. */
 function pipedName(title: string): string {
-	return NAME.exec(title.trim())?.[0] ?? ''
+	const plain = title
+		.toWellFormed()
+		.replaceAll(/\p{Cc}/gu, ' ')
+		.trim()
+
+	return NAME.exec(plain)?.[0] ?? 'Playlist'
 }
 
 /**

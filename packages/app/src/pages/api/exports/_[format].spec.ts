@@ -2,21 +2,12 @@ import { afterAll, beforeAll, describe, expect, it, spyOn, type Mock } from 'bun
 
 import { record } from '#/features/import/server/formats/common'
 import { EXPORT_FORMATS } from '#/lib/exports'
-import type { User } from '#/server/user'
 import { describeAuthz } from '#tests/helpers/authz'
-import { apiContextStub } from '#tests/setup/astro'
 
 import { ask, confirm, events, newUser } from '../imports/_fixtures'
 import * as warm from '../imports/_warm'
 import { GET as handler } from './[format]'
-import { seed, stored } from './_fixtures'
-
-async function download(user: User, format: string, query = ''): Promise<Response> {
-	const request = new Request(`http://localhost/api/exports/${format}${query}`)
-	const response = await handler(apiContextStub(request, { params: { format }, locals: { user } }))
-
-	return response
-}
+import { exported, seed, stored } from './_fixtures'
 
 describe('GET /api/exports/[format]', () => {
 	let warming: Mock<typeof warm.warmAfterImport>
@@ -40,7 +31,7 @@ describe('GET /api/exports/[format]', () => {
 	)
 
 	it.each(Object.keys(EXPORT_FORMATS))('%s downloads as a file no cache keeps', async (format) => {
-		const response = await download(await newUser(), format)
+		const response = await exported(await newUser(), format)
 		await response.body?.cancel()
 
 		expect(response.status).toBe(200)
@@ -49,7 +40,7 @@ describe('GET /api/exports/[format]', () => {
 	})
 
 	it.each(['unknown', 'constructor', ''])('answers 404 for the format “%s”', async (format) => {
-		const response = await download(await newUser(), format)
+		const response = await exported(await newUser(), format)
 
 		expect(response.status).toBe(404)
 		expect(await response.json()).toMatchObject({ error: { code: 'UNKNOWN_EXPORT' } })
@@ -58,7 +49,7 @@ describe('GET /api/exports/[format]', () => {
 	it.each(['', ',', 'nothing', 'subscriptions,nothing'])(
 		'answers 400 for the types “%s”',
 		async (types) => {
-			const response = await download(await newUser(), 'sousvide', `?types=${types}`)
+			const response = await exported(await newUser(), 'sousvide', types)
 
 			expect(response.status).toBe(400)
 			expect(response.headers.get('Cache-Control')).toBe('no-store')
@@ -70,7 +61,7 @@ describe('GET /api/exports/[format]', () => {
 		const [owner, other] = await Promise.all([newUser(), newUser()])
 		seed(owner.id)
 
-		const response = await download(owner, 'sousvide', '?types=history,subscriptions')
+		const response = await exported(owner, 'sousvide', 'history,subscriptions')
 		const backup = await response.text()
 		const document = record(JSON.parse(backup))
 

@@ -1,10 +1,11 @@
-import { file, write } from 'bun'
+import { write } from 'bun'
 
 import { expect, test } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 
 import { credentialsFactory } from './setup/factories'
 import { register } from './setup/helpers'
+import { importing } from './setup/import-section'
 
 const CHANNEL = `UC${'a'.repeat(22)}`
 
@@ -50,8 +51,12 @@ test.describe('file-first import', () => {
 		await expect(page.getByText('1 video', { exact: true })).toBeVisible()
 
 		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
-		await page.getByRole('checkbox', { name: /Subscriptions/u }).uncheck()
-		await page.getByRole('checkbox', { name: /Watch history/u }).uncheck()
+		await importing(page)
+			.getByRole('checkbox', { name: /Subscriptions/u })
+			.uncheck()
+		await importing(page)
+			.getByRole('checkbox', { name: /Watch history/u })
+			.uncheck()
 		await page.getByRole('button', { name: 'Import selected' }).click()
 		await expect(page.getByText('Import finished.')).toBeVisible()
 
@@ -73,13 +78,21 @@ test.describe('file-first import', () => {
 		await expect(page.getByText(/1 saved position/u)).toContainText(
 			'Subscription groups, Shorts recommendations and YouTube Music',
 		)
-		await expect(page.getByRole('checkbox', { name: /Watch later 2 videos/u })).toBeChecked()
-		await expect(page.getByRole('checkbox', { name: /Liked videos 2 videos/u })).toBeChecked()
-		await expect(page.getByRole('checkbox', { name: /Dislikes 1 video/u })).toBeChecked()
-		await expect(page.getByRole('checkbox', { name: /Hidden channels 1 channel/u })).toBeChecked()
+		await expect(
+			importing(page).getByRole('checkbox', { name: /Watch later 2 videos/u }),
+		).toBeChecked()
+		await expect(
+			importing(page).getByRole('checkbox', { name: /Liked videos 2 videos/u }),
+		).toBeChecked()
+		await expect(importing(page).getByRole('checkbox', { name: /Dislikes 1 video/u })).toBeChecked()
+		await expect(
+			importing(page).getByRole('checkbox', { name: /Hidden channels 1 channel/u }),
+		).toBeChecked()
 
 		// Skip the only section that would fetch from YouTube in the offline suite.
-		await page.getByRole('checkbox', { name: /Subscriptions/u }).uncheck()
+		await importing(page)
+			.getByRole('checkbox', { name: /Subscriptions/u })
+			.uncheck()
 		await page.getByRole('button', { name: 'Import selected' }).click()
 		await expect(page.getByText('Import finished.')).toBeVisible()
 		await expect(page.locator('main').getByRole('listitem')).toHaveCount(6)
@@ -104,50 +117,6 @@ test.describe('file-first import', () => {
 		})
 
 		expect(await state.json()).toMatchObject({ viewer: { rating: -1 } })
-	})
-
-	test('downloads a backup that restores the library in a new account', async ({ page }) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
-		await page.goto('/account/data')
-		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-server.json')
-		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
-		await page.getByRole('checkbox', { name: /Subscriptions/u }).uncheck()
-		await page.getByRole('button', { name: 'Import selected' }).click()
-		await expect(page.getByText('Import finished.')).toBeVisible()
-
-		const downloading = page.waitForEvent('download')
-		await page.getByRole('link', { name: 'Download backup' }).click()
-		const download = await downloading
-		expect(download.suggestedFilename()).toMatch(/^sousvide-backup-\d{4}-\d{2}-\d{2}\.json$/u)
-
-		const saved = test.info().outputPath(download.suggestedFilename())
-		await download.saveAs(saved)
-		expect(await file(saved).json()).toMatchObject({
-			format: 'sousvide-backup',
-			version: 1,
-			playlists: [{ title: 'Recipes', privacy: 'private' }],
-		})
-
-		await page.context().clearCookies()
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
-		await page.goto('/account/data')
-		await page.locator('input[type="file"]').setInputFiles(saved)
-		await expect(page.getByText(/^sousvide export · /u)).toBeVisible()
-		await page.getByRole('button', { name: 'Import selected' }).click()
-		await expect(page.getByText('Import finished.')).toBeVisible()
-
-		await page.goto('/feed/history')
-		await expect(page.locator('#history-list')).toContainText('Winter salad')
-		await expect(page.getByRole('progressbar', { name: 'Watch progress' })).toHaveAttribute(
-			'aria-valuenow',
-			'25',
-		)
-		await page.goto('/playlist?list=WL')
-		await expect(page.locator('#playlist-list > li')).toHaveText([/Making stock/u, /Winter salad/u])
 	})
 
 	test('shows TubeHaus progress even when the video has fallen out of history', async ({
@@ -184,7 +153,7 @@ test.describe('file-first import', () => {
 			'href',
 			'https://github.com/crutchcrew/sousvide/issues/new',
 		)
-		await expect(page.getByRole('checkbox')).toHaveCount(0)
+		await expect(importing(page).getByRole('checkbox')).toHaveCount(0)
 		await expect(page.getByRole('button', { name: /^Import/u })).toHaveCount(0)
 	})
 
@@ -232,7 +201,7 @@ test.describe('file-first import', () => {
 
 		for (const name of [/Subscriptions/u, /Playlists/u, /Watch history/u]) {
 			// oxlint-disable-next-line eslint/no-await-in-loop -- keyboard steps happen one after another
-			await page.getByRole('checkbox', { name }).focus()
+			await importing(page).getByRole('checkbox', { name }).focus()
 			// oxlint-disable-next-line eslint/no-await-in-loop -- keyboard steps happen one after another
 			await page.keyboard.press('Space')
 		}

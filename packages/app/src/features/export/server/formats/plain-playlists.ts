@@ -20,22 +20,22 @@ function* builtIn(
 }
 
 /**
- * The chosen playlists for an app where Watch later and Liked are playlists like any other. One is in
+ * The chosen playlists, the user's own first, for an app where Watch later and Liked are playlists like any other. One is in
  * memory at a time.
  */
 export function* plainPlaylists({
 	userId,
 	sections,
 }: ExportRequest): Generator<PlainPlaylist, undefined> {
-	if (sections.has('watchLater')) {
-		yield* builtIn('watch_later', readWatchLater(userId))
+	if (sections.has('playlists')) {
+		yield* readPlaylists(userId)
 	}
 
 	if (sections.has('liked')) {
 		yield* builtIn('liked', readLiked(userId))
 	}
 
-	if (sections.has('playlists')) {
-		yield* readPlaylists(userId)
+	if (sections.has('watchLater')) {
+		yield* builtIn('watch_later', readWatchLater(userId))
 	}
 }

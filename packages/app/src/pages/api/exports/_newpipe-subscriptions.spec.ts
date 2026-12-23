@@ -6,8 +6,7 @@ import { channelsTable } from '#/server/db/schema/youtube'
 
 import { confirm, events, newUser } from '../imports/_fixtures'
 import * as warm from '../imports/_warm'
-import { seed, stored } from './_fixtures'
-import { download } from './_library'
+import { exported, seed, stored } from './_fixtures'
 
 const SEEDED = `UC${'e'.repeat(22)}`
 
@@ -33,7 +32,7 @@ describe('GET /api/exports/newpipe-subscriptions', () => {
 		db.insert(channelsTable).values({ id: NAMED, title: NAME }).onConflictDoNothing().run()
 		db.insert(subscriptionsTable).values({ userId: owner.id, channelId: NAMED }).run()
 
-		const response = await download(owner, 'newpipe-subscriptions')
+		const response = await exported(owner, 'newpipe-subscriptions')
 		const body = await response.text()
 
 		// Every key NewPipe knows, and no other: it rejects the file over one.
@@ -58,7 +57,7 @@ describe('GET /api/exports/newpipe-subscriptions', () => {
 	})
 
 	it('is an empty list for an empty library', async () => {
-		const response = await download(await newUser(), 'newpipe-subscriptions')
+		const response = await exported(await newUser(), 'newpipe-subscriptions')
 
 		expect(await response.json()).toEqual({
 			app_version: '',

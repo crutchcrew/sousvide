@@ -10,11 +10,11 @@ import type { User } from '#/server/user'
 
 import { confirm, events, newUser } from '../imports/_fixtures'
 import * as warm from '../imports/_warm'
-import { fill, seed, stored } from './_fixtures'
-import { addPlaylists, download } from './_library'
+import { exported, fill, seed, stored } from './_fixtures'
+import { addPlaylists } from './_playlists'
 
-async function files(user: User, query = ''): Promise<Record<string, string>> {
-	const response = await download(user, 'piped', query)
+async function files(user: User, types?: string): Promise<Record<string, string>> {
+	const response = await exported(user, 'piped', types)
 	const archive = unzipSync(await response.bytes())
 
 	return Object.fromEntries(
@@ -77,7 +77,7 @@ describe('GET /api/exports/piped', () => {
 		const document = record(JSON.parse(playlists))
 
 		expect(document).toMatchObject({ format: 'Piped', version: 1 })
-		expect(rows(document.playlists)[0]).toEqual({
+		expect(rows(document.playlists).at(-1)).toEqual({
 			name: 'Watch later',
 			type: 'playlist',
 			visibility: 'private',
@@ -88,11 +88,11 @@ describe('GET /api/exports/piped', () => {
 		})
 		// Without the empty one, over which Piped stops.
 		expect(pipedPlaylists(playlists)).toEqual([
-			{ 'Watch later': ['exportvid03', 'exportvid01'] },
-			{ 'Liked videos': ['exportvid01', 'exportvid02'] },
 			{ 'private "list"': seeded },
 			{ 'unlisted "list"': seeded },
 			{ 'public "list"': seeded },
+			{ 'Liked videos': ['exportvid01', 'exportvid02'] },
+			{ 'Watch later': ['exportvid03', 'exportvid01'] },
 		])
 
 		await events(await confirm({ body: subscriptions, user: other, types: 'subscriptions' }))
@@ -121,12 +121,13 @@ describe('GET /api/exports/piped', () => {
 		expect(new Set(names.map((name) => text(name)))).toEqual(new Set(Object.values(channels)))
 	})
 
-	it('cuts long names between characters, even to the same one', async () => {
+	it('cuts long names between characters, even to the same one, and has none that is blank', async () => {
 		const owner = await newUser()
 		const long = '🍲'.repeat(200)
 		addPlaylists(owner.id, [
 			[`${long}1`, ['pipedvid_01']],
 			[`${long}2`, ['pipedvid_01', 'pipedvid_02']],
+			['\0', ['pipedvid_01']],
 		])
 
 		const { 'playlists.json': content } = await files(owner)
@@ -134,6 +135,7 @@ describe('GET /api/exports/piped', () => {
 		expect(pipedPlaylists(content)).toEqual([
 			{ [long]: ['pipedvid_01'] },
 			{ [long]: ['pipedvid_01', 'pipedvid_02'] },
+			{ Playlist: ['pipedvid_01'] },
 		])
 	})
 
@@ -147,9 +149,9 @@ describe('GET /api/exports/piped', () => {
 		fill(systemPlaylistId(owner.id, 'liked'), [{ id: 'pipedvid_01', at: 1 }])
 		addPlaylists(owner.id, [['Not chosen', ['pipedvid_02']]])
 
-		expect(Object.keys(await files(owner, '?types=subscriptions'))).toEqual(['subscriptions.json'])
+		expect(Object.keys(await files(owner, 'subscriptions'))).toEqual(['subscriptions.json'])
 
-		const liked = await files(owner, '?types=liked')
+		const liked = await files(owner, 'liked')
 
 		expect(Object.keys(liked)).toEqual(['playlists.json'])
 		expect(pipedPlaylists(liked['playlists.json'])).toEqual([{ 'Liked videos': ['pipedvid_01'] }])

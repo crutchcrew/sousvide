@@ -76,3 +76,6 @@ you choose which kinds to import when it holds several. A file that no importer 
 
 While an import runs, the feed shows its progress. Upload size limits and the per-user history cap
 are listed in [rate and size limits](../operate/limits.md).
+
+To take your library from sousvide to another app, see [export to another
+app](library.md#export-to-another-app).

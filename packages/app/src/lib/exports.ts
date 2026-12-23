@@ -12,10 +12,13 @@ export interface ExportFormat {
 
 const HELD: ExportSupport = { held: true }
 
-const SUBSCRIPTIONS_ONLY: ExportSupport = {
-	held: false,
-	reason: 'This file holds only subscriptions.',
+function missing(reason: string): ExportSupport {
+	return { held: false, reason }
 }
+
+const SUBSCRIPTIONS_ONLY = missing('An OPML file has only subscriptions.')
+
+const NEWPIPE_SUBSCRIPTIONS_ONLY = missing('This file has only subscriptions.')
 
 /*
  * Every format a library can be exported to. The picker, `GET /api/exports/[format]` and the docs
@@ -41,28 +44,84 @@ const FORMATS = {
 
 	// `freetube`
 
-	// `invidious`
-
-	// `tubehaus`
-
-	newpipe: {
-		title: 'NewPipe',
-		note: 'Importing this file replaces everything in NewPipe except its settings, also the kinds of data you leave out here. Export from NewPipe first to keep a copy. It needs NewPipe 0.27 or later.',
+	invidious: {
+		title: 'Invidious',
+		note: 'In Invidious, open Settings → Import/export data and choose Import Invidious JSON data. Liked videos and Watch later become private playlists, and a playlist over 500 videos is split. Watch times and positions are left out.',
 		sections: {
 			subscriptions: HELD,
 			playlists: HELD,
 			history: HELD,
 			watchLater: HELD,
 			liked: HELD,
-			dislikes: { held: false, reason: 'NewPipe has no ratings.' },
-			hiddenChannels: { held: false, reason: 'NewPipe can’t hide channels.' },
-			hiddenVideos: { held: false, reason: 'NewPipe can’t hide single videos.' },
+			dislikes: missing('Invidious has no dislikes.'),
+			hiddenChannels: missing('Invidious has no hidden channels.'),
+			hiddenVideos: missing('Invidious has no hidden videos.'),
+		},
+	},
+
+	tubehaus: {
+		title: 'TubeHaus',
+		note: 'Liked videos and Watch later become playlists, and a playlist over 5,000 videos is split. Watch times, positions, and playlist descriptions and privacy are left out. TubeHaus keeps the newest 20,000 videos of a history.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: HELD,
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: missing('The file TubeHaus imports has no place for dislikes.'),
+			hiddenChannels: missing('The file TubeHaus imports has no place for hidden channels.'),
+			hiddenVideos: missing('The file TubeHaus imports has no place for hidden videos.'),
+		},
+	},
+
+	newpipe: {
+		title: 'NewPipe',
+		note: 'Importing this file replaces all subscriptions, history and playlists in NewPipe, also the kinds you leave out here. In NewPipe, open Settings → Backup and restore, choose Export database to keep a copy, then Import database. It needs NewPipe 0.27 or later.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: HELD,
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: missing('NewPipe has no dislikes.'),
+			hiddenChannels: missing('NewPipe has no hidden channels.'),
+			hiddenVideos: missing('NewPipe has no hidden videos.'),
 		},
 	},
 
 	'newpipe-subscriptions': {
 		title: 'NewPipe subscriptions',
-		note: 'Importing this file adds to the subscriptions NewPipe has and replaces nothing.',
+		note: 'Importing this file adds to the subscriptions in NewPipe and replaces nothing. In NewPipe, open Settings → Backup and restore and choose Import subscriptions.',
+		sections: {
+			subscriptions: HELD,
+			playlists: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			history: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			watchLater: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			liked: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			dislikes: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			hiddenChannels: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			hiddenVideos: NEWPIPE_SUBSCRIPTIONS_ONLY,
+		},
+	},
+
+	piped: {
+		title: 'Piped',
+		note: 'Piped can’t open a ZIP, so unpack this one first. Then import subscriptions.json on Piped’s Subscriptions page and playlists.json on its Playlists page. Liked videos and Watch later become playlists.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: missing('Piped keeps no history in your account.'),
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: missing('Piped has no dislikes.'),
+			hiddenChannels: missing('Piped has no hidden channels.'),
+			hiddenVideos: missing('Piped has no hidden videos.'),
+		},
+	},
+
+	opml: {
+		title: 'OPML',
+		note: 'A list of channels for feed readers, and for any app that imports subscriptions as OPML.',
 		sections: {
 			subscriptions: HELD,
 			playlists: SUBSCRIPTIONS_ONLY,
@@ -74,23 +133,6 @@ const FORMATS = {
 			hiddenVideos: SUBSCRIPTIONS_ONLY,
 		},
 	},
-
-	piped: {
-		title: 'Piped',
-		note: 'Piped can’t open a ZIP, so unpack this one first. Then import subscriptions.json on Piped’s Subscriptions page and playlists.json on its Playlists page.',
-		sections: {
-			subscriptions: HELD,
-			playlists: HELD,
-			history: { held: false, reason: 'Piped keeps no history in your account.' },
-			watchLater: HELD,
-			liked: HELD,
-			dislikes: { held: false, reason: 'Piped has no ratings.' },
-			hiddenChannels: { held: false, reason: 'Piped can’t hide channels.' },
-			hiddenVideos: { held: false, reason: 'Piped can’t hide single videos.' },
-		},
-	},
-
-	// `opml`
 } satisfies Record<string, ExportFormat>
 
 export type ExportFormatId = keyof typeof FORMATS

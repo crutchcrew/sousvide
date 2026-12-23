@@ -5,11 +5,11 @@ import { unzipSync } from 'fflate'
 import type { SqliteRow } from '#/features/import/server/formats/common'
 import type { User } from '#/server/user'
 
-import { download } from './_library'
+import { exported } from './_fixtures'
 
 /** The database in the user's NewPipe export. */
-export async function exportedDatabase(user: User, query = ''): Promise<Database> {
-	const response = await download(user, 'newpipe', query)
+export async function exportedDatabase(user: User, types?: string): Promise<Database> {
+	const response = await exported(user, 'newpipe', types)
 	const files = unzipSync(await response.bytes())
 
 	// NewPipe restores settings from any other file it knows, over the user's own.

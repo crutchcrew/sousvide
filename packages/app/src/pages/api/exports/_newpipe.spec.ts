@@ -8,9 +8,9 @@ import { videosTable } from '#/server/db/schema/youtube'
 
 import { ask, confirm, events, newUser } from '../imports/_fixtures'
 import * as warm from '../imports/_warm'
-import { fill, seed, stored } from './_fixtures'
-import { addPlaylists, download } from './_library'
+import { exported, fill, seed, stored } from './_fixtures'
 import { exportedDatabase, select } from './_newpipe-database'
+import { addPlaylists } from './_playlists'
 
 const CHANNEL_URL = `https://www.youtube.com/channel/UC${'e'.repeat(22)}`
 
@@ -46,7 +46,7 @@ describe('GET /api/exports/newpipe', () => {
 		const [owner, other] = await Promise.all([newUser(), newUser()])
 		seed(owner.id)
 
-		const response = await download(owner, 'newpipe')
+		const response = await exported(owner, 'newpipe')
 		const body = await response.bytes()
 		const asked = await ask(body, other)
 
@@ -219,7 +219,7 @@ describe('GET /api/exports/newpipe', () => {
 		const owner = await newUser()
 		seed(owner.id)
 
-		const source = await exportedDatabase(owner, '?types=liked')
+		const source = await exportedDatabase(owner, 'liked')
 
 		for (const table of ['subscriptions', 'stream_history', 'stream_state']) {
 			expect(select(source, `SELECT * FROM ${table}`)).toEqual([])
