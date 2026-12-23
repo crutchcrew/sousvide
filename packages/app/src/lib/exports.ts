@@ -12,6 +12,11 @@ export interface ExportFormat {
 
 const HELD: ExportSupport = { held: true }
 
+const SUBSCRIPTIONS_ONLY: ExportSupport = {
+	held: false,
+	reason: 'This file holds only subscriptions.',
+}
+
 /*
  * Every format a library can be exported to. The picker, `GET /api/exports/[format]` and the docs
  * follow from this table, and `features/export/server/registry.ts` has the writer of each. The
@@ -40,7 +45,35 @@ const FORMATS = {
 
 	// `tubehaus`
 
-	// `newpipe`
+	newpipe: {
+		title: 'NewPipe',
+		note: 'Importing this file replaces everything in NewPipe except its settings, also the kinds of data you leave out here. Export from NewPipe first to keep a copy. It needs NewPipe 0.27 or later.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: HELD,
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: { held: false, reason: 'NewPipe has no ratings.' },
+			hiddenChannels: { held: false, reason: 'NewPipe can’t hide channels.' },
+			hiddenVideos: { held: false, reason: 'NewPipe can’t hide single videos.' },
+		},
+	},
+
+	'newpipe-subscriptions': {
+		title: 'NewPipe subscriptions',
+		note: 'Importing this file adds to the subscriptions NewPipe has and replaces nothing.',
+		sections: {
+			subscriptions: HELD,
+			playlists: SUBSCRIPTIONS_ONLY,
+			history: SUBSCRIPTIONS_ONLY,
+			watchLater: SUBSCRIPTIONS_ONLY,
+			liked: SUBSCRIPTIONS_ONLY,
+			dislikes: SUBSCRIPTIONS_ONLY,
+			hiddenChannels: SUBSCRIPTIONS_ONLY,
+			hiddenVideos: SUBSCRIPTIONS_ONLY,
+		},
+	},
 
 	// `piped`
 
