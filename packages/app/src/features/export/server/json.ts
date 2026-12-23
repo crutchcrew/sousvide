@@ -4,7 +4,7 @@ import { chunks } from '#/server/db/chunks'
 const PAGE = 1000
 
 /** A JSON array with a row per line; dates become ISO 8601 strings. */
-export function* jsonArray(pages: Iterable<object[]>): Generator<string, undefined> {
+export function* jsonArray(pages: Iterable<(object | string)[]>): Generator<string, undefined> {
 	yield '['
 
 	let separator = '\n'
@@ -20,6 +20,6 @@ export function* jsonArray(pages: Iterable<object[]>): Generator<string, undefin
 }
 
 /** The same for rows that are already in memory. */
-export function jsonRows(rows: object[]): Generator<string, undefined> {
+export function jsonRows(rows: (object | string)[]): Generator<string, undefined> {
 	return jsonArray(chunks(rows, PAGE))
 }
