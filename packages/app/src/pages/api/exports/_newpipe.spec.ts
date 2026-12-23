@@ -67,10 +67,14 @@ describe('GET /api/exports/newpipe', () => {
 		expect(after.subscriptions.map(({ id }) => id)).toEqual(
 			before.subscriptions.map(({ id }) => id),
 		)
-		// Our importer doesn't read positions from NewPipe; the file has them, as another test checks.
+		// NewPipe has no date for a position, so it comes back with that of the watch.
 		expect(after.history).toEqual(
-			before.history.map((entry) => ({ ...entry, progress: null, progressAt: null })),
+			before.history.map((entry) => ({
+				...entry,
+				progressAt: entry.progress === null ? null : entry.addedAt,
+			})),
 		)
+		expect(after.history[0]).toMatchObject({ videoId: 'exportvid01', progress: 45.25 })
 		expect(
 			Object.fromEntries(after.playlists.map(({ title, videos }) => [title, ids(videos)])),
 		).toEqual({
@@ -80,6 +84,37 @@ describe('GET /api/exports/newpipe', () => {
 			'Watch later (imported)': ids(before.watchLater),
 			'Liked videos (imported)': ids(before.liked),
 		})
+	})
+
+	it('imports a position into a known history only where it is the newer one', async () => {
+		const [owner, other] = await Promise.all([newUser(), newUser()])
+		db.insert(videosTable)
+			.values(['npmerge_001', 'npmerge_002', 'npmerge_003'].map((id) => ({ id, duration: 90 })))
+			.onConflictDoNothing()
+			.run()
+		// The export dates each position 500, when the video was watched.
+		fill(systemPlaylistId(owner.id, 'history'), [
+			{ id: 'npmerge_001', at: 500, progress: 45 },
+			{ id: 'npmerge_002', at: 500, progress: 45 },
+			{ id: 'npmerge_003', at: 500, progress: 45 },
+		])
+		fill(systemPlaylistId(other.id, 'history'), [
+			{ id: 'npmerge_001', at: 400, progress: 10, progressAt: 600 },
+			{ id: 'npmerge_002', at: 600, progress: 10, progressAt: 400 },
+			{ id: 'npmerge_003', at: 600 },
+		])
+
+		const response = await exported(owner, 'newpipe')
+		const body = await response.bytes()
+		await events(await confirm({ body, user: other, types: 'history' }))
+
+		const history = stored(other.id).history.toSorted((a, b) => a.videoId.localeCompare(b.videoId))
+
+		expect(history).toEqual([
+			{ videoId: 'npmerge_001', addedAt: new Date(500), progress: 10, progressAt: new Date(600) },
+			{ videoId: 'npmerge_002', addedAt: new Date(600), progress: 45, progressAt: new Date(500) },
+			{ videoId: 'npmerge_003', addedAt: new Date(600), progress: 45, progressAt: new Date(500) },
+		])
 	})
 
 	it('writes the columns of a channel and of a video, known or not', async () => {
