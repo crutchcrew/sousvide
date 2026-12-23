@@ -99,6 +99,7 @@ export type WatchPreferences = Pick<
 	Preferences,
 	| 'autoplay'
 	| 'seekStep'
+	| 'keyboardShortcuts'
 	| 'speed'
 	| 'captions'
 	| 'quality'

@@ -126,6 +126,22 @@ test.describe('Captions', () => {
 		})
 	})
 
+	test('C turns captions off and brings back the last track @youtube', async ({ page }) => {
+		test.setTimeout(180_000)
+
+		const { player } = await playerWithCaptions(page)
+		const lines = player.locator('[data-controls] span')
+
+		await expect(lines).not.toHaveCount(0, { timeout: 30_000 })
+		await page.keyboard.press('c')
+		await expect(lines).toHaveCount(0)
+		await page.keyboard.press('c')
+		await expect(lines).not.toHaveCount(0, { timeout: 30_000 })
+		await expect(player.locator('[data-player-announcement]')).toHaveText(
+			'Captions on, English (auto-generated)',
+		)
+	})
+
 	test('the browser draws the captions instead of the page while it presents the video itself @youtube', async ({
 		page,
 	}) => {

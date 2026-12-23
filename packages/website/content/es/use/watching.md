@@ -21,13 +21,29 @@ progreso y estos botones:
 - **AirPlay** y **Picture-in-picture** aparecen cuando el navegador los admite.
 - **Fullscreen**, que también se activa o desactiva con un doble clic en el vídeo.
 
-Los atajos de teclado funcionan mientras el reproductor está activo:
+Los atajos de teclado funcionan en toda la página de reproducción, salvo mientras escribes en un
+campo o tienes abierto un menú o un diálogo:
 
-| Tecla               | Acción                                                                          |
-| ------------------- | ------------------------------------------------------------------------------- |
-| Espacio             | Reproducir o pausar                                                             |
-| Izquierda y derecha | Retroceder o avanzar el salto de las teclas de flecha (10 segundos por defecto) |
-| Arriba y abajo      | Cambiar el volumen                                                              |
+| Tecla                                          | Acción                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| Espacio o K                                    | Reproducir o pausar                                                             |
+| J y L                                          | Retroceder o avanzar 10 segundos                                                |
+| Izquierda y derecha                            | Retroceder o avanzar el salto de las teclas de flecha (10 segundos por defecto) |
+| 0 a 9                                          | Ir del 0 % al 90 % del vídeo                                                    |
+| Inicio y Fin                                   | Ir al principio o al final, o al directo en una emisión                         |
+| Ctrl (Option en macOS) con izquierda y derecha | Ir al capítulo anterior o siguiente                                             |
+| , y .                                          | Retroceder o avanzar un fotograma en pausa                                      |
+| < y >                                          | Reducir o aumentar la velocidad                                                 |
+| Arriba y abajo                                 | Cambiar el volumen                                                              |
+| M                                              | Silenciar o activar el sonido                                                   |
+| F                                              | Entrar o salir de pantalla completa                                             |
+| C                                              | Activar o desactivar los subtítulos                                             |
+| /                                              | Buscar                                                                          |
+| ?                                              | Mostrar la lista de atajos, que también está en el menú de ajustes              |
+
+La opción **Keyboard shortcuts** de los [ajustes del reproductor](settings.md#reproductor) desactiva
+las teclas de letras, números y signos de puntuación. Mientras el control de volumen tiene el foco,
+solo Espacio actúa sobre el reproductor.
 
 Toca dos veces o haz doble clic en el lado izquierdo o derecho del vídeo para retroceder o avanzar
 la misma cantidad. Sigue tocando en rápida sucesión para seguir saltando; el vídeo muestra el salto
@@ -83,10 +99,10 @@ los ajustes del reproductor:
 | Skip button | Aparece un botón mientras la reproducción está dentro del segmento (un botón de silencio para los de silenciar) |
 
 Con ambas desactivadas, la categoría no se usa. Nada se salta ni se silencia automáticamente. Cuando
-empieza un segmento de patrocinio, aparece un botón **Skip sponsor**; selecciónalo, pulsa la tecla de
-flecha derecha o toca dos veces el lado derecho del vídeo para saltar el segmento. Un salto que cae
-dentro de un segmento ofrece el mismo botón. Los momentos destacados ofrecen un botón
-**Jump to highlight** cerca del inicio del vídeo, y las etiquetas de acceso exclusivo muestran una
+empieza un segmento de patrocinio, aparece un botón **Skip sponsor**; selecciónalo, pulsa la tecla
+de flecha derecha o L, o toca dos veces el lado derecho del vídeo para saltar el segmento. Un salto
+que cae dentro de un segmento ofrece el mismo botón. Los momentos destacados ofrecen un botón **Jump
+to highlight** cerca del inicio del vídeo, y las etiquetas de acceso exclusivo muestran una
 insignia. El acceso exclusivo no tiene casilla Segment, porque etiqueta el vídeo completo.
 
 Los segmentos aparecen en la barra de progreso como capítulos propios, con un tono amarillo

@@ -1,12 +1,14 @@
 import type { Attachment } from 'svelte/attachments'
 
 import type { PlayerState } from './player.state'
+import { isCharacterKey, shortcutKey, usesOptionKey } from './shortcut-keys'
+import { PLAYER_SHORTCUTS, type Shortcut } from './shortcuts'
 
 /**
  * Whether a key press on `target` belongs to that element (typing, sliders, menus and the buttons
  * that open them), not the player. The seek bar is exempt: its arrows keep skipping by `seekStep`.
  */
-function ownsArrowKeys(target: EventTarget | null, key?: string): boolean {
+function ownsKey(target: EventTarget | null, key: string): boolean {
 	if (!(target instanceof HTMLElement)) {
 		return false
 	}
@@ -45,111 +47,66 @@ function ownsSpace(target: EventTarget | null, root: HTMLElement): boolean {
 		return target.closest('[role="menu"], [role="listbox"], [data-player-notice]') !== null
 	}
 
-	return ownsArrowKeys(target) || target.closest(SPACE_CONTROLS) !== null
+	return ownsKey(target, ' ') || target.closest(SPACE_CONTROLS) !== null
+}
+
+/** An open dialog, menu or listbox, wherever the focus is. A closed popover menu stays mounted, so it doesn't count. */
+const OPEN_LAYER =
+	'dialog[open], :is([role="menu"], [role="listbox"]):is(:popover-open, :not([popover]))'
+
+export interface KeyboardOptions {
+	/** Every shortcut that works: `PLAYER_SHORTCUTS` and the page's own. */
+	shortcuts?: readonly Shortcut[]
+	/** Whether letters, digits and punctuation do anything; the other keys always do. */
+	characterKeys?: boolean
 }
 
 /**
- * `f` toggles fullscreen where the Fullscreen API is missing (the native player or the in-page mode, whichever the button gives), and Esc leaves the in-page mode (the return value says whether the key was one of those):
- * elsewhere the browser owns Esc, and `f` is not a shortcut. The native player has its own Esc. Esc in an open menu closes the menu instead.
+ * Runs `shortcuts` anywhere on the page, except where the focused element or an open menu or dialog
+ * takes the key. Runs in the capture phase and stops the event, so nothing else (a focused button,
+ * page scroll) acts on it too. Attach it to the player root.
  */
-function handleFullscreenKey(event: KeyboardEvent, player: PlayerState): boolean {
-	if (event.key !== 'f' && event.key !== 'Escape') {
-		return false
-	}
+export function keyboard(
+	player: PlayerState,
+	{ shortcuts = PLAYER_SHORTCUTS, characterKeys = true }: KeyboardOptions = {},
+): Attachment<HTMLElement> {
+	const byKey = new Map(
+		shortcuts.flatMap((shortcut) => shortcut.keys.map((key) => [key, shortcut] as const)),
+	)
 
-	if (
-		((event.key === 'f' && player.fullscreenKind !== 'api') || player.inPageFullscreen) &&
-		!ownsArrowKeys(event.target) &&
-		!event.repeat
-	) {
-		event.preventDefault()
-		event.stopPropagation()
-		// oxlint-disable-next-line eslint/no-void -- toggleFullscreen handles its own refusals and never rejects.
-		void player.toggleFullscreen()
-	}
-
-	return true
-}
-
-/** Fraction of full volume one up/down press changes. */
-const VOLUME_STEP = 0.05
-
-const KEYS = new Set([' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'f', 'Escape'])
-
-/**
- * Left/right arrows skip by `seekStep`, up/down change the volume and space plays/pauses, anywhere
- * on the page. Runs in the
- * capture phase and stops the event, so nothing else (a focused button, page scroll) acts on it too.
- * Attach it to the player root.
- */
-export function keyboard(player: PlayerState): Attachment<HTMLElement> {
 	return (root) => {
+		const option = usesOptionKey()
+
 		function onKeyDown(event: KeyboardEvent) {
-			if (!KEYS.has(event.key)) {
+			if (event.defaultPrevented || event.isComposing) {
+				return
+			}
+
+			const key = shortcutKey(event, option)
+			const shortcut = key === null ? undefined : byKey.get(key)
+
+			if (key === null || !shortcut || (!characterKeys && isCharacterKey(key))) {
 				return
 			}
 
 			if (
-				event.defaultPrevented ||
-				event.altKey ||
-				event.ctrlKey ||
-				event.metaKey ||
-				event.shiftKey
+				(!player.playable && shortcut.anytime !== true) ||
+				shortcut.when?.(player) === false ||
+				(key === ' ' ? ownsSpace(event.target, root) : ownsKey(event.target, key)) ||
+				document.querySelector(OPEN_LAYER) !== null ||
+				// The page makes the player inert under a layer of its own, such as the app's drawer.
+				root.closest('[inert]') !== null
 			) {
 				return
 			}
 
-			if (!player.playable) {
-				return
-			}
-
-			if (event.key === ' ') {
-				if (ownsSpace(event.target, root)) {
-					return
-				}
-
-				// Also keeps the page from scrolling; a held key toggles only once.
-				event.preventDefault()
-				event.stopPropagation()
-
-				if (!event.repeat) {
-					player.togglePlay()
-				}
-
-				return
-			}
-
-			if (handleFullscreenKey(event, player)) {
-				return
-			}
-
-			if (ownsArrowKeys(event.target, event.key)) {
-				return
-			}
-
+			// Also keeps the page from scrolling, on every repeat of a held key.
 			event.preventDefault()
 			event.stopPropagation()
 
-			if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-				player.nudgeVolume(event.key === 'ArrowUp' ? VOLUME_STEP : -VOLUME_STEP)
-
-				return
+			if (!event.repeat || shortcut.repeat === true) {
+				shortcut.run(player, event, key)
 			}
-
-			if (event.key === 'ArrowLeft') {
-				player.seekBy(-player.seekStep)
-
-				return
-			}
-
-			/* On the seek bar the arrows only scrub; elsewhere a forward seek may skip a sponsor first. */
-			if (event.target instanceof HTMLElement && event.target.closest('[data-player-seek]')) {
-				player.seekBy(player.seekStep)
-
-				return
-			}
-
-			player.seekForward()
 		}
 
 		document.addEventListener('keydown', onKeyDown, true)

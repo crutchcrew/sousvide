@@ -24,6 +24,7 @@ description: プロフィール、外観、プレーヤー、セキュリティ�
 - **Send playback diagnostics**：デフォルトはオフです。[再生の問題](../troubleshooting/playback.md#再生の診断情報を送る)を参照してください。
 - **Arrow key skip**：左右の矢印キーと、動画の左右どちらかのダブルタップでジャンプする量で、5 秒から 60 秒まで
   5 秒刻みで選べます。デフォルトは 10 です。
+- **Keyboard shortcuts**：デフォルトはオンです。視聴ページで文字、数字、記号のキーを使うかどうかを切り替えます。スペース、Esc、Home、End、矢印キーには影響しません。[プレーヤーの操作](watching.md#プレーヤーの操作)を参照してください。
 - **Preferred quality**：Auto、144p から 2160p までの解像度、または Max。デフォルトは Auto です。
 - **Preferred quality on cellular**：同じ選択肢で、モバイル回線での接続時に使われます。
 - **Minimum offered quality**：プレーヤーが提供する最低の解像度で、144p から 2160p まで選べます。デフォルトは 144p です。

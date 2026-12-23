@@ -5,6 +5,7 @@ import { reactive } from '@sousvide/ui/reactive'
 import { getContext, setContext } from 'svelte'
 
 import type { PlayerBackend } from '../backend'
+import { currentChapterIndex } from '../chapters'
 import { isWirelessTarget } from '../engine/airplay'
 import {
 	captionSelector,
@@ -49,6 +50,18 @@ const IDLE_MS = 2500
 
 /** Playback rate while a press-and-hold is active. */
 export const HOLD_RATE = 2
+
+/** The playback rates the settings menu and the keyboard offer. */
+export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+
+/** How long the speed indicator stays after a keyboard change. */
+const SPEED_REVEAL_MS = 800
+
+/** How long an announcement stays in the live region; emptied after, so the same one is read again. */
+const ANNOUNCE_MS = 1500
+
+/** The frame rate to step by when the manifest doesn't say. */
+const DEFAULT_FPS = 30
 
 /** A pause this close before leaving iOS native fullscreen came from the exit, not the viewer. */
 const NATIVE_EXIT_PAUSE_MS = 500
@@ -214,6 +227,12 @@ interface State {
 	speedHeld: boolean
 	/** The rate the running hold plays at: `HOLD_RATE`, or what a finger slid it to. */
 	heldRate: number
+	/** The speed indicator shows: during a hold, and for a moment after a keyboard change. */
+	speedRevealed: boolean
+	/** The rate the speed indicator shows, kept while it fades out. */
+	revealedRate: number
+	/** What the live region says; empty most of the time. */
+	announcement: string
 	fullscreen: boolean
 	/** The player root fills the viewport itself, because the Fullscreen API is missing. Implies `fullscreen`. */
 	inPageFullscreen: boolean
@@ -276,6 +295,9 @@ export class PlayerState {
 		playbackRate: 1,
 		speedHeld: false,
 		heldRate: HOLD_RATE,
+		speedRevealed: false,
+		revealedRate: HOLD_RATE,
+		announcement: '',
 		fullscreen: false,
 		inPageFullscreen: false,
 		fullscreenKind: 'api',
@@ -329,6 +351,14 @@ export class PlayerState {
 		return () => {
 			this.#s.segments = this.#s.segments.filter((other) => other !== segment)
 		}
+	}
+
+	/** Where the chapters start, in order: the segments without a color. */
+	public get chapterStarts(): number[] {
+		return this.#s.segments
+			.filter(({ color }) => color === undefined)
+			.map(({ start }) => start)
+			.toSorted((a, b) => a - b)
 	}
 
 	/** Skips `range` (see `SkipRange`) until the returned function removes it. */
@@ -531,15 +561,27 @@ export class PlayerState {
 	get playbackRate(): number {
 		return this.#s.playbackRate
 	}
-	/** Whether a press-and-hold is playing at `HOLD_RATE`; the speed indicator follows it. */
+	/** Whether a press-and-hold is playing at `HOLD_RATE`. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	get speedHeld(): boolean {
 		return this.#s.speedHeld
 	}
-	/** The rate the running hold plays at; the speed indicator shows it. */
+	/** The rate the running hold plays at. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	get heldRate(): number {
 		return this.#s.heldRate
+	}
+	/** Whether the speed indicator shows: during a hold, and for a moment after a keyboard change. */
+	public get speedRevealed(): boolean {
+		return this.#s.speedHeld || this.#s.speedRevealed
+	}
+	/** The rate the speed indicator shows. */
+	public get revealedRate(): number {
+		return this.#s.revealedRate
+	}
+	/** What a key just changed, for a polite live region. */
+	public get announcement(): string {
+		return this.#s.announcement
 	}
 	// UI
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
@@ -681,6 +723,12 @@ export class PlayerState {
 	#idleTimer: ReturnType<typeof setTimeout> | undefined
 	#restoreRate = 1
 	#volumeTimer: ReturnType<typeof setTimeout> | undefined
+	#speedTimer: ReturnType<typeof setTimeout> | undefined
+	#announceTimer: ReturnType<typeof setTimeout> | undefined
+	/** The caption track shown last, which `toggleCaptions` brings back. */
+	#lastTextTrack = 0
+	/** Whether captions were asked for: then a track that goes away failed to load. */
+	#captionsWanted = false
 	readonly #liveHint: boolean
 	/** Whether the page expects a live stream: the saved protocol is kept per kind. */
 	get #kind(): PlaybackKind {
@@ -768,6 +816,11 @@ export class PlayerState {
 			({ track, cues }) => {
 				this.#s.captionTrack = track
 				this.#s.cues = cues
+
+				if (track === null && this.#captionsWanted) {
+					this.#captionsWanted = false
+					this.announce('Captions failed to load')
+				}
 			},
 		)
 
@@ -1023,6 +1076,7 @@ export class PlayerState {
 			this.#s.qualityLevels = []
 			this.#s.selectedQuality = null
 			this.#resetTracks()
+			this.#captionsWanted = false
 			// Off, which also drops the answer of a load still on its way: the cues were this video's.
 			// oxlint-disable-next-line eslint/no-void -- Selecting Off requests nothing, so nothing can fail.
 			void selectCaptions(null)
@@ -1172,6 +1226,31 @@ export class PlayerState {
 		this.#s.currentTime = video.currentTime
 	}
 
+	/** Seeks to `fraction` of the seekable range, which is the DVR window of a live stream. */
+	public seekToFraction(fraction: number): void {
+		const { start, end } = this.#refreshRange()
+
+		this.seekTo(start + (end - start) * fraction)
+	}
+
+	/** Seeks to the start of the next (1) or previous (-1) chapter, if there is one. */
+	public seekChapter(direction: 1 | -1): void {
+		const starts = this.chapterStarts.map((start) => ({ start }))
+		const index = currentChapterIndex(starts, this.#video?.currentTime ?? 0) + direction
+		const target = index < 0 ? undefined : starts.at(index)
+
+		if (target) {
+			this.seekTo(target.start)
+		}
+	}
+
+	/** Moves one frame of the playing format forward (1) or back (-1). */
+	public stepFrame(direction: 1 | -1): void {
+		if (this.#video) {
+			this.seekTo(this.#video.currentTime + direction / (this.#engine?.frameRate() ?? DEFAULT_FPS))
+		}
+	}
+
 	/** Seeks relative to now. The skip overlay adds up how far the playhead really moved, not the delta asked for. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
 	seekBy(delta: number) {
@@ -1225,9 +1304,9 @@ export class PlayerState {
 		return result
 	}
 
-	/** A forward gesture (right arrow, a tap on the right): past the prompt range the playhead is in, otherwise by `seekStep`. */
+	/** A forward gesture (right arrow, a tap on the right): past the prompt range the playhead is in, otherwise by `step` seconds. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
-	seekForward() {
+	seekForward(step = this.seekStep) {
 		const range = this.#video && promptSkipAt(this.#s.skips, this.#video.currentTime)
 
 		if (range) {
@@ -1236,7 +1315,7 @@ export class PlayerState {
 				this.seekTo(range.end)
 			})
 		} else {
-			this.seekBy(this.seekStep)
+			this.seekBy(step)
 		}
 	}
 
@@ -1265,6 +1344,11 @@ export class PlayerState {
 			this.setVolume((this.#video.muted ? 0 : this.#video.volume) + delta)
 		}
 
+		this.revealVolume()
+	}
+
+	/** Shows the volume range for a moment. */
+	public revealVolume(): void {
 		this.#s.volumeRevealed = true
 		this.wake()
 		clearTimeout(this.#volumeTimer)
@@ -1309,6 +1393,38 @@ export class PlayerState {
 		}
 	}
 
+	/** Moves to the next faster (1) or slower (-1) of `SPEEDS`, and shows and announces the rate. */
+	public stepSpeed(direction: 1 | -1): void {
+		if (!this.#engine) {
+			return
+		}
+
+		const current = this.playbackRate
+
+		const rate =
+			(direction === 1
+				? SPEEDS.find((speed) => speed > current)
+				: SPEEDS.findLast((speed) => speed < current)) ?? current
+
+		this.setSpeed(rate)
+		this.#s.revealedRate = rate
+		this.#s.speedRevealed = true
+		clearTimeout(this.#speedTimer)
+		this.#speedTimer = setTimeout(() => {
+			this.#s.speedRevealed = false
+		}, SPEED_REVEAL_MS)
+		this.announce(`Speed ${rate}x`)
+	}
+
+	/** Has screen readers say `message` when they are done with what they are reading. */
+	public announce(message: string): void {
+		this.#s.announcement = message
+		clearTimeout(this.#announceTimer)
+		this.#announceTimer = setTimeout(() => {
+			this.#s.announcement = ''
+		}, ANNOUNCE_MS)
+	}
+
 	/**
 	 * Plays at `HOLD_RATE` until `releaseSpeed`. The rate to restore is kept here rather than read
 	 * back from the video, whose `ratechange` has already written the held rate into the state.
@@ -1322,6 +1438,9 @@ export class PlayerState {
 		this.#restoreRate = this.playbackRate
 		this.#s.speedHeld = true
 		this.#s.heldRate = HOLD_RATE
+		this.#s.revealedRate = HOLD_RATE
+		// Or a key's reveal still running at the release would go on showing the held rate.
+		this.#s.speedRevealed = false
 		this.setSpeed(HOLD_RATE)
 	}
 
@@ -1333,6 +1452,7 @@ export class PlayerState {
 		}
 
 		this.#s.heldRate = rate
+		this.#s.revealedRate = rate
 		this.setSpeed(rate)
 	}
 
@@ -1350,8 +1470,24 @@ export class PlayerState {
 	/** `null` turns captions off. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
 	setTextTrack(id: number | null) {
+		this.#lastTextTrack = id ?? this.#lastTextTrack
+		this.#captionsWanted = id !== null
 		// oxlint-disable-next-line eslint/no-void -- The selector reports a failed load by turning captions off.
 		void this.#selectCaptions?.(id === null ? null : (this.#captionTracks[id] ?? null))
+	}
+
+	/** Turns captions off, or on with the last track shown, else the first. */
+	public toggleCaptions(): void {
+		const track = this.textTracks.at(this.#lastTextTrack)
+
+		if (!track) {
+			return
+		}
+
+		const on = this.activeTextTrack === null
+
+		this.setTextTrack(on ? track.id : null)
+		this.announce(on ? `Captions on, ${track.label}` : 'Captions off')
 	}
 
 	public placeCaptions(anchor: CaptionAnchor): void {

@@ -29,6 +29,9 @@ wyglądają tak samo.
 - **Arrow key skip**: o ile przeskakują strzałki w lewo i w prawo oraz dwukrotne stuknięcie po
   dowolnej stronie filmu, od 5 do 60 sekund w krokach co 5.
   Domyślnie 10.
+- **Keyboard shortcuts**: domyślnie włączone. Włącza lub wyłącza na stronie oglądania klawisze
+  liter, cyfr i znaków interpunkcyjnych. Nie wpływa na spację, Esc, Home, End ani strzałki. Zobacz
+  [sterowanie odtwarzaczem](watching.md#sterowanie-odtwarzaczem).
 - **Preferred quality**: Auto, rozdzielczość od 144p do 2160p albo Max. Domyślnie Auto.
 - **Preferred quality on cellular**: te same opcje, używane przy połączeniu komórkowym.
 - **Minimum offered quality**: najniższa rozdzielczość od 144p do 2160p, jaką oferuje odtwarzacz.

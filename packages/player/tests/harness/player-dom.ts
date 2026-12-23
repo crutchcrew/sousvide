@@ -17,6 +17,8 @@ class FakeEngine {
 	})
 	public readonly seekRange = mock(() => ({ start: 0, end: 100 }))
 	public readonly liveEdgeSlack = mock(() => 0)
+	public readonly frameRate = mock(() => 25)
+	public playbackRate = 1
 	public readonly liveStale = mock(() => false)
 	public readonly resetStalls = mock(() => {
 		// Nothing streams, so nothing stalls.

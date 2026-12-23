@@ -21,13 +21,29 @@ progression et ces boutons :
 - **AirPlay** et **Picture-in-picture** apparaissent lorsque le navigateur les prend en charge.
 - **Fullscreen**, qu'un double-clic sur la vidéo active ou désactive également.
 
-Les raccourcis clavier fonctionnent lorsque le lecteur est actif :
+Les raccourcis clavier fonctionnent partout sur la page de lecture, sauf pendant la saisie dans un
+champ ou quand un menu ou une boîte de dialogue est ouvert :
 
-| Touche           | Action                                                                      |
-| ---------------- | --------------------------------------------------------------------------- |
-| Espace           | Lecture ou pause                                                            |
-| Gauche et droite | Reculer ou avancer de la durée de saut des flèches (10 secondes par défaut) |
-| Haut et bas      | Modifier le volume                                                          |
+| Touche                                         | Action                                                                      |
+| ---------------------------------------------- | --------------------------------------------------------------------------- |
+| Espace ou K                                    | Lecture ou pause                                                            |
+| J et L                                         | Reculer ou avancer de 10 secondes                                           |
+| Gauche et droite                               | Reculer ou avancer de la durée de saut des flèches (10 secondes par défaut) |
+| 0 à 9                                          | Aller de 0 % à 90 % de la vidéo                                             |
+| Début et Fin                                   | Aller au début ou à la fin, ou au direct pour une diffusion                 |
+| Ctrl (Option sous macOS) avec gauche et droite | Aller au chapitre précédent ou suivant                                      |
+| , et .                                         | Reculer ou avancer d'une image en pause                                     |
+| < et >                                         | Ralentir ou accélérer                                                       |
+| Haut et bas                                    | Modifier le volume                                                          |
+| M                                              | Couper ou rétablir le son                                                   |
+| F                                              | Passer en plein écran ou en sortir                                          |
+| C                                              | Activer ou désactiver les sous-titres                                       |
+| /                                              | Rechercher                                                                  |
+| ?                                              | Afficher la liste des raccourcis, aussi présente dans le menu des réglages  |
+
+L'option **Keyboard shortcuts** des [paramètres du lecteur](settings.md#lecteur) désactive les
+touches de lettres, de chiffres et de ponctuation. Quand le curseur de volume a le focus, seule la
+touche Espace agit sur le lecteur.
 
 Touchez deux fois ou double-cliquez sur le côté gauche ou droit de la vidéo pour reculer ou avancer
 d'autant. Continuez à toucher en succession rapide pour enchaîner les sauts ; la vidéo affiche le
@@ -84,12 +100,12 @@ paramètres du lecteur :
 | Skip button | Un bouton apparaît tant que la lecture se trouve dans le segment (un bouton de sourdine pour les segments à couper) |
 
 Si les deux sont décochées, la catégorie n'est pas utilisée. Rien n'est sauté ni coupé
-automatiquement. Quand un segment sponsorisé commence, un bouton **Skip sponsor** apparaît ;
-sélectionnez-le, appuyez sur la flèche droite ou touchez deux fois le côté droit de la vidéo pour
-sauter le segment. Un déplacement qui tombe à l'intérieur d'un segment propose le même bouton. Les
-temps forts proposent un bouton **Jump to highlight** vers le début de la vidéo, et les mentions
-d'accès exclusif affichent un badge. L'accès exclusif n'a pas de case Segment, car il qualifie la
-vidéo entière.
+automatiquement. Quand un segment sponsorisé commence, un bouton **Skip sponsor** apparaît ;
+sélectionnez-le, appuyez sur la flèche droite ou sur L, ou touchez deux fois le côté droit de la
+vidéo pour sauter le segment. Un déplacement qui tombe à l'intérieur d'un segment propose le même
+bouton. Les temps forts proposent un bouton **Jump to highlight** vers le début de la vidéo, et les
+mentions d'accès exclusif affichent un badge. L'accès exclusif n'a pas de case Segment, car il
+qualifie la vidéo entière.
 
 Les segments apparaissent sur la barre de progression comme des chapitres à part entière, teintés
 d'un jaune pâle, et en survoler un affiche le nom de sa catégorie. Un segment qui chevauche la limite

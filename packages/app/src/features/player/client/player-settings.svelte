@@ -1,5 +1,5 @@
 <!--
-  The Player tab: arrow-key skip, preferred qualities, the lowest quality the player may offer, dislike counts and SponsorBlock. Autoplay is the switch in the control bar.
+  The Player tab: arrow-key skip, keyboard shortcuts, preferred qualities, the lowest quality the player may offer, dislike counts and SponsorBlock. Autoplay is the switch in the control bar.
   With script the form saves through `PATCH /api/account/preferences`. Without it the form posts to its page, which saves through the
   same command: each checkbox posts a hidden 'false' before its 'true', and each slider, which needs script to move, gives way to a select.
 -->
@@ -24,6 +24,7 @@
 	interface Props {
 		playbackDiagnostics: boolean
 		seekStep: number
+		keyboardShortcuts: boolean
 		quality: QualityPreference
 		cellularQuality: QualityPreference
 		minimumQuality: MinimumQuality
@@ -47,6 +48,9 @@
 
 	// svelte-ignore state_referenced_locally
 	let seekStep = $state(props.seekStep)
+
+	// svelte-ignore state_referenced_locally
+	let keyboardShortcuts = $state(props.keyboardShortcuts)
 
 	// svelte-ignore state_referenced_locally
 	let quality = $state(props.quality)
@@ -126,6 +130,7 @@
 				body: JSON.stringify({
 					playbackDiagnostics,
 					seekStep,
+					keyboardShortcuts,
 					quality,
 					cellularQuality,
 					minimumQuality,
@@ -188,6 +193,21 @@
 			</noscript>
 			<p class="text-field-note text-muted-foreground">
 				How far the left and right arrow keys jump back or forward in a video.
+			</p>
+		</div>
+		<div class="flex flex-col gap-1.5">
+			<input type="hidden" name="keyboardShortcuts" value="false" />
+			<Checkbox
+				name="keyboardShortcuts"
+				value="true"
+				bind:checked={keyboardShortcuts}
+				disabled={saving}
+			>
+				Keyboard shortcuts
+			</Checkbox>
+			<p class="text-field-note text-muted-foreground">
+				Letter, number and punctuation keys control the player on the watch page. With this off,
+				Space, Esc, Home, End and the arrow keys still do.
 			</p>
 		</div>
 		<div class="flex flex-col gap-1.5">

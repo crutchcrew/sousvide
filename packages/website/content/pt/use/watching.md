@@ -21,13 +21,28 @@ estes botões:
 - **AirPlay** e **Picture-in-picture** aparecem onde o navegador oferece suporte.
 - **Fullscreen**, que também alterna com um clique duplo no vídeo.
 
-Os atalhos de teclado funcionam enquanto o player está ativo:
+Os atalhos de teclado funcionam em toda a página de reprodução, exceto enquanto você digita em um
+campo ou há um menu ou uma caixa de diálogo aberta:
 
-| Tecla                                  | Ação                                                            |
-| -------------------------------------- | --------------------------------------------------------------- |
-| Espaço                                 | Reproduzir ou pausar                                            |
-| Setas para a esquerda e para a direita | Voltar ou avançar pelo salto das setas (10 segundos por padrão) |
-| Setas para cima e para baixo           | Alterar o volume                                                |
+| Tecla                                         | Ação                                                                 |
+| --------------------------------------------- | -------------------------------------------------------------------- |
+| Espaço ou K                                   | Reproduzir ou pausar                                                 |
+| J e L                                         | Voltar ou avançar 10 segundos                                        |
+| Setas para a esquerda e para a direita        | Voltar ou avançar pelo salto das setas (10 segundos por padrão)      |
+| 0 a 9                                         | Ir para 0% a 90% do vídeo                                            |
+| Home e End                                    | Ir para o início ou o fim, ou para o ao vivo em uma transmissão      |
+| Ctrl (Option no macOS) com esquerda e direita | Ir para o capítulo anterior ou seguinte                              |
+| , e .                                         | Voltar ou avançar um quadro durante a pausa                          |
+| < e >                                         | Diminuir ou aumentar a velocidade                                    |
+| Setas para cima e para baixo                  | Alterar o volume                                                     |
+| M                                             | Silenciar ou reativar o som                                          |
+| F                                             | Entrar na tela cheia ou sair dela                                    |
+| C                                             | Ativar ou desativar as legendas                                      |
+| /                                             | Buscar                                                               |
+| ?                                             | Mostrar a lista de atalhos, que também está no menu de configurações |
+
+A opção **Keyboard shortcuts** nas [configurações do player](settings.md#player) desativa as teclas
+de letras, números e pontuação. Enquanto o controle de volume está em foco, só Espaço age no player.
 
 Toque ou clique duas vezes no lado esquerdo ou direito do vídeo para voltar ou avançar pela mesma
 quantidade. Continue tocando em sequência rápida para continuar saltando; o vídeo mostra o salto
@@ -83,10 +98,10 @@ player:
 
 Com as duas desmarcadas, a categoria não é usada. Nada é pulado nem silenciado automaticamente.
 Quando começa um segmento de patrocinador, aparece um botão **Skip sponsor**; selecione-o, pressione
-a seta para a direita ou toque duas vezes no lado direito do vídeo para pular o segmento. Um salto
-que cai dentro de um segmento oferece o mesmo botão. Destaques oferecem um botão **Jump to highlight**
-perto do início do vídeo, e marcações de acesso exclusivo mostram um selo. Acesso exclusivo não tem a
-caixa Segment, porque marca o vídeo inteiro.
+a seta para a direita ou L, ou toque duas vezes no lado direito do vídeo para pular o segmento. Um
+salto que cai dentro de um segmento oferece o mesmo botão. Destaques oferecem um botão **Jump to
+highlight** perto do início do vídeo, e marcações de acesso exclusivo mostram um selo. Acesso
+exclusivo não tem a caixa Segment, porque marca o vídeo inteiro.
 
 Os segmentos aparecem na barra de progresso como capítulos próprios, num tom de amarelo apagado, e
 passar o mouse sobre um deles mostra a categoria. Um segmento que cobre a borda de um capítulo do

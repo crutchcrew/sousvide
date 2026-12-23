@@ -94,4 +94,8 @@ export {
 	type StoryboardSource,
 } from './player.state'
 
+export { isCharacterKey, keyCaps, usesOptionKey } from './shortcut-keys'
+
+export { PLAYER_SHORTCUTS, SHORTCUT_GROUPS, type Shortcut } from './shortcuts'
+
 export type { SkipRange } from './skip-ranges'

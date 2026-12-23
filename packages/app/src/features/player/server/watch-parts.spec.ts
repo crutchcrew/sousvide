@@ -9,6 +9,7 @@ describe('watchPreferences', () => {
 		expect(watchPreferences(null)).toMatchObject({
 			autoplay: false,
 			seekStep: 10,
+			keyboardShortcuts: true,
 			speed: 1,
 			quality: 'auto',
 			showDislikes: true,

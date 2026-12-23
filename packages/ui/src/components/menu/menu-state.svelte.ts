@@ -67,7 +67,8 @@ class MenuState {
 		// Give focus back before the panel hides, so it doesn't fall on <body>.
 		// oxlint-disable-next-line typescript/strict-boolean-expressions
 		if (this.panel?.contains(document.activeElement)) {
-			this.anchorEl?.focus()
+			// The trigger, not `anchor`: that one only places the panel, and may not take focus.
+			;(this.trigger ?? this.anchor)?.focus()
 		}
 
 		this.#set(false)

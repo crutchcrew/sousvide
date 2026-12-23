@@ -51,6 +51,7 @@ type SponsorBlockFieldName =
 export const playerPreferenceFields = {
 	'playbackDiagnostics?': booleanField,
 	'autoplay?': booleanField,
+	'keyboardShortcuts?': booleanField,
 	'showDislikes?': booleanField,
 	...sponsorBlockFields,
 	seekStep: type('unknown')

@@ -2,10 +2,8 @@
 <script lang="ts">
 	import { GaugeIcon } from '@lucide/svelte'
 
-	import { getPlayerContext } from '../player.state'
+	import { getPlayerContext, SPEEDS } from '../player.state'
 	import SliderRow from './slider-row.svelte'
-
-	const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 
 	const player = getPlayerContext()
 

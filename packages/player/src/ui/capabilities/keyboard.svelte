@@ -1,12 +1,18 @@
 <!--
-  `Player.Keyboard`: while rendered, the arrow keys seek and change the volume and space plays or
-  pauses, anywhere on the page (see `keyboard`). Renders nothing.
+  `Player.Keyboard`: while rendered, `shortcuts` work anywhere on the page (see `keyboard`). Shows
+  nothing; it tells screen readers what a key changed, from inside the root so fullscreen keeps it.
 -->
 <script lang="ts">
-	import { keyboard } from '../keyboard'
+	import { keyboard, type KeyboardOptions } from '../keyboard'
 	import { getPlayerContext } from '../player.state'
+
+	let { shortcuts, characterKeys }: KeyboardOptions = $props()
 
 	const player = getPlayerContext()
 
-	$effect(() => (player.root ? keyboard(player)(player.root) : undefined))
+	$effect(() =>
+		player.root ? keyboard(player, { shortcuts, characterKeys })(player.root) : undefined,
+	)
 </script>
+
+<div aria-live="polite" data-player-announcement class="sr-only">{player.announcement}</div>

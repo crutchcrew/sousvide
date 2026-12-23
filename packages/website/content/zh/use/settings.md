@@ -22,6 +22,7 @@ description: 个人资料、外观、播放器、安全、数据、推荐和隐�
 
 - **Send playback diagnostics**：默认关闭。请参阅[播放问题](../troubleshooting/playback.md#发送播放诊断信息)。
 - **Arrow key skip**：左右方向键以及双点视频任一侧时跳转的距离，范围为 5 到 60 秒，步长为 5。默认值为 10。
+- **Keyboard shortcuts**：默认开启。控制观看页面上的字母、数字和标点按键是否生效。它不影响空格、Esc、Home、End 和方向键。请参阅[播放器控件](watching.md#播放器控件)。
 - **Preferred quality**：Auto、144p 到 2160p 之间的某个分辨率，或 Max。默认值为 Auto。
 - **Preferred quality on cellular**：选项相同，在蜂窝网络连接下使用。
 - **Minimum offered quality**：播放器提供的最低分辨率，范围为 144p 到 2160p。默认值为 144p。

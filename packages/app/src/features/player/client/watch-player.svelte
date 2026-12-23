@@ -1,12 +1,14 @@
 <!--
   The watch page's player: the package's parts with the app's backend, and the app's features in it
-  (history, saved position, SponsorBlock, chapters, comment timestamps and the Autoplay switch).
+  (history, saved position, SponsorBlock, chapters, comment timestamps, the Autoplay switch and the keyboard shortcuts).
 -->
 <script lang="ts">
-	import { Player } from '@sousvide/player'
+	import { KeyboardIcon } from '@lucide/svelte'
+	import { Player, PLAYER_SHORTCUTS, type Shortcut } from '@sousvide/player'
 	import type { Chapter } from '@sousvide/player/chapters'
 	import type { DiagnosticsListener } from '@sousvide/player/engine/diagnostics'
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
+	import { tick } from 'svelte'
 
 	import type { SponsorBlockPreferences, SponsorBlockSegment } from '#/lib/sponsorblock'
 	import { fetchTranscript } from '#/lib/transcript'
@@ -19,6 +21,7 @@
 	import RouterSwap from './router-swap.svelte'
 	import SavedPosition from './saved-position.svelte'
 	import SeekRequests from './seek-requests.svelte'
+	import ShortcutsDialog from './shortcuts-dialog.svelte'
 	import SponsorBlock from './sponsorblock.svelte'
 	import WatchHistory from './watch-history.svelte'
 
@@ -40,6 +43,8 @@
 		progress?: number | null
 		/** Seconds the left/right arrow keys skip. */
 		seekStep?: number
+		/** Whether letter, digit and punctuation keys control the player. */
+		keyboardShortcuts?: boolean
 		/** The saved autoplay preference of a signed-in viewer; guests keep theirs in the browser. */
 		autoplay?: boolean
 		quality?: string
@@ -71,6 +76,7 @@
 		savePosition = true,
 		progress = null,
 		seekStep = 10,
+		keyboardShortcuts = true,
 		autoplay = false,
 		quality = 'auto',
 		cellularQuality = 'auto',
@@ -133,6 +139,46 @@
 		const { DiagnosticsUpload } = await import('./diagnostics-upload')
 
 		return (context) => new DiagnosticsUpload(context)
+	}
+
+	let shortcutsDialog: { show: () => void } | null = $state(null)
+
+	/* Focuses the header's search, which on a narrow page is folded behind its button. */
+	function focusSearch() {
+		const input = document.querySelector<HTMLElement>('#header-search input')
+
+		if (input?.checkVisibility() === true) {
+			input.focus()
+		} else {
+			document.querySelector<HTMLElement>('[data-search-toggle]')?.click()
+		}
+	}
+
+	const shortcuts: readonly Shortcut[] = [
+		...PLAYER_SHORTCUTS,
+		{
+			group: 'Page',
+			label: 'Search',
+			keys: ['/'],
+			anytime: true,
+			/* Fullscreen and the focus view (watch-focus.astro) hide the header. */
+			when: (player) =>
+				!player.fullscreen && document.querySelector('[data-watch-focus=on]') === null,
+			run: focusSearch,
+		},
+		{
+			group: 'Page',
+			label: 'Show the keyboard shortcuts',
+			keys: ['?'],
+			anytime: true,
+			run: () => shortcutsDialog?.show(),
+		},
+	]
+
+	/* Once the menu has closed and given focus back to its button, where closing the dialog returns it. */
+	async function showShortcuts() {
+		await tick()
+		shortcutsDialog?.show()
 	}
 
 	async function saveAutoplay(on: boolean): Promise<void> {
@@ -222,6 +268,9 @@
 			{#if ambient}<Player.SettingsAmbient />{/if}
 			<Player.SettingsLoop />
 			<Player.SettingsFullscreen />
+			<Player.SettingsItem onselect={() => void showShortcuts()}>
+				<KeyboardIcon class="size-[18px] text-muted-foreground" />Keyboard shortcuts
+			</Player.SettingsItem>
 		</Player.Settings>
 		<Player.PipButton />
 		<Player.AirplayButton />
@@ -232,10 +281,13 @@
 		</Player.ProgressBar>
 	</Player.Controls>
 
-	<Player.Keyboard />
+	<Player.Keyboard {shortcuts} characterKeys={keyboardShortcuts} />
 	<Player.MediaSession />
 	<Player.HoldSpeed />
 	<Player.SwipeDown />
 	<Player.TapSeek />
 	<Player.ScrollLock />
 </Player>
+
+<!-- Outside the player, whose gestures would act on touches in the dialog. -->
+<ShortcutsDialog bind:this={shortcutsDialog} {shortcuts} characterKeys={keyboardShortcuts} />

@@ -20,13 +20,29 @@ przyciski:
 - **AirPlay** i **Picture-in-picture** pojawiają się tam, gdzie obsługuje je przeglądarka.
 - **Fullscreen**, który przełącza też dwukrotne kliknięcie filmu.
 
-Skróty klawiszowe działają, gdy odtwarzacz jest aktywny:
+Skróty klawiszowe działają na całej stronie oglądania, chyba że piszesz w polu albo masz otwarte
+menu lub okno dialogowe:
 
-| Klawisz                   | Akcja                                                               |
-| ------------------------- | ------------------------------------------------------------------- |
-| Spacja                    | Odtwarzanie lub pauza                                               |
-| Strzałki w lewo i w prawo | Przeskok wstecz lub do przodu o krok strzałek (domyślnie 10 sekund) |
-| Strzałki w górę i w dół   | Zmiana głośności                                                    |
+| Klawisz                                            | Akcja                                                                       |
+| -------------------------------------------------- | --------------------------------------------------------------------------- |
+| Spacja lub K                                       | Odtwarzanie lub pauza                                                       |
+| J i L                                              | Przeskok o 10 sekund wstecz lub do przodu                                   |
+| Strzałki w lewo i w prawo                          | Przeskok wstecz lub do przodu o krok strzałek (domyślnie 10 sekund)         |
+| Od 0 do 9                                          | Przejście do 0–90% filmu                                                    |
+| Home i End                                         | Przejście na początek lub koniec, a w transmisji na żywo do bieżącej chwili |
+| Ctrl (Option w macOS) ze strzałką w lewo i w prawo | Poprzedni lub następny rozdział                                             |
+| , i .                                              | Jedna klatka wstecz lub do przodu podczas pauzy                             |
+| < i >                                              | Wolniej lub szybciej                                                        |
+| Strzałki w górę i w dół                            | Zmiana głośności                                                            |
+| M                                                  | Wyciszenie lub przywrócenie dźwięku                                         |
+| F                                                  | Włączenie lub wyłączenie pełnego ekranu                                     |
+| C                                                  | Włączenie lub wyłączenie napisów                                            |
+| /                                                  | Wyszukiwanie                                                                |
+| ?                                                  | Lista skrótów, dostępna też w menu ustawień                                 |
+
+Opcja **Keyboard shortcuts** w [ustawieniach odtwarzacza](settings.md#odtwarzacz) wyłącza klawisze
+liter, cyfr i znaków interpunkcyjnych. Gdy fokus jest na suwaku głośności, odtwarzaczem steruje
+tylko spacja.
 
 Stuknij lub kliknij dwukrotnie lewą albo prawą stronę filmu, żeby przeskoczyć wstecz lub do przodu
 o tyle samo. Stukaj dalej w szybkim tempie, żeby przeskakiwać dalej; film pokazuje łączny przeskok,
@@ -81,11 +97,11 @@ i przypomnienia o interakcji. Każda kategoria ma w ustawieniach odtwarzacza dwa
 | Skip button | Przycisk pojawia się, gdy odtwarzanie jest wewnątrz segmentu (przycisk wyciszenia dla segmentów do wyciszenia) |
 
 Gdy oba są wyłączone, kategoria nie jest używana. Nic nie jest pomijane ani wyciszane automatycznie.
-Gdy zaczyna się segment sponsora, pojawia się przycisk **Skip sponsor**; wybierz go, naciśnij strzałkę
-w prawo albo stuknij dwukrotnie prawą stronę filmu, żeby przeskoczyć za segment. Przewinięcie, które
-trafia do wnętrza segmentu, oferuje ten sam przycisk. Najciekawsze momenty oferują przycisk
-**Jump to highlight** blisko początku filmu, a oznaczenia ekskluzywnego dostępu pokazują plakietkę.
-Ekskluzywny dostęp nie ma pola Segment, bo oznacza cały film.
+Gdy zaczyna się segment sponsora, pojawia się przycisk **Skip sponsor**; wybierz go, naciśnij
+strzałkę w prawo lub L albo stuknij dwukrotnie prawą stronę filmu, żeby przeskoczyć za segment.
+Przewinięcie, które trafia do wnętrza segmentu, oferuje ten sam przycisk. Najciekawsze momenty
+oferują przycisk **Jump to highlight** blisko początku filmu, a oznaczenia ekskluzywnego dostępu
+pokazują plakietkę. Ekskluzywny dostęp nie ma pola Segment, bo oznacza cały film.
 
 Segmenty pokazują się na pasku postępu jako osobne rozdziały, w złamanym żółtym odcieniu,
 a najechanie na jeden z nich podaje jego kategorię. Segment, który obejmuje granicę rozdziału twórcy,
