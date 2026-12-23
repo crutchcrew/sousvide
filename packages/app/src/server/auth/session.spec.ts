@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, setSystemTime } from 'bun:test'
+
+import type { AstroCookies } from 'astro'
 
 import { userRowFactory } from '#tests/factories/user'
 import { cookiesStub } from '#tests/setup/astro'
 
 import { db } from '../db'
-import { openAppSession, startSession } from './session'
+import { openAppSession, resolveSession, startSession } from './session'
 import { tokenService } from './token-service'
 
 function uniqueId(): string {
@@ -16,6 +18,18 @@ async function createUser() {
 	const row = await userRowFactory.transient({ db }).create({ id, username: `user-${id}` })
 
 	return row
+}
+
+/** The cookies a browser holding `jar` has after it receives what the server set on `cookies`. */
+function received(jar: Record<string, string>, cookies: AstroCookies) {
+	const set = [...cookies.headers()].map((header) => {
+		const [pair = ''] = header.split(';')
+		const separator = pair.indexOf('=')
+
+		return [pair.slice(0, separator), pair.slice(separator + 1)] as const
+	})
+
+	return { ...jar, ...Object.fromEntries(set) }
 }
 
 describe('session', () => {
@@ -63,6 +77,64 @@ describe('session', () => {
 
 			expect([...cookies.headers()]).toHaveLength(2)
 			expect(tokenService.listSessions(user.id)).toMatchObject([{ client: 'web' }])
+		})
+	})
+
+	describe('resolveSession', () => {
+		const START = Date.UTC(2026, 5, 1)
+
+		const MINUTE = 60_000
+
+		afterEach(() => {
+			setSystemTime()
+		})
+
+		/** A browser whose access token ran out, so its next request rotates the refresh token. */
+		async function expiredBrowser() {
+			setSystemTime(START)
+			const user = await createUser()
+			const cookies = cookiesStub()
+			await startSession(cookies, user.id, null)
+			setSystemTime(START + 11 * MINUTE)
+
+			return { user, jar: received({}, cookies) }
+		}
+
+		it('keeps the session when the browser cancels the request that rotated its token', async () => {
+			const { user, jar } = await expiredBrowser()
+
+			// The browser drops this response, and with it the new refresh cookie, then asks again.
+			await resolveSession(cookiesStub(jar))
+			const retry = cookiesStub(jar)
+			await resolveSession(retry)
+
+			setSystemTime(START + 22 * MINUTE)
+			const later = await resolveSession(cookiesStub(received(jar, retry)))
+
+			expect(later?.user.id).toBe(user.id)
+		})
+
+		it('hands overlapping requests the same refresh cookie, whichever response lands last', async () => {
+			const { jar } = await expiredBrowser()
+			const first = cookiesStub(jar)
+			const second = cookiesStub(jar)
+
+			await Promise.all([resolveSession(first), resolveSession(second)])
+
+			expect(received(jar, second).rt).toBe(received(jar, first).rt)
+			expect(received(jar, second).rt).not.toBe(jar.rt)
+		})
+
+		it('still revokes the session when a rotated token comes back after the grace window', async () => {
+			const { jar } = await expiredBrowser()
+			const rotated = cookiesStub(jar)
+			await resolveSession(rotated)
+			const current = received(jar, rotated)
+
+			setSystemTime(START + 12 * MINUTE)
+
+			expect(await resolveSession(cookiesStub(jar))).toBeNull()
+			expect(await resolveSession(cookiesStub(current))).toBeNull()
 		})
 	})
 })
