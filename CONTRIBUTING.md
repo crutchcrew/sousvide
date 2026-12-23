@@ -90,7 +90,8 @@ For a user-facing change, try the affected flow in a browser and say what you ch
 Pull requests are open to people a maintainer has vouched for, using
 [Vouch](https://github.com/mitchellh/vouch). The list is [.github/VOUCHED.td](.github/VOUCHED.td).
 A pull request from someone who isn't on it fails the "Pull request author" check, and a maintainer
-closes it.
+closes it. On an outside contributor's pull request from a fork, that check and Checks wait until a
+maintainer approves the workflows to run.
 Maintainers and collaborators with write access don't need an entry. Issues and discussions are open to
 everyone.
 
@@ -110,9 +111,9 @@ request or discussion:
 
 Each one opens a pull request against `.github/VOUCHED.td` that a maintainer approves and merges
 like any other; the change takes effect once it is on `main`. GitHub Actions opens that pull
-request, so GitHub holds its Checks run: someone with write access selects **Approve workflows to
-run** on it first, which is separate from approving the pull request. Comments from anyone below
-the triage role are ignored.
+request, so GitHub holds its Checks and "Pull request author" runs: someone with write access selects
+**Approve workflows to run** on it first, which is separate from approving the pull request. Comments
+from anyone below the triage role are ignored.
 
 ## Pull requests
 
