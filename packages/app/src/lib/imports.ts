@@ -37,6 +37,17 @@ export const IMPORT_SECTIONS = [
 
 export type ImportSection = (typeof IMPORT_SECTIONS)[number]
 
+export const SECTION_LABELS: Record<ImportSection, string> = {
+	subscriptions: 'Subscriptions',
+	playlists: 'Playlists',
+	history: 'Watch history',
+	watchLater: 'Watch later',
+	liked: 'Liked videos',
+	dislikes: 'Dislikes',
+	hiddenChannels: 'Hidden channels',
+	hiddenVideos: 'Hidden videos',
+}
+
 /** The original three counts are always present. Formats can offer more choices. */
 type BySection<T> = Record<'subscriptions' | 'playlists' | 'history', T> &
 	Partial<Record<ImportSection, T>>
