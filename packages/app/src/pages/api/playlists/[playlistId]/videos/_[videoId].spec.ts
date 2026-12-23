@@ -232,6 +232,8 @@ describe('PUT, PATCH, DELETE /api/playlists/:playlistId/videos/:videoId', () => 
 
 	describe('PATCH', () => {
 		beforeAll(async () => {
+			// This runs before the `beforeEach` that keeps the other specs off YouTube.
+			spyOn(videos, 'getVideoInfo').mockResolvedValue(videoInfoFactory.build())
 			await send(PUT, [mixesId, thirdId])
 		})
 

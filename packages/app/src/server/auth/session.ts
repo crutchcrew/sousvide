@@ -124,8 +124,14 @@ async function claimsFromCookies(cookies: AstroCookies): Promise<AccessClaims | 
 		}
 
 		case 'grace': {
-			// Another request already rotated; the browser will receive that response's refresh cookie.
 			await setAccess(cookies, result.claims)
+
+			// The browser sent a token another request already rotated. It may have cancelled that request
+			// and lost the new cookie, and keeping the old one would revoke the session as reuse once this
+			// access token runs out. A browser that sent the current token already has the right cookie.
+			if (result.refreshToken !== undefined && result.refreshToken !== refresh) {
+				setRefresh(cookies, result.refreshToken, result.expiresAt)
+			}
 
 			return result.claims
 		}

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 
+import { playbackFactory } from '../../tests/factories/playback'
 import { playerTrackFactory } from '../../tests/factories/player-track'
 import type { Playback } from '../playback'
 import { loadingEngine, pending, setTracks, setupEngineTests, shaka } from './engine-test-harness'
@@ -86,6 +87,49 @@ describe('player engine quality', () => {
 		expect(engine.qualityLevels()).toHaveLength(3)
 		expect(configure).not.toHaveBeenCalled()
 	})
+
+	it.each([
+		['the new stream has', 1080, 1],
+		['the new stream lacks', 1440, 0],
+	])(
+		'waits for a reload to finish before it re-picks a quality %s',
+		async (_label, height, picks) => {
+			const playback = playbackFactory.build()
+			const { engine, lookup, player } = await loadingEngine(false, playback, preferences)
+			setTracks([...widescreenTracks, playerTrackFactory.build({ height: 1440, frameRate: 24 })])
+			player.dispatchEvent(new shaka.util.FakeEvent('trackschanged'))
+			engine.selectQuality({ height, fps: 24 })
+
+			const configure = spyOn(player, 'configure')
+
+			const select = spyOn(player, 'selectVariantTrack').mockImplementation(() => {
+				// The tracks are fakes.
+			})
+
+			// Stays -1 if the reload never gets to 'streaming'.
+			let touched = -1
+
+			// As in Shaka: 'streaming' fires inside load(), before the first variant is chosen.
+			const load = spyOn(player, 'load').mockImplementation(async () => {
+				setTracks(widescreenTracks)
+				const before = configure.mock.calls.length + select.mock.calls.length
+				player.dispatchEvent(new shaka.util.FakeEvent('streaming'))
+				touched = configure.mock.calls.length + select.mock.calls.length - before
+			})
+
+			pending.push(() => {
+				for (const spy of [configure, select, load]) {
+					spy.mockRestore()
+				}
+			})
+			lookup.mockResolvedValueOnce(playback)
+			await engine.switchProtocol('dash')
+
+			expect(touched).toBe(0)
+			expect(select).toHaveBeenCalledTimes(picks)
+			expect(player.getConfiguration().abr.enabled).toBe(picks === 0)
+		},
+	)
 
 	it('lists a widescreen film by YouTube names', async () => {
 		const { engine } = await streamingEngine(widescreenTracks)
