@@ -295,14 +295,14 @@ JSON、camelCase、数値は数値のまま返します。メディアの URL �
 - **メディア：** `/videoplayback`、`/api/manifest/dash/id/:id`、HLS、`/vi/*`、`/ggpht/*`、`/sb/*`。
 - **追加機能：** `comments/:id`、`popular`、`trending`、`hashtag/:tag`、`storyboards/:id`、`stats`、および RSS フィードの `/feed/channel/:ucid` と `/feed/playlist/:plid`。`trending` は `type`（`gaming`、`livestreams`。それ以外はデフォルトのページ）と `region`（2 文字、デフォルトは `US`）を受け取り、リージョンごとに 30 分間キャッシュされます。
 - **ライブラリ（サインイン必須）：** `auth/playlists` とその動画、`auth/history`、`POST auth/notifications`。これらは `/api/playlists` と同じコマンドを実行します。エントリーの `indexId` はアップストリームと同じくランダムな値で、移動しても変わりません。ユーザーがすでに持っているタイトルは、ここで拒否されるすべての入力と同じく 400 です。アップストリームと異なり、プレイリストの数や 1 つのプレイリスト内の動画数に上限はありません。
-- **エクスポート（サインイン必須）：** `GET auth/export/:format` は、ネイティブの `GET /api/exports/:format` と同じファイルを、そのすべての形式で、同じ `types` パラメーター付きで返します。アップストリームにあるのは `auth/export/invidious` だけです。トークンには `GET:export/invidious` のようなスコープ `GET:export/<format>` が必要です。スコープがない場合は 403 `Invalid scope`、有効な認証情報がない場合は 403 `Request must be authenticated`、不明な形式は 404 です。`types` のリストが空の場合、不明な名前を含む場合、形式が対応していない種類を含む場合は 400 です。
+- **エクスポート（サインイン必須）：** `GET auth/export/:format` は、ネイティブの `GET /api/exports/:format` と同じファイルを、そのすべての形式で、同じ `types` パラメーター付きで返します。アップストリームにあるのは `auth/export/invidious` だけです。トークンには、エクスポートを名指しするスコープが必要です。`GET:export/invidious` のような `GET:export/<format>` か、すべての形式を対象とする `GET:export/*` です。スコープがない場合は 403 `Invalid scope`、有効な認証情報がない場合は 403 `Request must be authenticated`、不明な形式は 404 です。`types` のリストが空の場合、不明な名前を含む場合、形式が対応していない種類を含む場合は 400 です。
 - **意図的に省略（404）：** `auth/preferences`、`auth/tokens*`、`auth/import/invidious`、`GET auth/notifications`（SSE）、`annotations`、`clips`、`transcripts`、`mixes`。
 
 **レート制限。** 4 つのルートは対応するネイティブのルートとバケットを共有するので、クライアントが API を切り替えて許容量を倍にすることはできません。`search` は検索ページおよび `GET /api/search` と、`search/suggestions` は `GET /api/search/suggestions` と、`comments/:id` と `post/:id/comments` はネイティブのコメントルートと、`POST auth/history/:id` はネイティブの履歴と進捗の書き込みと共有します。バケットが空になると、`Retry-After` 付きの 429 `{"error": "Too many requests. Try again later"}` で応答します。
 
 **キャッシュ。** `auth/*` のレスポンスは、拒否と 429 も含めてすべて `Cache-Control: no-store` です。
 
-**トークンのスコープ。** トークンが `auth/*` でできることは、`METHOD:path` という形のスコープで決まります。メソッドを省くとすべてのメソッドが対象になり、パスの末尾の `*` はそれ以降のすべてに一致します。`:*`（リクエストがスコープを指定しないときに `/authorize_token` が求めるもの）または `GET:*` を持つトークンは、`auth/export` から、低評価の動画や、非表示のチャンネルと動画も含むライブラリ全体をダウンロードできます。このルートができる前に承認されたトークンでも同じです。アプリに許可したくない場合は、トークンを取り消してください。
+**トークンのスコープ。** トークンが `auth/*` でできることは、`METHOD:path` という形のスコープで決まります。メソッドを省くとすべてのメソッドが対象になり、パスの末尾の `*` はそれ以降のすべてに一致します。例外は `auth/export` です。対象にできるのは `export/` を名指しするスコープだけで、`:*`、`GET:*`、`GET:e*` では対象になりません。アップストリームにこの例外はありません。ここでは、エクスポートに低評価の動画や、非表示のチャンネルと動画が含まれることがあり、これらを返す `/api/v1` のルートはほかにありません。リクエストがスコープを指定しないとき、`/authorize_token` は `:*` を求めるので、両方が必要なアプリは `:*,GET:export/*` を求める必要があります。
 
 **メディアの URL。** 動画、DASH/HLS、字幕、サムネイル、ストーリーボードは、このインスタンスを指すように書き換えられ、署名されます。署名の有効期間は最長 6 時間です（クライアントは動画のドキュメントを再取得します）。すべてのトラフィックがリレーされるので、帯域幅を見込んでおいてください。
 

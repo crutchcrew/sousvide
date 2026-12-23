@@ -63,9 +63,9 @@ days without use, and changing your password signs out every connected app. Apps
 authentication send your password with each request instead, so they don't appear in the list;
 changing your password signs them out too.
 
-An app with full access can also download your whole library as a file, with your disliked videos
-and your hidden channels and videos in it. That includes the apps you connected before this export
-existed, and any app that has your password. Revoke an app you don't want to have that file.
+An app can also download your whole library as a file, with your disliked videos and your hidden
+channels and videos in it, but only if you allowed that: the page where you approve the app says so.
+Full access alone doesn't include it. An app that has your password can download the file too.
 
 ## What works
 

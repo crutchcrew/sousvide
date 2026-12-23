@@ -66,10 +66,10 @@ changer de mot de passe déconnecte toutes les applications connectées. Les app
 l'authentification Basic envoient plutôt votre mot de passe à chaque requête et n'apparaissent donc pas
 dans la liste ; changer de mot de passe les déconnecte aussi.
 
-Une application avec un accès complet peut aussi télécharger toute votre bibliothèque dans un
-fichier, avec vos vidéos non aimées et vos chaînes et vidéos masquées. Cela vaut aussi pour les
-applications connectées avant l'arrivée de cet export et pour toute application qui a votre mot de
-passe. Révoquez une application si vous ne voulez pas qu'elle ait ce fichier.
+Une application peut aussi télécharger toute votre bibliothèque dans un fichier, avec vos vidéos non
+aimées et vos chaînes et vidéos masquées, mais seulement si vous l'avez autorisé : la page où vous
+approuvez l'application l'indique. L'accès complet seul ne le permet pas. Une application qui a
+votre mot de passe peut aussi télécharger ce fichier.
 
 ## Ce qui fonctionne
 

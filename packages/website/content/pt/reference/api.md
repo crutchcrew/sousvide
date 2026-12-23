@@ -465,8 +465,9 @@ query desconhecidos, incluindo `hl`, são ignorados; `region` só é lido por `t
   playlists nem de vídeos em uma delas.
 - **Exportação (com login):** `GET auth/export/:format` devolve o mesmo arquivo que a rota nativa
   `GET /api/exports/:format`, em cada um dos seus formatos e com o mesmo parâmetro `types`. O
-  upstream tem só `auth/export/invidious`. Um token precisa do escopo `GET:export/<format>`, como
-  `GET:export/invidious`. Sem ele, a resposta é 403 `Invalid scope`; sem credenciais válidas, 403
+  upstream tem só `auth/export/invidious`. Um token precisa de um escopo que nomeie a exportação:
+  `GET:export/<format>`, como `GET:export/invidious`, ou `GET:export/*` para todos os formatos. Sem
+  ele, a resposta é 403 `Invalid scope`; sem credenciais válidas, 403
   `Request must be authenticated`; para um formato desconhecido, 404; e, se a lista `types` estiver
   vazia, tiver um nome desconhecido ou um tipo que o formato não comporta, 400.
 - **Omitidos de propósito (404):** `auth/preferences`, `auth/tokens*`, `auth/import/invidious`,
@@ -483,10 +484,11 @@ progresso. Um bucket vazio responde 429 `{"error": "Too many requests. Try again
 
 **Escopos dos tokens.** O que um token pode fazer em `auth/*` é definido pelos seus escopos
 (scopes), cada um na forma `METHOD:path`. Sem método, o escopo vale para qualquer um, e um `*` no
-fim do caminho corresponde a tudo o que vier depois. Um token com `:*` (o que `/authorize_token`
-pede quando a requisição não indica escopos) ou `GET:*` pode baixar a biblioteca inteira por
-`auth/export`, incluindo os vídeos de que o usuário não gostou e os canais e vídeos ocultos. Um
-token aprovado antes de esta rota existir também pode; revogue-o se o app não deveria poder.
+fim do caminho corresponde a tudo o que vier depois. A exceção é `auth/export`: só um escopo que
+nomeie `export/` a cobre, portanto `:*`, `GET:*` e `GET:e*` não servem. O upstream não tem essa
+exceção. Aqui, uma exportação pode conter os vídeos de que o usuário não gostou e os canais e vídeos
+ocultos, que nenhuma outra rota de `/api/v1` devolve. `/authorize_token` pede `:*` quando a
+requisição não indica escopos, então um app que precise dos dois deve pedir `:*,GET:export/*`.
 
 **URLs de mídia.** Vídeo, DASH/HLS, legendas, thumbnails e storyboards são reescritos para esta
 instância e assinados. As assinaturas duram no máximo 6 horas (os clientes buscam o documento do

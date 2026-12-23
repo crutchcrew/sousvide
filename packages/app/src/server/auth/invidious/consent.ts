@@ -7,7 +7,7 @@ import type { User } from '../../user'
 import { summarizeUserAgent } from '../tokens'
 import { API_TOKEN_IDLE_MS, apiTokens } from './api-tokens'
 import { callbackDestination, validateCallback } from './callback'
-import { parseScopes, scopeIncludesScope } from './scopes'
+import { parseScopes, scopeCoversExport } from './scopes'
 
 interface ConsentParameters {
 	scopes: string[]
@@ -20,20 +20,22 @@ interface ConsentView {
 	token: string | null
 }
 
-const EVERYTHING =
+const EVERYTHING = 'your subscriptions, playlists and watch history'
+
+const EXPORTED =
 	'your subscriptions, playlists, likes and dislikes, watch history, and hidden channels and videos'
 
 /** Whether a scope lets an app download an export, as `GET /api/v1/auth/export/<format>` checks it. */
 function coversExport(scope: string): boolean {
 	return Object.keys(EXPORT_FORMATS).some((format) =>
-		scopeIncludesScope(scope, `GET:export/${format}`),
+		scopeCoversExport(scope, `GET:export/${format}`),
 	)
 }
 
 /**
  * A scope as the consent page words it. A wildcard over every endpoint is spelled out, since `:*`
- * tells nobody that it reads and changes the whole account, and so is one that covers an export,
- * since that one file can hold the whole library. Any other scope is shown as asked.
+ * tells nobody that it reads and changes the whole account. It doesn't cover the exports, which have
+ * more in them, so their scope says what the file can hold. Any other scope is shown as asked.
  */
 export function scopeLabel(scope: string): string {
 	const [methods, endpoint] = scope.split(':')
@@ -45,7 +47,7 @@ export function scopeLabel(scope: string): string {
 	}
 
 	return coversExport(scope)
-		? `${scope}: download a copy of your library, which can include ${EVERYTHING}`
+		? `${scope}: download a copy of your library, which can include ${EXPORTED}`
 		: scope
 }
 

@@ -19,6 +19,17 @@ export function scopeIncludesScope(scope: string, subset: string): boolean {
 	)
 }
 
+/**
+ * Whether a scope covers `subset`, an export: only one that names `export/`, such as
+ * `GET:export/invidious` or `GET:export/*`. Upstream lets `:*` cover its export too, but here the
+ * file has data no other route answers, and users approved full access without being told of it.
+ */
+export function scopeCoversExport(scope: string, subset: string): boolean {
+	const [, endpoint] = scope.split(':')
+
+	return endpoint.toLowerCase().startsWith('export/') && scopeIncludesScope(scope, subset)
+}
+
 export function parseScopes(value: string): string[] {
 	const scopes = value.split(',')
 

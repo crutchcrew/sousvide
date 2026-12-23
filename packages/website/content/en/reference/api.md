@@ -445,10 +445,11 @@ Unknown query parameters, including `hl`, are ignored; `region` is read by `tren
   upstream, there is no cap on the number of playlists or of videos in one.
 - **Export (signed in):** `GET auth/export/:format` answers the file of the native
   `GET /api/exports/:format`, in each of its formats and with the same `types` parameter. Upstream
-  has `auth/export/invidious` only. A token needs the scope `GET:export/<format>`, such as
-  `GET:export/invidious`. Without it the answer is 403 `Invalid scope`; without valid credentials,
-  403 `Request must be authenticated`; for an unknown format, 404; and for a `types` list that is
-  empty, has an unknown name or names a kind the format can't hold, 400.
+  has `auth/export/invidious` only. A token needs a scope that names the export:
+  `GET:export/<format>`, such as `GET:export/invidious`, or `GET:export/*` for every format. Without
+  it the answer is 403 `Invalid scope`; without valid credentials, 403
+  `Request must be authenticated`; for an unknown format, 404; and for a `types` list that is empty,
+  has an unknown name or names a kind the format can't hold, 400.
 - **Deliberately omitted (404):** `auth/preferences`, `auth/tokens*`, `auth/import/invidious`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` and `mixes`.
 
@@ -461,10 +462,11 @@ An empty bucket answers 429 `{"error": "Too many requests. Try again later"}` wi
 **Caching.** Every `auth/*` response is `Cache-Control: no-store`, refusals and the 429 included.
 
 **Token scopes.** What a token may do under `auth/*` is set by its scopes, each `METHOD:path`. No
-method means any method, and a `*` at the end of the path matches whatever follows. A token with
-`:*` (what `/authorize_token` asks for when a request names no scopes) or `GET:*` can download the
-whole library through `auth/export`, disliked videos and hidden channels and videos included. So can
-a token approved before that route existed; revoke it if the app shouldn't.
+method means any method, and a `*` at the end of the path matches whatever follows. `auth/export` is
+the exception: only a scope that names `export/` covers it, so `:*`, `GET:*` and `GET:e*` don't.
+Upstream has no such exception. Here an export can hold disliked videos and hidden channels and
+videos, which no other `/api/v1` route answers. `/authorize_token` asks for `:*` when a request
+names no scopes, so an app that needs both has to ask for `:*,GET:export/*`.
 
 **Media URLs.** Video, DASH/HLS, captions, thumbnails and storyboards are rewritten to this instance
 and signed. Signatures last at most 6 hours (clients refetch the video document). All traffic is

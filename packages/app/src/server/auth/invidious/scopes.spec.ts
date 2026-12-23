@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { parseScopes, scopeIncludesScope } from './scopes'
+import { parseScopes, scopeCoversExport, scopeIncludesScope } from './scopes'
 
 describe('scopes', () => {
 	/* Upstream spec/invidious/helpers_spec.cr exercises signing, not scope inclusion.
@@ -27,6 +27,22 @@ describe('scopes', () => {
 		['GET:feed', 'GET;GET:feed', false],
 	])('%s includes %s: %s', (scope, subset, expected) => {
 		expect(scopeIncludesScope(scope, subset)).toBe(expected)
+	})
+
+	it.each([
+		['GET:export/invidious', true],
+		['get:Export/Invidious', true],
+		[':export/invidious', true],
+		['GET:export/*', true],
+		['GET:export/inv*', true],
+		[':*', false],
+		['GET:*', false],
+		['GET:e*', false],
+		['GET:export*', false],
+		['GET:export/opml', false],
+		['POST:export/*', false],
+	])('%s covers the Invidious export: %s', (scope, expected) => {
+		expect(scopeCoversExport(scope, 'GET:export/invidious')).toBe(expected)
 	})
 
 	it('scope inputs are bounded and validated', () => {
