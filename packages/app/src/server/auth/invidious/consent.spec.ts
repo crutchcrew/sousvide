@@ -10,11 +10,21 @@ import {
 	tokenLifetime,
 } from './consent'
 
+const EVERYTHING = 'your subscriptions, playlists and watch history'
+
+const EXPORT =
+	'download a copy of your library, which can include your subscriptions, playlists, likes and dislikes, watch history, and hidden channels and videos'
+
 describe('consent', () => {
 	it.each([
-		[':*', 'Full access: read and change your subscriptions, playlists and watch history'],
-		['GET:*', 'GET on everything: your subscriptions, playlists and watch history'],
-		['GET;POST:*', 'GET;POST on everything: your subscriptions, playlists and watch history'],
+		[':*', `Full access: read and change ${EVERYTHING}`],
+		['GET:*', `GET on everything: ${EVERYTHING}`],
+		['GET;POST:*', `GET;POST on everything: ${EVERYTHING}`],
+		['GET:export/sousvide', `GET:export/sousvide: ${EXPORT}`],
+		[':export/*', `:export/*: ${EXPORT}`],
+		['GET:e*', 'GET:e*'],
+		['GET:export*', 'GET:export*'],
+		['POST:export/*', 'POST:export/*'],
 		[':feed', ':feed'],
 		['GET:subscriptions*', 'GET:subscriptions*'],
 	])('words the scope %s as %j', (scope, label) => {
@@ -31,7 +41,7 @@ describe('consent', () => {
 			destination: tokenDestination(callback),
 			expiresAt,
 		}).toEqual({
-			scopes: ['Full access: read and change your subscriptions, playlists and watch history'],
+			scopes: [`Full access: read and change ${EVERYTHING}`],
 			destination: 'https://other.example',
 			expiresAt: null,
 		})

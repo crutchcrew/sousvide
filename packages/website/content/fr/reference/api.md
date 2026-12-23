@@ -468,7 +468,14 @@ paramètres de requête inconnus, `hl` compris, sont ignorés ; `region` n’es
   L’`indexId` d’une entrée est aléatoire, comme en amont, et un déplacement le conserve. Un titre
   que l’utilisateur a déjà donne 400, comme toute entrée refusée ici. Contrairement à l’amont, il
   n’y a aucun plafond sur le nombre de playlists ni sur le nombre de vidéos dans une playlist.
-- **Volontairement omis (404) :** `auth/preferences`, `auth/tokens*`, `auth/export` et `import`,
+- **Export (connecté) :** `GET auth/export/:format` renvoie le même fichier que la route native
+  `GET /api/exports/:format`, dans chacun de ses formats et avec le même paramètre `types`. L’amont
+  n’a que `auth/export/invidious`. Un jeton a besoin d’un scope qui nomme l’export :
+  `GET:export/<format>`, par exemple `GET:export/invidious`, ou `GET:export/*` pour tous les
+  formats. Sans lui, la réponse est 403 `Invalid scope` ; sans identifiants valides, 403
+  `Request must be authenticated` ; pour un format inconnu, 404 ; et si la liste `types` est vide,
+  contient un nom inconnu ou un type que le format ne peut pas contenir, 400.
+- **Volontairement omis (404) :** `auth/preferences`, `auth/tokens*`, `auth/import/invidious`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` et `mixes`.
 
 **Limites de débit.** Quatre routes consomment le compteur de leur jumelle native, pour qu’un client ne
@@ -479,6 +486,14 @@ puisse pas doubler son quota en changeant d’API : `search` avec la page de re
 `{"error": "Too many requests. Try again later"}` avec `Retry-After`.
 
 **Cache.** Chaque réponse `auth/*` porte `Cache-Control: no-store`, refus et 429 compris.
+
+**Scopes des jetons.** Ce qu’un jeton peut faire sous `auth/*` dépend de ses scopes, chacun de la
+forme `METHOD:path`. Sans méthode, le scope vaut pour toutes, et un `*` à la fin du chemin
+correspond à tout ce qui suit. `auth/export` fait exception : seul un scope qui nomme `export/` la
+couvre, donc pas `:*`, `GET:*` ni `GET:e*`. L’amont n’a pas cette exception. Ici, un export peut
+contenir les vidéos non aimées et les chaînes et vidéos masquées, qu’aucune autre route `/api/v1` ne
+renvoie. `/authorize_token` demande `:*` quand la requête n’indique aucun scope : une application
+qui a besoin des deux doit donc demander `:*,GET:export/*`.
 
 **URL des médias.** Vidéo, DASH/HLS, sous-titres, miniatures et storyboards sont réécrits vers cette
 instance et signés. Les signatures durent au plus 6 heures (les clients récupèrent de nouveau le

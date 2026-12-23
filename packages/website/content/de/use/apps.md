@@ -66,10 +66,15 @@ die App abzumelden. Tokens laufen außerdem nach 180 Tagen ohne Nutzung ab, und 
 bei jeder Anfrage dein Passwort mit und erscheinen deshalb nicht in der Liste; wenn du dein Passwort
 änderst, werden auch sie abgemeldet.
 
+Eine App kann auch deine ganze Bibliothek als Datei herunterladen, samt deinen negativ bewerteten
+Videos und deinen ausgeblendeten Kanälen und Videos, aber nur, wenn du das erlaubt hast: Die Seite,
+auf der du die App genehmigst, sagt es dir. Voller Zugriff allein umfasst das nicht. Eine App, die
+dein Passwort hat, kann die Datei ebenfalls herunterladen.
+
 ## Was funktioniert
 
 Apps können suchen, Kanäle, Playlists, Kommentare und Trends öffnen, Videos und Livestreams abspielen
 und, wenn sie angemeldet sind, deine Abos, Playlists und deinen Wiedergabeverlauf lesen und ändern.
 Ein paar Invidious-Funktionen werden bewusst nicht bereitgestellt, etwa die Synchronisierung von
-Einstellungen und der Datenexport; die [API-Referenz](../reference/api.md#invidious-kompatible-api)
+Einstellungen und der Datenimport; die [API-Referenz](../reference/api.md#invidious-kompatible-api)
 listet jeden Endpunkt auf und wie er sich von Invidious unterscheidet.
