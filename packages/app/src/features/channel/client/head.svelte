@@ -6,10 +6,12 @@
 	import { MediaQuery } from 'svelte/reactivity'
 	import type { TransitionConfig } from 'svelte/transition'
 
+	import type { AislistReportState } from '#/lib/aislist-report'
 	import { describeLink, formatDescription } from '#/lib/format-description'
 
 	import SubscribeButton from '#/components/subscribe-button.svelte'
 
+	import ChannelMenu from './channel-menu.svelte'
 	import LinkLogo, { logoUrl } from './link-logo.svelte'
 
 	interface Profile {
@@ -32,6 +34,7 @@
 		profile,
 		initialSubscribed,
 		isAuthenticated,
+		report = null,
 		signInHref = '/signin',
 		searchHref = null,
 		searchOpen = false,
@@ -44,6 +47,8 @@
 		profile: Profile
 		initialSubscribed: boolean
 		isAuthenticated: boolean
+		/** Null when the channel can't be reported to AiSList from here. */
+		report?: AislistReportState | null
 		signInHref?: string
 		searchHref?: string | null
 		searchOpen?: boolean
@@ -156,7 +161,16 @@
 				{#if meta}<div>{meta}</div>{/if}
 			</div>
 		</div>
-		<SubscribeButton channelId={profile.id} {initialSubscribed} {isAuthenticated} {signInHref} />
+		<div class="flex items-center gap-2">
+			<SubscribeButton channelId={profile.id} {initialSubscribed} {isAuthenticated} {signInHref} />
+			{#if isAuthenticated}
+				<ChannelMenu
+					channelId={profile.id}
+					channelName={profile.displayName ?? profile.handle}
+					{report}
+				/>
+			{/if}
+		</div>
 	</div>
 
 	{#if description || profile.about?.country || profile.about?.links.length}

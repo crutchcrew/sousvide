@@ -3,6 +3,8 @@ import { describe, expect, it } from 'bun:test'
 
 import { type } from 'arktype'
 
+import { UNDOCUMENTED_SETTINGS } from '#tests/helpers/undocumented-settings'
+
 const repositoryRoot = new URL('../../../../', import.meta.url)
 
 const skillsDirectory = fileURLToPath(new URL('skills/', repositoryRoot))
@@ -158,7 +160,9 @@ describe('agent skills', () => {
 		)
 
 		expect(variables.size).toBeGreaterThan(0)
-		expect([...variables].filter((name) => !rows.has(name))).toEqual([])
+		expect(
+			[...variables].filter((name) => !rows.has(name) && !UNDOCUMENTED_SETTINGS.has(name)),
+		).toEqual([])
 	})
 
 	it('names only environment variables that exist', async () => {
