@@ -21,6 +21,7 @@ import PlaylistRows from '#/features/library/playlist-rows.astro'
 import { submitPlaylistForm, type FormResult } from '#/features/library/server/forms'
 import { isSystemPage, loadPlaylistPage } from '#/features/library/server/playlist-page'
 import { playlistShareMeta } from '#/features/library/server/share-meta'
+import YoutubePlaylistRows from '#/features/library/youtube-playlist-rows.astro'
 import Layout from '#/layouts/layout.astro'
 import { queueWatchUrl } from '#/lib/queue'
 import { signInUrl } from '#/server/auth/next-path'
@@ -28,7 +29,6 @@ import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
 
 import LoadMore from '#/components/load-more.astro'
 import TonalNotice from '#/components/tonal-notice.svelte'
-import VideoListItem from '#/components/video-list-item.astro'
 
 const list = Astro.url.searchParams.get('list')
 
@@ -154,18 +154,12 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						</div>
 					)}
 				</section>
-				{page.videos.length === 0 ? (
+				{page.videos.length === 0 && page.olderSearch === null ? (
 					<EmptyState title="This playlist is empty." class="mt-10">
 						<GalleryVerticalEndIcon slot="icon" aria-hidden="true" class="-scale-y-100" />
 					</EmptyState>
 				) : (
-					<ul class="space-y-3">
-						{page.videos.map((video) => (
-							<li>
-								<VideoListItem video={video} />
-							</li>
-						))}
-					</ul>
+					<YoutubePlaylistRows page={page} />
 				)}
 			</>
 		) : (
@@ -300,16 +294,16 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						<p id="playlist-live" role="status" class="sr-only" />
 					</>
 				)}
-
-				{page.olderSearch && (
-					<LoadMore
-						href={`/playlist${page.olderSearch}`}
-						partial={`/partials/playlist${page.olderSearch}`}
-					>
-						Older &rarr;
-					</LoadMore>
-				)}
 			</>
+		)}
+		{'olderSearch' in page && page.olderSearch && (
+			<LoadMore
+				href={`/playlist${page.olderSearch}`}
+				partial={`/partials/playlist${page.olderSearch}`}
+				retry
+			>
+				Older &rarr;
+			</LoadMore>
 		)}
 	</Page>
 

@@ -193,6 +193,38 @@ describe('loadMore', () => {
 		expect(send).not.toHaveBeenCalled()
 	})
 
+	it('offers to try again where the page has a line for it, and goes on from there', async () => {
+		document.body.innerHTML = `${historyPage([{ day: 'one', ids: ['a'] }], 'two')}
+			<div data-load-more-retry hidden><span></span><button hidden>Retry</button></div>`
+
+		const first = nextLink()
+		const row = document.querySelector<HTMLElement>('[data-load-more-retry]')
+		const retry = row?.querySelector('button')
+
+		if (first) {
+			await loadMore(first, Promise.resolve(null), { signal: leaving.signal, watch })
+		}
+
+		expect([row?.hidden, retry?.hidden]).toEqual([false, false])
+
+		send.mockResolvedValueOnce(new Response(null, { status: 502 }))
+		retry?.focus()
+		retry?.click()
+		await settle()
+
+		expect([row?.hidden, retry?.hidden]).toEqual([false, false])
+		expect(document.activeElement).toBe(retry ?? null)
+
+		send.mockResolvedValueOnce(html(historyPage([{ day: 'one', ids: ['b'] }], 'three')))
+		retry?.click()
+		await settle()
+
+		expect(listedIds()).toEqual(['a', 'b'])
+		expect([row?.hidden, retry?.hidden]).toEqual([true, true])
+		expect(document.activeElement).toBe(document.querySelector('li:last-child'))
+		expect(near).toHaveLength(1)
+	})
+
 	it('stops after five pages, then loads one per click and focuses its first row', async () => {
 		let count = 0
 

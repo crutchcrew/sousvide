@@ -8,17 +8,25 @@ import { resolvePlaylist } from './library'
 import { isSystemPlaylistAlias, type PlaylistHead, type Privacy } from './playlist'
 import { listPlaylistEntries, type PlaylistEntries } from './playlist-entries'
 import {
-	getYoutubePlaylist,
 	PlaylistNotFoundError,
-	type YoutubePlaylistResult,
+	type YoutubePlaylistDeps,
+	type YoutubePlaylistHeader,
 } from './youtube-playlist'
+import { getYoutubePlaylistPage, type PlaylistDocumentVideo } from './youtube-playlist-document'
 
 /** What `/playlist?list=…` renders. `status` and `signin` are answered without a page. */
 export type PlaylistPage =
 	| { kind: 'status'; status: 400 | 404 | 502 }
 	| { kind: 'signin' }
 	| { kind: 'radio' }
-	| ({ kind: 'youtube' } & YoutubePlaylistResult)
+	| {
+			kind: 'youtube'
+			header: YoutubePlaylistHeader
+			/** The playable ones of up to 100 items. */
+			videos: PlaylistDocumentVideo[]
+			/** The `?…` of the next page, null on the last one. */
+			olderSearch: string | null
+	  }
 	| {
 			kind: 'local'
 			id: string
@@ -35,6 +43,8 @@ export type PlaylistPage =
 			canEdit: boolean
 	  }
 
+export type YoutubePlaylistPage = Extract<PlaylistPage, { kind: 'youtube' }>
+
 export type LocalPlaylistPage = Extract<PlaylistPage, { kind: 'local' }>
 
 /** Watch later and liked: their rows are removed, but the list is never edited, reordered or deleted. */
@@ -44,24 +54,56 @@ export function isSystemPage({ id }: LocalPlaylistPage): boolean {
 
 const YOUTUBE_PREFIXES = ['PL', 'UU', 'OL', 'FL']
 
-interface Deps {
+interface Deps extends YoutubePlaylistDeps {
 	db?: Db
 	/** Videos of a local playlist to load (default 50, at most 100). */
 	limit?: number
-	fetchPlaylist?: NonNullable<Parameters<typeof getYoutubePlaylist>[1]>['fetchPlaylist']
+}
+
+function searchOf(list: string, nextCursor: string | null): string | null {
+	return nextCursor === null
+		? null
+		: `?list=${encodeURIComponent(list)}&cursor=${encodeURIComponent(nextCursor)}`
+}
+
+async function loadYoutubePage(
+	user: User | null,
+	list: string,
+	{ cursor, db, ...deps }: YoutubePlaylistDeps & { cursor: string | undefined; db: Db },
+): Promise<PlaylistPage> {
+	try {
+		const page = await getYoutubePlaylistPage(list, cursor, deps)
+
+		return {
+			kind: 'youtube',
+			header: {
+				title: page.title === '' ? list : page.title,
+				author: page.author,
+				videoCount: page.videoCount,
+			},
+			videos: await withWatchProgress(user, page.videos, db),
+			olderSearch: searchOf(list, page.nextCursor),
+		}
+	} catch (error) {
+		if (error instanceof HttpError) {
+			return { kind: 'status', status: 400 }
+		}
+
+		return { kind: 'status', status: error instanceof PlaylistNotFoundError ? 404 : 502 }
+	}
 }
 
 /**
  * Loads everything the playlist page renders: a YouTube playlist (PL…, UU…, OL…, FL…), the radio
  * placeholder (RD…), or a local playlist (system or user-created) with one page of videos.
- * `cursorParam` only applies to local playlists; an invalid one is a 400.
+ * `cursorParam` is the cursor of a later page; an invalid one is a 400.
  */
 // oxlint-disable-next-line eslint/max-params
 export async function loadPlaylistPage(
 	user: User | null,
 	list: string,
 	cursorParam: string | null,
-	{ db = defaultDb, fetchPlaylist, limit = 50 }: Deps = {},
+	{ db = defaultDb, limit = 50, ...youtubeDeps }: Deps = {},
 ): Promise<PlaylistPage> {
 	// Radio/mix playlists are not supported yet; render a page, not a bare 404.
 	if (list.startsWith('RD')) {
@@ -69,15 +111,7 @@ export async function loadPlaylistPage(
 	}
 
 	if (YOUTUBE_PREFIXES.some((p) => list.startsWith(p))) {
-		let result: YoutubePlaylistResult
-
-		try {
-			result = await getYoutubePlaylist(list, { fetchPlaylist })
-		} catch (error) {
-			return { kind: 'status', status: error instanceof PlaylistNotFoundError ? 404 : 502 }
-		}
-
-		return { kind: 'youtube', ...result, videos: await withWatchProgress(user, result.videos, db) }
+		return loadYoutubePage(user, list, { cursor: cursorParam ?? undefined, db, ...youtubeDeps })
 	}
 
 	// A signed-out viewer of `WL`, `LL` or `HL` is sent to sign in; every other refusal is a 404.
@@ -126,10 +160,7 @@ export async function loadPlaylistPage(
 		videoCount: head.videoCount,
 		updatedAt: head.updatedAt,
 		videos: entries,
-		olderSearch:
-			nextCursor === null
-				? null
-				: `?list=${encodeURIComponent(list)}&cursor=${encodeURIComponent(nextCursor)}`,
+		olderSearch: searchOf(list, nextCursor),
 		canEdit: owned && head.kind === null,
 	}
 }

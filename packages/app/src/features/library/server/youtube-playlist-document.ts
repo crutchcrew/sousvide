@@ -122,6 +122,8 @@ function header(id: string, playlist: Playlist): Omit<YoutubePlaylistDocument, '
 	const { info } = playlist
 	const author = playlistAuthor(playlist)
 	const description = info.description ?? ''
+	// SAFETY: widens youtubei.js's type; a playlist page without a sidebar has no thumbnails.
+	const thumbnails = info.thumbnails as typeof info.thumbnails | undefined
 	const updated = decodeDate(info.last_updated.replace(/^(?:Last updated on|Updated) /u, ''))
 
 	return {
@@ -133,7 +135,7 @@ function header(id: string, playlist: Playlist): Omit<YoutubePlaylistDocument, '
 		subtitle: info.subtitle?.toString() ?? null,
 		description,
 		descriptionHtml: description === '' ? '<p></p>' : linkify(description),
-		thumbnail: ytimgThumbnailUrl(info.thumbnails[0]?.url),
+		thumbnail: ytimgThumbnailUrl(thumbnails?.[0]?.url),
 		videoCount: count(info.total_items),
 		viewCount: count(info.views),
 		updated: updated === 0 ? Math.floor(Date.now() / 1000) : updated,

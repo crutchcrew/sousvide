@@ -5,7 +5,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { generateNKeysBetween } from 'fractional-indexing'
 
 import { credentialsFactory } from './setup/factories'
-import { centreRow, register } from './setup/helpers'
+import { register } from './setup/helpers'
+import { failThenRetry, scrollToCount, stubWatchPage, watchAndReturn } from './setup/long-lists'
 
 const CHANNEL_ID = 'UCInfiniteScrollE2eTest0'
 
@@ -90,24 +91,6 @@ function firstIds(count: number): string[] {
 	return Array.from({ length: count }, (_, index) => videoIdAt(index))
 }
 
-async function scrollToCount(page: Page, rows: string, count: number): Promise<void> {
-	await expect(async () => {
-		await page.locator(rows).last().scrollIntoViewIfNeeded()
-		await expect(page.locator(rows)).toHaveCount(count, { timeout: 1000 })
-	}).toPass()
-}
-
-/** Answers `/watch` with a page that needs no YouTube, for a trip from a list and back. */
-async function stubWatchPage(page: Page): Promise<void> {
-	await page.route('**/watch?*', async (route) => {
-		const response = await route.fetch({
-			url: new URL('/feed/playlists', route.request().url()).href,
-		})
-
-		await route.fulfill({ response })
-	})
-}
-
 test.describe('infinite scroll', () => {
 	test.beforeEach(async ({ page }) => {
 		// Registration is limited to three per address, so each test registers from its own one.
@@ -144,21 +127,7 @@ test.describe('infinite scroll', () => {
 
 		const row = page.locator(HISTORY).filter({ hasText: /Scroll 77$|Scroll 77\D/u })
 
-		await centreRow(row)
-
-		const before = await row.boundingBox()
-
-		await row.getByRole('link', { name: 'Scroll 77' }).click()
-		await expect(page).toHaveURL(/\/watch\?/u)
-		await expect(page.locator('#history-list')).toHaveCount(0)
-
-		await page.goBack()
-		await expect(page.locator(HISTORY)).toHaveCount(120)
-		await expect(row).toBeInViewport()
-
-		const after = await row.boundingBox()
-
-		expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(2)
+		await watchAndReturn(page, HISTORY, 'Scroll 77')
 
 		// A restored row still removes.
 		await expect(async () => {
@@ -247,6 +216,28 @@ test.describe('infinite scroll', () => {
 		})
 		await page.goBack()
 		await expect(page.locator(PLAYLIST).first()).toHaveAttribute('data-video-id', videoIdAt(5))
+	})
+
+	test('a playlist of 230 videos retries a failed page, scrolls to its end and comes back to a row', async ({
+		page,
+	}) => {
+		const playlistId = await signUpWithVideos(page, 230)
+
+		await stubWatchPage(page)
+		await page.goto(`/playlist?list=${playlistId}`)
+		await expect(page.locator(PLAYLIST)).toHaveCount(PAGE)
+		await failThenRetry(page, PLAYLIST, 2 * PAGE)
+		await scrollToCount(page, PLAYLIST, 230)
+		expect(await rowIds(page, PLAYLIST)).toEqual(firstIds(230))
+		await expect(page.getByRole('link', { name: 'Older' })).toHaveCount(0)
+
+		await watchAndReturn(page, PLAYLIST, 'Scroll 177')
+
+		// The buttons of a row that was appended, and then restored, still work.
+		const row = page.locator(`${PLAYLIST}[data-video-id="${videoIdAt(177)}"]`)
+
+		await row.getByRole('button', { name: 'Remove' }).click()
+		await expect(page.locator(PLAYLIST)).toHaveCount(229)
 	})
 
 	test('a list kept for one account is not shown to the next', async ({ page }) => {

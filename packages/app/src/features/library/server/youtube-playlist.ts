@@ -12,11 +12,6 @@ export interface YoutubePlaylistHeader {
 	videoCount: number
 }
 
-export interface YoutubePlaylistResult {
-	header: YoutubePlaylistHeader
-	videos: VideoCardData[]
-}
-
 /**
  * Thrown when the playlist is not found, private, or deleted.
  * The page maps this to a 404.
@@ -111,40 +106,6 @@ export async function loadYoutubePlaylist(
 
 		throw error
 	}
-}
-
-/**
- * Fetches a YouTube playlist by id and returns the header and first ~100 items.
- * `opts.fetchPlaylist` is injectable for testing without network access.
- */
-export async function getYoutubePlaylist(
-	id: string,
-	opts?: { fetchPlaylist?: FetchPlaylist },
-): Promise<YoutubePlaylistResult> {
-	const playlist = await loadYoutubePlaylist(id, opts?.fetchPlaylist)
-	const title = playlist.info.title ?? ''
-
-	const author = playlistAuthor(playlist)?.name ?? ''
-	// oxlint-disable-next-line unicorn/prefer-number-coercion
-	const videoCount = Number.parseInt(playlist.info.total_items, 10) || 0
-
-	const header: YoutubePlaylistHeader = { title: title || id, author, videoCount }
-
-	const videos: VideoCardData[] = []
-
-	for (const item of playlist.items) {
-		const card = playlistItemCard(item)
-
-		if (card) {
-			videos.push(card)
-		}
-
-		if (videos.length >= 100) {
-			break
-		}
-	}
-
-	return { header, videos }
 }
 
 /**
