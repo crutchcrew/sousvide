@@ -194,6 +194,8 @@ export async function loadingEngine(
 	const video = document.createElement('video')
 	const remote = new EventTarget()
 	Object.defineProperty(video, 'remote', { value: remote })
+	// Happy DOM never loads media; the specs' streams count as playing unless one says otherwise.
+	Object.defineProperty(video, 'readyState', { configurable: true, value: 4 })
 
 	const onQualityLevels = mock((): void => {
 		// Capture published quality lists.
