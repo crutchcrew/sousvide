@@ -1,7 +1,7 @@
+import { channelPath } from '#/lib/channel-path'
 import { getChannelInfo } from '#/server/channel'
 import { isVideoId } from '#/server/youtube'
 
-import { channelPath } from '../load'
 import { resolveChannelUrl } from './resolve'
 
 function redirect(location: string): Response {

@@ -34,7 +34,7 @@ describe('loadPlaylistPage', () => {
 				kind: 'local',
 				id: systemPlaylistId(aliceUser.id, 'watch_later'),
 				title: 'Watch later',
-				olderUrl: null,
+				olderSearch: null,
 			})
 		})
 

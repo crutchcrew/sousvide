@@ -1,6 +1,8 @@
 import { invariant } from '@crutchcrew/invariant'
 import * as v from 'valibot'
 
+import { announcePlaylistChange } from './list-changes'
+
 /*
  * The requests behind saving a video to playlists, for the Save video dialog and the watch page's
  * Save button (`components/save-to-playlist.svelte`).
@@ -98,8 +100,14 @@ export async function applyChanges(
 		}),
 	)
 
+	const applied = changes.filter((_, index) => results[index])
+
+	for (const change of applied) {
+		announcePlaylistChange(change.id)
+	}
+
 	return {
-		applied: changes.filter((_, index) => results[index]),
+		applied,
 		failed: changes.filter((_, index) => !results[index]),
 	}
 }
@@ -191,7 +199,13 @@ export async function saveToWatchLater(
 			return 'failed'
 		}
 
-		return response.status === 201 ? 'saved' : 'already'
+		if (response.status !== 201) {
+			return 'already'
+		}
+
+		announcePlaylistChange(WATCH_LATER.id)
+
+		return 'saved'
 	} catch {
 		return 'failed'
 	}

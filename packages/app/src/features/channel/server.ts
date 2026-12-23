@@ -13,7 +13,12 @@ export { getChannelProfile } from './server/profile'
 
 export { fetchChannelTabData, getChannelTabData } from './server/tab-data'
 
-export { CHANNEL_SEARCH_MAX, searchChannel, type ChannelSearchPage } from './server/search'
+export {
+	CHANNEL_SEARCH_MAX,
+	continueChannelSearch,
+	searchChannel,
+	type ChannelSearchPage,
+} from './server/search'
 
 export { handleInvariant, resolveHandle, resolveChannelUrl } from './server/resolve'
 

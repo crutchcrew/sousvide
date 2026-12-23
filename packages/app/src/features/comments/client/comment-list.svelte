@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { inView } from '#/lib/in-view'
+
 	import CommentItem from './comment-item.svelte'
 	import CommentReplies from './comment-replies.svelte'
 	import CommentSkeleton from './comment-skeleton.svelte'
 	import type { CommentsState } from './comments.state'
-	import { inView } from './in-view'
 	import InlineError from './inline-error.svelte'
 
 	interface Props {

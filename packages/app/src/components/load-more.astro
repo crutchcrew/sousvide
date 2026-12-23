@@ -1,0 +1,86 @@
+---
+import { Button } from '@sousvide/ui/button'
+
+import { listPartialUrl } from '#/server/partials'
+
+/*
+ * The link to the next page of a list. It works as it is; near the viewport the script loads the
+ * next page into the `[data-load-more-list]` before it instead (`load-more.client.ts`).
+ */
+interface Props {
+	/** The next page. */
+	href: string
+	/** The same page as a fragment: a `/partials/` URL with its `?cursor=`. */
+	partial: string
+	variant?: 'link' | 'button'
+	class?: string
+}
+
+const { href, partial, variant = 'link', class: className } = Astro.props
+
+const attributes = {
+	href,
+	rel: 'next',
+	'data-load-more': '',
+	'data-partial': listPartialUrl(partial, Astro.locals.user),
+	// Hovering would otherwise fetch the whole page that the script loads a part of.
+	'data-astro-prefetch': 'false',
+}
+---
+
+{variant === 'button' ? (
+	<Button {...attributes} variant="outline" size="lg" class={['w-full', className]}>
+		<slot />
+	</Button>
+) : (
+	<a {...attributes} class:list={['self-center text-label hover:text-muted-foreground', className]}>
+		<slot />
+	</a>
+)}
+
+<script>
+	import { whenInView } from '#/lib/in-view'
+
+	/** Whether the visitor asked for less traffic. Only Chromium says, and TypeScript doesn't know it. */
+	function savesData(): boolean {
+		return (
+			'connection' in navigator &&
+			navigator.connection instanceof EventTarget &&
+			'saveData' in navigator.connection &&
+			navigator.connection.saveData === true
+		)
+	}
+
+	/* Only this much runs on every visit: the rest is fetched with the first page it loads. */
+	document.addEventListener('astro:page-load', () => {
+		const link = document.querySelector<HTMLAnchorElement>('a[data-load-more]')
+		const partial = link?.dataset.partial
+
+		// A list that stopped loading on scroll, and a visitor who saves data, load by the link alone.
+		if (!link || partial === undefined || link.dataset.loadMore === 'click' || savesData()) {
+			return
+		}
+
+		const page = new AbortController()
+
+		document.addEventListener('astro:before-swap', () => page.abort(), { once: true })
+
+		const stopWatching = whenInView(
+			link,
+			async () => {
+				const response = fetch(partial, { signal: page.signal }).catch(() => null)
+
+				try {
+					const { loadMore } = await import('./load-more.client')
+
+					await loadMore(link, response, { signal: page.signal })
+				} catch {
+					// Without the module the link still leads to the next page.
+				}
+			},
+			{ rootMargin: '0px 0px 100% 0px' },
+		)
+
+		page.signal.addEventListener('abort', stopWatching)
+	})
+</script>

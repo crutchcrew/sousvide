@@ -1,0 +1,41 @@
+---
+import HistoryRows from '#/features/library/history-rows.astro'
+import { loadHistoryPage } from '#/features/library/server/history-page'
+import { listPartialDenial } from '#/server/partials'
+
+import LoadMore from '#/components/load-more.astro'
+
+/* The next page of /feed/history, for its `LoadMore`. */
+export const partial = true
+
+const { user } = Astro.locals
+
+if (user === null) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return new Response(null, { status: 401 })
+}
+
+const denial = listPartialDenial(Astro.url, user)
+
+if (denial !== null) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return denial
+}
+
+const page = loadHistoryPage(user, Astro.url.searchParams)
+
+if (page === null) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return new Response(null, { status: 400 })
+}
+---
+
+<HistoryRows videos={page.videos} playlistId={page.playlistId} />
+{page.olderSearch && (
+	<LoadMore
+		href={`/feed/history${page.olderSearch}`}
+		partial={`/partials/history${page.olderSearch}`}
+	>
+		Older &rarr;
+	</LoadMore>
+)}

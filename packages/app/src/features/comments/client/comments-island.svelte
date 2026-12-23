@@ -2,6 +2,8 @@
 	import { tick, untrack } from 'svelte'
 	import { MediaQuery } from 'svelte/reactivity'
 
+	import { inView } from '#/lib/in-view'
+
 	import type { NativeCommentsSummary } from '../shared/comments'
 	import CommentList from './comment-list.svelte'
 	import type { CommentSort } from './comments-api'
@@ -10,7 +12,6 @@
 	import { messageStatus } from './comments-list'
 	import CommentsMessage from './comments-message.svelte'
 	import { CommentsState } from './comments.state'
-	import { inView } from './in-view'
 
 	interface Props {
 		videoId: string

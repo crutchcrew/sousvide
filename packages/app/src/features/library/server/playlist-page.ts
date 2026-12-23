@@ -29,11 +29,18 @@ export type PlaylistPage =
 			videoCount: number
 			updatedAt: Date | null
 			videos: PlaylistVideoRow[]
-			/** Link to the next page, null on the last one. */
-			olderUrl: string | null
+			/** The `?…` of the next page, null on the last one. */
+			olderSearch: string | null
 			/** The owner of a user-created playlist may edit, reorder and delete it. */
 			canEdit: boolean
 	  }
+
+export type LocalPlaylistPage = Extract<PlaylistPage, { kind: 'local' }>
+
+/** Watch later and liked: their rows are removed, but the list is never edited, reordered or deleted. */
+export function isSystemPage({ id }: LocalPlaylistPage): boolean {
+	return ['LL', 'WL'].some((prefix) => id.startsWith(prefix))
+}
 
 const YOUTUBE_PREFIXES = ['PL', 'UU', 'OL', 'FL']
 
@@ -119,10 +126,10 @@ export async function loadPlaylistPage(
 		videoCount: head.videoCount,
 		updatedAt: head.updatedAt,
 		videos: entries,
-		olderUrl:
+		olderSearch:
 			nextCursor === null
 				? null
-				: `/playlist?list=${encodeURIComponent(list)}&cursor=${encodeURIComponent(nextCursor)}`,
+				: `?list=${encodeURIComponent(list)}&cursor=${encodeURIComponent(nextCursor)}`,
 		canEdit: owned && head.kind === null,
 	}
 }

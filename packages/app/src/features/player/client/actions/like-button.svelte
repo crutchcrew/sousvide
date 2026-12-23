@@ -8,6 +8,7 @@
 	import { Button } from '@sousvide/ui/button'
 	import { ButtonGroup } from '@sousvide/ui/button-group'
 
+	import { announcePlaylistChange } from '#/lib/list-changes'
 	import type { Rating } from '#/lib/rating'
 
 	import { patchWatch } from '../watch-parts'
@@ -50,6 +51,11 @@
 		const result = await patchWatch(videoId, { rating: next })
 
 		rating = result?.viewer.rating ?? previous
+
+		if ((previous === 1) !== (rating === 1)) {
+			announcePlaylistChange('LL')
+		}
+
 		pending = false
 	}
 </script>

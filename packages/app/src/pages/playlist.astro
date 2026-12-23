@@ -1,11 +1,5 @@
 ---
-import {
-	GalleryVerticalEndIcon,
-	GripVerticalIcon,
-	PlayIcon,
-	RadioIcon,
-	ShuffleIcon,
-} from '@lucide/svelte'
+import { GalleryVerticalEndIcon, PlayIcon, RadioIcon, ShuffleIcon } from '@lucide/svelte'
 import { Button } from '@sousvide/ui/button'
 import {
 	Dialog,
@@ -17,24 +11,22 @@ import {
 import { EmptyState } from '@sousvide/ui/empty-state'
 import { Field, FieldGroup, FieldLabel } from '@sousvide/ui/field'
 import { Input } from '@sousvide/ui/input'
-import { ListRow } from '@sousvide/ui/list-row'
 import { Page } from '@sousvide/ui/page'
 import { Separator } from '@sousvide/ui/separator'
 import { Textarea } from '@sousvide/ui/textarea'
 import { TrashIcon } from '@sousvide/ui/trash-icon'
 
 import PlaylistPrivacy from '#/features/library/client/playlist-privacy.svelte'
-import RemovableVideoRow from '#/features/library/removable-video-row.astro'
+import PlaylistRows from '#/features/library/playlist-rows.astro'
 import { submitPlaylistForm, type FormResult } from '#/features/library/server/forms'
-import { loadPlaylistPage } from '#/features/library/server/playlist-page'
+import { isSystemPage, loadPlaylistPage } from '#/features/library/server/playlist-page'
 import { playlistShareMeta } from '#/features/library/server/share-meta'
 import Layout from '#/layouts/layout.astro'
 import { queueWatchUrl } from '#/lib/queue'
 import { signInUrl } from '#/server/auth/next-path'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
-import { isStubRow } from '#/server/library'
 
-import PlaylistVideoRow from '#/components/playlist-video-row.astro'
+import LoadMore from '#/components/load-more.astro'
 import TonalNotice from '#/components/tonal-notice.svelte'
 import VideoListItem from '#/components/video-list-item.astro'
 
@@ -86,7 +78,7 @@ const pageTitle =
 	page.kind === 'radio' ? undefined : page.kind === 'youtube' ? page.header.title : page.title
 
 /* Watch later and liked: the owner's system lists play but have no edit or delete controls. */
-const isSystem = page.kind === 'local' && ['LL', 'WL'].some((prefix) => page.id.startsWith(prefix))
+const isSystem = page.kind === 'local' && isSystemPage(page)
 
 const viewUrl = `/playlist?list=${encodeURIComponent(list)}`
 
@@ -297,64 +289,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						<GalleryVerticalEndIcon slot="icon" aria-hidden="true" class="-scale-y-100" />
 					</EmptyState>
 				) : (
-					<ul
-						id="playlist-list"
-						class="space-y-3"
-						data-playlist-id={page.id}
-						data-more-above={Astro.url.searchParams.has('cursor') ? '' : undefined}
-						data-can-reorder={page.canEdit ? '1' : undefined}
-					>
-						{page.videos.map((row, i) => {
-							if (isSystem) {
-								return <RemovableVideoRow row={row} playlistId={page.id} label="Remove" />
-							}
-
-							const stub = isStubRow(row)
-							return (
-								<ListRow
-									tone={row.unavailable ? 'dimmed' : 'default'}
-									class="items-center gap-0.5 data-dragging:relative data-dragging:z-10 data-dragging:rounded-xl data-dragging:bg-surface data-dragging:shadow-md"
-									data-video-id={row.videoId}
-								>
-									{page.canEdit && (
-										<Button
-											slot="leading"
-											variant="ghost"
-											size="sm"
-											icon
-											class="size-6 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
-											aria-label={`Reorder ${row.title ?? 'video'}`}
-											aria-describedby="playlist-reorder-hint"
-											data-drag-handle
-										>
-											<GripVerticalIcon aria-hidden="true" class="size-4.5" />
-										</Button>
-									)}
-									<PlaylistVideoRow row={row} stub={stub} narrowThumbWidth={128} />
-									{page.canEdit && (
-										<form
-											slot="trailing"
-											data-remove-form
-											data-playlist-id={page.id}
-											data-video-id={row.videoId}
-										>
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												icon
-												aria-label="Remove"
-												title="Remove"
-												data-remove-btn
-											>
-												<TrashIcon aria-hidden="true" class="size-4.5" />
-											</Button>
-										</form>
-									)}
-								</ListRow>
-							)
-						})}
-					</ul>
+					<PlaylistRows page={page} moreAbove={Astro.url.searchParams.has('cursor')} />
 				)}
 
 				{page.canEdit && page.videos.length > 0 && (
@@ -366,12 +301,13 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 					</>
 				)}
 
-				{page.olderUrl && (
-					<div class="flex justify-center">
-						<a href={page.olderUrl} class="text-label hover:text-muted-foreground">
-							Older &rarr;
-						</a>
-					</div>
+				{page.olderSearch && (
+					<LoadMore
+						href={`/playlist${page.olderSearch}`}
+						partial={`/partials/playlist${page.olderSearch}`}
+					>
+						Older &rarr;
+					</LoadMore>
 				)}
 			</>
 		)}
@@ -406,6 +342,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 
 <script>
 	import { bindReorder } from '#/features/library/client/playlist-reorder'
+	import { announcePlaylistChange } from '#/lib/list-changes'
 
 	function bind() {
 		// ---- Remove video ----
@@ -444,6 +381,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 
 						if (res.ok) {
 							form.closest('li[data-video-id]')?.remove()
+							announcePlaylistChange(playlistId)
 						}
 					} finally {
 						removeBtn.removeAttribute('disabled')

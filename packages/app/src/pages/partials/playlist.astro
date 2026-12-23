@@ -1,0 +1,41 @@
+---
+import PlaylistRows from '#/features/library/playlist-rows.astro'
+import { loadPlaylistPage } from '#/features/library/server/playlist-page'
+import { listPartialDenial } from '#/server/partials'
+
+import LoadMore from '#/components/load-more.astro'
+
+/* The next page of a local playlist, for the `LoadMore` of /playlist. */
+export const partial = true
+
+const { user } = Astro.locals
+
+const { searchParams } = Astro.url
+
+const denial = listPartialDenial(Astro.url, user)
+
+if (denial !== null) {
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return denial
+}
+
+const page = await loadPlaylistPage(
+	user,
+	searchParams.get('list') ?? '',
+	searchParams.get('cursor'),
+)
+
+if (page.kind !== 'local') {
+	const refused = page.kind === 'signin' ? 401 : 404
+
+	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
+	return new Response(null, { status: page.kind === 'status' ? page.status : refused })
+}
+---
+
+<PlaylistRows page={page} moreAbove />
+{page.olderSearch && (
+	<LoadMore href={`/playlist${page.olderSearch}`} partial={`/partials/playlist${page.olderSearch}`}>
+		Older &rarr;
+	</LoadMore>
+)}

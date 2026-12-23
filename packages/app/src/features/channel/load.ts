@@ -1,3 +1,4 @@
+import { channelPath } from '#/lib/channel-path'
 import { isChannelId } from '#/server/youtube'
 
 import {
@@ -81,21 +82,29 @@ export function isChannelTab(value: string | undefined): value is ChannelTab {
 	return value !== undefined && Object.hasOwn(TAB_PATH, value)
 }
 
-/**
- * The channel's canonical page: `/@handle` (URL-encoded), or `/channel/<id>` for a channel
- * without a handle.
- */
-export function channelPath(channel: { id: string; handle: string | null }): string {
-	return channel.handle === null
-		? `/channel/${channel.id}`
-		: `/@${encodeURIComponent(channel.handle)}`
-}
-
 /** Returns the canonical path for a channel tab, e.g. `/@Samifyingplus/streams`. */
 export function tabPath(channel: { id: string; handle: string | null }, tab: ChannelTab): string {
 	const base = channelPath(channel)
 
 	return tab === 'videos' ? base : `${base}/${TAB_PATH[tab]}`
+}
+
+/** Where the page after `cursor` of a channel search is, whole and as a fragment; null without one. */
+export function searchMoreUrls(
+	channel: { id: string; handle: string | null },
+	query: string,
+	cursor: string | null,
+): { href: string; partial: string } | null {
+	if (cursor === null) {
+		return null
+	}
+
+	const params = new URLSearchParams({ q: query, cursor })
+
+	return {
+		href: `${tabPath(channel, 'search')}?${params}`,
+		partial: `/partials/channel-search?id=${channel.id}&${params}`,
+	}
 }
 
 /** Whether the channel exposes `tab`. */
