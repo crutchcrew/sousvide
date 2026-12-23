@@ -76,14 +76,28 @@ Para levar sua biblioteca para outro aplicativo, escolha o formato dele na mesma
 → Data**, desmarque o que não quer incluir e baixe o arquivo. O que um formato não comporta aparece
 ali com o motivo.
 
-| Formato         | Para                                                     | O que mantém                                                                                                                                            |
-| --------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, neste servidor ou em outro                     | Tudo: inscrições, playlists, vídeos de que você gostou e não gostou, Watch later, histórico com horários e posições, canais e vídeos ocultos            |
-| Invidious       | Invidious                                                | Inscrições, playlists com descrição e privacidade, vídeos de que você gostou e Watch later como playlists privadas, histórico sem horários nem posições |
-| TubeHaus        | TubeHaus                                                 | Inscrições, playlists, vídeos de que você gostou e Watch later como playlists, histórico sem horários nem posições                                      |
-| OPML            | Leitores de feeds e qualquer aplicativo que importe OPML | Somente inscrições                                                                                                                                      |
+| Formato               | Para                                                     | O que mantém                                                                                                                                            |
+| --------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup       | sousvide, neste servidor ou em outro                     | Tudo: inscrições, playlists, vídeos de que você gostou e não gostou, Watch later, histórico com horários e posições, canais e vídeos ocultos            |
+| Invidious             | Invidious                                                | Inscrições, playlists com descrição e privacidade, vídeos de que você gostou e Watch later como playlists privadas, histórico sem horários nem posições |
+| TubeHaus              | TubeHaus                                                 | Inscrições, playlists, vídeos de que você gostou e Watch later como playlists, histórico sem horários nem posições                                      |
+| NewPipe               | NewPipe 0.27 ou mais recente                             | Inscrições, playlists, vídeos de que você gostou e Watch later como playlists, histórico com horários e posições                                        |
+| NewPipe subscriptions | NewPipe                                                  | Somente inscrições                                                                                                                                      |
+| Piped                 | Piped                                                    | Inscrições, playlists, vídeos de que você gostou e Watch later como playlists                                                                           |
+| OPML                  | Leitores de feeds e qualquer aplicativo que importe OPML | Somente inscrições                                                                                                                                      |
 
 No Invidious, abra **Settings → Import/export data** e escolha **Import Invidious JSON data**. O
 Invidious aceita no máximo 500 vídeos por playlist, então uma mais longa chega em partes, como “Mix”
 e “Mix (part 2)”; para o TubeHaus o limite é 5.000. Importar o mesmo arquivo duas vezes no Invidious
 cria as playlists dele duas vezes.
+
+Importar o arquivo do NewPipe substitui todas as inscrições, o histórico e as playlists do NewPipe,
+até os tipos de dados que você deixou de fora. No NewPipe, abra **Settings → Backup and restore**,
+escolha **Export database** para guardar uma cópia e depois **Import database**. O arquivo NewPipe
+subscriptions não substitui nada: **Import subscriptions**, no mesmo lugar, adiciona os canais dele
+aos seus.
+
+O arquivo do Piped é um ZIP que o Piped não consegue abrir, então descompacte-o primeiro. Depois
+importe `subscriptions.json` na página Subscriptions do Piped e `playlists.json` na página
+Playlists. As playlists vazias ficam de fora, e importar `playlists.json` duas vezes cria as
+playlists dele duas vezes.

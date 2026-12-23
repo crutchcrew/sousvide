@@ -76,14 +76,26 @@ To take your library to another app, pick its format in the same section of **Se
 untick what you want to leave out, and download the file. What a format can't hold is shown there
 with the reason.
 
-| Format          | For                                         | What it keeps                                                                                                                                      |
-| --------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, on this server or another one     | Everything: subscriptions, playlists, liked and disliked videos, Watch later, history with times and positions, hidden channels and videos         |
-| Invidious       | Invidious                                   | Subscriptions, playlists with their description and privacy, liked videos and Watch later as private playlists, history without times or positions |
-| TubeHaus        | TubeHaus                                    | Subscriptions, playlists, liked videos and Watch later as playlists, history without times or positions                                            |
-| OPML            | Feed readers, and any app that imports OPML | Subscriptions only                                                                                                                                 |
+| Format                | For                                         | What it keeps                                                                                                                                      |
+| --------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup       | sousvide, on this server or another one     | Everything: subscriptions, playlists, liked and disliked videos, Watch later, history with times and positions, hidden channels and videos         |
+| Invidious             | Invidious                                   | Subscriptions, playlists with their description and privacy, liked videos and Watch later as private playlists, history without times or positions |
+| TubeHaus              | TubeHaus                                    | Subscriptions, playlists, liked videos and Watch later as playlists, history without times or positions                                            |
+| NewPipe               | NewPipe 0.27 or later                       | Subscriptions, playlists, liked videos and Watch later as playlists, history with times and positions                                              |
+| NewPipe subscriptions | NewPipe                                     | Subscriptions only                                                                                                                                 |
+| Piped                 | Piped                                       | Subscriptions, playlists, liked videos and Watch later as playlists                                                                                |
+| OPML                  | Feed readers, and any app that imports OPML | Subscriptions only                                                                                                                                 |
 
 In Invidious, open **Settings → Import/export data** and choose **Import Invidious JSON data**.
 Invidious takes at most 500 videos in a playlist, so a longer one arrives in parts, such as “Mix”
 and “Mix (part 2)”; for TubeHaus the limit is 5,000. Importing the same file into Invidious twice
 creates its playlists twice.
+
+Importing the NewPipe file replaces all subscriptions, history and playlists in NewPipe, even the
+kinds you left out of it. In NewPipe, open **Settings → Backup and restore**, choose **Export
+database** to keep a copy, then **Import database**. The NewPipe subscriptions file replaces
+nothing: **Import subscriptions** in the same place adds its channels to the ones you have.
+
+The Piped file is a ZIP, which Piped can't open, so unpack it first. Then import
+`subscriptions.json` on Piped's Subscriptions page and `playlists.json` on its Playlists page. Empty
+playlists are left out, and importing `playlists.json` twice creates its playlists twice.

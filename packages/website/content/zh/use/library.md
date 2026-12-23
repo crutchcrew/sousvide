@@ -48,11 +48,18 @@ description: 观看历史、点赞的视频、Watch Later、播放列表和隐�
 
 要把媒体库带到其他应用，请在 **Settings → Data** 的同一部分选择该应用的格式，取消勾选不需要的内容，然后下载文件。某种格式无法保存的内容会在那里连同原因一起列出。
 
-| 格式            | 适用于                                     | 保留的内容                                                                                                   |
-| --------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| sousvide backup | sousvide（本服务器或其他服务器）           | 全部内容：订阅、播放列表、赞过和踩过的视频、Watch later、带有时间和播放进度的历史记录、隐藏的频道和视频      |
-| Invidious       | Invidious                                  | 订阅、带有说明和隐私设置的播放列表、作为私有播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录 |
-| TubeHaus        | TubeHaus                                   | 订阅、播放列表、作为播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录                         |
-| OPML            | 订阅源阅读器，以及任何可以导入 OPML 的应用 | 仅订阅                                                                                                       |
+| 格式                  | 适用于                                     | 保留的内容                                                                                                   |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| sousvide backup       | sousvide（本服务器或其他服务器）           | 全部内容：订阅、播放列表、赞过和踩过的视频、Watch later、带有时间和播放进度的历史记录、隐藏的频道和视频      |
+| Invidious             | Invidious                                  | 订阅、带有说明和隐私设置的播放列表、作为私有播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录 |
+| TubeHaus              | TubeHaus                                   | 订阅、播放列表、作为播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录                         |
+| NewPipe               | NewPipe 0.27 或更高版本                    | 订阅、播放列表、作为播放列表的赞过的视频和 Watch later、带有时间和播放进度的历史记录                         |
+| NewPipe subscriptions | NewPipe                                    | 仅订阅                                                                                                       |
+| Piped                 | Piped                                      | 订阅、播放列表、作为播放列表的赞过的视频和 Watch later                                                       |
+| OPML                  | 订阅源阅读器，以及任何可以导入 OPML 的应用 | 仅订阅                                                                                                       |
 
 在 Invidious 中打开 **Settings → Import/export data**，选择 **Import Invidious JSON data**。Invidious 的每个播放列表最多 500 个视频，更长的会分成几部分，例如“Mix”和“Mix (part 2)”；TubeHaus 的上限是 5,000 个。将同一文件导入 Invidious 两次，其中的播放列表也会创建两次。
+
+导入 NewPipe 文件会替换 NewPipe 中的所有订阅、历史记录和播放列表，即使是您没有包含在文件中的数据类型。在 NewPipe 中打开 **Settings → Backup and restore**，先选择 **Export database** 保留一份副本，再选择 **Import database**。NewPipe subscriptions 文件不会替换任何内容：同一位置的 **Import subscriptions** 会将其中的频道添加到现有订阅中。
+
+Piped 文件是 ZIP，而 Piped 无法打开 ZIP，因此请先解压。然后在 Piped 的 Subscriptions 页面导入 `subscriptions.json`，在 Playlists 页面导入 `playlists.json`。空的播放列表不会包含在内；将 `playlists.json` 导入两次，其中的播放列表也会创建两次。
