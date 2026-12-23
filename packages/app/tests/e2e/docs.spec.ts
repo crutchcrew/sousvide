@@ -3,14 +3,21 @@ import { env } from 'bun'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-import { cacheControlOf, headersOf, register, signInAsAdmin, statusOf } from './setup/helpers'
+import {
+	cacheControlOf,
+	headersOf,
+	openAccountMenu,
+	register,
+	signInAsAdmin,
+	statusOf,
+} from './setup/helpers'
 
 /* The documentation gate: admins always, everyone with SOUSVIDE_PUBLIC_DOCS=true, nobody else. */
 test.describe('documentation at /docs', () => {
 	test.describe('on an instance without SOUSVIDE_PUBLIC_DOCS', () => {
 		test('an admin opens the documentation from the user menu', async ({ page }) => {
 			await signInAsAdmin(page)
-			await page.getByRole('button', { name: 'Account menu' }).click()
+			await openAccountMenu(page)
 			await page.getByRole('menuitem', { name: 'Documentation' }).click()
 			await expect(page).toHaveURL(/\/docs$/u)
 			await expect(page.getByText(/^Documentation for v/u)).toBeVisible()
@@ -42,7 +49,7 @@ test.describe('documentation at /docs', () => {
 			test('gets a 404 and no menu entry', async ({ page }) => {
 				await register(page)
 				await page.getByRole('button', { name: 'Skip setup' }).click()
-				await page.getByRole('button', { name: 'Account menu' }).click()
+				await openAccountMenu(page)
 				await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
 				await expect(page.getByRole('menuitem', { name: 'Documentation' })).toHaveCount(0)
 				await page.keyboard.press('Escape')

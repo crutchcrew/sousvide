@@ -21,6 +21,14 @@ export async function register(
 	await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible()
 }
 
+/** Opens the account menu. It is an island: until it hydrates, a click on its button does nothing. */
+export async function openAccountMenu(page: Page): Promise<void> {
+	const button = page.getByRole('button', { name: 'Account menu' })
+
+	await expect(page.locator('astro-island', { has: button })).not.toHaveAttribute('ssr')
+	await button.click()
+}
+
 // Fixed prerecorded video id (no live discovery).
 export const videoId = 'DLOQOUWmRpI'
 
