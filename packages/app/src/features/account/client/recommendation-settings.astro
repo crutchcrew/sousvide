@@ -1,6 +1,8 @@
 ---
+import { Button } from '@sousvide/ui/button'
 import { EmptyState } from '@sousvide/ui/empty-state'
 
+import { countRedundantExclusions } from '#/server/aislist-exclusions'
 import { config } from '#/server/config'
 import { listBlockedChannels, listNotInterestedVideos } from '#/server/hidden'
 import type { User } from '#/server/user'
@@ -20,6 +22,8 @@ const { user } = Astro.props
 const channels = listBlockedChannels(user.id)
 
 const videos = listNotInterestedVideos(user.id)
+
+const redundant = countRedundantExclusions(user)
 ---
 
 <div class="flex max-w-160 flex-col gap-8">
@@ -74,6 +78,23 @@ const videos = listNotInterestedVideos(user.id)
 		<h2 id="recs-channels-heading" class="text-body-lg font-medium">
 			Channels
 		</h2>
+		{redundant > 0 && (
+			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<p class="min-w-0 flex-1 basis-60 text-body leading-normal text-muted-foreground">
+					{redundant === 1 ? '1 channel here is' : `${redundant} channels here are`} on the AiSList,
+					which already keeps {redundant === 1 ? 'it' : 'them'} out of your recommendations.
+				</p>
+				<Button
+					variant="secondary"
+					size="sm"
+					data-list-action
+					data-method="DELETE"
+					data-url="/api/aislist/exclusions"
+				>
+					Remove from this list
+				</Button>
+			</div>
+		)}
 		{channels.length === 0 ? (
 			<EmptyState
 				title="No blocked channels"

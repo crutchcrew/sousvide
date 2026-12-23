@@ -188,6 +188,8 @@ export const configSchema = type({
 		.configure({ message: 'Invalid option: expected one of "on"|"off"' })
 		.default('on'),
 	SOUSVIDE_AISLIST_URL: type('string.url').default(AISLIST_CSV_URL),
+	// Unset turns reporting channels to AiSList off.
+	SOUSVIDE_AISLIST_REPORT_URL: serviceBaseUrl.optional(),
 	SOUSVIDE_TRUST_PROXY: trustedProxies,
 	SOUSVIDE_YOUTUBE_PROXY: youtubeProxyUrl.optional(),
 	SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL: httpUrl.optional(),
@@ -424,6 +426,9 @@ export const config = Object.freeze({
 	// Keeps channels on the AiSList out of recommendations; the list is downloaded from `aislistUrl`.
 	aislist: values.SOUSVIDE_ENABLE_AISLIST === 'on',
 	aislistUrl: values.SOUSVIDE_AISLIST_URL,
+	// Where "Report AI generated channel" sends reports; null while either the list or reporting is off.
+	aislistReportUrl:
+		values.SOUSVIDE_ENABLE_AISLIST === 'on' ? (values.SOUSVIDE_AISLIST_REPORT_URL ?? null) : null,
 	// Documentation at /docs is for admins unless this opens it to everyone, signed-out visitors included.
 	publicDocs: values.SOUSVIDE_PUBLIC_DOCS === 'true',
 	trustProxy: Object.freeze(values.SOUSVIDE_TRUST_PROXY),

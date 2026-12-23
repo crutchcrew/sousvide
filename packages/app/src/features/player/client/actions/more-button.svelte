@@ -1,10 +1,12 @@
 <!--
   The watch page's "More actions" menu: copy the share link or the YouTube link, open the transcript,
-  and, signed in, tell the feed to stop recommending the video or its channel.
+  and, signed in, tell the feed to stop recommending the video or its channel, or report the channel
+  to AiSList where the instance has that switched on.
 -->
 <script lang="ts">
 	import {
 		BanIcon,
+		BotIcon,
 		EyeOffIcon,
 		LinkIcon,
 		MoreHorizontalIcon,
@@ -15,7 +17,10 @@
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@sousvide/ui/menu'
 	import { toast } from '@sousvide/ui/toast'
 
+	import { REPORT_LABELS, type AislistReportState } from '#/lib/aislist-report'
 	import { markWithUndo } from '#/lib/feed-marks'
+
+	import ReportChannelDialog from '#/components/report-channel-dialog.svelte'
 
 	import TranscriptDialog from './transcript-dialog.svelte'
 
@@ -23,6 +28,8 @@
 		videoId,
 		title,
 		channelId,
+		channelName,
+		report,
 		shareUrl,
 		isAuthenticated,
 	}: {
@@ -30,12 +37,22 @@
 		/** Null when the watch document has no video part. */
 		title: string | null
 		channelId: string | null
+		channelName: string | null
+		/** Null when the channel can't be reported to AiSList from here. */
+		report: AislistReportState | null
 		/** Path or URL of this video on this site. */
 		shareUrl: string
 		isAuthenticated: boolean
 	} = $props()
 
 	let transcript: { show: () => void } | null = $state(null)
+
+	let reportDialog: { show: () => void } | null = $state(null)
+
+	/* Reported in this visit: the server's answer to the page is older. */
+	let sent = $state(false)
+
+	const reportState = $derived(sent ? 'reported' : report)
 
 	/* The menu button: the transcript dialog hands focus back to it, since the menu item that opened it is gone. */
 	let trigger: HTMLElement | null = null
@@ -97,6 +114,12 @@
 					Don't recommend channel
 				</MenuItem>
 			{/if}
+			{#if reportState}
+				<MenuItem disabled={reportState !== 'open'} onSelect={() => reportDialog?.show()}>
+					<BotIcon />
+					{REPORT_LABELS[reportState]}
+				</MenuItem>
+			{/if}
 		{/if}
 	</MenuContent>
 </Menu>
@@ -108,3 +131,13 @@
 	{title}
 	onclose={() => trigger?.focus({ preventScroll: true })}
 />
+
+{#if report === 'open'}
+	<ReportChannelDialog
+		bind:this={reportDialog}
+		target={{ videoId }}
+		{channelName}
+		onreported={() => (sent = true)}
+		onclose={() => trigger?.focus()}
+	/>
+{/if}

@@ -5,6 +5,7 @@ import { Image } from 'astro:assets'
 
 import type { ChannelProfile, ChannelTab } from '#/features/channel/server'
 import { BANNER_HEIGHT, BANNER_WIDTH } from '#/lib/image-widths'
+import { aislistReportState } from '#/server/aislist-reports'
 import { signInUrl } from '#/server/auth/next-path'
 import { userPictureUrl } from '#/server/proxy-url'
 import { isSubscribed } from '#/server/user'
@@ -27,6 +28,8 @@ const avatar = userPictureUrl(profile.avatarUrl, 176)
 const { user } = Astro.locals
 
 const subscribed = user ? await isSubscribed(user, profile.id) : false
+
+const report = user ? aislistReportState(profile.id) : null
 
 /** Tab labels ordered as they appear in the nav bar. */
 const ALL_TABS: { tab: ChannelTab; label: string }[] = [
@@ -51,6 +54,7 @@ const searchHref = profile.hasSearch ? tabPath(profile, 'search') : null
 	{profile}
 	initialSubscribed={subscribed}
 	isAuthenticated={Boolean(user)}
+	{report}
 	signInHref={signInUrl(Astro.url)}
 	{searchHref}
 	searchOpen={tab === 'search'}
