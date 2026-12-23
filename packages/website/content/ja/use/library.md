@@ -55,14 +55,14 @@ YouTube のラジオミックスには対応していません。
 
 ライブラリを別のアプリに移すには、**Settings → Data** の同じセクションでそのアプリの形式を選び、不要なもののチェックを外して、ファイルをダウンロードします。形式が対応していないものは、理由とともにそこに表示されます。
 
-| 形式            | 用途                                                                         | 保存されるもの                                                                                                                   |
-| --------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide（このサーバーまたは別のサーバー）                                   | すべて：登録チャンネル、プレイリスト、高評価と低評価の動画、Watch later、日時と再生位置を含む履歴、非表示のチャンネルと動画      |
-| Google Takeout  | Google Takeout をインポートできるアプリ（LibreTube、NewPipe、TubeHaus など） | 登録チャンネル、説明と公開設定を含むプレイリスト、高評価の動画、Watch later、日時を含み再生位置を除く履歴                        |
-| FreeTube        | FreeTube                                                                     | 登録チャンネル、説明を含むプレイリスト、Favorites としての高評価の動画、Watch later、日時と再生位置を含む履歴                    |
-| Invidious       | Invidious                                                                    | 登録チャンネル、説明と公開設定を含むプレイリスト、非公開プレイリストとしての高評価の動画と Watch later、日時と再生位置を除く履歴 |
-| TubeHaus        | TubeHaus                                                                     | 登録チャンネル、プレイリスト、プレイリストとしての高評価の動画と Watch later、日時と再生位置を除く履歴                           |
-| OPML            | フィードリーダーと、OPML をインポートできるアプリ                            | 登録チャンネルのみ                                                                                                               |
+| 形式            | 用途                                                                | 保存されるもの                                                                                                                   |
+| --------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide（このサーバーまたは別のサーバー）                          | すべて：登録チャンネル、プレイリスト、高評価と低評価の動画、Watch later、日時と再生位置を含む履歴、非表示のチャンネルと動画      |
+| Google Takeout  | Google Takeout をインポートできるアプリ（LibreTube、TubeHaus など） | 登録チャンネル、説明と公開設定を含むプレイリスト、高評価の動画、Watch later、日時を含み再生位置を除く履歴                        |
+| FreeTube        | FreeTube                                                            | 登録チャンネル、説明を含むプレイリスト、Favorites としての高評価の動画、Watch later、日時と再生位置を含む履歴                    |
+| Invidious       | Invidious                                                           | 登録チャンネル、説明と公開設定を含むプレイリスト、非公開プレイリストとしての高評価の動画と Watch later、日時と再生位置を除く履歴 |
+| TubeHaus        | TubeHaus                                                            | 登録チャンネル、プレイリスト、プレイリストとしての高評価の動画と Watch later、日時と再生位置を除く履歴                           |
+| OPML            | フィードリーダーと、OPML をインポートできるアプリ                   | 登録チャンネルのみ                                                                                                               |
 
 NewPipe と Piped 用の形式：
 
@@ -84,7 +84,7 @@ NewPipe に今あるデータを残すには、先に sousvide のライブラ�
 
 Piped のファイルは ZIP です。Piped は ZIP を開けないため、先に展開してください。その後、`subscriptions.json` を Piped の Subscriptions ページで、`playlists.json` を Playlists ページでインポートします。空のプレイリストは含まれません。`playlists.json` を 2 回インポートすると、プレイリストも 2 つずつ作成されます。
 
-Invidious では **Settings → Import/export data** を開き、**Import Invidious JSON data** を選びます。Invidious のプレイリストは 500 本までなので、それより長いものは「Mix」と「Mix (part 2)」のように分割されます。TubeHaus の上限は 5,000 本です。同じファイルを Invidious に 2 回インポートすると、プレイリストも 2 つずつ作成されます。
+Invidious では **Settings → Import/export data** を開き、**Import Invidious JSON data** を選びます。Invidious のプレイリストは既定で 500 本までなので、それより長いものはエクスポート時に「Mix」と「Mix (part 2)」のように分割されます。TubeHaus の上限は 5,000 本です。お使いの Invidious サーバーの上限がこれより低い場合、インポートは上限を超える最初のプレイリストで止まります。同じファイルを Invidious に 2 回インポートすると、プレイリストも 2 つずつ作成されます。
 
 Google Takeout と FreeTube のファイルは ZIP アーカイブです。多くのアプリは中のファイルを 1 つずつ読み込むため、先に展開してください。FreeTube では **Settings → Data** を開き、**Import Subscriptions** に `freetube-profiles.db`、**Import Playlists** に `freetube-playlists.db`、**Import History** に `freetube-history.db` を選びます。インポートした動画は、FreeTube の履歴にある同じ動画の項目を、そちらのほうが新しくても置き換えます。先に **Export History** で履歴のコピーを保存してください。
 

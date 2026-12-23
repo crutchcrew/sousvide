@@ -52,14 +52,14 @@ description: 观看历史、点赞的视频、Watch Later、播放列表和隐�
 
 要把媒体库带到其他应用，请在 **Settings → Data** 的同一部分选择该应用的格式，取消勾选不需要的内容，然后下载文件。某种格式无法保存的内容会在那里连同原因一起列出。
 
-| 格式            | 适用于                                                              | 保留的内容                                                                                                   |
-| --------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| sousvide backup | sousvide（本服务器或其他服务器）                                    | 全部内容：订阅、播放列表、赞过和踩过的视频、Watch later、带有时间和播放进度的历史记录、隐藏的频道和视频      |
-| Google Takeout  | 可以导入 Google Takeout 的应用，例如 LibreTube、NewPipe 和 TubeHaus | 订阅、带有说明和隐私设置的播放列表、赞过的视频、Watch later、带有时间但不含播放进度的历史记录                |
-| FreeTube        | FreeTube                                                            | 订阅、带有说明的播放列表、作为 Favorites 的赞过的视频、Watch later、带有时间和播放进度的历史记录             |
-| Invidious       | Invidious                                                           | 订阅、带有说明和隐私设置的播放列表、作为私有播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录 |
-| TubeHaus        | TubeHaus                                                            | 订阅、播放列表、作为播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录                         |
-| OPML            | 订阅源阅读器，以及任何可以导入 OPML 的应用                          | 仅订阅                                                                                                       |
+| 格式            | 适用于                                                     | 保留的内容                                                                                                   |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| sousvide backup | sousvide（本服务器或其他服务器）                           | 全部内容：订阅、播放列表、赞过和踩过的视频、Watch later、带有时间和播放进度的历史记录、隐藏的频道和视频      |
+| Google Takeout  | 可以导入 Google Takeout 的应用，例如 LibreTube 和 TubeHaus | 订阅、带有说明和隐私设置的播放列表、赞过的视频、Watch later、带有时间但不含播放进度的历史记录                |
+| FreeTube        | FreeTube                                                   | 订阅、带有说明的播放列表、作为 Favorites 的赞过的视频、Watch later、带有时间和播放进度的历史记录             |
+| Invidious       | Invidious                                                  | 订阅、带有说明和隐私设置的播放列表、作为私有播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录 |
+| TubeHaus        | TubeHaus                                                   | 订阅、播放列表、作为播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录                         |
+| OPML            | 订阅源阅读器，以及任何可以导入 OPML 的应用                 | 仅订阅                                                                                                       |
 
 适用于 NewPipe 和 Piped 的格式：
 
@@ -81,7 +81,7 @@ description: 观看历史、点赞的视频、Watch Later、播放列表和隐�
 
 Piped 文件是 ZIP，而 Piped 无法打开 ZIP，因此请先解压。然后在 Piped 的 Subscriptions 页面导入 `subscriptions.json`，在 Playlists 页面导入 `playlists.json`。空的播放列表不会包含在内；将 `playlists.json` 导入两次，其中的播放列表也会创建两次。
 
-在 Invidious 中打开 **Settings → Import/export data**，选择 **Import Invidious JSON data**。Invidious 的每个播放列表最多 500 个视频，更长的会分成几部分，例如“Mix”和“Mix (part 2)”；TubeHaus 的上限是 5,000 个。将同一文件导入 Invidious 两次，其中的播放列表也会创建两次。
+在 Invidious 中打开 **Settings → Import/export data**，选择 **Import Invidious JSON data**。Invidious 的每个播放列表默认最多 500 个视频，因此导出时会将更长的分成几部分，例如“Mix”和“Mix (part 2)”；TubeHaus 的上限是 5,000 个。如果你的 Invidious 服务器上限更低，导入会在第一个超出上限的播放列表处停止。将同一文件导入 Invidious 两次，其中的播放列表也会创建两次。
 
 Google Takeout 和 FreeTube 的文件是 ZIP 压缩包。请先解压：大多数应用只能逐个导入其中的文件。在 FreeTube 中打开 **Settings → Data**，在 **Import Subscriptions** 中选择 `freetube-profiles.db`，在 **Import Playlists** 中选择 `freetube-playlists.db`，在 **Import History** 中选择 `freetube-history.db`。导入的视频会替换 FreeTube 历史记录中同一视频的条目，即使原有条目更新，因此请先用 **Export History** 保存一份副本。
 

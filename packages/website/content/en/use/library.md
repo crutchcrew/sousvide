@@ -82,14 +82,14 @@ To take your library to another app, pick its format in the same section of **Se
 untick what you want to leave out, and download the file. What a format can't hold is shown there
 with the reason.
 
-| Format          | For                                                                        | What it keeps                                                                                                                                      |
-| --------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, on this server or another one                                    | Everything: subscriptions, playlists, liked and disliked videos, Watch later, history with times and positions, hidden channels and videos         |
-| Google Takeout  | Apps that import a Google Takeout, such as LibreTube, NewPipe and TubeHaus | Subscriptions, playlists with their description and privacy, liked videos, Watch later, history with times but without positions                   |
-| FreeTube        | FreeTube                                                                   | Subscriptions, playlists with their description, liked videos as Favorites, Watch later, history with times and positions                          |
-| Invidious       | Invidious                                                                  | Subscriptions, playlists with their description and privacy, liked videos and Watch later as private playlists, history without times or positions |
-| TubeHaus        | TubeHaus                                                                   | Subscriptions, playlists, liked videos and Watch later as playlists, history without times or positions                                            |
-| OPML            | Feed readers, and any app that imports OPML                                | Subscriptions only                                                                                                                                 |
+| Format          | For                                                               | What it keeps                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, on this server or another one                           | Everything: subscriptions, playlists, liked and disliked videos, Watch later, history with times and positions, hidden channels and videos         |
+| Google Takeout  | Apps that import a Google Takeout, such as LibreTube and TubeHaus | Subscriptions, playlists with their description and privacy, liked videos, Watch later, history with times but without positions                   |
+| FreeTube        | FreeTube                                                          | Subscriptions, playlists with their description, liked videos as Favorites, Watch later, history with times and positions                          |
+| Invidious       | Invidious                                                         | Subscriptions, playlists with their description and privacy, liked videos and Watch later as private playlists, history without times or positions |
+| TubeHaus        | TubeHaus                                                          | Subscriptions, playlists, liked videos and Watch later as playlists, history without times or positions                                            |
+| OPML            | Feed readers, and any app that imports OPML                       | Subscriptions only                                                                                                                                 |
 
 The formats for NewPipe and Piped:
 
@@ -119,10 +119,11 @@ The Piped file is a ZIP, which Piped can't open, so unpack it first. Then import
 `subscriptions.json` on Piped's Subscriptions page and `playlists.json` on its Playlists page. Empty
 playlists are left out, and importing `playlists.json` twice creates its playlists twice.
 
-In Invidious, open **Settings → Import/export data** and choose **Import Invidious JSON data**.
-Invidious takes at most 500 videos in a playlist, so a longer one arrives in parts, such as “Mix”
-and “Mix (part 2)”; for TubeHaus the limit is 5,000. Importing the same file into Invidious twice
-creates its playlists twice.
+In Invidious, open **Settings → Import/export data** and choose **Import Invidious JSON data**. By
+default, Invidious takes at most 500 videos in a playlist, so the export splits a longer one into
+parts, such as “Mix” and “Mix (part 2)”; for TubeHaus the limit is 5,000. If your Invidious server
+has a lower limit, the import stops at the first playlist that is over it. Importing the same file
+into Invidious twice creates its playlists twice.
 
 The Google Takeout and FreeTube files are ZIP archives. Unpack them first: most apps take the files
 inside one at a time. In FreeTube, open **Settings → Data** and choose `freetube-profiles.db` for
