@@ -6,14 +6,8 @@ import {
 import { isChannelId, isVideoId } from '#/server/youtube'
 
 import { jsonArray, jsonRows } from './json'
-import {
-	readHistoryByTime,
-	readLiked,
-	readPlaylists,
-	readSubscriptions,
-	readWatchLater,
-	type LibraryPlaylist,
-} from './library'
+import { readHistoryByTime, readSubscriptions } from './library'
+import { plainPlaylists } from './plain-playlists'
 import type { ExportRequest } from './writer'
 
 /** How the apps that read an Invidious export differ. */
@@ -31,10 +25,6 @@ export interface InvidiousReader {
 	details: boolean
 }
 
-type Playlist = Pick<LibraryPlaylist, 'title' | 'description' | 'privacy'> & {
-	videos: { videoId: string }[]
-}
-
 const PRIVACY: Record<(typeof PLAYLIST_PRIVACY)[number], string> = {
 	public: 'Public',
 	unlisted: 'Unlisted',
@@ -42,26 +32,6 @@ const PRIVACY: Record<(typeof PLAYLIST_PRIVACY)[number], string> = {
 }
 
 const UNTITLED = 'Playlist'
-
-/** The user's playlists, then the built-in lists, which the readers know only as playlists. */
-function* playlists({ userId, sections }: ExportRequest): Generator<Playlist, undefined> {
-	if (sections.has('playlists')) {
-		yield* readPlaylists(userId)
-	}
-
-	const lists = [
-		{ section: 'liked', kind: 'liked', read: readLiked },
-		{ section: 'watchLater', kind: 'watch_later', read: readWatchLater },
-	] as const
-
-	for (const { section, kind, read } of lists) {
-		const videos = sections.has(section) ? read(userId) : []
-
-		if (videos.length > 0) {
-			yield { title: systemPlaylistTitle(kind), description: '', privacy: 'private', videos }
-		}
-	}
-}
 
 /** Cuts a title so that it still fits with `ending`, never inside a character. */
 function cut(title: string, ending: string, { maxTitle, sizeOf }: InvidiousReader): string {
@@ -115,7 +85,7 @@ function* playlistRows(
 ): Generator<object[], undefined> {
 	const taken = new Set<string>()
 
-	for (const { title, description, privacy, videos } of playlists(request)) {
+	for (const { title, description, privacy, videos } of plainPlaylists(request)) {
 		// Invidious drops angle brackets from a title, and its database refuses a NUL.
 		const plain =
 			title

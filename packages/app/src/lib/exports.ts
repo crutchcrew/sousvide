@@ -18,6 +18,8 @@ function missing(reason: string): ExportSupport {
 
 const SUBSCRIPTIONS_ONLY = missing('An OPML file has only subscriptions.')
 
+const NEWPIPE_SUBSCRIPTIONS_ONLY = missing('This file has only subscriptions.')
+
 /*
  * Every format a library can be exported to. The picker, `GET /api/exports/[format]` and the docs
  * follow from this table, and `features/export/server/registry.ts` has the writer of each. The
@@ -72,9 +74,50 @@ const FORMATS = {
 		},
 	},
 
-	// `newpipe`
+	newpipe: {
+		title: 'NewPipe',
+		note: 'Importing this file replaces all subscriptions, history and playlists in NewPipe, even the kinds you leave out here. To keep what NewPipe has, import its export into sousvide first. In NewPipe 0.27 or later, open Settings → Backup and restore, choose Export database to keep a copy, then Import database.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: HELD,
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: missing('NewPipe has no dislikes.'),
+			hiddenChannels: missing('NewPipe has no hidden channels.'),
+			hiddenVideos: missing('NewPipe has no hidden videos.'),
+		},
+	},
 
-	// `piped`
+	'newpipe-subscriptions': {
+		title: 'NewPipe subscriptions',
+		note: 'Importing this file adds to the subscriptions in NewPipe and replaces nothing. In NewPipe, open Settings → Backup and restore and choose Import subscriptions.',
+		sections: {
+			subscriptions: HELD,
+			playlists: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			history: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			watchLater: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			liked: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			dislikes: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			hiddenChannels: NEWPIPE_SUBSCRIPTIONS_ONLY,
+			hiddenVideos: NEWPIPE_SUBSCRIPTIONS_ONLY,
+		},
+	},
+
+	piped: {
+		title: 'Piped',
+		note: 'Piped can’t open a ZIP, so unpack this one first. Then import subscriptions.json on Piped’s Subscriptions page and playlists.json on its Playlists page. Liked videos and Watch later become playlists.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: missing('Piped keeps no history in your account.'),
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: missing('Piped has no dislikes.'),
+			hiddenChannels: missing('Piped has no hidden channels.'),
+			hiddenVideos: missing('Piped has no hidden videos.'),
+		},
+	},
 
 	opml: {
 		title: 'OPML',

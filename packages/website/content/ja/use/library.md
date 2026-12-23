@@ -60,4 +60,24 @@ YouTube のラジオミックスには対応していません。
 | TubeHaus        | TubeHaus                                          | 登録チャンネル、プレイリスト、プレイリストとしての高評価の動画と Watch later、日時と再生位置を除く履歴                           |
 | OPML            | フィードリーダーと、OPML をインポートできるアプリ | 登録チャンネルのみ                                                                                                               |
 
+NewPipe と Piped 用の形式：
+
+| 形式                  | 用途              | 保存されるもの                                                                                         |
+| --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
+| NewPipe               | NewPipe 0.27 以降 | 登録チャンネル、プレイリスト、プレイリストとしての高評価の動画と Watch later、日時と再生位置を含む履歴 |
+| NewPipe subscriptions | NewPipe           | 登録チャンネルのみ                                                                                     |
+| Piped                 | Piped             | 登録チャンネル、プレイリスト、プレイリストとしての高評価の動画と Watch later                           |
+
+NewPipe のファイルをインポートすると、NewPipe の登録チャンネル、履歴、プレイリストがすべて置き換えられます。ファイルに含めなかった種類のデータも消えます。NewPipe で **Settings → Backup and restore** を開き、**Export database** でコピーを保存してから **Import database** を選びます。NewPipe subscriptions のファイルは何も置き換えません。同じ場所の **Import subscriptions** で、そのチャンネルが今の登録チャンネルに追加されます。
+
+NewPipe に今あるデータを残すには、先に sousvide のライブラリにまとめます。
+
+1. NewPipe で **Settings → Backup and restore** を開き、**Export database** を選びます。
+2. その ZIP を sousvide に[インポート](subscriptions.md#データをインポートする)します。内容はライブラリに追加されます。
+3. すべての種類のデータにチェックを入れたまま NewPipe 用にエクスポートし、そのファイルを NewPipe にインポートします。
+
+この方法でも、チャンネルグループ、ブックマークしたオンラインのプレイリスト、検索履歴、動画ごとの視聴回数、YouTube 以外のサービスのデータは失われます。「Watch later」または「Liked videos」という名前のプレイリストは、「(imported)」が付いて戻ります。
+
+Piped のファイルは ZIP です。Piped は ZIP を開けないため、先に展開してください。その後、`subscriptions.json` を Piped の Subscriptions ページで、`playlists.json` を Playlists ページでインポートします。空のプレイリストは含まれません。`playlists.json` を 2 回インポートすると、プレイリストも 2 つずつ作成されます。
+
 Invidious では **Settings → Import/export data** を開き、**Import Invidious JSON data** を選びます。Invidious のプレイリストは 500 本までなので、それより長いものは「Mix」と「Mix (part 2)」のように分割されます。TubeHaus の上限は 5,000 本です。同じファイルを Invidious に 2 回インポートすると、プレイリストも 2 つずつ作成されます。

@@ -88,6 +88,35 @@ aparece ahí con el motivo.
 | TubeHaus        | TubeHaus                                                  | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists, historial sin horas ni posiciones                                          |
 | OPML            | Lectores de feeds y cualquier aplicación que importe OPML | Solo suscripciones                                                                                                                                      |
 
+Los formatos para NewPipe y Piped:
+
+| Formato               | Para                     | Qué conserva                                                                                                  |
+| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| NewPipe               | NewPipe 0.27 o posterior | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists, historial con horas y posiciones |
+| NewPipe subscriptions | NewPipe                  | Solo suscripciones                                                                                            |
+| Piped                 | Piped                    | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists                                   |
+
+Al importar el archivo de NewPipe se reemplazan todas las suscripciones, el historial y las
+playlists de NewPipe, incluso los tipos de datos que hayas dejado fuera. En NewPipe, abre **Settings
+→ Backup and restore**, elige **Export database** para guardar una copia y después **Import
+database**. El archivo NewPipe subscriptions no reemplaza nada: **Import subscriptions**, en el
+mismo sitio, añade sus canales a los tuyos.
+
+Para conservar lo que ya tiene NewPipe, combínalo antes con tu biblioteca:
+
+1. En NewPipe, abre **Settings → Backup and restore** y elige **Export database**.
+2. [Importa ese ZIP](subscriptions.md#importa-tus-datos) en sousvide, que lo añade a tu biblioteca.
+3. Exporta a NewPipe con todos los tipos de datos marcados e importa ese archivo en NewPipe.
+
+Aun así se pierden los grupos de canales, las playlists en línea guardadas, el historial de
+búsqueda, cuántas veces has visto cada vídeo y todo lo que venga de servicios distintos de YouTube.
+Las playlists llamadas «Watch later» o «Liked videos» vuelven con «(imported)» añadido.
+
+El archivo de Piped es un ZIP que Piped no puede abrir, así que descomprímelo primero. Después
+importa `subscriptions.json` en la página Subscriptions de Piped y `playlists.json` en su página
+Playlists. Las playlists vacías no se incluyen, y si importas `playlists.json` dos veces, sus
+playlists se crean dos veces.
+
 En Invidious, abre **Settings → Import/export data** y elige **Import Invidious JSON data**.
 Invidious admite como máximo 500 vídeos por playlist, así que una más larga llega en partes, como
 «Mix» y «Mix (part 2)»; para TubeHaus el límite es 5000. Si importas el mismo archivo dos veces en
