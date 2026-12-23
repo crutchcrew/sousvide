@@ -11,6 +11,7 @@ import {
 	youtube,
 	YOUTUBE_SEARCH_TIMEOUT_MS,
 } from '#/server/youtube'
+import { retryOnNewAddress } from '#/server/youtube-proxy-retry'
 
 import { parseSearchChannel } from './channel'
 import { searchVideoExtras } from './extras'
@@ -135,9 +136,18 @@ export function searchItemsPage(args: { query: string; sp: string }): Promise<Se
 		return { items, hasMore: items.length > 0 && search.has_continuation }
 	}
 
+	// oxlint-disable-next-line typescript/promise-function-async -- Forward the retry's promise.
+	function loadOnGoodAddress(): Promise<SearchItemsPage> {
+		return retryOnNewAddress('search', load)
+	}
+
 	return isFirstSearchPage(args.sp)
-		? cached(`search-items-page:${JSON.stringify([args.query, args.sp])}`, 300_000, load)
-		: load()
+		? cached(
+				`search-items-page:${JSON.stringify([args.query, args.sp])}`,
+				300_000,
+				loadOnGoodAddress,
+			)
+		: loadOnGoodAddress()
 }
 
 /** The items alone, for the Invidious search, which pages by number and has no end marker. */

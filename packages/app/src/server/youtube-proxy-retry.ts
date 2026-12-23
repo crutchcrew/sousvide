@@ -1,4 +1,4 @@
-import { YoutubeBlockedError } from './youtube'
+import { isRefusedAddress, YoutubeBlockedError } from './youtube'
 import {
 	overlapsRotation,
 	requestProxyRotation,
@@ -25,9 +25,10 @@ export async function onOneAddress<T>(attempt: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Runs a YouTube request, and once more when it met the bot check and the proxy then got a new
- * address. A rotation that ran since the request began already changed the address the bot check was
- * about, so then none is asked for. `label` names the request in the rotation's log line.
+ * Runs a YouTube request, and once more when YouTube refused the address (the bot check, or Google's
+ * "Sorry..." page) and the proxy then got a new one. A rotation that ran since the request began already
+ * changed the refused address, so then none is asked for. `label` names the request in the rotation's
+ * log line.
  */
 export async function retryOnNewAddress<T>(label: string, attempt: () => Promise<T>): Promise<T> {
 	const mark = rotationMark()
@@ -35,7 +36,9 @@ export async function retryOnNewAddress<T>(label: string, attempt: () => Promise
 	try {
 		return await attempt()
 	} catch (error) {
-		if (!(error instanceof YoutubeBlockedError) || !error.botCheck) {
+		const botCheck = error instanceof YoutubeBlockedError && error.botCheck
+
+		if (!(error instanceof Error) || (!botCheck && !isRefusedAddress(error))) {
 			throw error
 		}
 

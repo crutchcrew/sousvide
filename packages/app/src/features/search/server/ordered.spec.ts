@@ -4,11 +4,13 @@ import { Parser, type Innertube } from 'youtubei.js'
 
 import { getYoutubeRequestCount } from '#/server/cache'
 import * as youtubeModule from '#/server/youtube'
+import * as rotation from '#/server/youtube-proxy-rotation'
 import {
 	youtubeLockupFactory,
 	youtubeSearchChannelFactory,
 	youtubeSearchVideoFactory,
 } from '#tests/factories/youtube'
+import { sorryError } from '#tests/helpers/proxy-rotation'
 
 import { defaultFilters, toYtParams } from './filters'
 import { searchItemsPage } from './ordered'
@@ -108,6 +110,38 @@ describe('ordered', () => {
 		})
 
 		expect(items.map((item) => item.kind)).toEqual(['video'])
+	})
+
+	it('searches again on a new address when Google refused this one', async () => {
+		const response = Parser.parseResponse({
+			contents: {
+				twoColumnSearchResultsRenderer: {
+					primaryContents: {
+						sectionListRenderer: {
+							contents: [
+								{
+									itemSectionRenderer: {
+										contents: [youtubeSearchVideoFactory.transient({ id: 'search00004' }).build()],
+									},
+								},
+							],
+						},
+					},
+				},
+			},
+		})
+
+		const execute = mock().mockRejectedValueOnce(sorryError()).mockResolvedValue(response)
+		// SAFETY: This fake implements the only client method used; youtubei.js's private fields and execute overloads prevent structural typing.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- A parsed-search-only client stub cannot implement the unused private client surface.
+		const searchClient = { actions: { execute } } as unknown as Innertube
+		spyOn(youtubeModule, 'youtube').mockResolvedValue(searchClient)
+		const request = spyOn(rotation, 'requestProxyRotation').mockResolvedValue(true)
+
+		const items = await searchItems({ query: 'refused-address', sp: toYtParams(defaultFilters()) })
+
+		expect(items.map((item) => item.kind)).toEqual(['video'])
+		expect(request).toHaveBeenCalledTimes(1)
 	})
 
 	it('does not cache later pages', async () => {
