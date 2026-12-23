@@ -64,8 +64,29 @@ As playlists privadas estão incluídas, então mantenha o arquivo em um lugar p
 configurações e suas escolhas de recomendação (**Not interested**, **Don't recommend channel**) não
 fazem parte dele.
 
+No início, tudo está marcado. O backup só contém o que estiver marcado; para um backup completo,
+deixe todas as caixas marcadas.
+
 Para restaurar, [importe o arquivo](subscriptions.md#importe-seus-dados) na mesma página, neste
 servidor ou em outro. A importação só adiciona o que falta: suas avaliações atuais e as posições
 mais recentes são mantidas, e os vídeos que faltam vão para o topo da sua playlist de mesmo título.
 Se essa playlist for compartilhada com mais gente do que a do backup, a do backup é adicionada
 separadamente, com “(imported)” no título.
+
+## Exporte para outro aplicativo
+
+Para levar sua biblioteca para outro aplicativo, escolha o formato dele na mesma seção de **Settings
+→ Data**, desmarque o que não quer incluir e baixe o arquivo. O que um formato não comporta aparece
+ali com o motivo.
+
+| Formato         | Para                                                     | O que mantém                                                                                                                                            |
+| --------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, neste servidor ou em outro                     | Tudo: inscrições, playlists, vídeos de que você gostou e não gostou, Watch later, histórico com horários e posições, canais e vídeos ocultos            |
+| Invidious       | Invidious                                                | Inscrições, playlists com descrição e privacidade, vídeos de que você gostou e Watch later como playlists privadas, histórico sem horários nem posições |
+| TubeHaus        | TubeHaus                                                 | Inscrições, playlists, vídeos de que você gostou e Watch later como playlists, histórico sem horários nem posições                                      |
+| OPML            | Leitores de feeds e qualquer aplicativo que importe OPML | Somente inscrições                                                                                                                                      |
+
+No Invidious, abra **Settings → Import/export data** e escolha **Import Invidious JSON data**. O
+Invidious aceita no máximo 500 vídeos por playlist, então uma mais longa chega em partes, como “Mix”
+e “Mix (part 2)”; para o TubeHaus o limite é 5.000. Importar o mesmo arquivo duas vezes no Invidious
+cria as playlists dele duas vezes.

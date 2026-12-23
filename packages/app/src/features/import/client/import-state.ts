@@ -3,7 +3,12 @@
  * recognized file is described, which kinds of data are offered, and what the action is called.
  */
 
-import { IMPORT_SECTIONS, type ImportPreview, type ImportSection } from '#/lib/imports'
+import {
+	IMPORT_SECTIONS,
+	SECTION_LABELS,
+	type ImportPreview,
+	type ImportSection,
+} from '#/lib/imports'
 
 /** The apps, this one included, whose exports the server really recognizes; the idle copy lists exactly these. */
 export const PROVIDERS = 'sousvide, Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube and OPML'
@@ -20,17 +25,6 @@ export const ISSUES_URL = 'https://github.com/crutchcrew/sousvide/issues/new'
 
 /** The server's cap for one upload (`BODY_LIMITS.history`), for feedback before a file is sent. */
 export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024
-
-export const SECTION_LABELS: Record<ImportSection, string> = {
-	subscriptions: 'Subscriptions',
-	playlists: 'Playlists',
-	history: 'Watch history',
-	watchLater: 'Watch later',
-	liked: 'Liked videos',
-	dislikes: 'Dislikes',
-	hiddenChannels: 'Hidden channels',
-	hiddenVideos: 'Hidden videos',
-}
 
 const NOUNS: Record<ImportSection, [one: string, many: string]> = {
 	subscriptions: ['channel', 'channels'],

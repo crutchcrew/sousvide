@@ -68,6 +68,9 @@ oder einer OPML-Datei. Siehe [Deine Daten importieren](subscriptions.md#deine-da
 **Download backup** speichert deine ganze Bibliothek in einer Datei, die du wieder importieren
 kannst. Siehe [Deine Bibliothek sichern](library.md#deine-bibliothek-sichern).
 
+Derselbe Abschnitt erstellt auch eine Datei für eine andere App. Siehe [In eine andere App
+exportieren](library.md#in-eine-andere-app-exportieren).
+
 ## Empfehlungen
 
 Wähle, welche Arten von Videos in deinen Empfehlungen auftauchen dürfen: VODs (vergangene

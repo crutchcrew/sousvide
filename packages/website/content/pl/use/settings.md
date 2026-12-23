@@ -67,6 +67,9 @@ lub pliku OPML. Zobacz [zaimportuj swoje dane](subscriptions.md#zaimportuj-swoje
 **Download backup** zapisuje całą bibliotekę w jednym pliku, który można ponownie zaimportować.
 Zobacz [kopia zapasowa biblioteki](library.md#kopia-zapasowa-biblioteki).
 
+Ta sama sekcja tworzy też plik dla innej aplikacji. Zobacz [eksport do innej
+aplikacji](library.md#eksport-do-innej-aplikacji).
+
 ## Rekomendacje
 
 Wybierz, jakie rodzaje filmów mogą pojawiać się w twoich rekomendacjach: VOD (minione transmisje na

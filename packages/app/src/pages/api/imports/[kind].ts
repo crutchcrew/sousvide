@@ -25,7 +25,7 @@ import type { User } from '#/server/user'
 
 import {
 	isImportKind,
-	isImportSection,
+	parseSections,
 	type ImportKind,
 	type ImportResult,
 	type ImportSection,
@@ -50,14 +50,7 @@ const MAX_PLAYLIST_FILES = 200
  * or unknown choice is refused rather than read as "everything".
  */
 function selectedSections(request: Request): ImportSection[] | null {
-	const requested = (new URL(request.url).searchParams.get('types') ?? '').split(',')
-	const chosen = requested.filter((value) => value !== '')
-
-	if (chosen.length === 0 || !chosen.every((value) => isImportSection(value))) {
-		return null
-	}
-
-	return [...new Set(chosen.filter((value) => isImportSection(value)))]
+	return parseSections(new URL(request.url).searchParams.get('types') ?? '')
 }
 
 /** Imported ratings change the same recommendation seeds as a rating on the watch page. */

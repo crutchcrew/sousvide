@@ -37,6 +37,17 @@ export const IMPORT_SECTIONS = [
 
 export type ImportSection = (typeof IMPORT_SECTIONS)[number]
 
+export const SECTION_LABELS: Record<ImportSection, string> = {
+	subscriptions: 'Subscriptions',
+	playlists: 'Playlists',
+	history: 'Watch history',
+	watchLater: 'Watch later',
+	liked: 'Liked videos',
+	dislikes: 'Dislikes',
+	hiddenChannels: 'Hidden channels',
+	hiddenVideos: 'Hidden videos',
+}
+
 /** The original three counts are always present. Formats can offer more choices. */
 type BySection<T> = Record<'subscriptions' | 'playlists' | 'history', T> &
 	Partial<Record<ImportSection, T>>
@@ -44,6 +55,14 @@ type BySection<T> = Record<'subscriptions' | 'playlists' | 'history', T> &
 export function isImportSection(value: string): value is ImportSection {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
 	return IMPORT_SECTIONS.includes(value as ImportSection)
+}
+
+/** Reads a `types` parameter, a comma-separated list. Null when it names nothing, or anything unknown. */
+export function parseSections(types: string): ImportSection[] | null {
+	const requested = types.split(',').filter((value) => value !== '')
+	const sections = requested.filter((value) => isImportSection(value))
+
+	return sections.length === 0 || sections.length < requested.length ? null : [...new Set(sections)]
 }
 
 /**

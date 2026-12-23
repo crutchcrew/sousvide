@@ -64,8 +64,29 @@ disliked videos, watch history with your position in each video, and hidden chan
 Private playlists are included, so keep the file private. Your account, your settings and your
 recommendation choices (**Not interested**, **Don't recommend channel**) are not in it.
 
+Everything is ticked at first. The backup has only what is ticked, so for a full one leave every box
+ticked.
+
 To restore it, [import the file](subscriptions.md#import-your-data) on the same page, on this server
 or another one. Importing only adds what is missing: ratings you have now and newer positions stay,
 and missing videos go to the top of your playlist with the same title. If that playlist is shared
 more widely than the one in the backup, the backup's is added separately, with “(imported)” in its
 title.
+
+## Export to another app
+
+To take your library to another app, pick its format in the same section of **Settings → Data**,
+untick what you want to leave out, and download the file. What a format can't hold is shown there
+with the reason.
+
+| Format          | For                                         | What it keeps                                                                                                                                      |
+| --------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, on this server or another one     | Everything: subscriptions, playlists, liked and disliked videos, Watch later, history with times and positions, hidden channels and videos         |
+| Invidious       | Invidious                                   | Subscriptions, playlists with their description and privacy, liked videos and Watch later as private playlists, history without times or positions |
+| TubeHaus        | TubeHaus                                    | Subscriptions, playlists, liked videos and Watch later as playlists, history without times or positions                                            |
+| OPML            | Feed readers, and any app that imports OPML | Subscriptions only                                                                                                                                 |
+
+In Invidious, open **Settings → Import/export data** and choose **Import Invidious JSON data**.
+Invidious takes at most 500 videos in a playlist, so a longer one arrives in parts, such as “Mix”
+and “Mix (part 2)”; for TubeHaus the limit is 5,000. Importing the same file into Invidious twice
+creates its playlists twice.
