@@ -5,11 +5,10 @@ import { Parser, Utils, YTNodes } from 'youtubei.js'
 import { youtubePlaylistFactory } from '#tests/factories/playlist'
 import { playlistVideoRawFactory } from '#tests/factories/playlist-video'
 
-import { loadYoutubePlaylist, PlaylistNotFoundError } from './youtube-playlist'
-import { getYoutubePlaylistPage } from './youtube-playlist-document'
+import { getYoutubePlaylist, PlaylistNotFoundError } from './youtube-playlist'
 
 // ---------------------------------------------------------------------------
-// loadYoutubePlaylist — not-found detection via InnertubeError + Alert
+// getYoutubePlaylist — not-found detection via InnertubeError + Alert
 // ---------------------------------------------------------------------------
 
 /**
@@ -38,12 +37,14 @@ describe('YouTube playlist', () => {
 		})
 	})
 
-	describe('loadYoutubePlaylist — error classification', () => {
+	describe('getYoutubePlaylist — error classification', () => {
 		it('maps InnertubeError with ERROR Alert to PlaylistNotFoundError', async () => {
 			const alertErr = makeAlertError()
 			expect(
-				await loadYoutubePlaylist('PLtest', () => {
-					throw alertErr
+				await getYoutubePlaylist('PLtest', {
+					fetchPlaylist: () => {
+						throw alertErr
+					},
 				}).catch((error) => error),
 			).toBeInstanceOf(PlaylistNotFoundError)
 		})
@@ -51,8 +52,10 @@ describe('YouTube playlist', () => {
 		it('rethrows a plain Error (network failure)', async () => {
 			const netErr = new Error('network error')
 			expect(
-				await loadYoutubePlaylist('PLtest', () => {
-					throw netErr
+				await getYoutubePlaylist('PLtest', {
+					fetchPlaylist: () => {
+						throw netErr
+					},
 				}).catch((error) => error),
 			).toBe(netErr)
 		})
@@ -63,8 +66,10 @@ describe('YouTube playlist', () => {
 			)
 
 			expect(
-				await loadYoutubePlaylist('PLtest', () => {
-					throw continuationErr
+				await getYoutubePlaylist('PLtest', {
+					fetchPlaylist: () => {
+						throw continuationErr
+					},
 				}).catch((error) => error),
 			).toBe(continuationErr)
 		})
@@ -73,8 +78,10 @@ describe('YouTube playlist', () => {
 			// A plain error whose text says "private" — must NOT map to PlaylistNotFoundError
 			const plainErr = new Error('This playlist is private.')
 			expect(
-				await loadYoutubePlaylist('PLtest', () => {
-					throw plainErr
+				await getYoutubePlaylist('PLtest', {
+					fetchPlaylist: () => {
+						throw plainErr
+					},
 				}).catch((error) => error),
 			).toBe(plainErr)
 		})
@@ -82,8 +89,10 @@ describe('YouTube playlist', () => {
 		it('does NOT classify a message containing "unavailable" by itself as not-found', async () => {
 			const plainErr = new Error('Video unavailable')
 			expect(
-				await loadYoutubePlaylist('PLtest', () => {
-					throw plainErr
+				await getYoutubePlaylist('PLtest', {
+					fetchPlaylist: () => {
+						throw plainErr
+					},
 				}).catch((error) => error),
 			).toBe(plainErr)
 		})
@@ -139,10 +148,10 @@ describe('YouTube playlist', () => {
 	})
 
 	// ---------------------------------------------------------------------------
-	// getYoutubePlaylistPage — item mapping from generated parser input
+	// getYoutubePlaylist — item mapping from generated parser input
 	// ---------------------------------------------------------------------------
 
-	describe('getYoutubePlaylistPage — item mapping', () => {
+	describe('getYoutubePlaylist — item mapping', () => {
 		it('maps playable PlaylistVideo items to VideoCardData', async () => {
 			const playlistItems = [
 				{ id: 'DLOQOUWmRpI', title: 'Test Video 1', isPlayable: true },
@@ -152,12 +161,11 @@ describe('YouTube playlist', () => {
 
 			// oxlint-disable-next-line anti-slop/no-array-filter-map
 			const items = playlistItems
-				.map((item, index) =>
+				.map((item) =>
 					Parser.parseItem(
 						playlistVideoRawFactory
 							.transient({
 								videoId: item.id,
-								position: index + 1,
 								title: item.title,
 								isPlayable: item.isPlayable,
 								channelId: 'UCsynthetic123456789012',
@@ -178,11 +186,11 @@ describe('YouTube playlist', () => {
 				})
 				.build()
 
-			const result = await getYoutubePlaylistPage('PLmapped', undefined, {
+			const result = await getYoutubePlaylist('PLtest', {
 				fetchPlaylist: async () => testPlaylist,
 			})
 
-			expect(result).toMatchObject({
+			expect(result.header).toMatchObject({
 				title: 'Test Playlist',
 				author: 'Test Channel',
 				videoCount: 3,
@@ -199,7 +207,6 @@ describe('YouTube playlist', () => {
 					{
 						transient: {
 							videoId: 'DLOQOUWmRpI',
-							position: 1,
 							title: 'Playable video',
 							isPlayable: true,
 							channelId: 'UCsynthetic123456789012',
@@ -216,7 +223,6 @@ describe('YouTube playlist', () => {
 					{
 						transient: {
 							videoId: 'notPlayableXX',
-							position: 2,
 							title: 'Unplayable video',
 							isPlayable: false,
 							channelId: 'UCsynthetic123456789012',
@@ -239,7 +245,7 @@ describe('YouTube playlist', () => {
 				},
 			)
 
-			const result = await getYoutubePlaylistPage('PLskipped', undefined, {
+			const result = await getYoutubePlaylist('PLtest', {
 				fetchPlaylist: async () => testPlaylist,
 			})
 
@@ -254,7 +260,6 @@ describe('YouTube playlist', () => {
 					{
 						transient: {
 							videoId: 'DLOQOUWmRpI',
-							position: 1,
 							title: 'Duration video',
 							isPlayable: true,
 							channelId: 'UCsynthetic123456789012',
@@ -272,7 +277,7 @@ describe('YouTube playlist', () => {
 				},
 			)
 
-			const result = await getYoutubePlaylistPage('PLduration', undefined, {
+			const result = await getYoutubePlaylist('PLtest', {
 				fetchPlaylist: async () => testPlaylist,
 			})
 

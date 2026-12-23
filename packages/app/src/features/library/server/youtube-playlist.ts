@@ -2,14 +2,28 @@ import { Misc, Utils, YTNodes, type YT } from 'youtubei.js'
 
 import type { VideoCardData } from '#/lib/video-card'
 import { recordYoutubeRequest } from '#/server/cache'
+import { decodeCursor, encodeCursor } from '#/server/cursor'
 import { guard } from '#/server/upstream'
 import { fromLockupVideo } from '#/server/video-card'
 import { parseLockup, withTimeout, youtube, YOUTUBE_DEFAULT_TIMEOUT_MS } from '#/server/youtube'
+
+import {
+	continuationCursor,
+	continuationToken,
+	fetchContinuationFromYoutube,
+} from './youtube-playlist-continuation'
 
 export interface YoutubePlaylistHeader {
 	title: string
 	author: string
 	videoCount: number
+}
+
+export interface YoutubePlaylistResult {
+	header: YoutubePlaylistHeader
+	videos: VideoCardData[]
+	/** The cursor of the next page; null on the last one. */
+	nextCursor: string | null
 }
 
 /**
@@ -105,6 +119,59 @@ export async function loadYoutubePlaylist(
 		}
 
 		throw error
+	}
+}
+
+/** The YouTube calls of `getYoutubePlaylist`, injectable so a spec runs without the network. */
+export interface YoutubePlaylistPageDeps {
+	fetchPlaylist?: FetchPlaylist
+	fetchContinuation?: (token: string) => Promise<InstanceType<typeof YT.Playlist>>
+}
+
+/**
+ * Fetches a YouTube playlist by id and returns the header and ~100 items: the first, or the ones
+ * `cursor` (a previous page's `nextCursor`) stands for. Nothing here is cached, and a later page
+ * asks for the playlist too: only YouTube knows whether its owner still shares it, and a token
+ * could outlive that. A cursor of another list is 400 `INVALID_CURSOR`. Throws `PlaylistNotFoundError`.
+ */
+export async function getYoutubePlaylist(
+	id: string,
+	{
+		cursor,
+		fetchPlaylist,
+		fetchContinuation = fetchContinuationFromYoutube,
+	}: YoutubePlaylistPageDeps & { cursor?: string } = {},
+): Promise<YoutubePlaylistResult> {
+	const token = cursor === undefined ? null : decodeCursor(continuationCursor(id), cursor).token
+	const playlist = await loadYoutubePlaylist(id, fetchPlaylist)
+
+	const page =
+		token === null ? playlist : await loadYoutubePlaylist(id, async () => fetchContinuation(token))
+
+	const title = playlist.info.title ?? ''
+
+	const author = playlistAuthor(playlist)?.name ?? ''
+	// oxlint-disable-next-line unicorn/prefer-number-coercion
+	const videoCount = Number.parseInt(playlist.info.total_items, 10) || 0
+
+	const header: YoutubePlaylistHeader = { title: title || id, author, videoCount }
+
+	const videos: VideoCardData[] = []
+
+	for (const item of page.items) {
+		const card = playlistItemCard(item)
+
+		if (card) {
+			videos.push(card)
+		}
+	}
+
+	const next = continuationToken(page)
+
+	return {
+		header,
+		videos,
+		nextCursor: next === null ? null : encodeCursor(continuationCursor(id), { token: next }),
 	}
 }
 

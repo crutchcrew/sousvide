@@ -1,11 +1,15 @@
 import { describe, expect, it, mock } from 'bun:test'
 
-import { Parser } from 'youtubei.js'
+import { YT, type Actions, type ApiResponse } from 'youtubei.js'
 
 import { playlistsTable, systemPlaylistId, systemPlaylists } from '#/server/db/schema/library'
 import { youtubePlaylistFactory } from '#tests/factories/playlist'
-import { playlistVideoRawFactory } from '#tests/factories/playlist-video'
 import { userRowFactory } from '#tests/factories/user'
+import {
+	continuationResponse,
+	deniedPlaylistResponse,
+	playlistResponse,
+} from '#tests/factories/youtube-playlist-response'
 import { createTestDb } from '#tests/setup/db'
 
 import { loadPlaylistPage } from './playlist-page'
@@ -13,32 +17,43 @@ import { loadPlaylistPage } from './playlist-page'
 describe('loadPlaylistPage', () => {
 	const { db } = createTestDb()
 
-	/** A YouTube playlist: items 1 to 100, the first of them unplayable, then item 101. */
-	function twoPages() {
-		const items = Array.from({ length: 101 }, (_, index) =>
-			Parser.parseItem(
-				playlistVideoRawFactory
-					.transient({
-						videoId: `v${`${index + 1}`.padStart(10, '0')}`,
-						position: index + 1,
-						isPlayable: index > 0,
-					})
-					.build(),
-			),
-		)
+	/** YouTube with a playlist of 250 videos, until `withdraw`: from then on it is private. */
+	function youtubeWithPlaylist() {
+		// SAFETY: only a request would use it, and the loaders below make none.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the SAFETY note above
+		const actions = {} as Actions
+		let respond = playlistResponse
 
-		const second = youtubePlaylistFactory
-			.transient({ totalItems: 101, items: items.slice(100) })
-			.build()
-
-		const first = youtubePlaylistFactory
-			.transient({ totalItems: 101, items: items.slice(0, 100), next: second })
-			.build()
+		function parse(data: ApiResponse['data']): YT.Playlist {
+			return new YT.Playlist(actions, { success: true, status_code: 200, data })
+		}
 
 		return {
-			db,
-			fetchPlaylist: mock().mockResolvedValue(first),
-			fetchNext: mock().mockResolvedValue(second),
+			deps: {
+				db,
+				fetchPlaylist: mock(async () => parse(respond())),
+				// Goes on answering after `withdraw`: a token must not be enough.
+				fetchContinuation: mock(async (token: string) => parse(continuationResponse(token))),
+			},
+			withdraw() {
+				respond = deniedPlaylistResponse
+			},
+		}
+	}
+
+	async function openYoutube(
+		cursor: string | null,
+		{ deps }: ReturnType<typeof youtubeWithPlaylist>,
+	): Promise<{ ids: string[]; cursor: string | null }> {
+		const page = await loadPlaylistPage(null, 'PLlong', cursor, deps)
+
+		if (page.kind !== 'youtube') {
+			throw new Error(`expected the playlist, got ${JSON.stringify(page)}`)
+		}
+
+		return {
+			ids: page.videos.map((video) => video.id),
+			cursor: new URLSearchParams(page.olderSearch ?? '').get('cursor'),
 		}
 	}
 
@@ -55,28 +70,40 @@ describe('loadPlaylistPage', () => {
 		expect(fetchPlaylist).toHaveBeenCalledWith(id)
 	})
 
-	describe('with a YouTube playlist of two pages', () => {
-		it('continues from the cursor of its own next link, without loading the playlist again', async () => {
-			const deps = twoPages()
-			const first = await loadPlaylistPage(null, 'PLround', null, deps)
-			const older = new URLSearchParams(first.kind === 'youtube' ? (first.olderSearch ?? '') : '')
+	describe('with a YouTube playlist', () => {
+		it('pages to its last video with the cursor of each page', async () => {
+			const youtube = youtubeWithPlaylist()
+			const first = await openYoutube(null, youtube)
+			const second = await openYoutube(first.cursor, youtube)
+			const third = await openYoutube(second.cursor, youtube)
 
-			expect(first.kind === 'youtube' && first.videos).toHaveLength(99)
-			expect(older.get('list')).toBe('PLround')
-			expect(await loadPlaylistPage(null, 'PLround', older.get('cursor'), deps)).toMatchObject({
-				kind: 'youtube',
-				videos: [{ id: 'v0000000101' }],
-				olderSearch: null,
-			})
-			expect(deps.fetchPlaylist).toHaveBeenCalledTimes(1)
-			expect(deps.fetchNext).toHaveBeenCalledTimes(1)
+			// The 150th can't be played.
+			expect([first, second, third].map(({ ids }) => ids.length)).toEqual([100, 99, 50])
+			expect(second.ids[0]).toBe('tube000101A')
+			expect(third.ids.at(-1)).toBe('tube000250A')
+			expect(third.cursor).toBeNull()
 		})
 
-		it('answers 400 for a malformed cursor', async () => {
-			expect(await loadPlaylistPage(null, 'PLmalformed', 'abc', twoPages())).toEqual({
-				kind: 'status',
-				status: 400,
-			})
+		it('shows none of its pages once YouTube says it is private or gone', async () => {
+			const youtube = youtubeWithPlaylist()
+			const { cursor } = await openYoutube(null, youtube)
+
+			await openYoutube(cursor, youtube)
+			youtube.withdraw()
+
+			const denied = { kind: 'status', status: 404 } as const
+
+			expect(await loadPlaylistPage(null, 'PLlong', null, youtube.deps)).toEqual(denied)
+			expect(await loadPlaylistPage(null, 'PLlong', cursor, youtube.deps)).toEqual(denied)
+		})
+
+		it('answers 400 for a malformed cursor and for one of another playlist', async () => {
+			const youtube = youtubeWithPlaylist()
+			const { cursor } = await openYoutube(null, youtube)
+			const malformed = { kind: 'status', status: 400 } as const
+
+			expect(await loadPlaylistPage(null, 'PLlong', 'abc', youtube.deps)).toEqual(malformed)
+			expect(await loadPlaylistPage(null, 'PLother', cursor, youtube.deps)).toEqual(malformed)
 		})
 	})
 

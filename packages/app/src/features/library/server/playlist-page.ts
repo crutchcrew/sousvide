@@ -8,25 +8,22 @@ import { resolvePlaylist } from './library'
 import { isSystemPlaylistAlias, type PlaylistHead, type Privacy } from './playlist'
 import { listPlaylistEntries, type PlaylistEntries } from './playlist-entries'
 import {
+	getYoutubePlaylist,
 	PlaylistNotFoundError,
-	type YoutubePlaylistDeps,
-	type YoutubePlaylistHeader,
+	type YoutubePlaylistPageDeps,
+	type YoutubePlaylistResult,
 } from './youtube-playlist'
-import { getYoutubePlaylistPage, type PlaylistDocumentVideo } from './youtube-playlist-document'
 
 /** What `/playlist?list=…` renders. `status` and `signin` are answered without a page. */
 export type PlaylistPage =
 	| { kind: 'status'; status: 400 | 404 | 502 }
 	| { kind: 'signin' }
 	| { kind: 'radio' }
-	| {
+	| ({
 			kind: 'youtube'
-			header: YoutubePlaylistHeader
-			/** The playable ones of up to 100 items. */
-			videos: PlaylistDocumentVideo[]
 			/** The `?…` of the next page, null on the last one. */
 			olderSearch: string | null
-	  }
+	  } & Omit<YoutubePlaylistResult, 'nextCursor'>)
 	| {
 			kind: 'local'
 			id: string
@@ -54,7 +51,7 @@ export function isSystemPage({ id }: LocalPlaylistPage): boolean {
 
 const YOUTUBE_PREFIXES = ['PL', 'UU', 'OL', 'FL']
 
-interface Deps extends YoutubePlaylistDeps {
+interface Deps extends YoutubePlaylistPageDeps {
 	db?: Db
 	/** Videos of a local playlist to load (default 50, at most 100). */
 	limit?: number
@@ -69,20 +66,16 @@ function searchOf(list: string, nextCursor: string | null): string | null {
 async function loadYoutubePage(
 	user: User | null,
 	list: string,
-	{ cursor, db, ...deps }: YoutubePlaylistDeps & { cursor: string | undefined; db: Db },
+	{ cursor, db, ...deps }: YoutubePlaylistPageDeps & { cursor: string | undefined; db: Db },
 ): Promise<PlaylistPage> {
 	try {
-		const page = await getYoutubePlaylistPage(list, cursor, deps)
+		const { nextCursor, ...result } = await getYoutubePlaylist(list, { cursor, ...deps })
 
 		return {
 			kind: 'youtube',
-			header: {
-				title: page.title === '' ? list : page.title,
-				author: page.author,
-				videoCount: page.videoCount,
-			},
-			videos: await withWatchProgress(user, page.videos, db),
-			olderSearch: searchOf(list, page.nextCursor),
+			...result,
+			videos: await withWatchProgress(user, result.videos, db),
+			olderSearch: searchOf(list, nextCursor),
 		}
 	} catch (error) {
 		if (error instanceof HttpError) {
