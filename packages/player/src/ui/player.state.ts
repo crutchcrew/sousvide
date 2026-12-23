@@ -822,7 +822,8 @@ export class PlayerState {
 			this.#stop()
 		}
 
-		this.#s.spec = spec
+		// A copy, so a caller changing its object can't rename the video that plays.
+		this.#s.spec = { ...spec }
 		this.#s.live = this.#liveHint
 		this.#start()
 	}
@@ -957,6 +958,8 @@ export class PlayerState {
 
 		if (video !== null && spec !== null) {
 			this.#stop = this.#play(video, spec)
+			// Once it can be torn down: a listener may load yet another video.
+			this.#emit('videochange', { videoId: spec.videoId })
 		}
 	}
 
@@ -980,7 +983,6 @@ export class PlayerState {
 		this.#s.sources = []
 		this.#s.loop = false
 		this.#s.speedHeld = false
-		this.#emit('videochange', { videoId })
 
 		const selectCaptions = captionSelector(
 			async (track) => this.#loadCues?.(videoId, track) ?? [],

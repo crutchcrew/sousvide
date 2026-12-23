@@ -146,6 +146,22 @@ describe('PlayerState', () => {
 		expect(player.status).toBe('ready')
 	})
 
+	it('plays only the last video when a videochange listener loads another', async () => {
+		const { player } = await mounted(A)
+		player.on('videochange', () => {
+			player.load({ ...B, videoId: 'videoCCCCCC' })
+		})
+
+		player.load(B)
+		await sleep(0)
+
+		expect(player.videoId).toBe('videoCCCCCC')
+		expect(engines.map(({ load }) => load.mock.calls[0]?.[0])).toEqual([
+			'videoAAAAAA',
+			'videoCCCCCC',
+		])
+	})
+
 	it('skips a video that is replaced before its engine starts', async () => {
 		const { player } = await mounted(A)
 

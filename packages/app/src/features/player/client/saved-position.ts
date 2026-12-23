@@ -22,24 +22,25 @@ export function savePositions(player: PositionSource): () => void {
 	let sent: Position | null = null
 	/** The position that waits for the request in flight. */
 	let pending: Position | null = null
-	let sending = false
+	/** The videos with a request in flight: one video's never holds up another's. */
+	const sending = new Set<string>()
 
-	async function drain() {
-		if (sending) {
+	async function drain(videoId: string) {
+		if (sending.has(videoId)) {
 			return
 		}
 
-		sending = true
+		sending.add(videoId)
 
 		try {
-			while (pending !== null) {
-				const { videoId, seconds }: Position = pending
+			while (pending?.videoId === videoId) {
+				const { seconds }: Position = pending
 				pending = null
 				// oxlint-disable-next-line eslint/no-await-in-loop -- One request at a time, so the last position lands last.
 				await patchWatch(videoId, { progress: seconds })
 			}
 		} finally {
-			sending = false
+			sending.delete(videoId)
 		}
 	}
 
@@ -58,7 +59,7 @@ export function savePositions(player: PositionSource): () => void {
 		} else {
 			pending = sent
 			// oxlint-disable-next-line eslint/no-void -- See above.
-			void drain()
+			void drain(videoId)
 		}
 	}
 

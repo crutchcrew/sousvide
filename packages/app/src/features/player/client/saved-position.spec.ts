@@ -68,7 +68,7 @@ describe('savePositions', () => {
 		])
 	})
 
-	it('sends the old video now and the new one after the request in flight', async () => {
+	it('sends the old video now, and does not hold the new one up for its request', async () => {
 		const first = Promise.withResolvers<Response>()
 		fetchSpy.mockReturnValueOnce(first.promise)
 		const { player, offer } = fakePlayer({ videoId: 'videoBBBBBB', seconds: null })
@@ -78,14 +78,20 @@ describe('savePositions', () => {
 		offer('videoAAAAAA', 20)
 		offer('videoAAAAAA', 20.5, true)
 		offer('videoBBBBBB', 5)
-		expect(saves()).toEqual([
+		offer('videoBBBBBB', 15)
+
+		const sent = [
 			['/api/watch/videoAAAAAA', '{"progress":10}'],
 			['/api/watch/videoAAAAAA', '{"progress":20.5}'],
-		])
+			['/api/watch/videoBBBBBB', '{"progress":5}'],
+		]
 
+		expect(saves()).toEqual(sent)
+
+		// The old request's end sends nothing of the new video's, which waits for its own.
 		first.resolve(Response.json({}))
 		await sleep(0)
-		expect(saves().slice(2)).toEqual([['/api/watch/videoBBBBBB', '{"progress":5}']])
+		expect(saves()).toEqual([...sent, ['/api/watch/videoBBBBBB', '{"progress":15}']])
 	})
 
 	it('saves the current video once more when it goes away', () => {
