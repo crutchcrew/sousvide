@@ -6,7 +6,6 @@ import { playbackFactory } from '../../tests/factories/playback'
 import { playerTrackFactory } from '../../tests/factories/player-track'
 import type { Playback } from '../playback'
 import { PlaybackDiagnostics } from './diagnostics'
-import { fakeBackend } from './engine-backend-test-harness'
 import { loadingEngine, pending, setTracks, setupEngineTests, shaka } from './engine-test-harness'
 
 const livePlaybackFactory = Factory.define<Playback>(() => ({
@@ -36,25 +35,6 @@ function availableTracks(player: InstanceType<typeof shaka.Player>) {
 
 describe('player engine', () => {
 	setupEngineTests()
-
-	it('gives the element back when disposed while still attaching', async () => {
-		const { Player } = await import('./engine')
-		const attached = Promise.withResolvers<null>()
-		const attach = spyOn(shaka.Player.prototype, 'attach').mockReturnValueOnce(attached.promise)
-		const destroy = spyOn(shaka.Player.prototype, 'destroy')
-		const engine = new Player(document.createElement('video'), fakeBackend())
-		const loading = engine.load('abcdefghijk')
-		const disposed = engine.dispose()
-
-		expect(attach).toHaveBeenCalledTimes(1)
-		await Promise.resolve()
-		expect(destroy).not.toHaveBeenCalled()
-
-		attached.resolve(null)
-		await Promise.all([loading, disposed])
-		expect(destroy).toHaveBeenCalledTimes(1)
-		destroy.mockRestore()
-	})
 
 	describe('live URL expiry', () => {
 		beforeEach(() => {

@@ -1635,6 +1635,8 @@ export class Player {
 
 		if (this.#airplay) {
 			this.#video.removeAttribute('src')
+			// Without it the element plays on, into the next video's load.
+			this.#video.load()
 		}
 
 		await this.#unloadVideo()
