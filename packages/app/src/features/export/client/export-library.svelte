@@ -1,13 +1,15 @@
 <!--
   Export the library: a format, what goes into its file, and a link that downloads it. The browser
   saves the file as the server streams it, so nothing is held in the page. What is unticked stays so
-  from one format to the next. Without script the link still downloads the whole backup.
+  from one format to the next. Without script the link still downloads the whole backup, and the
+  choices are disabled: the link can't follow them.
   Browsers may refill a form after a reload, which would no longer match the link, so that is off.
 -->
 <script lang="ts">
 	import { Button } from '@sousvide/ui/button'
 	import { Checkbox } from '@sousvide/ui/checkbox'
 	import { Select } from '@sousvide/ui/select'
+	import { onMount } from 'svelte'
 
 	import { EXPORT_FORMATS, isExportFormat, type ExportFormatId } from '#/lib/exports'
 	import { SECTION_LABELS, type ImportSection } from '#/lib/imports'
@@ -22,6 +24,23 @@
 	} from './export-choice'
 
 	const id = $props.id()
+
+	/* Until script runs a choice changes nothing, and one made earlier would stay on show without being asked for. */
+	let mounted = $state(false)
+
+	onMount(() => {
+		mounted = true
+	})
+
+	/*
+	 * Script is usually there within a moment, so the disabled controls look as they will then for a
+	 * second. Dimming them at once would flicker on every load.
+	 */
+	const waiting = $derived(
+		mounted
+			? undefined
+			: '**:transition-opacity **:delay-1000 **:duration-fade **:starting:opacity-100',
+	)
 
 	let format = $state<ExportFormatId>('sousvide')
 
@@ -48,11 +67,12 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	<div class="flex flex-col gap-1.5">
+	<div class={['flex flex-col gap-1.5', waiting]}>
 		<label for="{id}-format" class="text-label">Format</label>
 		<Select
 			id="{id}-format"
 			value={format}
+			disabled={!mounted}
 			autocomplete="off"
 			aria-describedby={note === undefined ? undefined : `${id}-note`}
 			onchange={(event) => pick(event.currentTarget.value)}
@@ -65,7 +85,7 @@
 			<p id="{id}-note" class="m-0 text-field-note text-muted-foreground">{note}</p>
 		{/if}
 	</div>
-	<div class="flex flex-col gap-2">
+	<div class={['flex flex-col gap-2', waiting]}>
 		<p id="{id}-include" class="m-0 text-field-note text-muted-foreground">
 			Choose what to include
 		</p>
@@ -79,7 +99,7 @@
 					<Checkbox
 						class="flex w-full"
 						checked={reason === null && !unticked.includes(section)}
-						disabled={reason !== null}
+						disabled={!mounted || reason !== null}
 						autocomplete="off"
 						onchange={(event) => toggle(section, event.currentTarget.checked)}
 					>
