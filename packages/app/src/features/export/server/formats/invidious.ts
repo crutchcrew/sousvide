@@ -13,6 +13,7 @@ const INVIDIOUS: InvidiousReader = {
 	maxTitle: 150,
 	sizeOf: (character) => new TextEncoder().encode(character).length,
 	emptyPreferences: false,
+	details: true,
 }
 
 export function writeInvidious(request: ExportRequest): ExportFile {
