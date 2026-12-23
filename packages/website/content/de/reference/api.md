@@ -468,7 +468,14 @@ Query-Parameter, einschließlich `hl`, werden ignoriert; `region` liest nur `tre
   eines Eintrags ist zufällig, wie bei Upstream, und bleibt beim Verschieben erhalten. Ein Titel,
   den der Nutzer schon hat, ergibt 400, wie hier jede abgelehnte Eingabe. Anders als bei Upstream
   gibt es keine Obergrenze für die Zahl der Playlists oder der Videos in einer.
-- **Bewusst weggelassen (404):** `auth/preferences`, `auth/tokens*`, `auth/export` und `import`,
+- **Export (angemeldet):** `GET auth/export/:format` liefert dieselbe Datei wie das native
+  `GET /api/exports/:format`, in jedem seiner Formate und mit demselben Parameter `types`. Upstream
+  hat nur `auth/export/invidious`. Ein Token braucht den Scope `GET:export/<format>`, zum Beispiel
+  `GET:export/invidious`. Ohne ihn lautet die Antwort 403 `Invalid scope`, ohne gültige Anmeldedaten
+  403 `Request must be authenticated`, bei einem unbekannten Format 404, und 400, wenn die Liste
+  `types` leer ist, einen unbekannten Namen enthält oder eine Art nennt, die das Format nicht
+  aufnehmen kann.
+- **Bewusst weggelassen (404):** `auth/preferences`, `auth/tokens*`, `auth/import/invidious`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` und `mixes`.
 
 **Rate-Limits.** Vier Routen verbrauchen den Bucket ihres nativen Gegenstücks, damit ein Client sein
@@ -479,6 +486,13 @@ Schreibzugriffen auf Verlauf und Fortschritt. Ein leerer Bucket antwortet mit 42
 `{"error": "Too many requests. Try again later"}` und `Retry-After`.
 
 **Caching.** Jede `auth/*`-Antwort ist `Cache-Control: no-store`, Ablehnungen und das 429 eingeschlossen.
+
+**Token-Scopes.** Was ein Token unter `auth/*` darf, legen seine Scopes fest, jeder in der Form
+`METHOD:path`. Ohne Methode gilt der Scope für jede Methode, und ein `*` am Ende des Pfads passt auf
+alles, was folgt. Ein Token mit `:*` (das fordert `/authorize_token` an, wenn eine Anfrage keine
+Scopes nennt) oder `GET:*` kann über `auth/export` die ganze Bibliothek herunterladen, samt negativ
+bewerteten Videos und ausgeblendeten Kanälen und Videos. Das gilt auch für ein Token, das vor dieser
+Route genehmigt wurde; widerrufe es, wenn die App das nicht können soll.
 
 **Medien-URLs.** Video, DASH/HLS, Untertitel, Thumbnails und Storyboards werden auf diese Instanz
 umgeschrieben und signiert. Signaturen gelten höchstens 6 Stunden (Clients rufen das Video-Dokument erneut

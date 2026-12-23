@@ -63,10 +63,14 @@ days without use, and changing your password signs out every connected app. Apps
 authentication send your password with each request instead, so they don't appear in the list;
 changing your password signs them out too.
 
+An app with full access can also download your whole library as a file, with your disliked videos
+and your hidden channels and videos in it. That includes the apps you connected before this export
+existed, and any app that has your password. Revoke an app you don't want to have that file.
+
 ## What works
 
 Apps can search, open channels, playlists, comments and trending, play videos and live streams,
 and, when signed in, read and change your subscriptions, playlists and watch history. A few
-Invidious features are deliberately not served, such as preferences sync and data export; the
+Invidious features are deliberately not served, such as preferences sync and data import; the
 [API reference](../reference/api.md#invidious-compatible-api) lists every endpoint and how it
 differs from Invidious.

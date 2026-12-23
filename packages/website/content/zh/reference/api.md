@@ -350,7 +350,8 @@ YouTube continuation token，都会返回 400 `INVALID_CURSOR`。频道内搜索
   `/feed/channel/:ucid` 和 `/feed/playlist/:plid` RSS 订阅源。`trending` 接受 `type`（`gaming`、
   `livestreams`；其他任何值都返回默认页面）和 `region`（两个字母，默认为 `US`）；每个地区缓存 30 分钟。
 - **媒体库（需登录）：** `auth/playlists` 及其视频、`auth/history`、`POST auth/notifications`。它们执行的命令与 `/api/playlists` 相同。条目的 `indexId` 与上游一样是随机的，移动条目时保持不变。用户已有的标题返回 400，这里所有被拒绝的输入都是如此。与上游不同，播放列表的数量以及单个播放列表中的视频数量都没有上限。
-- **有意省略（404）：** `auth/preferences`、`auth/tokens*`、`auth/export` 和 `import`、
+- **导出（需登录）：** `GET auth/export/:format` 返回与原生 `GET /api/exports/:format` 相同的文件，支持其全部格式和相同的 `types` 参数。上游只有 `auth/export/invidious`。令牌需要 `GET:export/<format>` 作用域，例如 `GET:export/invidious`。缺少该作用域时返回 403 `Invalid scope`；没有有效凭据时返回 403 `Request must be authenticated`；格式未知时返回 404；`types` 列表为空、含有未知名称或含有该格式无法保存的类型时返回 400。
+- **有意省略（404）：** `auth/preferences`、`auth/tokens*`、`auth/import/invidious`、
   `GET auth/notifications`（SSE）、`annotations`、`clips`、`transcripts` 和 `mixes`。
 
 **限流。** 有四个路由与其原生对应路由共用同一个限流桶，这样客户端就无法通过切换 API 来让额度翻倍：
@@ -358,6 +359,8 @@ YouTube continuation token，都会返回 400 `INVALID_CURSOR`。频道内搜索
 `search/suggestions` 与 `GET /api/search/suggestions` 共用，`comments/:id` 和 `post/:id/comments` 与原生评论路由共用，`POST auth/history/:id` 与原生的历史记录和进度写入共用。限流桶耗尽时应答 429 `{"error": "Too many requests. Try again later"}`，附带 `Retry-After`。
 
 **缓存。** 每个 `auth/*` 响应都带有 `Cache-Control: no-store`，包括被拒绝的请求和 429。
+
+**令牌作用域。** 令牌在 `auth/*` 下能做什么由其作用域（scopes）决定，每个作用域的形式为 `METHOD:path`。不写方法表示任意方法，路径末尾的 `*` 匹配其后的任何内容。带有 `:*`（请求未指明作用域时，`/authorize_token` 申请的就是它）或 `GET:*` 的令牌可以通过 `auth/export` 下载整个媒体库，包括踩过的视频以及隐藏的频道和视频。在此路由出现之前批准的令牌同样可以；如果不希望某个应用这样做，请撤销它的令牌。
 
 **媒体 URL。** 视频、DASH/HLS、字幕、缩略图和故事板都会被改写为指向本实例的地址并签名。签名最长有效 6 小时（客户端会重新获取视频文档）。所有流量都经由服务器中继，所以请规划好带宽。
 

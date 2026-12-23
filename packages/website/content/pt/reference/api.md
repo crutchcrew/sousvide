@@ -463,7 +463,13 @@ query desconhecidos, incluindo `hl`, são ignorados; `region` só é lido por `t
   uma entrada é aleatório, como no upstream, e mover a entrada o mantém. Um título que o usuário já
   tem dá 400, como toda entrada recusada aqui. Diferente do upstream, não há limite para o número de
   playlists nem de vídeos em uma delas.
-- **Omitidos de propósito (404):** `auth/preferences`, `auth/tokens*`, `auth/export` e `import`,
+- **Exportação (com login):** `GET auth/export/:format` devolve o mesmo arquivo que a rota nativa
+  `GET /api/exports/:format`, em cada um dos seus formatos e com o mesmo parâmetro `types`. O
+  upstream tem só `auth/export/invidious`. Um token precisa do escopo `GET:export/<format>`, como
+  `GET:export/invidious`. Sem ele, a resposta é 403 `Invalid scope`; sem credenciais válidas, 403
+  `Request must be authenticated`; para um formato desconhecido, 404; e, se a lista `types` estiver
+  vazia, tiver um nome desconhecido ou um tipo que o formato não comporta, 400.
+- **Omitidos de propósito (404):** `auth/preferences`, `auth/tokens*`, `auth/import/invidious`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` e `mixes`.
 
 **Limites de taxa.** Quatro rotas consomem o bucket da sua gêmea nativa, para que um cliente não
@@ -474,6 +480,13 @@ progresso. Um bucket vazio responde 429 `{"error": "Too many requests. Try again
 `Retry-After`.
 
 **Cache.** Toda resposta de `auth/*` é `Cache-Control: no-store`, incluindo as recusas e o 429.
+
+**Escopos dos tokens.** O que um token pode fazer em `auth/*` é definido pelos seus escopos
+(scopes), cada um na forma `METHOD:path`. Sem método, o escopo vale para qualquer um, e um `*` no
+fim do caminho corresponde a tudo o que vier depois. Um token com `:*` (o que `/authorize_token`
+pede quando a requisição não indica escopos) ou `GET:*` pode baixar a biblioteca inteira por
+`auth/export`, incluindo os vídeos de que o usuário não gostou e os canais e vídeos ocultos. Um
+token aprovado antes de esta rota existir também pode; revogue-o se o app não deveria poder.
 
 **URLs de mídia.** Vídeo, DASH/HLS, legendas, thumbnails e storyboards são reescritos para esta
 instância e assinados. As assinaturas duram no máximo 6 horas (os clientes buscam o documento do

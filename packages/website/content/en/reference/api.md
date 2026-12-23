@@ -443,7 +443,13 @@ Unknown query parameters, including `hl`, are ignored; `region` is read by `tren
   These run the same commands as `/api/playlists`. An entry's `indexId` is random, as upstream's is,
   and a move keeps it. A title the user already has is 400, as every refused input is here. Unlike
   upstream, there is no cap on the number of playlists or of videos in one.
-- **Deliberately omitted (404):** `auth/preferences`, `auth/tokens*`, `auth/export` and `import`,
+- **Export (signed in):** `GET auth/export/:format` answers the file of the native
+  `GET /api/exports/:format`, in each of its formats and with the same `types` parameter. Upstream
+  has `auth/export/invidious` only. A token needs the scope `GET:export/<format>`, such as
+  `GET:export/invidious`. Without it the answer is 403 `Invalid scope`; without valid credentials,
+  403 `Request must be authenticated`; for an unknown format, 404; and for a `types` list that is
+  empty, has an unknown name or names a kind the format can't hold, 400.
+- **Deliberately omitted (404):** `auth/preferences`, `auth/tokens*`, `auth/import/invidious`,
   `GET auth/notifications` (SSE), `annotations`, `clips`, `transcripts` and `mixes`.
 
 **Rate limits.** Four routes spend the bucket of their native twin, so a client cannot double its
@@ -453,6 +459,12 @@ the native comments route, and `POST auth/history/:id` with the native history a
 An empty bucket answers 429 `{"error": "Too many requests. Try again later"}` with `Retry-After`.
 
 **Caching.** Every `auth/*` response is `Cache-Control: no-store`, refusals and the 429 included.
+
+**Token scopes.** What a token may do under `auth/*` is set by its scopes, each `METHOD:path`. No
+method means any method, and a `*` at the end of the path matches whatever follows. A token with
+`:*` (what `/authorize_token` asks for when a request names no scopes) or `GET:*` can download the
+whole library through `auth/export`, disliked videos and hidden channels and videos included. So can
+a token approved before that route existed; revoke it if the app shouldn't.
 
 **Media URLs.** Video, DASH/HLS, captions, thumbnails and storyboards are rewritten to this instance
 and signed. Signatures last at most 6 hours (clients refetch the video document). All traffic is

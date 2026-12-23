@@ -66,11 +66,16 @@ changer de mot de passe déconnecte toutes les applications connectées. Les app
 l'authentification Basic envoient plutôt votre mot de passe à chaque requête et n'apparaissent donc pas
 dans la liste ; changer de mot de passe les déconnecte aussi.
 
+Une application avec un accès complet peut aussi télécharger toute votre bibliothèque dans un
+fichier, avec vos vidéos non aimées et vos chaînes et vidéos masquées. Cela vaut aussi pour les
+applications connectées avant l'arrivée de cet export et pour toute application qui a votre mot de
+passe. Révoquez une application si vous ne voulez pas qu'elle ait ce fichier.
+
 ## Ce qui fonctionne
 
 Les applications peuvent rechercher, ouvrir les chaînes, les playlists, les commentaires et les
 tendances, lire des vidéos et des directs et, une fois connectées, consulter et modifier vos
 abonnements, vos playlists et votre historique de visionnage. Quelques fonctionnalités d'Invidious ne
-sont délibérément pas servies, comme la synchronisation des préférences et l'export des données ; la
+sont délibérément pas servies, comme la synchronisation des préférences et l'import des données ; la
 [référence de l'API](../reference/api.md#api-compatible-invidious) liste chaque point d'accès et en
 quoi il diffère d'Invidious.

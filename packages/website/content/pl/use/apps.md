@@ -65,10 +65,15 @@ wylogować aplikację. Tokeny wygasają też po 180 dniach nieużywania, a zmian
 wszystkie połączone aplikacje. Aplikacje korzystające z uwierzytelniania Basic wysyłają zamiast tego
 twoje hasło z każdym żądaniem, więc nie pojawiają się na liście; zmiana hasła również je wylogowuje.
 
+Aplikacja z pełnym dostępem może też pobrać całą twoją bibliotekę jako plik, razem z filmami
+ocenionymi negatywnie oraz ukrytymi kanałami i filmami. Dotyczy to również aplikacji połączonych,
+zanim pojawił się ten eksport, i każdej aplikacji, która ma twoje hasło. Unieważnij dostęp
+aplikacji, która nie powinna mieć tego pliku.
+
 ## Co działa
 
 Aplikacje mogą wyszukiwać, otwierać kanały, playlisty, komentarze i trendy, odtwarzać filmy
 i transmisje na żywo, a po zalogowaniu odczytywać i zmieniać twoje subskrypcje, playlisty i historię
 oglądania. Kilka funkcji Invidious celowo nie jest obsługiwanych, na przykład synchronizacja
-preferencji i eksport danych; [dokumentacja API](../reference/api.md#api-zgodne-z-invidious)
+preferencji i import danych; [dokumentacja API](../reference/api.md#api-zgodne-z-invidious)
 wymienia wszystkie endpointy i różnice względem Invidious.
