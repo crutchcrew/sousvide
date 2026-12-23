@@ -83,6 +83,15 @@ describe('export ZIP', () => {
 		])
 	})
 
+	it('tells apart a title and one that is the same once cut, but for a space', async () => {
+		const long = 'a'.repeat(199)
+
+		expect(await names(long, `${long} and more`)).toEqual([
+			`playlists/${long}-videos.csv`,
+			`playlists/${long} (2)-videos.csv`,
+		])
+	})
+
 	it('reads a long entry only as far as the client has taken it', async () => {
 		const pages = 200
 		let read = 0

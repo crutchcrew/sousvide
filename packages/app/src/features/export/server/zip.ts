@@ -28,7 +28,8 @@ function safeName(text: string): string {
 	const bytes = new Uint8Array(MAX_NAME_BYTES)
 	const { read } = new TextEncoder().encodeInto(name, bytes)
 
-	return name.slice(0, read) || '_'
+	// The cut can end in a space, which an importer drops: two names would then be one.
+	return name.slice(0, read).trimEnd() || '_'
 }
 
 /** The entry's path, different from every one in `taken` also where case or Unicode form don't count. */
