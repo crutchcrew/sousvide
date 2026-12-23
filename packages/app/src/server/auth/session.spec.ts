@@ -32,6 +32,11 @@ function received(jar: Record<string, string>, cookies: AstroCookies) {
 	return { ...jar, ...Object.fromEntries(set) }
 }
 
+/** The refresh token in `jar`, under the HTTPS or the plain HTTP cookie name. */
+function refreshToken(jar: Record<string, string>): string | undefined {
+	return jar['__Host-rt'] ?? jar.rt
+}
+
 describe('session', () => {
 	describe('openAppSession', () => {
 		it('returns the tokens and records an app session without cookies', async () => {
@@ -121,8 +126,24 @@ describe('session', () => {
 
 			await Promise.all([resolveSession(first), resolveSession(second)])
 
-			expect(received(jar, second).rt).toBe(received(jar, first).rt)
-			expect(received(jar, second).rt).not.toBe(jar.rt)
+			const current = refreshToken(received(jar, first))
+
+			expect(current).not.toBe(refreshToken(jar))
+			expect(refreshToken(received(jar, second))).toBe(current)
+		})
+
+		it('leaves the refresh cookie alone when the browser already has the current one', async () => {
+			const { jar } = await expiredBrowser()
+			const rotated = cookiesStub(jar)
+			await resolveSession(rotated)
+			const current = refreshToken(received(jar, rotated)) ?? ''
+
+			// Only the access cookie is missing, so the request falls back to the refresh token.
+			const again = cookiesStub({ rt: current, '__Host-rt': current })
+			const session = await resolveSession(again)
+
+			expect(session).not.toBeNull()
+			expect(refreshToken(received({}, again))).toBeUndefined()
 		})
 
 		it('still revokes the session when a rotated token comes back after the grace window', async () => {
