@@ -1,6 +1,7 @@
-import { and, asc, eq, gt, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, type SQL } from 'drizzle-orm'
 
 import { db } from '#/server/db'
+import { chunks, SQLITE_VAR_LIMIT } from '#/server/db/chunks'
 import { hiddenChannelsTable, hiddenVideosTable } from '#/server/db/schema/feed'
 import {
 	playlistsTable,
@@ -167,29 +168,33 @@ export function readLiked(userId: string): LibraryLikedVideo[] {
 		.all()
 }
 
+/** The history entries `which` matches, in no order yet. */
+function watches(historyId: string, which: SQL) {
+	return db
+		.select({
+			videoId: playlistVideosTable.videoId,
+			watchedAt: playlistVideosTable.addedAt,
+			progress: playlistVideosTable.progress,
+			progressAt: playlistVideosTable.progressAt,
+			...VIDEO,
+		})
+		.from(playlistVideosTable)
+		.innerJoin(videosTable, eq(videosTable.id, playlistVideosTable.videoId))
+		.leftJoin(channelsTable, eq(channelsTable.id, videosTable.channelId))
+		.where(and(eq(playlistVideosTable.playlistId, historyId), which))
+}
+
 /**
  * The watch history a page at a time, by video id. A video watched during the download moves to the
- * top of the history but keeps its id, so none is left out or listed twice; `watchedAt` has the order.
+ * top of the history but keeps its id, so none is left out or listed twice; `watchedAt` has
+ * the order. For a file in the order of the watches, see `readHistoryByTime`.
  */
 export function* readHistory(userId: string): Generator<LibraryWatch[], undefined> {
 	const historyId = systemPlaylistId(userId, 'history')
 	let after = ''
 
 	for (;;) {
-		const page = db
-			.select({
-				videoId: playlistVideosTable.videoId,
-				watchedAt: playlistVideosTable.addedAt,
-				progress: playlistVideosTable.progress,
-				progressAt: playlistVideosTable.progressAt,
-				...VIDEO,
-			})
-			.from(playlistVideosTable)
-			.innerJoin(videosTable, eq(videosTable.id, playlistVideosTable.videoId))
-			.leftJoin(channelsTable, eq(channelsTable.id, videosTable.channelId))
-			.where(
-				and(eq(playlistVideosTable.playlistId, historyId), gt(playlistVideosTable.videoId, after)),
-			)
+		const page = watches(historyId, gt(playlistVideosTable.videoId, after))
 			.orderBy(asc(playlistVideosTable.videoId))
 			.limit(PAGE)
 			.all()
@@ -203,6 +208,46 @@ export function* readHistory(userId: string): Generator<LibraryWatch[], undefine
 		after = last.videoId
 
 		yield page
+	}
+}
+
+/**
+ * The watch history a page at a time by `watchedAt`, for a file whose order counts. The order is
+ * that of the moment the download began: only ids and times are held for the whole history, and a
+ * video watched since keeps its place and time, so none is left out or listed twice. One removed
+ * since is left out. Watches of the same time come in the order of the history page, or its reverse.
+ */
+export function* readHistoryByTime(
+	userId: string,
+	first: 'newest' | 'oldest',
+): Generator<LibraryWatch[], undefined> {
+	const historyId = systemPlaylistId(userId, 'history')
+
+	const newest = db
+		.select({ videoId: playlistVideosTable.videoId, watchedAt: playlistVideosTable.addedAt })
+		.from(playlistVideosTable)
+		.where(eq(playlistVideosTable.playlistId, historyId))
+		.orderBy(
+			desc(playlistVideosTable.addedAt),
+			asc(playlistVideosTable.rank),
+			asc(playlistVideosTable.videoId),
+		)
+		.all()
+
+	for (const page of chunks(first === 'newest' ? newest : newest.toReversed(), SQLITE_VAR_LIMIT)) {
+		const ids = page.map(({ videoId }) => videoId)
+		const rows = watches(historyId, inArray(playlistVideosTable.videoId, ids)).all()
+		const byId = new Map(rows.map((row) => [row.videoId, row]))
+
+		const present = page.flatMap(({ videoId, watchedAt }) => {
+			const row = byId.get(videoId)
+
+			return row === undefined ? [] : [{ ...row, watchedAt }]
+		})
+
+		if (present.length > 0) {
+			yield present
+		}
 	}
 }
 

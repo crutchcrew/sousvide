@@ -5,6 +5,8 @@ export type ExportSupport = { held: true } | { held: false; reason: string }
 
 export interface ExportFormat {
 	title: string
+	/** A sentence or two shown with the format: what to do with the file, or what an app does with it. */
+	note?: string
 	sections: Record<ImportSection, ExportSupport>
 }
 
