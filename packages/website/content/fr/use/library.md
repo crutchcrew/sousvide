@@ -76,3 +76,21 @@ sur ce serveur ou un autre. L'import n'ajoute que ce qui manque : vos votes actu
 plus récentes sont conservés, et les vidéos manquantes sont placées en haut de votre playlist du
 même titre. Si cette playlist est partagée plus largement que celle de la sauvegarde, celle de la
 sauvegarde est ajoutée séparément, avec « (imported) » dans son titre.
+
+## Exporter vers une autre application
+
+Pour emporter votre bibliothèque dans une autre application, choisissez son format dans la même
+section de **Settings → Data**, décochez ce que vous ne voulez pas inclure et téléchargez le
+fichier. Ce qu'un format ne peut pas contenir y est indiqué avec la raison.
+
+| Format          | Pour                                                   | Ce qu'il conserve                                                                                                                                                       |
+| --------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, sur ce serveur ou un autre                   | Tout : abonnements, playlists, vidéos aimées et non aimées, Watch later, historique avec heures et positions, chaînes et vidéos masquées                                |
+| Invidious       | Invidious                                              | Abonnements, playlists avec leur description et leur confidentialité, vidéos aimées et Watch later sous forme de playlists privées, historique sans heures ni positions |
+| TubeHaus        | TubeHaus                                               | Abonnements, playlists, vidéos aimées et Watch later sous forme de playlists, historique sans heures ni positions                                                       |
+| OPML            | Lecteurs de flux et toute application qui importe OPML | Abonnements uniquement                                                                                                                                                  |
+
+Dans Invidious, ouvrez **Settings → Import/export data** et choisissez **Import Invidious JSON
+data**. Invidious accepte au plus 500 vidéos par playlist : une playlist plus longue arrive donc en
+plusieurs parties, comme « Mix » et « Mix (part 2) » ; pour TubeHaus, la limite est de 5 000.
+Importer deux fois le même fichier dans Invidious crée ses playlists en double.

@@ -70,3 +70,21 @@ stronie, na tym lub innym serwerze. Import dodaje tylko to, czego brakuje: obecn
 pozycje zostają, a brakujące filmy trafiają na górę twojej playlisty o tym samym tytule. Jeśli ta
 playlista jest udostępniona szerzej niż ta w kopii, playlista z kopii zostanie dodana osobno, z
 dopiskiem „(imported)” w tytule.
+
+## Eksport do innej aplikacji
+
+Aby przenieść bibliotekę do innej aplikacji, wybierz jej format w tej samej sekcji **Settings →
+Data**, odznacz to, czego nie chcesz zabierać, i pobierz plik. Czego dany format nie pomieści, widać
+tam wraz z powodem.
+
+| Format          | Dla                                                      | Co zachowuje                                                                                                                                   |
+| --------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, na tym lub innym serwerze                      | Wszystko: subskrypcje, playlisty, filmy ocenione pozytywnie i negatywnie, Watch later, historię z czasami i pozycjami, ukryte kanały i filmy   |
+| Invidious       | Invidious                                                | Subskrypcje, playlisty z opisem i prywatnością, filmy ocenione pozytywnie i Watch later jako prywatne playlisty, historię bez czasów i pozycji |
+| TubeHaus        | TubeHaus                                                 | Subskrypcje, playlisty, filmy ocenione pozytywnie i Watch later jako playlisty, historię bez czasów i pozycji                                  |
+| OPML            | Czytniki kanałów i każda aplikacja, która importuje OPML | Tylko subskrypcje                                                                                                                              |
+
+W Invidious otwórz **Settings → Import/export data** i wybierz **Import Invidious JSON data**.
+Invidious przyjmuje najwyżej 500 filmów na playlistę, więc dłuższa trafia tam w częściach, na
+przykład „Mix” i „Mix (part 2)”; dla TubeHaus limit wynosi 5000. Dwukrotny import tego samego pliku
+do Invidious tworzy jego playlisty dwa razy.

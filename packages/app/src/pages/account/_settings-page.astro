@@ -1,5 +1,4 @@
 ---
-import { Button } from '@sousvide/ui/button'
 import { Page } from '@sousvide/ui/page'
 
 import AppearanceSettings from '#/features/account/client/appearance-settings.svelte'
@@ -10,6 +9,7 @@ import SecuritySettings from '#/features/account/client/security-settings.astro'
 import SettingsNav from '#/features/account/client/settings-nav.astro'
 import type { SettingsRender } from '#/features/account/settings-form'
 import type { SettingsTab } from '#/features/account/tabs'
+import ExportLibrary from '#/features/export/client/export-library.svelte'
 import ImportFile from '#/features/import/client/import-file.svelte'
 import PlayerSettings from '#/features/player/client/player-settings.svelte'
 import Layout from '#/layouts/layout.astro'
@@ -86,20 +86,15 @@ const { preferences } = user
 						<section aria-labelledby="export-heading" class="flex max-w-xl flex-col gap-4">
 							<div class="flex flex-col gap-1">
 								<h2 id="export-heading" class="text-body-lg font-medium">
-									Back up your library
+									Export your library
 								</h2>
 								<p class="text-body leading-normal text-muted-foreground">
-									Download your subscriptions, playlists, Watch later, ratings, watch history and
-									hidden channels and videos as one JSON file. Import it above to restore your
-									library, on this server or another. Private playlists are included; your account
-									and settings are not.
+									Download a backup that can be imported above, on this server or another, or a file
+									for another app. Private playlists are included; your account and settings are
+									not.
 								</p>
 							</div>
-							<div>
-								<Button href="/api/exports/sousvide" download variant="secondary">
-									Download backup
-								</Button>
-							</div>
+							<ExportLibrary client:load />
 						</section>
 					</div>
 				)}

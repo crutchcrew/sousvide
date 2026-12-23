@@ -66,6 +66,9 @@ arquivo OPML. Veja [importe seus dados](subscriptions.md#importe-seus-dados).
 **Download backup** salva toda a sua biblioteca em um arquivo que você pode importar de novo. Veja
 [faça backup da sua biblioteca](library.md#faça-backup-da-sua-biblioteca).
 
+A mesma seção cria um arquivo para outro aplicativo. Veja [exporte para outro
+aplicativo](library.md#exporte-para-outro-aplicativo).
+
 ## Recomendações
 
 Escolha quais tipos de vídeo podem aparecer nas suas recomendações: VODs (transmissões ao vivo
