@@ -45,7 +45,9 @@ describe('submitPlayerForm', () => {
 	let aliceRow: typeof usersTable.$inferSelect
 
 	beforeEach(async () => {
-		aliceRow = await userRowFactory.transient({ db }).create()
+		aliceRow = await userRowFactory
+			.transient({ db })
+			.create({ preferences: { dearrowThumbnails: false } })
 	})
 
 	// The specs share the checkout's database file, so a row left behind fails the next run.
@@ -71,7 +73,7 @@ describe('submitPlayerForm', () => {
 				sponsorblock: true,
 				dearrowTitles: false,
 				// Not posted: the page leaves the box out when the instance has no thumbnail server.
-				dearrowThumbnails: true,
+				dearrowThumbnails: false,
 				dearrowCasual: true,
 				sponsorblockCategories: {
 					intro: { segment: false, button: true },
