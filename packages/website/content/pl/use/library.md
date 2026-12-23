@@ -65,6 +65,9 @@ ukrytymi kanałami i filmami. Plik zawiera też prywatne playlisty, więc nie ud
 ma w nim konta, ustawień ani wyborów dotyczących rekomendacji (**Not interested**, **Don't recommend
 channel**).
 
+Na początku zaznaczone jest wszystko. Kopia zawiera tylko to, co zaznaczone, więc aby była pełna,
+zostaw zaznaczone wszystkie pola.
+
 Aby przywrócić bibliotekę, [zaimportuj plik](subscriptions.md#zaimportuj-swoje-dane) na tej samej
 stronie, na tym lub innym serwerze. Import dodaje tylko to, czego brakuje: obecne oceny i nowsze
 pozycje zostają, a brakujące filmy trafiają na górę twojej playlisty o tym samym tytule. Jeśli ta

@@ -70,6 +70,9 @@ Video sowie ausgeblendete Kanäle und Videos. Private Playlists sind enthalten, 
 unter Verschluss. Dein Konto, deine Einstellungen und deine Angaben zu Empfehlungen (**Not
 interested**, **Don't recommend channel**) sind nicht enthalten.
 
+Anfangs ist alles angehakt. Die Sicherung enthält nur, was angehakt ist, lass für eine vollständige
+also alle Häkchen gesetzt.
+
 Zum Wiederherstellen [importierst du die Datei](subscriptions.md#deine-daten-importieren) auf
 derselben Seite, auf diesem oder einem anderen Server. Der Import ergänzt nur, was fehlt: Deine
 jetzigen Bewertungen und neuere Positionen bleiben erhalten, und fehlende Videos kommen in deiner

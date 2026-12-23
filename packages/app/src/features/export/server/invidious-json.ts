@@ -1,4 +1,8 @@
-import type { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
+import {
+	PLAYLIST_KINDS,
+	systemPlaylistTitle,
+	type PLAYLIST_PRIVACY,
+} from '#/server/db/schema/library'
 import { isChannelId, isVideoId } from '#/server/youtube'
 
 import { jsonArray, jsonRows } from './json'
@@ -17,6 +21,8 @@ export interface InvidiousReader {
 	sizeOf: (character: string) => number
 	/** Whether to write empty `preferences`, the mark of a file made for TubeHaus. */
 	emptyPreferences: boolean
+	/** Whether the reader keeps a playlist's description and privacy; if not, the file doesn't tell them. */
+	details: boolean
 }
 
 const PRIVACY: Record<(typeof PLAYLIST_PRIVACY)[number], string> = {
@@ -46,7 +52,17 @@ function cut(title: string, ending: string, { maxTitle, sizeOf }: InvidiousReade
 	return `${kept.trimEnd() || UNTITLED}${ending}`
 }
 
-/** A title no other playlist of the file has: TubeHaus and our own import merge those with the same one. */
+/** The title our own import gives a playlist: one named like a built-in list gets a suffix there. */
+function importedTitle(title: string): string {
+	return PLAYLIST_KINDS.some((kind) => systemPlaylistTitle(kind) === title)
+		? `${title} (imported)`
+		: title
+}
+
+/**
+ * A title no other playlist of the file has, nor gets in our own import: that and TubeHaus merge
+ * playlists with the same one.
+ */
 function uniqueTitle(
 	title: string,
 	{ part, reader, taken }: { part: number; reader: InvidiousReader; taken: Set<string> },
@@ -54,11 +70,11 @@ function uniqueTitle(
 	const ending = part === 1 ? '' : ` (part ${part})`
 	let unique = cut(title, ending, reader)
 
-	for (let number = 2; taken.has(unique); number += 1) {
+	for (let number = 2; taken.has(importedTitle(unique)); number += 1) {
 		unique = cut(title, `${ending} (${number})`, reader)
 	}
 
-	taken.add(unique)
+	taken.add(importedTitle(unique))
 
 	return unique
 }
@@ -86,8 +102,8 @@ function* playlistRows(
 			yield [
 				{
 					title: uniqueTitle(plain, { part, reader, taken }),
-					description: description.toWellFormed().replaceAll('\0', ''),
-					privacy: PRIVACY[privacy],
+					description: reader.details ? description.toWellFormed().replaceAll('\0', '') : '',
+					privacy: PRIVACY[reader.details ? privacy : 'private'],
 					videos: ids.slice(start, start + reader.maxVideos),
 				},
 			]

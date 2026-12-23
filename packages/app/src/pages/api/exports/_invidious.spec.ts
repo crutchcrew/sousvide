@@ -107,7 +107,7 @@ describe('Invidious and TubeHaus exports', () => {
 		})
 	})
 
-	it('TubeHaus: the last watch first, and empty preferences', async () => {
+	it('TubeHaus: the last watch first, empty preferences, and no playlist details', async () => {
 		const user = await newUser()
 		seed(user)
 
@@ -120,7 +120,12 @@ describe('Invidious and TubeHaus exports', () => {
 			subscriptions: [CHANNEL],
 			preferences: {},
 			watch_history: ['invidious01', 'invidious03', 'invidious02'],
-			playlists: PLAYLISTS,
+			playlists: PLAYLISTS.map(({ title, videos }) => ({
+				title,
+				description: '',
+				privacy: 'Private',
+				videos,
+			})),
 		})
 	})
 
@@ -151,6 +156,28 @@ describe('Invidious and TubeHaus exports', () => {
 			'Watch later (imported)': ['invidious04'],
 		})
 	})
+
+	it.each(['invidious', 'tubehaus'])(
+		'%s: our import keeps a playlist apart from the built-in list it is named after',
+		async (format) => {
+			const [owner, other] = await Promise.all([newUser(), newUser()])
+			addPlaylist(owner, { title: 'Liked videos (imported)', at: 1 }, ['invidious01'])
+			fill(systemPlaylistId(owner.id, 'liked'), [{ id: 'invidious03', at: 10 }])
+
+			const response = await exported(owner, format)
+			await events(await confirm({ body: await response.text(), user: other, types: 'playlists' }))
+
+			expect(
+				stored(other.id).playlists.map(({ title, videos }) => [
+					title,
+					videos.map(({ videoId }) => videoId),
+				]),
+			).toEqual([
+				['Liked videos (imported)', ['invidious01']],
+				['Liked videos (2)', ['invidious03']],
+			])
+		},
+	)
 
 	it.each(['invidious', 'tubehaus'])(
 		'%s: has only what was chosen, and always a list of subscriptions',
