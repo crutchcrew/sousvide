@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn, vi } from 'bun:test'
 
 import { playbackFactory } from '../../tests/factories/playback'
-import { HLS_UNSUPPORTED } from '../errors'
+import { HLS_UNSUPPORTED, LOAD_FAILED, PlayerError, SESSION_EXPIRED } from '../errors'
 import type { Playback } from '../playback'
 import { lookups } from './engine-backend-test-harness'
 import { loadingEngine, pending, setupEngineTests, settleFetch, shaka } from './engine-test-harness'
@@ -16,7 +16,7 @@ function master(expires = EXPIRES): string {
 	return `/player/abcdefghijk/airplay/${expires}/signature/master.m3u8?u=upstream`
 }
 
-function hlsPlayback(mode: 'live' | 'direct' = 'live', expires = EXPIRES): Playback {
+function hlsPlayback(mode: 'live' | 'post-live' | 'direct' = 'live', expires = EXPIRES): Playback {
 	return playbackFactory.build({
 		mode,
 		protocol: 'hls',
@@ -26,7 +26,7 @@ function hlsPlayback(mode: 'live' | 'direct' = 'live', expires = EXPIRES): Playb
 			url: 'https://manifest.googlevideo.com/api/manifest/hls_variant/id/abcdefghijk',
 			format: 'hls',
 		},
-		durationSecs: mode === 'live' ? null : 600,
+		durationSecs: mode === 'direct' ? 600 : null,
 		airplay: { url: master(expires) },
 	})
 }
@@ -73,7 +73,7 @@ describe('player engine native HLS', () => {
 
 	afterEach(() => setSystemTime())
 
-	it.each(['live', 'direct'] as const)('plays a %s stream without Shaka', async (mode) => {
+	it.each(['live', 'post-live'] as const)('plays a %s stream without Shaka', async (mode) => {
 		const { engine, video, load, play, onError, onStatus } = await hlsEngine(hlsPlayback(mode))
 
 		expect(video.src).toBe(`http://localhost${master()}`)
@@ -102,7 +102,8 @@ describe('player engine native HLS', () => {
 	})
 
 	it.each([
-		['a recorded HLS stream without native support', hlsPlayback('direct'), ''],
+		['recorded HLS', hlsPlayback('direct'), 'maybe'],
+		['the HLS of an ended stream without native support', hlsPlayback('post-live'), ''],
 		['DASH with native support', playbackFactory.build({ airplay: { url: master() } }), 'maybe'],
 	] as const)('leaves %s to Shaka', async (_name, playback, canPlay) => {
 		const { video, load, onError } = await hlsEngine(playback, canPlay)
@@ -112,9 +113,9 @@ describe('player engine native HLS', () => {
 		expect(onError).not.toHaveBeenCalled()
 	})
 
-	it('seeks a recorded stream to the start time once its metadata is in', async () => {
-		const { engine, video, lookup } = await hlsEngine(hlsPlayback('direct'))
-		lookup.mockResolvedValue(hlsPlayback('direct'))
+	it('seeks an ended stream to the start time once its metadata is in', async () => {
+		const { engine, video, lookup } = await hlsEngine(hlsPlayback('post-live'))
+		lookup.mockResolvedValue(hlsPlayback('post-live'))
 		await engine.load('abcdefghijk', 42)
 		expect(video.currentTime).toBe(0)
 		video.dispatchEvent(new Event('loadedmetadata'))
@@ -161,6 +162,25 @@ describe('player engine native HLS', () => {
 		expect(video.src).toBe(`http://localhost${master(EXPIRES + 3600)}`)
 		video.dispatchEvent(new Event('loadedmetadata'))
 		expect(play).not.toHaveBeenCalled()
+	})
+
+	it('fails a live load that has no master, without Shaka', async () => {
+		const { load, onError } = await hlsEngine({ ...hlsPlayback(), airplay: null })
+
+		expect(load).not.toHaveBeenCalled()
+		expect(onError.mock.calls).toEqual([[LOAD_FAILED]])
+	})
+
+	it('stops trying once the lookup is refused', async () => {
+		const { lookup, onError } = await hlsEngine(hlsPlayback())
+		lookup.mockRejectedValue(new PlayerError(SESSION_EXPIRED))
+
+		vi.advanceTimersByTime(REFRESH_MS)
+		await settleFetch()
+		vi.advanceTimersByTime(10 * 60_000)
+		await settleFetch()
+		expect(lookup).toHaveBeenCalledTimes(1)
+		expect(onError.mock.calls).toEqual([[SESSION_EXPIRED]])
 	})
 
 	it('reloads a live stream a minute after the element fails, and plays it again', async () => {

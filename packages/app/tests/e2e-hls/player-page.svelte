@@ -1,0 +1,19 @@
+<!-- The player with the parts the HLS specs drive, as the watch page composes them. -->
+<script lang="ts">
+	import { Player } from '@sousvide/player'
+	import type { PlayerBackend } from '@sousvide/player/backend'
+
+	let { backend, live }: { backend: PlayerBackend; live: boolean } = $props()
+</script>
+
+<Player videoId="abcdefghijk" title="Synthetic HLS" poster="" {backend} {live}>
+	<Player.Video />
+	<Player.Loading />
+	<Player.Error />
+	<Player.Controls>
+		<Player.PlayButton />
+		<Player.LiveButton />
+		<Player.ProgressBar />
+	</Player.Controls>
+	<Player.Keyboard />
+</Player>

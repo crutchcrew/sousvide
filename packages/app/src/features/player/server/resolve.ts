@@ -398,7 +398,7 @@ async function liveFromManifests(
 	// Live HLS plays only where the browser plays HLS itself, from the `airplay` master below. In Shaka
 	// the segments download, but its transmuxer rejects them (TRANSMUXING_FAILED, 3018, on the main
 	// thread too), so the player shows an error instead. The cause is unknown: a synthetic H.264 and
-	// AAC segment transmuxes (packages/shaka/scripts/smoke-transmux.ts). HLS stays the fallback when
+	// AAC segment transmuxes (packages/shaka/scripts/smoke-muxed.ts). HLS stays the fallback when
 	// there is no DASH, but isn't offered as a choice next to it.
 	const sources: Protocol[] = []
 

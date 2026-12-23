@@ -18,6 +18,7 @@
 		"db:generate": "bun --bun drizzle-kit generate",
 		"mermaid": "for f in src/server/db/diagrams/*.mmd; do bunx @mermaid-js/mermaid-cli -i \"$f\" -o \"${f%.mmd}.svg\"; done",
 		"e2e": "vp run build && vp run @sousvide/website#build && bun --bun playwright test --grep-invert @youtube",
+		"e2e:hls": "bun --bun playwright test --config playwright.hls.config.ts",
 		"e2e:nightly": "vp run build && bun --bun playwright test --grep @youtube",
 		"perf:load": "bun perf/load.ts",
 		"perf:js": "bun perf/js-size.ts"

@@ -8,7 +8,8 @@ import * as v from 'valibot'
 import { fetchShaka, upstreamVersion } from './lib/fetch.ts'
 import { BundleMembers, BundleModule, type Members } from './lib/shaka-api.ts'
 import { checkManifests } from './smoke-manifests.ts'
-import { checkMuxedTransmux, checkTransmux } from './smoke-transmux.ts'
+import { checkMuxedTransmux } from './smoke-muxed.ts'
+import { checkTransmux } from './smoke-transmux.ts'
 
 // The package to check: this build's dist/ by default, or a directory such as the app's installed copy
 const packageDir = resolve(argv.at(2) ?? join(import.meta.dir, '..', 'dist'))

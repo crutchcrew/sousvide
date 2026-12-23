@@ -331,6 +331,14 @@ function httpStatus(error: shaka.util.Error): number | null {
 	return parsed.success ? parsed.output[1] : null
 }
 
+/**
+ * Whether a failed load needs another attempt scheduled: when nothing else retries. Trying again
+ * can't fix a `PlayerError`, except `LOAD_FAILED`, which also stands for a passing failure.
+ */
+function needsRetry(cause: unknown, unattended: boolean): boolean {
+	return unattended && (!(cause instanceof PlayerError) || cause.message === LOAD_FAILED)
+}
+
 function errorMessage(cause: unknown) {
 	if (
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof
@@ -1583,7 +1591,7 @@ export class Player {
 			this.#setStatus('error')
 			this.#events.onError?.(errorMessage(error))
 
-			return !unattended
+			return !needsRetry(error, unattended)
 		} finally {
 			if (!isStale()) {
 				this.#loadingId = null
@@ -2941,19 +2949,21 @@ export class Player {
 
 	//#region Native HLS
 	/**
-	 * The master the element plays without Shaka, when `playback` is HLS and the browser plays that.
-	 * Throws for a live stream it can't play: Shaka fails on YouTube's live HLS (see
-	 * `liveFromManifests` in the app's resolve.ts).
+	 * The master the element plays without Shaka, when `playback` is the HLS of a live stream (or one
+	 * that just ended) and the browser plays that. Shaka fails on YouTube's live HLS (see
+	 * `liveFromManifests` in the app's resolve.ts), so this throws for a live stream that can't play
+	 * natively. A recorded video plays in Shaka, with its quality levels and audio languages.
 	 */
-	#nativeUrl(playback: Playback): string | null {
-		if (playback.protocol !== 'hls') {
+	#nativeUrl({ protocol, mode, airplay }: Playback): string | null {
+		if (protocol !== 'hls' || mode === 'direct') {
 			return null
 		}
 
 		const native = playsHlsNatively(this.#video)
-		playerInvariant(native || playback.mode !== 'live', HLS_UNSUPPORTED)
+		const url = native && airplay !== null ? airplay.url : null
+		playerInvariant(url !== null || mode !== 'live', native ? LOAD_FAILED : HLS_UNSUPPORTED)
 
-		return native ? (playback.airplay?.url ?? null) : null
+		return url
 	}
 
 	/** The native counterpart of `#loadPlayback`: the browser refreshes the playlists and picks the level. */
