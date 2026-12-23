@@ -210,7 +210,10 @@ describe('player engine direct media forbidden recovery', () => {
 		expect(retried()).toBe(true)
 		player.getConfiguration().streaming.failureCallback(attestationStallError())
 		await settleFetch()
+		// Other DASH failures can still switch to another variant; a refusal meets them all.
+		expect(player.getConfiguration().streaming.maxDisabledTime).toBeGreaterThan(0)
 		expect(retried()).toBe(false)
+		expect(player.getConfiguration().streaming.maxDisabledTime).toBe(0)
 		// Expired URLs are worth a reload, so their 403s keep the usual handling.
 		setSystemTime((EXPIRES + 1) * 1000)
 		expect(retried()).toBe(true)

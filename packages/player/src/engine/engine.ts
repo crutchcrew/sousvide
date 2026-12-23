@@ -2010,6 +2010,8 @@ export class Player {
 
 			if (error && this.#mediaRefused(error)) {
 				event.preventDefault()
+				// YouTube refuses every variant alike, so don't try them in turn. The next load resets this.
+				player.configure('streaming.maxDisabledTime', 0)
 			}
 		})
 		player.addEventListener('error', (event: Event) => {
@@ -2509,16 +2511,6 @@ export class Player {
 			this.#backend.requestKind(url) === 'media' &&
 			(expiresAt === null || expiresAt * 1000 > Date.now())
 		)
-	}
-
-	/**
-	 * How long Shaka drops a variant that failed. SABR variants share one proxy, so switching cannot fix
-	 * an outage. Nor can it fix a refusal, which DASH meets on every variant (see `#mediaRefused`).
-	 */
-	#maxDisabledTime(protocol: Protocol): number {
-		return protocol === 'sabr' || this.#sabrRecoveryAttempted
-			? 0
-			: shaka.util.PlayerConfiguration.createDefault().streaming.maxDisabledTime
 	}
 
 	#failureMessage(error: shaka.util.Error): string {
@@ -3150,7 +3142,11 @@ export class Player {
 						: grownBufferAhead(this.#playingClock.playedMs / 1000),
 				bufferBehind: BASE_BUFFER.behind,
 				rebufferingGoal: this.#rebufferingGoal,
-				maxDisabledTime: this.#maxDisabledTime(protocol),
+				/* SABR variants share one proxy: switching variants cannot fix an outage. */
+				maxDisabledTime:
+					protocol === 'sabr'
+						? 0
+						: shaka.util.PlayerConfiguration.createDefault().streaming.maxDisabledTime,
 				segmentPrefetchLimit: tuned ? 2 : VOD_CONFIG.segmentPrefetchLimit,
 			},
 			manifest: {
