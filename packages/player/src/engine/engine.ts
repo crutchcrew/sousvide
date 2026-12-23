@@ -1862,7 +1862,7 @@ export class Player {
 						)
 						this.#markNetworkRecovery(error)
 						this.#setStatus('error')
-						this.#events.onError?.(errorMessage(error))
+						this.#events.onError?.(this.#failureMessage(error))
 					}
 
 					this.#scheduleStreamingRetry()
@@ -2004,6 +2004,14 @@ export class Player {
 			// oxlint-disable-next-line typescript/strict-boolean-expressions
 			this.#setStatus(buffering ? 'buffering' : 'ready')
 		})
+		player.getNetworkingEngine()?.addEventListener('retry', (event: Event) => {
+			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+			const { error } = event as Event & { error?: shaka.util.Error }
+
+			if (error && this.#mediaRefused(error)) {
+				event.preventDefault()
+			}
+		})
 		player.addEventListener('error', (event: Event) => {
 			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
 			const error = (event as Event & { detail?: shaka.util.Error }).detail
@@ -2057,7 +2065,7 @@ export class Player {
 				)
 				this.#markNetworkRecovery(error)
 				this.#setStatus('error')
-				this.#events.onError?.(errorMessage(error))
+				this.#events.onError?.(this.#failureMessage(error))
 			}
 
 			if (
@@ -2476,6 +2484,47 @@ export class Player {
 		return now - this.#manifestFailedAt >= LIVE_MANIFEST_OUTAGE_MS
 	}
 
+	/**
+	 * Whether YouTube refuses this video for good: DASH is the last resort once the SABR session was
+	 * refused, so a 403 on DASH media whose URLs are still fresh is the same refusal. Asking again
+	 * can't help, and Shaka's retries outlast `ACCESS_RECOVERY_INTERVAL_MS`, so reloads would repeat
+	 * for ever behind a spinner.
+	 */
+	#mediaRefused(error: shaka.util.Error): boolean {
+		const playback = this.#playback
+
+		if (
+			!this.#sabrRecoveryAttempted ||
+			playback?.protocol !== 'dash' ||
+			httpStatus(error) !== 403
+		) {
+			return false
+		}
+
+		const url = failedRequestUrl(error)
+		const expiresAt = playbackExpiry(playback)
+
+		return (
+			url !== null &&
+			this.#backend.requestKind(url) === 'media' &&
+			(expiresAt === null || expiresAt * 1000 > Date.now())
+		)
+	}
+
+	/**
+	 * How long Shaka drops a variant that failed. SABR variants share one proxy, so switching cannot fix
+	 * an outage. Nor can it fix a refusal, which DASH meets on every variant (see `#mediaRefused`).
+	 */
+	#maxDisabledTime(protocol: Protocol): number {
+		return protocol === 'sabr' || this.#sabrRecoveryAttempted
+			? 0
+			: shaka.util.PlayerConfiguration.createDefault().streaming.maxDisabledTime
+	}
+
+	#failureMessage(error: shaka.util.Error): string {
+		return this.#mediaRefused(error) ? SABR_ATTESTATION_ERROR : errorMessage(error)
+	}
+
 	#recoverSabr(error: shaka.util.Error, reportedErrors?: WeakSet<shaka.util.Error>): boolean {
 		return (
 			this.#recoverSabrAttestationStall(error, reportedErrors) ||
@@ -2501,7 +2550,7 @@ export class Player {
 				return true
 			}
 
-			if (!this.#refreshExpiredUrls('forbidden')) {
+			if (this.#mediaRefused(error) || !this.#refreshExpiredUrls('forbidden')) {
 				return false
 			}
 
@@ -3101,11 +3150,7 @@ export class Player {
 						: grownBufferAhead(this.#playingClock.playedMs / 1000),
 				bufferBehind: BASE_BUFFER.behind,
 				rebufferingGoal: this.#rebufferingGoal,
-				/* SABR variants share one proxy: switching variants cannot fix an outage. */
-				maxDisabledTime:
-					protocol === 'sabr'
-						? 0
-						: shaka.util.PlayerConfiguration.createDefault().streaming.maxDisabledTime,
+				maxDisabledTime: this.#maxDisabledTime(protocol),
 				segmentPrefetchLimit: tuned ? 2 : VOD_CONFIG.segmentPrefetchLimit,
 			},
 			manifest: {

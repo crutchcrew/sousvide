@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn, vi }
 import { playbackFactory } from '../../tests/factories/playback'
 import { PlaybackDiagnostics } from './diagnostics'
 import { DASH_LOOKUP, delayPlaybackResponse, lookups } from './engine-backend-test-harness'
+import { attestationStallError } from './engine-sabr-attestation-test-harness'
 import { pending, setupEngineTests, settleFetch, shaka } from './engine-test-harness'
 import {
+	EXPIRES,
 	START,
 	VOD_SEGMENT,
 	expiringEngine,
@@ -140,7 +142,7 @@ describe('player engine direct media forbidden recovery', () => {
 		},
 	)
 
-	it('keeps DASH after the SABR cold-start watchdog fallback when media returns 403', async () => {
+	it('keeps DASH after the SABR cold-start watchdog fallback when expired media returns 403', async () => {
 		const { video, player, fail, lookup, onError } = await expiringEngine({
 			...sabrVod(),
 			poTokenMinted: false,
@@ -155,11 +157,63 @@ describe('player engine direct media forbidden recovery', () => {
 		await settleFetch()
 
 		expect(lookups(lookup)).toEqual([DASH_LOOKUP])
+		setSystemTime((EXPIRES + 1) * 1000)
 		fail()
 		await settleFetch()
 
 		expect(lookups(lookup)).toEqual([DASH_LOOKUP, DASH_LOOKUP])
 		expect(onError).not.toHaveBeenCalled()
+	})
+
+	it('stops with the reason when YouTube refuses the SABR session and then fresh DASH media', async () => {
+		const { player, video, fail, lookup, onError, onStatus } = await expiringEngine(sabrVod())
+		lookup.mockResolvedValue(directVod())
+		Object.defineProperty(video, 'paused', { configurable: true, value: false })
+		player.getConfiguration().streaming.failureCallback(attestationStallError())
+		await settleFetch()
+		expect(lookups(lookup)).toEqual([DASH_LOOKUP])
+
+		// Shaka's own retries of a refused segment take longer than the reload cooldown.
+		vi.advanceTimersByTime(120_000)
+		setSystemTime((START + 120) * 1000)
+		fail(VOD_SEGMENT, true)
+		await settleFetch()
+
+		expect(lookup).toHaveBeenCalledTimes(1)
+		expect(onStatus).toHaveBeenLastCalledWith('error')
+		expect(onError.mock.calls).toEqual([
+			["YouTube stopped this stream because the server couldn't verify itself. Try again later."],
+		])
+	})
+
+	it('asks Shaka to retry DASH media 403s unless YouTube refused the SABR session', async () => {
+		const { player, lookup } = await expiringEngine(sabrVod())
+		lookup.mockResolvedValue(directVod())
+
+		function retried(): boolean {
+			const error = new shaka.util.Error(
+				shaka.util.Error.Severity.RECOVERABLE,
+				shaka.util.Error.Category.NETWORK,
+				shaka.util.Error.Code.BAD_HTTP_STATUS,
+				VOD_SEGMENT,
+				403,
+			)
+
+			const event = new shaka.util.FakeEvent('retry', new Map([['error', error]]))
+			Object.assign(event, { cancelable: true })
+
+			player.getNetworkingEngine()?.dispatchEvent(event)
+
+			return !event.defaultPrevented
+		}
+
+		expect(retried()).toBe(true)
+		player.getConfiguration().streaming.failureCallback(attestationStallError())
+		await settleFetch()
+		expect(retried()).toBe(false)
+		// Expired URLs are worth a reload, so their 403s keep the usual handling.
+		setSystemTime((EXPIRES + 1) * 1000)
+		expect(retried()).toBe(true)
 	})
 
 	it('keeps the switch budget across same-video reloads and resets it for a new video', async () => {
