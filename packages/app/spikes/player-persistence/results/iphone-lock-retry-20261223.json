@@ -21,21 +21,10 @@
 	"wentBack": false,
 	"run": {
 		"seconds": 28.874,
-		"currentTime": [
-			0.506497792,
-			29.37994324
-		],
+		"currentTime": [0.506497792, 29.37994324],
 		"lagMs": 1,
-		"bufferEnd": [
-			12.010666666666667,
-			56
-		],
-		"videoSegmentsByPhase": [
-			9,
-			18,
-			20,
-			29
-		]
+		"bufferEnd": [12.010666666666667, 56],
+		"videoSegmentsByPhase": [9, 18, 20, 29]
 	},
 	"steady": {
 		"longestFreezeMs": 0,
@@ -48,20 +37,11 @@
 			"hostMovedAtomically": 0,
 			"swapMs": 10,
 			"pausedAfter": false,
-			"currentTime": [
-				7.541655236,
-				7.55080779
-			],
-			"bufferEnd": [
-				32,
-				32
-			],
+			"currentTime": [7.541655236, 7.55080779],
+			"bufferEnd": [32, 32],
 			"bufferGrewTo": 36.010666666666665,
 			"staySeconds": 15,
-			"readyState": [
-				4,
-				4
-			],
+			"readyState": [4, 4],
 			"lagMs": 0,
 			"longestFreezeMs": 0,
 			"longestFrameGapMs": 49
@@ -72,20 +52,11 @@
 			"hostMovedAtomically": 0,
 			"swapMs": 3,
 			"pausedAfter": false,
-			"currentTime": [
-				22.370236854,
-				22.37366242
-			],
-			"bufferEnd": [
-				38.016,
-				40
-			],
+			"currentTime": [22.370236854, 22.37366242],
+			"bufferEnd": [38.016, 40],
 			"bufferGrewTo": 56,
 			"staySeconds": 7,
-			"readyState": [
-				4,
-				4
-			],
+			"readyState": [4, 4],
 			"lagMs": 0,
 			"longestFreezeMs": 0,
 			"longestFrameGapMs": 48
@@ -123,153 +94,42 @@
 		}
 	},
 	"events": [
-		[
-			199,
-			"emptied"
-		],
-		[
-			201,
-			"loadstart"
-		],
-		[
-			202,
-			"sourceopen"
-		],
-		[
-			203,
-			"startstreaming"
-		],
-		[
-			216,
-			"sourceclose"
-		],
-		[
-			216,
-			"endstreaming"
-		],
-		[
-			216,
-			"abort"
-		],
-		[
-			216,
-			"emptied"
-		],
-		[
-			217,
-			"loadstart"
-		],
-		[
-			217,
-			"sourceopen"
-		],
-		[
-			239,
-			"startstreaming"
-		],
-		[
-			240,
-			"play"
-		],
-		[
-			240,
-			"waiting"
-		],
-		[
-			273,
-			"pause"
-		],
-		[
-			1099,
-			"play"
-		],
-		[
-			1099,
-			"playing"
-		],
-		[
-			2553,
-			"endstreaming"
-		],
-		[
-			8967,
-			"swapped to /"
-		],
-		[
-			23623,
-			"startstreaming"
-		],
-		[
-			23789,
-			"swapped to /watch"
-		],
-		[
-			26166,
-			"endstreaming"
-		],
-		[
-			30796,
-			"navigations done"
-		],
-		[
-			47675,
-			"startstreaming"
-		],
-		[
-			51346,
-			"endstreaming"
-		],
-		[
-			71725,
-			"startstreaming"
-		],
-		[
-			75429,
-			"endstreaming"
-		],
-		[
-			95763,
-			"startstreaming"
-		],
-		[
-			99300,
-			"endstreaming"
-		],
-		[
-			119809,
-			"startstreaming"
-		],
-		[
-			123212,
-			"endstreaming"
-		],
-		[
-			138101,
-			"pause"
-		],
-		[
-			138249,
-			"page hidden"
-		],
-		[
-			204358,
-			"page visible"
-		],
-		[
-			204365,
-			"play"
-		],
-		[
-			204366,
-			"playing"
-		],
-		[
-			210374,
-			"startstreaming"
-		],
-		[
-			213067,
-			"endstreaming"
-		]
+		[199, "emptied"],
+		[201, "loadstart"],
+		[202, "sourceopen"],
+		[203, "startstreaming"],
+		[216, "sourceclose"],
+		[216, "endstreaming"],
+		[216, "abort"],
+		[216, "emptied"],
+		[217, "loadstart"],
+		[217, "sourceopen"],
+		[239, "startstreaming"],
+		[240, "play"],
+		[240, "waiting"],
+		[273, "pause"],
+		[1099, "play"],
+		[1099, "playing"],
+		[2553, "endstreaming"],
+		[8967, "swapped to /"],
+		[23623, "startstreaming"],
+		[23789, "swapped to /watch"],
+		[26166, "endstreaming"],
+		[30796, "navigations done"],
+		[47675, "startstreaming"],
+		[51346, "endstreaming"],
+		[71725, "startstreaming"],
+		[75429, "endstreaming"],
+		[95763, "startstreaming"],
+		[99300, "endstreaming"],
+		[119809, "startstreaming"],
+		[123212, "endstreaming"],
+		[138101, "pause"],
+		[138249, "page hidden"],
+		[204358, "page visible"],
+		[204365, "play"],
+		[204366, "playing"],
+		[210374, "startstreaming"],
+		[213067, "endstreaming"]
 	]
 }
