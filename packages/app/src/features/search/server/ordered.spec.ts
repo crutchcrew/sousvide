@@ -135,13 +135,15 @@ describe('ordered', () => {
 		// SAFETY: This fake implements the only client method used; youtubei.js's private fields and execute overloads prevent structural typing.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- A parsed-search-only client stub cannot implement the unused private client surface.
 		const searchClient = { actions: { execute } } as unknown as Innertube
-		spyOn(youtubeModule, 'youtube').mockResolvedValue(searchClient)
+		const client = spyOn(youtubeModule, 'youtube').mockResolvedValue(searchClient)
 		const request = spyOn(rotation, 'requestProxyRotation').mockResolvedValue(true)
 
 		const items = await searchItems({ query: 'refused-address', sp: toYtParams(defaultFilters()) })
 
 		expect(items.map((item) => item.kind)).toEqual(['video'])
 		expect(request).toHaveBeenCalledTimes(1)
+		// The rotation reset the client, so the retry has to ask for the new one.
+		expect(client).toHaveBeenCalledTimes(2)
 	})
 
 	it('does not cache later pages', async () => {
