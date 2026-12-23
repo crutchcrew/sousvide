@@ -64,6 +64,9 @@ As playlists privadas estão incluídas, então mantenha o arquivo em um lugar p
 configurações e suas escolhas de recomendação (**Not interested**, **Don't recommend channel**) não
 fazem parte dele.
 
+No início, tudo está marcado. O backup só contém o que estiver marcado; para um backup completo,
+deixe todas as caixas marcadas.
+
 Para restaurar, [importe o arquivo](subscriptions.md#importe-seus-dados) na mesma página, neste
 servidor ou em outro. A importação só adiciona o que falta: suas avaliações atuais e as posições
 mais recentes são mantidas, e os vídeos que faltam vão para o topo da sua playlist de mesmo título.
