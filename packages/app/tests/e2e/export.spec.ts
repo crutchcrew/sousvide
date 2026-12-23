@@ -101,6 +101,30 @@ test.describe('export', () => {
 		expect(exported).not.toHaveProperty('preferences')
 	})
 
+	test('an export offers only what the format holds, and nothing to download without a choice', async ({
+		page,
+	}) => {
+		await register(page, credentialsFactory.build())
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		await page.goto('/account/data')
+
+		const section = page.getByRole('region', { name: 'Export your library' })
+		await section.getByRole('checkbox', { name: 'Watch history' }).uncheck()
+		await section.getByLabel('Format').selectOption('OPML')
+		const playlists = section.getByRole('checkbox', { name: /Playlists.*only subscriptions/u })
+		await expect(playlists).toBeDisabled()
+		await expect(playlists).not.toBeChecked()
+		await section.getByRole('checkbox', { name: 'Subscriptions', exact: true }).uncheck()
+		await expect(section.getByRole('link', { name: 'Download OPML file' })).toBeDisabled()
+		await expect(section.getByText('Select at least one to download.')).toBeVisible()
+
+		// What was unticked stays so for the next format.
+		await section.getByLabel('Format').selectOption('sousvide backup')
+		await expect(section.getByRole('checkbox', { name: 'Watch history' })).not.toBeChecked()
+		await expect(section.getByRole('checkbox', { name: 'Playlists' })).toBeChecked()
+	})
+
 	test('exports to NewPipe as a database, and says that importing it replaces everything', async ({
 		page,
 	}) => {
@@ -138,29 +162,5 @@ test.describe('export', () => {
 			['Watch later'],
 		])
 		database.close()
-	})
-
-	test('an export offers only what the format holds, and nothing to download without a choice', async ({
-		page,
-	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
-		await page.goto('/account/data')
-
-		const section = page.getByRole('region', { name: 'Export your library' })
-		await section.getByRole('checkbox', { name: 'Watch history' }).uncheck()
-		await section.getByLabel('Format').selectOption('OPML')
-		const playlists = section.getByRole('checkbox', { name: /Playlists.*only subscriptions/u })
-		await expect(playlists).toBeDisabled()
-		await expect(playlists).not.toBeChecked()
-		await section.getByRole('checkbox', { name: 'Subscriptions', exact: true }).uncheck()
-		await expect(section.getByRole('link', { name: 'Download OPML file' })).toBeDisabled()
-		await expect(section.getByText('Select at least one to download.')).toBeVisible()
-
-		// What was unticked stays so for the next format.
-		await section.getByLabel('Format').selectOption('sousvide backup')
-		await expect(section.getByRole('checkbox', { name: 'Watch history' })).not.toBeChecked()
-		await expect(section.getByRole('checkbox', { name: 'Playlists' })).toBeChecked()
 	})
 })

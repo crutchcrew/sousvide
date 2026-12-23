@@ -85,20 +85,20 @@ Um deine Bibliothek in eine andere App mitzunehmen, wähle im selben Abschnitt u
 Data** deren Format, entferne die Häkchen bei allem, was nicht mit soll, und lade die Datei
 herunter. Was ein Format nicht aufnehmen kann, steht dort mit dem Grund.
 
-| Format                | Für                                            | Was erhalten bleibt                                                                                                                                   |
-| --------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup       | sousvide, auf diesem oder einem anderen Server | Alles: Abos, Playlists, positiv und negativ bewertete Videos, Watch later, Verlauf mit Zeiten und Positionen, ausgeblendete Kanäle und Videos         |
-| Invidious             | Invidious                                      | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos und Watch later als private Playlists, Verlauf ohne Zeiten und Positionen |
-| TubeHaus              | TubeHaus                                       | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists, Verlauf ohne Zeiten und Positionen                                           |
-| NewPipe               | NewPipe ab 0.27                                | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists, Verlauf mit Zeiten und Positionen                                            |
-| NewPipe subscriptions | NewPipe                                        | Nur Abos                                                                                                                                              |
-| Piped                 | Piped                                          | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists                                                                               |
-| OPML                  | Feedreader und jede App, die OPML importiert   | Nur Abos                                                                                                                                              |
+| Format          | Für                                            | Was erhalten bleibt                                                                                                                                   |
+| --------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, auf diesem oder einem anderen Server | Alles: Abos, Playlists, positiv und negativ bewertete Videos, Watch later, Verlauf mit Zeiten und Positionen, ausgeblendete Kanäle und Videos         |
+| Invidious       | Invidious                                      | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos und Watch later als private Playlists, Verlauf ohne Zeiten und Positionen |
+| TubeHaus        | TubeHaus                                       | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists, Verlauf ohne Zeiten und Positionen                                           |
+| OPML            | Feedreader und jede App, die OPML importiert   | Nur Abos                                                                                                                                              |
 
-Öffne in Invidious **Settings → Import/export data** und wähle **Import Invidious JSON data**.
-Invidious nimmt höchstens 500 Videos pro Playlist an, deshalb kommt eine längere in Teilen an, etwa
-„Mix“ und „Mix (part 2)“; bei TubeHaus liegt die Grenze bei 5.000. Wer dieselbe Datei zweimal in
-Invidious importiert, bekommt ihre Playlists doppelt.
+Die Formate für NewPipe und Piped:
+
+| Format                | Für             | Was erhalten bleibt                                                                                        |
+| --------------------- | --------------- | ---------------------------------------------------------------------------------------------------------- |
+| NewPipe               | NewPipe ab 0.27 | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists, Verlauf mit Zeiten und Positionen |
+| NewPipe subscriptions | NewPipe         | Nur Abos                                                                                                   |
+| Piped                 | Piped           | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists                                    |
 
 Der Import der NewPipe-Datei ersetzt alle Abos, den Verlauf und die Playlists in NewPipe, auch die
 Arten von Daten, die du weggelassen hast. Öffne in NewPipe **Settings → Backup and restore**, wähle
@@ -122,3 +122,8 @@ Die Piped-Datei ist ein ZIP, das Piped nicht öffnen kann, also entpacke es zuer
 `subscriptions.json` in Piped auf der Seite Subscriptions und `playlists.json` auf der Seite
 Playlists. Leere Playlists fehlen darin, und wer `playlists.json` zweimal importiert, bekommt die
 Playlists doppelt.
+
+Öffne in Invidious **Settings → Import/export data** und wähle **Import Invidious JSON data**.
+Invidious nimmt höchstens 500 Videos pro Playlist an, deshalb kommt eine längere in Teilen an, etwa
+„Mix“ und „Mix (part 2)“; bei TubeHaus liegt die Grenze bei 5.000. Wer dieselbe Datei zweimal in
+Invidious importiert, bekommt ihre Playlists doppelt.

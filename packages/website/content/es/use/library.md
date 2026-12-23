@@ -81,20 +81,20 @@ Para llevarte tu biblioteca a otra aplicación, elige su formato en la misma sec
 Data**, desmarca lo que no quieras incluir y descarga el archivo. Lo que un formato no puede guardar
 aparece ahí con el motivo.
 
-| Formato               | Para                                                      | Qué conserva                                                                                                                                            |
-| --------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup       | sousvide, en este servidor o en otro                      | Todo: suscripciones, playlists, vídeos que te gustan y que no te gustan, Watch later, historial con horas y posiciones, canales y vídeos ocultos        |
-| Invidious             | Invidious                                                 | Suscripciones, playlists con su descripción y privacidad, vídeos que te gustan y Watch later como playlists privadas, historial sin horas ni posiciones |
-| TubeHaus              | TubeHaus                                                  | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists, historial sin horas ni posiciones                                          |
-| NewPipe               | NewPipe 0.27 o posterior                                  | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists, historial con horas y posiciones                                           |
-| NewPipe subscriptions | NewPipe                                                   | Solo suscripciones                                                                                                                                      |
-| Piped                 | Piped                                                     | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists                                                                             |
-| OPML                  | Lectores de feeds y cualquier aplicación que importe OPML | Solo suscripciones                                                                                                                                      |
+| Formato         | Para                                                      | Qué conserva                                                                                                                                            |
+| --------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, en este servidor o en otro                      | Todo: suscripciones, playlists, vídeos que te gustan y que no te gustan, Watch later, historial con horas y posiciones, canales y vídeos ocultos        |
+| Invidious       | Invidious                                                 | Suscripciones, playlists con su descripción y privacidad, vídeos que te gustan y Watch later como playlists privadas, historial sin horas ni posiciones |
+| TubeHaus        | TubeHaus                                                  | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists, historial sin horas ni posiciones                                          |
+| OPML            | Lectores de feeds y cualquier aplicación que importe OPML | Solo suscripciones                                                                                                                                      |
 
-En Invidious, abre **Settings → Import/export data** y elige **Import Invidious JSON data**.
-Invidious admite como máximo 500 vídeos por playlist, así que una más larga llega en partes, como
-«Mix» y «Mix (part 2)»; para TubeHaus el límite es 5000. Si importas el mismo archivo dos veces en
-Invidious, sus playlists se crean dos veces.
+Los formatos para NewPipe y Piped:
+
+| Formato               | Para                     | Qué conserva                                                                                                  |
+| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| NewPipe               | NewPipe 0.27 o posterior | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists, historial con horas y posiciones |
+| NewPipe subscriptions | NewPipe                  | Solo suscripciones                                                                                            |
+| Piped                 | Piped                    | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists                                   |
 
 Al importar el archivo de NewPipe se reemplazan todas las suscripciones, el historial y las
 playlists de NewPipe, incluso los tipos de datos que hayas dejado fuera. En NewPipe, abre **Settings
@@ -116,3 +116,8 @@ El archivo de Piped es un ZIP que Piped no puede abrir, así que descomprímelo 
 importa `subscriptions.json` en la página Subscriptions de Piped y `playlists.json` en su página
 Playlists. Las playlists vacías no se incluyen, y si importas `playlists.json` dos veces, sus
 playlists se crean dos veces.
+
+En Invidious, abre **Settings → Import/export data** y elige **Import Invidious JSON data**.
+Invidious admite como máximo 500 vídeos por playlist, así que una más larga llega en partes, como
+«Mix» y «Mix (part 2)»; para TubeHaus el límite es 5000. Si importas el mismo archivo dos veces en
+Invidious, sus playlists se crean dos veces.

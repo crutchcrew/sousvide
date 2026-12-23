@@ -80,20 +80,20 @@ Aby przenieść bibliotekę do innej aplikacji, wybierz jej format w tej samej s
 Data**, odznacz to, czego nie chcesz zabierać, i pobierz plik. Czego dany format nie pomieści, widać
 tam wraz z powodem.
 
-| Format                | Dla                                                      | Co zachowuje                                                                                                                                   |
-| --------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup       | sousvide, na tym lub innym serwerze                      | Wszystko: subskrypcje, playlisty, filmy ocenione pozytywnie i negatywnie, Watch later, historię z czasami i pozycjami, ukryte kanały i filmy   |
-| Invidious             | Invidious                                                | Subskrypcje, playlisty z opisem i prywatnością, filmy ocenione pozytywnie i Watch later jako prywatne playlisty, historię bez czasów i pozycji |
-| TubeHaus              | TubeHaus                                                 | Subskrypcje, playlisty, filmy ocenione pozytywnie i Watch later jako playlisty, historię bez czasów i pozycji                                  |
-| NewPipe               | NewPipe 0.27 lub nowszy                                  | Subskrypcje, playlisty, filmy ocenione pozytywnie i Watch later jako playlisty, historię z czasami i pozycjami                                 |
-| NewPipe subscriptions | NewPipe                                                  | Tylko subskrypcje                                                                                                                              |
-| Piped                 | Piped                                                    | Subskrypcje, playlisty, filmy ocenione pozytywnie i Watch later jako playlisty                                                                 |
-| OPML                  | Czytniki kanałów i każda aplikacja, która importuje OPML | Tylko subskrypcje                                                                                                                              |
+| Format          | Dla                                                      | Co zachowuje                                                                                                                                   |
+| --------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, na tym lub innym serwerze                      | Wszystko: subskrypcje, playlisty, filmy ocenione pozytywnie i negatywnie, Watch later, historię z czasami i pozycjami, ukryte kanały i filmy   |
+| Invidious       | Invidious                                                | Subskrypcje, playlisty z opisem i prywatnością, filmy ocenione pozytywnie i Watch later jako prywatne playlisty, historię bez czasów i pozycji |
+| TubeHaus        | TubeHaus                                                 | Subskrypcje, playlisty, filmy ocenione pozytywnie i Watch later jako playlisty, historię bez czasów i pozycji                                  |
+| OPML            | Czytniki kanałów i każda aplikacja, która importuje OPML | Tylko subskrypcje                                                                                                                              |
 
-W Invidious otwórz **Settings → Import/export data** i wybierz **Import Invidious JSON data**.
-Invidious przyjmuje najwyżej 500 filmów na playlistę, więc dłuższa trafia tam w częściach, na
-przykład „Mix” i „Mix (part 2)”; dla TubeHaus limit wynosi 5000. Dwukrotny import tego samego pliku
-do Invidious tworzy jego playlisty dwa razy.
+Formaty dla NewPipe i Piped:
+
+| Format                | Dla                     | Co zachowuje                                                                                                   |
+| --------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
+| NewPipe               | NewPipe 0.27 lub nowszy | Subskrypcje, playlisty, filmy ocenione pozytywnie i Watch later jako playlisty, historię z czasami i pozycjami |
+| NewPipe subscriptions | NewPipe                 | Tylko subskrypcje                                                                                              |
+| Piped                 | Piped                   | Subskrypcje, playlisty, filmy ocenione pozytywnie i Watch later jako playlisty                                 |
 
 Import pliku NewPipe zastępuje w NewPipe wszystkie subskrypcje, historię i playlisty, nawet te
 rodzaje danych, których w pliku nie ma. W NewPipe otwórz **Settings → Backup and restore**, wybierz
@@ -115,3 +115,8 @@ videos” wracają z dopiskiem „(imported)”.
 Plik dla Piped to ZIP, którego Piped nie otwiera, więc najpierw go rozpakuj. Potem zaimportuj
 `subscriptions.json` na stronie Subscriptions w Piped, a `playlists.json` na stronie Playlists.
 Puste playlisty są pomijane, a dwukrotny import `playlists.json` tworzy jego playlisty dwa razy.
+
+W Invidious otwórz **Settings → Import/export data** i wybierz **Import Invidious JSON data**.
+Invidious przyjmuje najwyżej 500 filmów na playlistę, więc dłuższa trafia tam w częściach, na
+przykład „Mix” i „Mix (part 2)”; dla TubeHaus limit wynosi 5000. Dwukrotny import tego samego pliku
+do Invidious tworzy jego playlisty dwa razy.
