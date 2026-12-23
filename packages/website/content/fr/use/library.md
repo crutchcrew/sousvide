@@ -90,12 +90,14 @@ Pour emporter votre bibliothèque dans une autre application, choisissez son for
 section de **Settings → Data**, décochez ce que vous ne voulez pas inclure et téléchargez le
 fichier. Ce qu'un format ne peut pas contenir y est indiqué avec la raison.
 
-| Format          | Pour                                                   | Ce qu'il conserve                                                                                                                                                       |
-| --------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, sur ce serveur ou un autre                   | Tout : abonnements, playlists, vidéos aimées et non aimées, Watch later, historique avec heures et positions, chaînes et vidéos masquées                                |
-| Invidious       | Invidious                                              | Abonnements, playlists avec leur description et leur confidentialité, vidéos aimées et Watch later sous forme de playlists privées, historique sans heures ni positions |
-| TubeHaus        | TubeHaus                                               | Abonnements, playlists, vidéos aimées et Watch later sous forme de playlists, historique sans heures ni positions                                                       |
-| OPML            | Lecteurs de flux et toute application qui importe OPML | Abonnements uniquement                                                                                                                                                  |
+| Format          | Pour                                                                               | Ce qu'il conserve                                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, sur ce serveur ou un autre                                               | Tout : abonnements, playlists, vidéos aimées et non aimées, Watch later, historique avec heures et positions, chaînes et vidéos masquées                                |
+| Google Takeout  | Applications qui importent un Google Takeout, comme LibreTube, NewPipe et TubeHaus | Abonnements, playlists avec leur description et leur confidentialité, vidéos aimées, Watch later, historique avec heures mais sans positions                            |
+| FreeTube        | FreeTube                                                                           | Abonnements, playlists avec leur description, vidéos aimées dans Favorites, Watch later, historique avec heures et positions                                            |
+| Invidious       | Invidious                                                                          | Abonnements, playlists avec leur description et leur confidentialité, vidéos aimées et Watch later sous forme de playlists privées, historique sans heures ni positions |
+| TubeHaus        | TubeHaus                                                                           | Abonnements, playlists, vidéos aimées et Watch later sous forme de playlists, historique sans heures ni positions                                                       |
+| OPML            | Lecteurs de flux et toute application qui importe OPML                             | Abonnements uniquement                                                                                                                                                  |
 
 Les formats pour NewPipe et Piped :
 
@@ -133,3 +135,16 @@ Dans Invidious, ouvrez **Settings → Import/export data** et choisissez **Impor
 data**. Invidious accepte au plus 500 vidéos par playlist : une playlist plus longue arrive donc en
 plusieurs parties, comme « Mix » et « Mix (part 2) » ; pour TubeHaus, la limite est de 5 000.
 Importer deux fois le même fichier dans Invidious crée ses playlists en double.
+
+Les fichiers Google Takeout et FreeTube sont des archives ZIP. Décompressez-les d'abord : la plupart
+des applications prennent les fichiers qu'elles contiennent un par un. Dans FreeTube, ouvrez
+**Settings → Data** et choisissez `freetube-profiles.db` pour **Import Subscriptions**,
+`freetube-playlists.db` pour **Import Playlists** et `freetube-history.db` pour **Import History**.
+Une vidéo importée remplace son entrée dans l'historique de FreeTube, même si celle-ci est plus
+récente : enregistrez d'abord une copie avec **Export History**.
+
+Pour déplacer votre bibliothèque d'un serveur sousvide à un autre, utilisez la sauvegarde sousvide.
+Réimporté dans sousvide, un fichier Google Takeout ou FreeTube perd les positions ainsi que la
+description et la confidentialité des playlists : un Takeout n'a pas de positions, et sousvide ne
+lit pas le reste. Il refuse aussi un Takeout de plus de 200 fichiers de playlists, en comptant Watch
+later, les vidéos aimées et `playlists.csv`.

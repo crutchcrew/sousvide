@@ -63,6 +63,19 @@ describe('export ZIP', () => {
 		])
 	})
 
+	it('keeps a title from being a Windows device, and leaves the ones that only look like it', async () => {
+		expect(
+			await names('CON.notes', 'aux .txt', 'Com1.a.b', 'CON', 'Concert.live', 'COM10.a'),
+		).toEqual([
+			'playlists/_CON.notes-videos.csv',
+			'playlists/_aux .txt-videos.csv',
+			'playlists/_Com1.a.b-videos.csv',
+			'playlists/CON-videos.csv',
+			'playlists/Concert.live-videos.csv',
+			'playlists/COM10.a-videos.csv',
+		])
+	})
+
 	it('tells apart names that a file system takes for one', async () => {
 		expect(await names('a/b', 'a:b', 'A_B', 'a_b (2)', 'caf\u00E9', 'cafe\u0301')).toEqual([
 			'playlists/a_b-videos.csv',
@@ -80,6 +93,15 @@ describe('export ZIP', () => {
 		expect(await names(long, long)).toEqual([
 			`playlists/${'🍲'.repeat(50)}-videos.csv`,
 			`playlists/${'🍲'.repeat(50)} (2)-videos.csv`,
+		])
+	})
+
+	it('tells apart a title and one that is the same once cut, but for a space', async () => {
+		const long = 'a'.repeat(199)
+
+		expect(await names(long, `${long} and more`)).toEqual([
+			`playlists/${long}-videos.csv`,
+			`playlists/${long} (2)-videos.csv`,
 		])
 	})
 

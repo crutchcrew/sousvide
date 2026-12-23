@@ -40,9 +40,37 @@ const FORMATS = {
 		},
 	},
 
-	// `takeout`
+	takeout: {
+		title: 'Google Takeout',
+		note: 'The files of a Google Takeout, which many apps import. Most take them one at a time, so unpack the ZIP first. YouTube itself can’t import them. Watch positions are left out.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: HELD,
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: missing('A Takeout has no dislikes.'),
+			hiddenChannels: missing('A Takeout has no hidden channels.'),
+			hiddenVideos: missing('A Takeout has no hidden videos.'),
+		},
+	},
 
-	// `freetube`
+	freetube: {
+		title: 'FreeTube',
+		note: 'Unpack the ZIP first, then open Settings → Data in FreeTube and import each file on its own: profiles as subscriptions, then playlists and history. Liked videos go to Favorites. Playlist privacy is left out.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: HELD,
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: missing('FreeTube has no dislikes.'),
+			hiddenChannels: missing(
+				'FreeTube keeps hidden channels in its settings, not in these files.',
+			),
+			hiddenVideos: missing('FreeTube has no hidden videos.'),
+		},
+	},
 
 	invidious: {
 		title: 'Invidious',

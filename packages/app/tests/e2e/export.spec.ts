@@ -101,6 +101,30 @@ test.describe('export', () => {
 		expect(exported).not.toHaveProperty('preferences')
 	})
 
+	test('exports to FreeTube as a ZIP with a file for each kind that was chosen', async ({
+		page,
+	}) => {
+		await register(page, credentialsFactory.build())
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		await page.goto('/account/data')
+
+		const section = page.getByRole('region', { name: 'Export your library' })
+		await section.getByLabel('Format').selectOption('FreeTube')
+		await expect(section.getByLabel('Format')).toHaveAccessibleDescription(/Unpack the ZIP first/u)
+		await section.getByRole('checkbox', { name: 'Watch history' }).uncheck()
+
+		const downloading = page.waitForEvent('download')
+		await section.getByRole('link', { name: 'Download FreeTube file' }).click()
+		const download = await downloading
+		expect(download.suggestedFilename()).toMatch(/^freetube-\d{4}-\d{2}-\d{2}\.zip$/u)
+
+		const saved = test.info().outputPath(download.suggestedFilename())
+		await download.saveAs(saved)
+		const files = unzipSync(await file(saved).bytes())
+		expect(Object.keys(files)).toEqual(['freetube-profiles.db', 'freetube-playlists.db'])
+	})
+
 	test('an export offers only what the format holds, and nothing to download without a choice', async ({
 		page,
 	}) => {

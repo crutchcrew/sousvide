@@ -21,14 +21,22 @@ const MAX_NAME_BYTES = 200
 /** Separators and what Windows refuses in a file name. */
 const UNSAFE = /[\p{Cc}/\\:*?"<>|]/gu
 
+/** Windows takes a name for a device by what is before its first dot: `CON.notes` is one, `CON-videos` is not. */
+const DEVICE = /^(?=(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *\.)/iu
+
 function safeName(text: string): string {
 	// Names that begin with a dot are hidden, or point to a folder.
-	const name = text.toWellFormed().replaceAll(UNSAFE, '_').replace(/^\.+/u, '_')
+	const name = text
+		.toWellFormed()
+		.replaceAll(UNSAFE, '_')
+		.replace(/^\.+/u, '_')
+		.replace(DEVICE, '_')
 
 	const bytes = new Uint8Array(MAX_NAME_BYTES)
 	const { read } = new TextEncoder().encodeInto(name, bytes)
 
-	return name.slice(0, read) || '_'
+	// The cut can end in a space, which an importer drops: two names would then be one.
+	return name.slice(0, read).trimEnd() || '_'
 }
 
 /** The entry's path, different from every one in `taken` also where case or Unicode form don't count. */
