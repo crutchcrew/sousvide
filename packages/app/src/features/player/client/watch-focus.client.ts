@@ -5,6 +5,7 @@ import {
 	focusProgress,
 	type WatchFocusState,
 } from './watch-focus'
+import { hasSelection, isBlocked, isFullscreen } from './watch-focus-guards.client'
 
 interface Gesture {
 	page: HTMLElement
@@ -18,6 +19,10 @@ interface Gesture {
 }
 
 let tracking = false
+
+let observer: IntersectionObserver | undefined
+
+let atTop = false
 
 let gesture: Gesture | null = null
 
@@ -51,47 +56,46 @@ function regionOf(target: EventTarget | null, page: HTMLElement): FocusRegion {
 	return target.closest('[data-watch-focus-backdrop]') ? 'backdrop' : 'content'
 }
 
-function startsInScroller(target: Element): boolean {
-	for (
-		let element: Element | null = target;
-		element && element !== document.body;
-		element = element.parentElement
-	) {
-		if (element.scrollHeight > element.clientHeight) {
-			const { overflowY } = getComputedStyle(element)
+function endGesture(): void {
+	gesture = null
 
-			if (overflowY === 'auto' || overflowY === 'scroll') {
-				return true
-			}
-		}
+	if (!atTop) {
+		document.removeEventListener('touchmove', onTouchMove)
+	}
+}
+
+function setAtTop(visible: boolean): void {
+	atTop = visible
+
+	if (atTop) {
+		document.addEventListener('touchmove', onTouchMove, { passive: false })
+	} else if (!gesture) {
+		document.removeEventListener('touchmove', onTouchMove)
+	}
+}
+
+function observeTop(): void {
+	const top = document.querySelector('#pull-to-refresh-top')
+
+	if (!top || !watchPage() || observer) {
+		return
 	}
 
-	return false
+	// The first touch can land before the observer reports the document-top marker.
+	setAtTop(scrollY <= 0)
+	observer = new IntersectionObserver((entries, source) => {
+		if (source === observer) {
+			setAtTop(entries.at(-1)?.isIntersecting ?? false)
+		}
+	})
+	observer.observe(top)
 }
 
-function hasSelection(): boolean {
-	return getSelection()?.isCollapsed === false
-}
-
-function isFullscreen(): boolean {
-	return (
-		Boolean(document.fullscreenElement) ||
-		document.querySelector('[data-inpage="true"], [data-watch-player] [data-fullscreen="true"]') !==
-			null
-	)
-}
-
-function isBlocked(target: EventTarget | null): boolean {
-	return (
-		isFullscreen() ||
-		document.querySelector('main[inert]') !== null ||
-		hasSelection() ||
-		(target instanceof Element &&
-			(target.closest(
-				'dialog, [aria-modal="true"], [role="menu"], #app-sidebar, input, textarea, select, [contenteditable]:not([contenteditable="false"])',
-			) !== null ||
-				startsInScroller(target)))
-	)
+function beforeSwap(): void {
+	observer?.disconnect()
+	observer = undefined
+	atTop = false
+	reset()
 }
 
 function drop(): void {
@@ -101,11 +105,11 @@ function drop(): void {
 		setFocus(page, 'off')
 	}
 
-	gesture = null
+	endGesture()
 }
 
 function reset(): void {
-	gesture = null
+	endGesture()
 	const page = watchPage()
 
 	if (page) {
@@ -114,7 +118,7 @@ function reset(): void {
 }
 
 function leave(page: HTMLElement): void {
-	gesture = null
+	endGesture()
 	setFocus(page, 'off')
 	page
 		.querySelector<HTMLElement>('[data-watch-player] [role="region"]')
@@ -165,12 +169,12 @@ function onTouchStart(event: TouchEvent): void {
 }
 
 function onTouchMove(event: TouchEvent): void {
-	const page = watchPage()
-	const touch = event.touches.item(0)
-
 	if (!gesture) {
 		return
 	}
+
+	const page = watchPage()
+	const touch = event.touches.item(0)
 
 	if (
 		page !== gesture.page ||
@@ -234,7 +238,7 @@ function onTouchEnd(event: TouchEvent): void {
 		}
 
 		if (scrollY <= 0) {
-			gesture = null
+			endGesture()
 			setFocus(page, 'on', 1)
 
 			return
@@ -284,10 +288,11 @@ export function trackWatchFocus(): void {
 
 	tracking = true
 	document.addEventListener('touchstart', onTouchStart, { passive: true })
-	document.addEventListener('touchmove', onTouchMove, { passive: false })
+	observeTop()
+	document.addEventListener('astro:page-load', observeTop)
 	document.addEventListener('touchend', onTouchEnd)
 	document.addEventListener('touchcancel', drop)
-	document.addEventListener('astro:before-swap', reset)
+	document.addEventListener('astro:before-swap', beforeSwap)
 	window.addEventListener('pageshow', onPageShow)
 	document.addEventListener('click', onClick)
 	document.addEventListener('keydown', onKeyDown)

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { videoId } from './setup/helpers'
+import { touchMoveListeners } from './setup/pull-to-refresh'
 
 const portrait = { width: 412, height: 915 }
 
@@ -205,18 +206,37 @@ test.describe('Watch focus', () => {
 		expect(Math.abs(centre.y - portrait.height / 2)).toBeLessThan(2)
 	})
 
-	test('leaving the page resets the view @youtube', async ({ page }) => {
+	test('only the top of a playable watch page blocks scrolling across navigation @youtube', async ({
+		page,
+	}) => {
 		await openWatch(page)
+		const client = await page.context().newCDPSession(page)
+		const documentHandle = await page.evaluateHandle(() => document)
+		await expect.poll(async () => touchMoveListeners(client)).toBe(1)
+		await page.evaluate(() => {
+			document.body.style.minHeight = '3000px'
+			globalThis.scrollTo(0, 20)
+		})
+		await expect.poll(async () => touchMoveListeners(client)).toBe(0)
+		await page.evaluate(() => {
+			globalThis.scrollTo(0, 0)
+		})
+		await expect.poll(async () => touchMoveListeners(client)).toBe(1)
 		await enterFocus(page)
 
 		await page.locator(`${siteHeader} a[href="/"]`).evaluate((link: HTMLAnchorElement) => {
 			link.click()
 		})
 		await expect(page).toHaveURL('/')
+		expect(await documentHandle.evaluate((before) => before === document)).toBe(true)
+		await expect.poll(async () => touchMoveListeners(client)).toBe(0)
 		await page.goBack()
 		await expect(page.locator('[data-watch-focus]')).toHaveAttribute('data-watch-focus', 'off')
 		await expect(page.locator(siteHeader)).toBeVisible()
 		await expect(page.locator('html')).not.toHaveCSS('overflow', 'hidden')
+		await expect.poll(async () => touchMoveListeners(client)).toBe(1)
+		await page.locator('h1').tap({ trial: true })
+		await enterFocus(page)
 	})
 
 	test('a watch page without a player has no focus view', async ({ page }) => {
