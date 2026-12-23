@@ -153,7 +153,10 @@ export function parseTubeHaus(source: JsonRecord, now: number): ParsedExport {
 
 	const exported = milliseconds(source.exported) ?? now
 	const dislikes = rows(source.dislikes)
-	const ids = dislikes.map((id) => text(id)).filter((id) => isVideoId(id))
+
+	const disliked = dislikes
+		.map((id) => ({ videoId: text(id) }))
+		.filter((row) => isVideoId(row.videoId))
 
 	return {
 		format: 'TubeHaus',
@@ -162,7 +165,7 @@ export function parseTubeHaus(source: JsonRecord, now: number): ParsedExport {
 		playlists: playlists(source.playlists, exported),
 		watchLater: videos(source.wl, exported),
 		liked: videos(source.likes, exported),
-		dislikes: { items: ids, skipped: dislikes.length - ids.length },
+		dislikes: { items: disliked, skipped: dislikes.length - disliked.length },
 		hiddenChannels: channels(source.blocked),
 	}
 }

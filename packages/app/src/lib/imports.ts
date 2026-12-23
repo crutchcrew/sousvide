@@ -13,7 +13,7 @@ export const IMPORT_TITLES: Record<ImportKind, string> = {
 	subscriptions: 'Subscriptions',
 	playlists: 'Playlists',
 	history: 'Watch history',
-	file: 'Another app (TubeHaus, Invidious, NewPipe, FreeTube, OPML)',
+	file: 'sousvide backup or another app (TubeHaus, Invidious, NewPipe, FreeTube, OPML)',
 	takeout: 'Google Takeout',
 	auto: 'Any supported export',
 }
@@ -32,6 +32,7 @@ export const IMPORT_SECTIONS = [
 	'liked',
 	'dislikes',
 	'hiddenChannels',
+	'hiddenVideos',
 ] as const
 
 export type ImportSection = (typeof IMPORT_SECTIONS)[number]

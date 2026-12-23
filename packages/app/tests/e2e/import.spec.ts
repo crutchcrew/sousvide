@@ -1,4 +1,4 @@
-import { write } from 'bun'
+import { file, write } from 'bun'
 
 import { expect, test } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
@@ -104,6 +104,50 @@ test.describe('file-first import', () => {
 		})
 
 		expect(await state.json()).toMatchObject({ viewer: { rating: -1 } })
+	})
+
+	test('downloads a backup that restores the library in a new account', async ({ page }) => {
+		await register(page, credentialsFactory.build())
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		await page.goto('/account/data')
+		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-server.json')
+		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
+		await page.getByRole('checkbox', { name: /Subscriptions/u }).uncheck()
+		await page.getByRole('button', { name: 'Import selected' }).click()
+		await expect(page.getByText('Import finished.')).toBeVisible()
+
+		const downloading = page.waitForEvent('download')
+		await page.getByRole('link', { name: 'Download backup' }).click()
+		const download = await downloading
+		expect(download.suggestedFilename()).toMatch(/^sousvide-backup-\d{4}-\d{2}-\d{2}\.json$/u)
+
+		const saved = test.info().outputPath(download.suggestedFilename())
+		await download.saveAs(saved)
+		expect(await file(saved).json()).toMatchObject({
+			format: 'sousvide-backup',
+			version: 1,
+			playlists: [{ title: 'Recipes', privacy: 'private' }],
+		})
+
+		await page.context().clearCookies()
+		await register(page, credentialsFactory.build())
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		await page.goto('/account/data')
+		await page.locator('input[type="file"]').setInputFiles(saved)
+		await expect(page.getByText(/^sousvide export · /u)).toBeVisible()
+		await page.getByRole('button', { name: 'Import selected' }).click()
+		await expect(page.getByText('Import finished.')).toBeVisible()
+
+		await page.goto('/feed/history')
+		await expect(page.locator('#history-list')).toContainText('Winter salad')
+		await expect(page.getByRole('progressbar', { name: 'Watch progress' })).toHaveAttribute(
+			'aria-valuenow',
+			'25',
+		)
+		await page.goto('/playlist?list=WL')
+		await expect(page.locator('#playlist-list > li')).toHaveText([/Making stock/u, /Winter salad/u])
 	})
 
 	test('shows TubeHaus progress even when the video has fallen out of history', async ({

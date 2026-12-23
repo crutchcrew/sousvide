@@ -60,3 +60,18 @@ sie zurückzuholen.
 
 **Not interested** und **Don't recommend channel** sind etwas anderes: Sie wirken sich nur auf die
 Empfehlungen aus. Siehe [Empfehlungseinstellungen](settings.md#empfehlungen).
+
+## Deine Bibliothek sichern
+
+Öffne **Settings → Data** und wähle **Download backup**. Du erhältst eine einzige `.json`-Datei mit
+deiner ganzen Bibliothek: Abos, Playlists mit Sichtbarkeit, Beschreibung und Reihenfolge, Watch
+later, positiv und negativ bewertete Videos, den Wiedergabeverlauf mit deiner Position in jedem
+Video sowie ausgeblendete Kanäle und Videos. Private Playlists sind enthalten, halte die Datei also
+unter Verschluss. Dein Konto, deine Einstellungen und deine Angaben zu Empfehlungen (**Not
+interested**, **Don't recommend channel**) sind nicht enthalten.
+
+Zum Wiederherstellen [importierst du die Datei](subscriptions.md#deine-daten-importieren) auf
+derselben Seite, auf diesem oder einem anderen Server. Der Import ergänzt nur, was fehlt: Deine
+jetzigen Bewertungen und neuere Positionen bleiben erhalten, und fehlende Videos kommen in deiner
+Playlist mit demselben Titel nach oben. Ist diese Playlist für mehr Personen sichtbar als die in der
+Sicherung, wird die gesicherte getrennt angelegt, mit „(imported)“ im Titel.

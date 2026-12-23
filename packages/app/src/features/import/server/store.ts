@@ -4,49 +4,29 @@ import { eq, sql } from 'drizzle-orm'
 
 import { db } from '#/server/db'
 import { chunks } from '#/server/db/chunks'
-import { hiddenChannelsTable } from '#/server/db/schema/feed'
 import {
 	PLAYLIST_ENTRY_KEY,
+	playlistsTable,
 	playlistVideosTable,
 	subscriptionsTable,
 	systemPlaylistId,
-	videoRatingsTable,
 } from '#/server/db/schema/library'
 import { IMPORT_LIMITS } from '#/server/limits'
 import { ranksAtTop, rerankByAddedAt } from '#/server/playlist-rank'
 
 import { selectHistoryToStore } from './history-cap'
 import { insertChannels, insertVideos, updatePlayerDurations } from './metadata'
-import { lastFirst, unrated, userPlaylistId, videoCount } from './playlist'
-import type { ParsedHistoryEntry, ParsedPlaylist, ParsedSubscription } from './takeout'
-
-/**
- * Rows per TRANSACTION: each import transaction covers at most this many rows so that
- * a long import doesn't block the event loop for long. Measured on a 422k-entry (150 MB) history:
- * 1,000 rows blocked ~110 ms per transaction (other requests p95 268 ms); 200 rows gives p95 84 ms.
- * The event loop is yielded between transactions so other requests can proceed.
- */
-const CHUNK_TX = 200
-
-export interface ImportCounts {
-	/** Rows that were new to the user's library. */
-	added: number
-	/** Rows that were already there (re-importing the same takeout is safe). */
-	existing: number
-}
-
-/** Each insert ignores rows the user already has, so its change count is the number added. */
-async function insertNew<T>(rows: T[], insert: (chunk: T[]) => number): Promise<ImportCounts> {
-	let added = 0
-
-	for (const chunk of chunks(rows, CHUNK_TX)) {
-		added += db.transaction(() => insert(chunk))
-		// oxlint-disable-next-line eslint/no-await-in-loop -- Let other requests run between write transactions.
-		await yieldToEventLoop()
-	}
-
-	return { added, existing: rows.length - added }
-}
+import {
+	dateLikes,
+	lastFirst,
+	unrated,
+	userPlaylist,
+	videoCount,
+	type Backup,
+	type ImportedPlaylist,
+} from './playlist'
+import { CHUNK_TX, insertNew, type ImportCounts } from './store-rows'
+import type { ParsedHistoryEntry, ParsedSubscription } from './takeout'
 
 export async function importSubscriptions(
 	userId: string,
@@ -64,33 +44,6 @@ export async function importSubscriptions(
 					createdAt: createdAt === undefined ? undefined : new Date(createdAt),
 				})),
 			)
-			.onConflictDoNothing()
-			.run().changes
-	})
-}
-
-export async function importHiddenChannels(
-	userId: string,
-	channels: ParsedSubscription[],
-): Promise<ImportCounts> {
-	return insertNew(channels, (chunk) => {
-		insertChannels(chunk.map(({ channelId, title }) => ({ id: channelId, title })))
-
-		return db
-			.insert(hiddenChannelsTable)
-			.values(chunk.map(({ channelId }) => ({ userId, channelId })))
-			.onConflictDoNothing()
-			.run().changes
-	})
-}
-
-export async function importDislikes(userId: string, ids: string[]): Promise<ImportCounts> {
-	return insertNew(ids, (chunk) => {
-		insertVideos(chunk.map((videoId) => ({ videoId })))
-
-		return db
-			.insert(videoRatingsTable)
-			.values(chunk.map((videoId) => ({ userId, videoId, value: -1 as const })))
 			.onConflictDoNothing()
 			.run().changes
 	})
@@ -209,33 +162,39 @@ export interface PlaylistImportCounts extends ImportCounts {
  * others by title into the playlist of that name (or a new one). Videos are only ever added.
  * Idempotent: re-running the same import is safe.
  *
- * New videos go on top, newest first and same-time ones in source order. Stored entries keep their
- * ranks: re-ranking would undo a manual order.
+ * New videos go on top, newest first and same-time ones in source order; a backup lists them in the
+ * playlist's own order, which is kept. Stored entries keep their ranks: re-ranking would undo a manual
+ * order.
  */
 export async function importPlaylists(
 	userId: string,
-	playlists: ParsedPlaylist[],
-	fromBackup = false,
+	playlists: ImportedPlaylist[],
+	backup: Backup = null,
 ): Promise<PlaylistImportCounts> {
 	const total: PlaylistImportCounts = { playlists: 0, added: 0, existing: 0 }
 
-	for (const { title, kind, videos } of playlists) {
-		const playlistId = kind
-			? systemPlaylistId(userId, kind)
-			: userPlaylistId(userId, title, fromBackup)
+	for (const playlist of playlists) {
+		const { kind, videos, updatedAt } = playlist
+
+		const { id: playlistId, created } = kind
+			? { id: systemPlaylistId(userId, kind), created: false }
+			: userPlaylist(userId, playlist, backup)
 
 		let added = 0
 
-		// Oldest first: each chunk goes above the one before, so the newest video ends at the top. The
+		// Bottom first: each chunk goes above the one before, so the newest video ends at the top. The
 		// source goes in reversed, so the stable sort leaves the first of same-time videos at the top.
-		const oldestFirst = lastFirst(videos).toSorted((a, b) => a.addedAt - b.addedAt)
+		const reversed = lastFirst(videos)
 
-		for (const batch of chunks(oldestFirst, CHUNK_TX)) {
+		const bottomFirst =
+			backup === null ? reversed.toSorted((a, b) => a.addedAt - b.addedAt) : reversed
+
+		for (const batch of chunks(bottomFirst, CHUNK_TX)) {
 			const before = videoCount(playlistId)
 			db.transaction(() => {
 				insertVideos(batch)
 
-				const chunk = fromBackup && kind === 'liked' ? unrated(userId, batch) : batch
+				const chunk = backup !== null && kind === 'liked' ? unrated(userId, batch, backup) : batch
 
 				if (chunk.length === 0) {
 					return
@@ -255,10 +214,22 @@ export async function importPlaylists(
 					)
 					.onConflictDoNothing({ target: PLAYLIST_ENTRY_KEY })
 					.run()
+
+				if (backup !== null && kind === 'liked') {
+					dateLikes(userId, chunk)
+				}
 			})
 			added += videoCount(playlistId) - before
 			// oxlint-disable-next-line eslint/no-await-in-loop
 			await yieldToEventLoop()
+		}
+
+		// The inserts above count as updates of the playlist.
+		if (created && updatedAt !== undefined) {
+			db.update(playlistsTable)
+				.set({ updatedAt: new Date(updatedAt) })
+				.where(eq(playlistsTable.id, playlistId))
+				.run()
 		}
 
 		total.playlists += 1

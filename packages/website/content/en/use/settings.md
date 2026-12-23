@@ -58,6 +58,9 @@ delete their account; promote another user first.
 Import subscriptions, playlists and watch history from Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 or an OPML file. See [import your data](subscriptions.md#import-your-data).
 
+**Download backup** saves your whole library as one file that you can import again. See [back up
+your library](library.md#back-up-your-library).
+
 ## Recommendations
 
 Choose which kinds of video can appear in your recommendations: VODs (past live streams), live

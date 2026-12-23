@@ -67,6 +67,9 @@ Importez des abonnements, des playlists et l'historique de visionnage depuis Goo
 TubeHaus, Invidious, NewPipe, FreeTube ou un fichier OPML. Voir
 [importer vos données](subscriptions.md#importer-vos-données).
 
+**Download backup** enregistre toute votre bibliothèque dans un fichier que vous pouvez réimporter.
+Voir [sauvegarder votre bibliothèque](library.md#sauvegarder-votre-bibliothèque).
+
 ## Recommandations
 
 Choisissez quels types de vidéo peuvent apparaître dans vos recommandations : les VOD (directs

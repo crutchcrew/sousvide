@@ -60,6 +60,9 @@ pode excluir a própria conta; promova outro usuário antes.
 Importe inscrições, playlists e histórico do Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube ou de um
 arquivo OPML. Veja [importe seus dados](subscriptions.md#importe-seus-dados).
 
+**Download backup** salva toda a sua biblioteca em um arquivo que você pode importar de novo. Veja
+[faça backup da sua biblioteca](library.md#faça-backup-da-sua-biblioteca).
+
 ## Recomendações
 
 Escolha quais tipos de vídeo podem aparecer nas suas recomendações: VODs (transmissões ao vivo

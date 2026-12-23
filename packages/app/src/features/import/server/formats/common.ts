@@ -2,13 +2,14 @@ import { type } from 'arktype'
 
 import type { JsonValue } from '#/lib/json'
 
+import type { ImportedPlaylist, ImportedVideo } from '../playlist'
 import {
 	TakeoutFormatError,
 	type Parsed,
 	type ParsedHistoryEntry,
-	type ParsedPlaylist,
 	type ParsedPlaylistVideo,
 	type ParsedSubscription,
+	type ParsedVideo,
 } from '../takeout'
 
 /** A ZIP that holds no `newpipe.db`, so it is not a NewPipe export. A damaged archive or database is a different error. */
@@ -16,15 +17,20 @@ export class MissingNewPipeDatabaseError extends TakeoutFormatError {
 	public override name = 'MissingNewPipeDatabaseError'
 }
 
+export interface ParsedRatedVideo extends ParsedVideo {
+	ratedAt?: number
+}
+
 export interface ParsedExport {
 	format: string
 	subscriptions: Parsed<ParsedSubscription>
-	playlists: Parsed<ParsedPlaylist>
+	playlists: Parsed<ImportedPlaylist>
 	history: Parsed<ParsedHistoryEntry>
 	watchLater?: Parsed<ParsedPlaylistVideo>
-	liked?: Parsed<ParsedPlaylistVideo>
-	dislikes?: Parsed<string>
+	liked?: Parsed<ImportedVideo>
+	dislikes?: Parsed<ParsedRatedVideo>
 	hiddenChannels?: Parsed<ParsedSubscription>
+	hiddenVideos?: Parsed<ParsedPlaylistVideo>
 }
 
 export function emptyExport(format: string): ParsedExport {

@@ -61,3 +61,18 @@ chaînes et vidéos masquées sont listées, chacune avec une action pour la ré
 
 **Not interested** et **Don't recommend channel** sont distincts : ils n'affectent que les
 recommandations. Voir [paramètres de recommandation](settings.md#recommandations).
+
+## Sauvegarder votre bibliothèque
+
+Ouvrez **Settings → Data** et choisissez **Download backup** pour obtenir un seul fichier `.json`
+avec toute votre bibliothèque : abonnements, playlists avec leur confidentialité, leur description
+et leur ordre, Watch later, vidéos aimées et non aimées, historique avec votre position dans chaque
+vidéo, chaînes et vidéos masquées. Les playlists privées sont incluses : gardez donc ce fichier pour
+vous. Votre compte, vos paramètres et vos choix de recommandation (**Not interested**, **Don't
+recommend channel**) n'y figurent pas.
+
+Pour la restaurer, [importez le fichier](subscriptions.md#importer-vos-données) sur la même page,
+sur ce serveur ou un autre. L'import n'ajoute que ce qui manque : vos votes actuels et les positions
+plus récentes sont conservés, et les vidéos manquantes sont placées en haut de votre playlist du
+même titre. Si cette playlist est partagée plus largement que celle de la sauvegarde, celle de la
+sauvegarde est ajoutée séparément, avec « (imported) » dans son titre.

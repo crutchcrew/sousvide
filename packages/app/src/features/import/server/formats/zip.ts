@@ -190,3 +190,10 @@ function readDatabaseHeader(
 
 	return { start, compressed, size, method }
 }
+
+/** A ZIP's first bytes, whatever the file is called. */
+export async function isZip(source: Blob): Promise<boolean> {
+	const head = new TextDecoder().decode(await source.slice(0, 4).arrayBuffer())
+
+	return head === 'PK\u0003\u0004'
+}
