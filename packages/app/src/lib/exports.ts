@@ -32,7 +32,20 @@ const FORMATS = {
 		},
 	},
 
-	// `takeout`
+	takeout: {
+		title: 'Google Takeout',
+		note: 'The same files as in a Takeout from Google, which many apps can import. YouTube itself can’t. Most apps take the files one by one, so unpack the ZIP first.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: HELD,
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: { held: false, reason: 'A Takeout has no dislikes.' },
+			hiddenChannels: { held: false, reason: 'A Takeout has no hidden channels.' },
+			hiddenVideos: { held: false, reason: 'A Takeout has no hidden videos.' },
+		},
+	},
 
 	freetube: {
 		title: 'FreeTube',
