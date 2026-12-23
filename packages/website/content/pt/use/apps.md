@@ -65,10 +65,15 @@ tokens também expiram depois de 180 dias sem uso, e alterar a sua senha descone
 conectados. Já os apps que usam autenticação Basic enviam a sua senha em cada requisição, então não
 aparecem na lista; alterar a sua senha também os desconecta.
 
+Um app também pode baixar a sua biblioteca inteira como arquivo, com os vídeos de que você não
+gostou e os seus canais e vídeos ocultos, mas só se você tiver permitido isso: a página em que você
+aprova o app avisa. O acesso total, sozinho, não inclui essa permissão. Um app que tenha a sua senha
+também pode baixar o arquivo.
+
 ## O que funciona
 
 Os apps podem pesquisar, abrir canais, playlists, comentários e os vídeos em alta, reproduzir vídeos e
 transmissões ao vivo e, com login, ler e alterar as suas inscrições, playlists e histórico. Alguns
 recursos do Invidious deliberadamente não são oferecidos, como a sincronização de preferências e a
-exportação de dados; a [referência da API](../reference/api.md#api-compatível-com-invidious) lista todos os
+importação de dados; a [referência da API](../reference/api.md#api-compatível-com-invidious) lista todos os
 endpoints e como cada um difere do Invidious.

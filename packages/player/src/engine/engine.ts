@@ -339,19 +339,13 @@ function needsRetry(cause: unknown, unattended: boolean): boolean {
 	return unattended && (!(cause instanceof PlayerError) || cause.message === LOAD_FAILED)
 }
 
+/** What the viewer sees of a failure. Only a `PlayerError` is worded for them; the caller logs the rest. */
 function errorMessage(cause: unknown) {
-	if (
-		// oxlint-disable-next-line anti-slop/no-runtime-typeof
-		typeof cause === 'object' &&
-		cause !== null &&
-		'code' in cause &&
-		// oxlint-disable-next-line anti-slop/no-runtime-typeof
-		typeof cause.code === 'number'
-	) {
+	if (cause instanceof shaka.util.Error) {
 		return `Playback failed (Shaka ${cause.code})`
 	}
 
-	return cause instanceof Error ? cause.message : 'Playback failed'
+	return cause instanceof PlayerError ? cause.message : 'Playback failed'
 }
 
 export type PlaybackStatus = 'loading' | 'ready' | 'buffering' | 'error'
@@ -360,6 +354,15 @@ interface PlaybackReload {
 	paused: boolean
 	cause?: 'sabr-probe' | 'url-expiry'
 }
+
+/** Where a load picks up, and whether it stays paused. */
+interface Resume {
+	start: number | undefined
+	paused: boolean
+}
+
+/** `HTMLMediaElement.HAVE_NOTHING`: no metadata, so the element knows no position. */
+const HAVE_NOTHING = 0
 
 /** Seconds behind the seek range end that still count as the live edge, before any stall. */
 const LIVE_EDGE_SLACK_SECS = 10
@@ -511,6 +514,8 @@ export class Player {
 	#startup = true
 	/** A protocol switch kept the manual quality: pick it on the new tracks once they are known. */
 	#reselectManual = false
+	/** What the last load resumes: see `#unreached`. */
+	#resume: Resume | null = null
 	/** Auto stays below this nominal height once decoding fell behind at it (this video only). */
 	#decodeCeiling = Infinity
 	/** What earlier videos showed this device can't decode (decode-caps.ts), read on each load. */
@@ -1117,9 +1122,10 @@ export class Player {
 
 		/*
 		 * Restrictions map nominal heights through the tracks, so they follow every track change, but
-		 * not on 'streaming': Shaka fires it inside load() before choosing a variant, and configure()
-		 * there enables ABR, which switches from no variant and throws "Cannot read properties of
-		 * null (reading 'audio')". The 'loaded' refresh after load() applies them.
+		 * not on 'streaming': Shaka fires it inside load() before choosing a variant. configure() there
+		 * hands ABR the variants early, so Shaka's own first choice sees no change, returns null and
+		 * load() throws "null is not an object (evaluating 'c.video')", or "… 'audio'" when ABR switched
+		 * meanwhile. The 'loaded' refresh after load() applies them.
 		 */
 		if (trigger !== 'streaming') {
 			this.#applyQualityMode(this.#startup)
@@ -1127,8 +1133,13 @@ export class Player {
 
 		const manual = this.#manualQuality
 
-		// A protocol switch re-picks the kept quality once the new tracks exist; until then, wait.
-		if (manual !== null && !(this.#reselectManual && tracks.length === 0)) {
+		/* A reload re-picks the kept quality once load() is done and the new tracks exist; until then,
+		 * wait. Shaka ignores selectVariantTrack() before that, and the configure() calls of a pick break
+		 * the load as above. */
+		const loading = this.#loadingId !== null && trigger !== 'loaded'
+		const waiting = this.#reselectManual && (loading || tracks.length === 0)
+
+		if (manual !== null && trigger !== 'streaming' && !waiting) {
 			if (!this.#qualityLevels.some((level) => sameQuality(level, manual))) {
 				this.#manualQuality = null
 				this.#applyQualityMode(this.#startup)
@@ -1281,6 +1292,15 @@ export class Player {
 	// oxlint-disable-next-line typescript/promise-function-async
 	#reload(protocol: Protocol, paused = this.#video.paused, cause?: PlaybackReload['cause']) {
 		this.#diagnostics?.record('recovery', { action: 'reload' })
+		const resume = this.#unreached()
+
+		if (resume !== null) {
+			return this.#load(this.#videoId, resume.start, protocol, {
+				paused: paused && resume.paused,
+				cause,
+			})
+		}
+
 		const { currentTime } = this.#video
 		const behind = currentTime - this.seekRange().end
 		// oxlint-disable-next-line eslint/no-nested-ternary
@@ -1289,8 +1309,21 @@ export class Player {
 		return this.#load(this.#videoId, start, protocol, { paused, cause })
 	}
 
+	/**
+	 * What the last load resumes, while the element doesn't show it yet, so a reload that replaces the
+	 * load keeps the viewer's place: an unloaded element reads as paused at 0, and until another video
+	 * is resolved it still plays the one before.
+	 */
+	#unreached(): Resume | null {
+		return this.#video.readyState === HAVE_NOTHING || this.#playback?.videoId !== this.#videoId
+			? this.#resume
+			: null
+	}
+
 	// oxlint-disable-next-line typescript/explicit-module-boundary-types, typescript/promise-function-async
 	public load(videoId: string, startTime?: number, protocol?: Protocol) {
+		this.#resume = { start: startTime, paused: false }
+
 		return this.#load(videoId, startTime, protocol)
 	}
 
@@ -1447,7 +1480,7 @@ export class Player {
 				this.#scheduleUrlExpiryRetry(this.#loadId, protocol)
 			}
 
-			throw new Error(LOAD_FAILED, { cause: error })
+			throw new PlayerError(LOAD_FAILED, { cause: error })
 		}
 	}
 
@@ -1456,13 +1489,14 @@ export class Player {
 	}
 
 	#pausedBeforeUnload(switching: PlaybackReload | undefined): boolean {
-		// A native stream can be paused or resumed until its reload, which a failed attempt puts off.
-		if (switching && this.#native === 'hls' && this.#nativeStarted) {
-			return this.#video.paused
-		}
+		// The old stream can still be paused or resumed while an expiry reload resolves, and a native one
+		// until its reload, which a failed attempt puts off.
+		const playsOn =
+			switching?.cause === 'url-expiry' || (this.#native === 'hls' && this.#nativeStarted)
 
-		// The old stream can still be paused or resumed while an expiry reload resolves.
-		return switching?.cause === 'url-expiry' ? this.#video.paused : (switching?.paused ?? false)
+		return switching && playsOn && this.#unreached() === null
+			? this.#video.paused
+			: (switching?.paused ?? false)
 	}
 
 	/**
@@ -1521,6 +1555,7 @@ export class Player {
 
 			if (nativeUrl !== null) {
 				const paused = this.#pausedBeforeUnload(switching)
+				this.#resume = { start: startTime, paused }
 				unattended = true
 				await this.#loadNative(playback, nativeUrl, { startTime, paused, switching, isStale })
 
@@ -1542,6 +1577,7 @@ export class Player {
 
 			// Read first: leaving a native stream pauses the element.
 			const paused = this.#pausedBeforeUnload(switching)
+			this.#resume = { start: startTime, paused }
 			this.#leaveNative()
 			await this.#unloadVideo(switching)
 			unattended = true
@@ -1741,6 +1777,11 @@ export class Player {
 		video.addEventListener(
 			'pause',
 			() => {
+				// Unloading fires no event, so this is the viewer's.
+				if (this.#resume !== null) {
+					this.#resume.paused = true
+				}
+
 				this.#cancelStreamingRetry()
 				this.#savePosition()
 				this.#pausedAt = performance.now()
@@ -1943,9 +1984,7 @@ export class Player {
 				const { code, message } = error
 				invariant.error('[player]', 'video error', code, message)
 				this.#setStatus('error')
-				this.#events.onError?.(
-					`Playback failed (media error ${code}${message ? `: ${message}` : ''})`,
-				)
+				this.#events.onError?.(`Playback failed (media error ${code})`)
 			},
 			{ signal },
 		)
@@ -2917,6 +2956,7 @@ export class Player {
 		const video = this.#video
 		const time = startTime ?? video.currentTime
 		const { paused } = video
+		this.#resume = { start: time, paused }
 		// oxlint-disable-next-line eslint/no-plusplus
 		const loadId = ++this.#loadId
 		await this.#unloadVideo()
@@ -2940,10 +2980,10 @@ export class Player {
 		}
 
 		const { currentTime: time, paused } = this.#video
+		const start = this.#isLive ? undefined : time
+		this.#resume = { start, paused }
 		this.#leaveNative()
-		await this.#load(this.#videoId, this.#isLive ? undefined : time, this.#protocolBeforeAirplay, {
-			paused,
-		})
+		await this.#load(this.#videoId, start, this.#protocolBeforeAirplay, { paused })
 	}
 	//#endregion
 

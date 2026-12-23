@@ -12,14 +12,16 @@ import { apiContextStub } from '#tests/setup/astro'
 
 import { ask, confirm, events, newUser } from '../imports/_fixtures'
 import * as warm from '../imports/_warm'
+import { GET as handler } from './[format]'
 import { fill, seed, stored } from './_fixtures'
-import { GET as handler } from './sousvide'
 
 const ALL = 'subscriptions,playlists,history,watchLater,liked,dislikes,hiddenChannels,hiddenVideos'
 
+const params = { format: 'sousvide' }
+
 async function download(user: User): Promise<Response> {
 	const request = new Request('http://localhost/api/exports/sousvide')
-	const response = await handler(apiContextStub(request, { locals: { user } }))
+	const response = await handler(apiContextStub(request, { params, locals: { user } }))
 
 	return response
 }
@@ -46,7 +48,7 @@ describe('GET /api/exports/sousvide', () => {
 		warming.mockRestore()
 	})
 
-	describeAuthz([{ method: 'GET', path: '/api/exports/sousvide', handler }])
+	describeAuthz([{ method: 'GET', path: '/api/exports/sousvide', handler, params }])
 
 	it('restores the same library in another account, and changes nothing the second time', async () => {
 		const [owner, other] = await Promise.all([newUser(), newUser()])

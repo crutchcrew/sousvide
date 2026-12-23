@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull } from 'drizzle-orm'
+import { strFromU8, unzipSync } from 'fflate'
 
 import { db } from '#/server/db'
 import { hiddenChannelsTable, hiddenVideosTable } from '#/server/db/schema/feed'
@@ -10,7 +11,11 @@ import {
 	videoRatingsTable,
 } from '#/server/db/schema/library'
 import { channelsTable, videosTable } from '#/server/db/schema/youtube'
+import type { User } from '#/server/user'
 import { seedRank } from '#tests/factories/playlist-video'
+import { apiContextStub } from '#tests/setup/astro'
+
+import { GET } from './[format]'
 
 const CHANNEL = `UC${'e'.repeat(22)}`
 
@@ -25,6 +30,10 @@ interface Entry {
 
 /** Fills a playlist from the top, whatever the dates of its videos. */
 export function fill(playlistId: string, entries: Entry[]): void {
+	if (entries.length === 0) {
+		return
+	}
+
 	db.insert(videosTable)
 		.values(entries.map(({ id }) => ({ id })))
 		.onConflictDoNothing()
@@ -180,4 +189,25 @@ export function stored(userId: string) {
 			.where(eq(hiddenVideosTable.userId, userId))
 			.all(),
 	}
+}
+
+/** Downloads the user's library in a format; `types` is the comma-separated query. */
+export async function exported(user: User, format: string, types?: string): Promise<Response> {
+	const query = types === undefined ? '' : `?types=${types}`
+	const request = new Request(`http://localhost/api/exports/${format}${query}`)
+
+	// oxlint-disable-next-line eslint/new-cap -- Astro names HTTP method handlers in uppercase
+	const response = await GET(apiContextStub(request, { params: { format }, locals: { user } }))
+
+	return response
+}
+
+/** The files of an export that is a ZIP, as text by path. */
+export async function exportedFiles(
+	...request: Parameters<typeof exported>
+): Promise<Partial<Record<string, string>>> {
+	const response = await exported(...request)
+	const files = unzipSync(await response.bytes())
+
+	return Object.fromEntries(Object.entries(files).map(([name, file]) => [name, strFromU8(file)]))
 }

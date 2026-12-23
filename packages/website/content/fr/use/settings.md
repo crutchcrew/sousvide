@@ -73,6 +73,9 @@ TubeHaus, Invidious, NewPipe, FreeTube ou un fichier OPML. Voir
 **Download backup** enregistre toute votre bibliothèque dans un fichier que vous pouvez réimporter.
 Voir [sauvegarder votre bibliothèque](library.md#sauvegarder-votre-bibliothèque).
 
+La même section crée un fichier pour une autre application. Voir [exporter vers une autre
+application](library.md#exporter-vers-une-autre-application).
+
 ## Recommandations
 
 Choisissez quels types de vidéo peuvent apparaître dans vos recommandations : les VOD (directs

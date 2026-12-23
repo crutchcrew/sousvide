@@ -64,8 +64,74 @@ disliked videos, watch history with your position in each video, and hidden chan
 Private playlists are included, so keep the file private. Your account, your settings and your
 recommendation choices (**Not interested**, **Don't recommend channel**) are not in it.
 
+Everything is ticked at first. The backup has only what is ticked, so for a full one leave every box
+ticked.
+
 To restore it, [import the file](subscriptions.md#import-your-data) on the same page, on this server
 or another one. Importing only adds what is missing: ratings you have now and newer positions stay,
 and missing videos go to the top of your playlist with the same title. If that playlist is shared
 more widely than the one in the backup, the backup's is added separately, with “(imported)” in its
 title.
+
+A file from another app never adds videos to a playlist you share. If your playlist with the same
+title is public or unlisted, they go to a separate private one, with “(imported)” in its title.
+
+## Export to another app
+
+To take your library to another app, pick its format in the same section of **Settings → Data**,
+untick what you want to leave out, and download the file. What a format can't hold is shown there
+with the reason.
+
+| Format          | For                                                               | What it keeps                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, on this server or another one                           | Everything: subscriptions, playlists, liked and disliked videos, Watch later, history with times and positions, hidden channels and videos         |
+| Google Takeout  | Apps that import a Google Takeout, such as LibreTube and TubeHaus | Subscriptions, playlists with their description and privacy, liked videos, Watch later, history with times but without positions                   |
+| FreeTube        | FreeTube                                                          | Subscriptions, playlists with their description, liked videos as Favorites, Watch later, history with times and positions                          |
+| Invidious       | Invidious                                                         | Subscriptions, playlists with their description and privacy, liked videos and Watch later as private playlists, history without times or positions |
+| TubeHaus        | TubeHaus                                                          | Subscriptions, playlists, liked videos and Watch later as playlists, history without times or positions                                            |
+| OPML            | Feed readers, and any app that imports OPML                       | Subscriptions only                                                                                                                                 |
+
+The formats for NewPipe and Piped:
+
+| Format                | For                   | What it keeps                                                                                         |
+| --------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| NewPipe               | NewPipe 0.27 or later | Subscriptions, playlists, liked videos and Watch later as playlists, history with times and positions |
+| NewPipe subscriptions | NewPipe               | Subscriptions only                                                                                    |
+| Piped                 | Piped                 | Subscriptions, playlists, liked videos and Watch later as playlists                                   |
+
+Importing the NewPipe file replaces all subscriptions, history and playlists in NewPipe, even the
+kinds you left out of it. In NewPipe, open **Settings → Backup and restore**, choose **Export
+database** to keep a copy, then **Import database**. The NewPipe subscriptions file replaces
+nothing: **Import subscriptions** in the same place adds its channels to the ones you have.
+
+To keep what NewPipe already has, merge it into your library first:
+
+1. In NewPipe, open **Settings → Backup and restore** and choose **Export database**.
+2. [Import that ZIP](subscriptions.md#import-your-data) into sousvide, which adds it to your
+   library.
+3. Export to NewPipe with every kind of data ticked, and import that file in NewPipe.
+
+This still loses channel groups, bookmarked online playlists, search history, how many times you
+watched a video, and anything from services other than YouTube. Playlists named “Watch later” or
+“Liked videos” come back with “(imported)” added.
+
+The Piped file is a ZIP, which Piped can't open, so unpack it first. Then import
+`subscriptions.json` on Piped's Subscriptions page and `playlists.json` on its Playlists page. Empty
+playlists are left out, and importing `playlists.json` twice creates its playlists twice.
+
+In Invidious, open **Settings → Import/export data** and choose **Import Invidious JSON data**. By
+default, Invidious takes at most 500 videos in a playlist, so the export splits a longer one into
+parts, such as “Mix” and “Mix (part 2)”; for TubeHaus the limit is 5,000. If your Invidious server
+has a lower limit, the import stops at the first playlist that is over it. Importing the same file
+into Invidious twice creates its playlists twice.
+
+The Google Takeout and FreeTube files are ZIP archives. Unpack them first: most apps take the files
+inside one at a time. In FreeTube, open **Settings → Data** and choose `freetube-profiles.db` for
+**Import Subscriptions**, `freetube-playlists.db` for **Import Playlists** and `freetube-history.db`
+for **Import History**. An imported video replaces its entry in FreeTube's history, even a newer
+one, so save a copy with **Export History** first.
+
+To move your library between sousvide servers, use the sousvide backup. Imported back into sousvide,
+a Google Takeout or FreeTube file loses positions and the description and privacy of playlists: a
+Takeout has no positions, and sousvide doesn't read the rest. It also refuses a Takeout with more
+than 200 playlist files, counting Watch later, liked videos and `playlists.csv`.

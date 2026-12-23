@@ -42,4 +42,47 @@ description: 观看历史、点赞的视频、Watch Later、播放列表和隐�
 
 打开 **Settings → Data**，选择 **Download backup**，即可将整个媒体库保存为一个 `.json` 文件：订阅、播放列表（包括隐私设置、说明和顺序）、Watch later、赞过和踩过的视频、带有每个视频播放进度的观看历史，以及隐藏的频道和视频。文件包含私有播放列表，请妥善保管，不要外传。其中不包含你的账号、设置以及对推荐的选择（**Not interested**、**Don't recommend channel**）。
 
+默认全部勾选。备份只包含已勾选的内容，因此要得到完整备份，请保持全部勾选。
+
 要恢复，请在这台或另一台服务器的同一页面[导入该文件](subscriptions.md#导入你的数据)。导入只会补上缺少的内容：你现有的评价和较新的播放进度会保留，缺少的视频会放到同名播放列表的顶部。如果该播放列表的公开范围比备份中的更大，备份中的播放列表会单独添加，标题带有“(imported)”。
+
+来自其他应用的文件绝不会向你已分享的播放列表添加视频。如果你的同名播放列表是公开或不公开列出（unlisted）的，这些视频会放入一个单独的私有播放列表，标题带有“(imported)”。
+
+## 导出到其他应用
+
+要把媒体库带到其他应用，请在 **Settings → Data** 的同一部分选择该应用的格式，取消勾选不需要的内容，然后下载文件。某种格式无法保存的内容会在那里连同原因一起列出。
+
+| 格式            | 适用于                                                     | 保留的内容                                                                                                   |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| sousvide backup | sousvide（本服务器或其他服务器）                           | 全部内容：订阅、播放列表、赞过和踩过的视频、Watch later、带有时间和播放进度的历史记录、隐藏的频道和视频      |
+| Google Takeout  | 可以导入 Google Takeout 的应用，例如 LibreTube 和 TubeHaus | 订阅、带有说明和隐私设置的播放列表、赞过的视频、Watch later、带有时间但不含播放进度的历史记录                |
+| FreeTube        | FreeTube                                                   | 订阅、带有说明的播放列表、作为 Favorites 的赞过的视频、Watch later、带有时间和播放进度的历史记录             |
+| Invidious       | Invidious                                                  | 订阅、带有说明和隐私设置的播放列表、作为私有播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录 |
+| TubeHaus        | TubeHaus                                                   | 订阅、播放列表、作为播放列表的赞过的视频和 Watch later、不含时间和播放进度的历史记录                         |
+| OPML            | 订阅源阅读器，以及任何可以导入 OPML 的应用                 | 仅订阅                                                                                                       |
+
+适用于 NewPipe 和 Piped 的格式：
+
+| 格式                  | 适用于                  | 保留的内容                                                                           |
+| --------------------- | ----------------------- | ------------------------------------------------------------------------------------ |
+| NewPipe               | NewPipe 0.27 或更高版本 | 订阅、播放列表、作为播放列表的赞过的视频和 Watch later、带有时间和播放进度的历史记录 |
+| NewPipe subscriptions | NewPipe                 | 仅订阅                                                                               |
+| Piped                 | Piped                   | 订阅、播放列表、作为播放列表的赞过的视频和 Watch later                               |
+
+导入 NewPipe 文件会替换 NewPipe 中的所有订阅、历史记录和播放列表，即使是你没有包含在文件中的数据类型。在 NewPipe 中打开 **Settings → Backup and restore**，先选择 **Export database** 保留一份副本，再选择 **Import database**。NewPipe subscriptions 文件不会替换任何内容：同一位置的 **Import subscriptions** 会将其中的频道添加到现有订阅中。
+
+要保留 NewPipe 中已有的内容，请先将其合并到你的媒体库：
+
+1. 在 NewPipe 中打开 **Settings → Backup and restore**，选择 **Export database**。
+2. 将该 ZIP [导入](subscriptions.md#导入你的数据) sousvide，其中的内容会添加到你的媒体库。
+3. 保持所有数据类型都已勾选，导出为 NewPipe 格式，然后在 NewPipe 中导入该文件。
+
+这样仍会丢失频道分组、收藏的在线播放列表、搜索历史、每个视频的观看次数，以及 YouTube 以外服务的所有内容。名为“Watch later”或“Liked videos”的播放列表导回后，名称会带有“(imported)”。
+
+Piped 文件是 ZIP，而 Piped 无法打开 ZIP，因此请先解压。然后在 Piped 的 Subscriptions 页面导入 `subscriptions.json`，在 Playlists 页面导入 `playlists.json`。空的播放列表不会包含在内；将 `playlists.json` 导入两次，其中的播放列表也会创建两次。
+
+在 Invidious 中打开 **Settings → Import/export data**，选择 **Import Invidious JSON data**。Invidious 的每个播放列表默认最多 500 个视频，因此导出时会将更长的分成几部分，例如“Mix”和“Mix (part 2)”；TubeHaus 的上限是 5,000 个。如果你的 Invidious 服务器上限更低，导入会在第一个超出上限的播放列表处停止。将同一文件导入 Invidious 两次，其中的播放列表也会创建两次。
+
+Google Takeout 和 FreeTube 的文件是 ZIP 压缩包。请先解压：大多数应用只能逐个导入其中的文件。在 FreeTube 中打开 **Settings → Data**，在 **Import Subscriptions** 中选择 `freetube-profiles.db`，在 **Import Playlists** 中选择 `freetube-playlists.db`，在 **Import History** 中选择 `freetube-history.db`。导入的视频会替换 FreeTube 历史记录中同一视频的条目，即使原有条目更新，因此请先用 **Export History** 保存一份副本。
+
+要在 sousvide 服务器之间迁移媒体库，请使用 sousvide 备份。将 Google Takeout 或 FreeTube 文件重新导入 sousvide 时，会丢失播放进度以及播放列表的说明和隐私设置：Takeout 不含播放进度，其余内容 sousvide 不会读取。它也不接受播放列表文件超过 200 个的 Takeout，其中 Watch later、赞过的视频和 `playlists.csv` 也计算在内。

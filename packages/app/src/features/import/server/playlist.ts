@@ -95,16 +95,18 @@ interface UserPlaylist {
  */
 export function userPlaylist(
 	userId: string,
-	{ title, description, privacy, createdAt }: ImportedPlaylist,
+	{ title, description, privacy: savedPrivacy, createdAt }: ImportedPlaylist,
 	backup: Backup,
 ): UserPlaylist {
+	// Only our own backup says how widely the user shared a playlist; anything else counts as private.
+	const privacy = backup === 'sousvide' ? savedPrivacy : 'private'
 	let playlistTitle = title
 
 	if (PLAYLIST_KINDS.some((kind) => systemPlaylistTitle(kind) === title)) {
 		playlistTitle = `${title} (imported)`
 	}
 
-	// A backup must never add videos to a same-titled playlist shared more widely than its own.
+	// An import must never add videos to a same-titled playlist shared more widely than its own.
 	for (;;) {
 		const { changes } = db
 			.insert(playlistsTable)
@@ -126,7 +128,7 @@ export function userPlaylist(
 
 		invariant(playlist, 'The imported playlist exists after its insert')
 
-		if (backup === null || !moreOpen(playlist.privacy, privacy)) {
+		if (!moreOpen(playlist.privacy, privacy)) {
 			return { id: playlist.id, created: changes > 0 }
 		}
 

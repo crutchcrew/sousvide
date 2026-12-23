@@ -159,7 +159,8 @@ export interface PlaylistImportCounts extends ImportCounts {
 
 /**
  * Merges playlists into the library: Watch later and Liked videos into the built-in playlists,
- * others by title into the playlist of that name (or a new one). Videos are only ever added.
+ * others by title into the playlist of that name (or a new one, also when that one is shared more
+ * widely than the import's). Videos are only ever added.
  * Idempotent: re-running the same import is safe.
  *
  * New videos go on top, newest first and same-time ones in source order; a backup lists them in the

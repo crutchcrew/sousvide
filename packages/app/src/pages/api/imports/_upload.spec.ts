@@ -194,8 +194,16 @@ describe('file-first import uploads', () => {
 
 		it('refuses with 503 and Retry-After when every processing slot is taken, and recovers', async () => {
 			const release = Promise.withResolvers<undefined>()
+			const full = Promise.withResolvers<undefined>()
+			let processing = 0
 
 			const parse = spyOn(files, 'parseUpload').mockImplementation(async () => {
+				processing += 1
+
+				if (processing === IMPORT_LIMITS.concurrentHistory) {
+					full.resolve()
+				}
+
 				await release.promise
 
 				return EMPTY_UPLOAD
@@ -212,6 +220,9 @@ describe('file-first import uploads', () => {
 					return response
 				})
 
+				/* A slot is claimed once the upload is on disk: ask before that, and `late` may get one. */
+				await full.promise
+
 				const late = await newUser()
 				const refused = await ask('<opml><body/></opml>', late)
 
@@ -222,6 +233,8 @@ describe('file-first import uploads', () => {
 				release.resolve()
 				await Promise.all(held)
 			} finally {
+				/* The slots are shared by every spec in the process: never leave them taken. */
+				release.resolve()
 				parse.mockRestore()
 			}
 

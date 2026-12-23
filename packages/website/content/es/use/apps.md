@@ -65,11 +65,16 @@ Los tokens también caducan tras 180 días sin uso, y al cambiar tu contraseña 
 todas las apps conectadas. Las apps que usan autenticación Basic envían en cambio tu contraseña con
 cada petición, así que no aparecen en la lista; al cambiar tu contraseña también se cierra su sesión.
 
+Una app también puede descargar toda tu biblioteca en un archivo, con los vídeos que no te gustan y
+tus canales y vídeos ocultos, pero solo si se lo permitiste: la página donde apruebas la app lo
+indica. El acceso completo por sí solo no lo incluye. Una app que tenga tu contraseña también puede
+descargar el archivo.
+
 ## Qué funciona
 
 Las apps pueden buscar, abrir canales, listas de reproducción, comentarios y tendencias, reproducir
 vídeos y directos y, con la sesión iniciada, leer y cambiar tus suscripciones, listas de
 reproducción e historial de reproducción. Algunas funciones de Invidious no se sirven a propósito,
-como la sincronización de preferencias y la exportación de datos; la
+como la sincronización de preferencias y la importación de datos; la
 [referencia de la API](../reference/api.md#api-compatible-con-invidious) enumera todos los endpoints y en
 qué se diferencian de Invidious.

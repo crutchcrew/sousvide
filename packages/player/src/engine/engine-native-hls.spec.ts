@@ -164,6 +164,48 @@ describe('player engine native HLS', () => {
 		expect(play).not.toHaveBeenCalled()
 	})
 
+	it('keeps the distance and plays on when a switch replaces a native load without metadata', async () => {
+		const { engine, video, lookup, load, play, setSeekable, setPaused } =
+			await hlsEngine(hlsPlayback())
+
+		video.dispatchEvent(new Event('loadedmetadata'))
+		setSeekable(100, 1000)
+		video.currentTime = 700
+		setPaused(false)
+		// A pause the viewer has since ended.
+		video.dispatchEvent(new Event('pause'))
+		lookup.mockResolvedValue(hlsPlayback('live', EXPIRES + 3600))
+		await engine.switchProtocol('hls')
+
+		// As in a browser: the element is paused at 0 until the new metadata is in.
+		Object.defineProperty(video, 'readyState', { configurable: true, value: 0 })
+		video.currentTime = 0
+		setPaused(true)
+		play.mockClear()
+		lookup.mockResolvedValue(playbackFactory.build({ mode: 'live' }))
+		await engine.switchProtocol('dash')
+
+		expect(load.mock.calls.at(-1)?.[1]).toBe(-300)
+		expect(play).toHaveBeenCalledTimes(1)
+	})
+
+	it('plays the next video when a switch replaces its load over a paused native stream', async () => {
+		const { engine, video, lookup, play, setPaused } = await hlsEngine(hlsPlayback())
+		video.dispatchEvent(new Event('loadedmetadata'))
+		setPaused(true)
+		play.mockClear()
+		lookup.mockReturnValueOnce(Promise.withResolvers<Playback>().promise)
+		const next = playbackFactory.build({ videoId: 'lmnopqrstuv' })
+		lookup.mockResolvedValue(next)
+
+		// oxlint-disable-next-line eslint/no-void -- Its lookup never answers.
+		void engine.load('lmnopqrstuv')
+		await settleFetch()
+		await engine.switchProtocol('dash')
+
+		expect(play).toHaveBeenCalledTimes(1)
+	})
+
 	it('fails a live load that has no master, without Shaka', async () => {
 		const { load, onError } = await hlsEngine({ ...hlsPlayback(), airplay: null })
 

@@ -42,6 +42,37 @@ async function newPipeDatabase(): Promise<Uint8Array> {
 	}
 }
 
+/**
+ * The history of a NewPipe database with one video watched at 5000, after `setup` ran on it. The
+ * columns are those every NewPipe schema since version 2 has.
+ */
+async function historyAfter(setup: string) {
+	const db = Database.deserialize(await newPipeDatabase())
+
+	try {
+		db.run(
+			`ALTER TABLE streams ADD COLUMN duration INTEGER;
+			CREATE TABLE stream_state (stream_id INTEGER, progress_time INTEGER);
+			DELETE FROM stream_history; INSERT INTO stream_history VALUES (1, 5000); ${setup}`,
+		)
+
+		const { history } = await parseNewPipeDatabase(db.serialize())
+
+		return history
+	} finally {
+		db.close()
+	}
+}
+
+/** What parseNewPipeDatabase makes of a watch without a position. */
+const WATCH = {
+	videoId: 'abcdefghijk',
+	watchedAt: 5000,
+	title: 'Video',
+	channelId: null,
+	channelTitle: null,
+}
+
 /** What the parser's copies in the temp directory are named after. */
 const COPY_PREFIX = 'sousvide-newpipe-'
 
@@ -114,6 +145,48 @@ describe('NewPipe import', () => {
 			})
 		}
 	})
+
+	for (const [name, duration, position, expected] of [
+		['halfway', 90, 45_250, { duration: 90, progress: 45.25 }],
+		['at the start', 90, 0, { duration: 90, progress: 0 }],
+		[
+			'a second past the end, where NewPipe puts a finished video',
+			90,
+			91_000,
+			{ duration: 90, progress: 90 },
+		],
+		['in a video of unknown length', -1, 45_000, { duration: null, progress: 45 }],
+		['in a video of no length', 0, 45_000, { duration: null, progress: 45 }],
+		['in a video of unreadable length', "'long'", 45_000, { duration: null, progress: 45 }],
+	] as const) {
+		it(`reads a position ${name}, dated by the watch`, async () => {
+			expect(
+				await historyAfter(
+					`UPDATE streams SET duration = ${duration}; INSERT INTO stream_state VALUES (1, ${position})`,
+				),
+			).toEqual({ items: [{ ...WATCH, ...expected, progressAt: 5000 }], skipped: 0 })
+		})
+	}
+
+	for (const [name, setup] of [
+		['no position', 'UPDATE streams SET duration = 90'],
+		['a negative position', 'INSERT INTO stream_state VALUES (1, -1)'],
+		['a position that is not a number', "INSERT INTO stream_state VALUES (1, 'halfway')"],
+		['an infinite position', 'INSERT INTO stream_state VALUES (1, 9e999)'],
+		['no table of positions', 'DROP TABLE stream_state'],
+		[
+			'a table of positions without the time',
+			'ALTER TABLE stream_state DROP COLUMN progress_time; INSERT INTO stream_state VALUES (1)',
+		],
+		[
+			'no durations',
+			'ALTER TABLE streams DROP COLUMN duration; INSERT INTO stream_state VALUES (1, 45000)',
+		],
+	] as const) {
+		it(`keeps a watch with ${name}, as one without a position`, async () => {
+			expect(await historyAfter(setup)).toEqual({ items: [WATCH], skipped: 0 })
+		})
+	}
 
 	it('rejects invalid SQLite input with a format error', async () => {
 		expect(

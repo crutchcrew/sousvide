@@ -11,7 +11,12 @@
 	import { Progress } from '@sousvide/ui/progress'
 	import { onDestroy, tick } from 'svelte'
 
-	import type { ImportPreview, ImportResult, ImportSection } from '#/lib/imports'
+	import {
+		SECTION_LABELS,
+		type ImportPreview,
+		type ImportResult,
+		type ImportSection,
+	} from '#/lib/imports'
 
 	import TonalNotice from '#/components/tonal-notice.svelte'
 
@@ -36,7 +41,6 @@
 		needsPacking,
 		PROVIDERS,
 		reportLine,
-		SECTION_LABELS,
 		TAKEOUT_URL,
 		uploadName,
 	} from './import-state'
