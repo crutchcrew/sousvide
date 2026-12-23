@@ -2954,11 +2954,11 @@ export class Player {
 		const video = this.#video
 		const time = video.currentTime
 		const { paused } = video
+		const start = this.#isLive ? undefined : time
+		this.#resume = { start, paused }
 		video.removeAttribute('src')
 		video.load()
-		await this.#load(this.#videoId, this.#isLive ? undefined : time, this.#protocolBeforeAirplay, {
-			paused,
-		})
+		await this.#load(this.#videoId, start, this.#protocolBeforeAirplay, { paused })
 	}
 
 	// oxlint-disable-next-line eslint/max-params
