@@ -2,6 +2,7 @@ import type { ExportFormatId } from '#/lib/exports'
 
 import { writeNewPipe } from './formats/newpipe'
 import { writeNewPipeSubscriptions } from './formats/newpipe-subscriptions'
+import { writePiped } from './formats/piped'
 import { writeSousvide } from './formats/sousvide'
 import type { ExportWriter } from './writer'
 
@@ -19,8 +20,7 @@ export const EXPORT_WRITERS: Record<ExportFormatId, ExportWriter> = {
 
 	newpipe: writeNewPipe,
 	'newpipe-subscriptions': writeNewPipeSubscriptions,
-
-	// `piped`
+	piped: writePiped,
 
 	// `opml`
 }

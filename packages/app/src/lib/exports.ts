@@ -75,7 +75,20 @@ const FORMATS = {
 		},
 	},
 
-	// `piped`
+	piped: {
+		title: 'Piped',
+		note: 'Piped can’t open a ZIP, so unpack this one first. Then import subscriptions.json on Piped’s Subscriptions page and playlists.json on its Playlists page.',
+		sections: {
+			subscriptions: HELD,
+			playlists: HELD,
+			history: { held: false, reason: 'Piped keeps no history in your account.' },
+			watchLater: HELD,
+			liked: HELD,
+			dislikes: { held: false, reason: 'Piped has no ratings.' },
+			hiddenChannels: { held: false, reason: 'Piped can’t hide channels.' },
+			hiddenVideos: { held: false, reason: 'Piped can’t hide single videos.' },
+		},
+	},
 
 	// `opml`
 } satisfies Record<string, ExportFormat>
