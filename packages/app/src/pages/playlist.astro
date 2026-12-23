@@ -73,6 +73,8 @@ if (page.kind === 'status') {
 
 const { user } = Astro.locals
 
+const laterPage = Astro.url.searchParams.has('cursor')
+
 const pageTitle =
 	// oxlint-disable-next-line eslint/no-nested-ternary, unicorn/no-nested-ternary
 	page.kind === 'radio' ? undefined : page.kind === 'youtube' ? page.header.title : page.title
@@ -132,17 +134,22 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 					</header>
 					{page.videos.length > 0 && (
 						<div class="flex flex-wrap items-center gap-2">
-							<Button href={playHref} disabled={!playHref} size="sm">
-								<PlayIcon aria-hidden="true" class="size-4.5" />
-								Play
-							</Button>
-							<Button href={shuffleHref} disabled={!shuffleHref} variant="secondary" size="sm">
-								<ShuffleIcon aria-hidden="true" class="size-4.5" />
-								Shuffle
-							</Button>
+							{/* The queue holds the first page, so it can't start at a video of a later one. */}
+							{!laterPage && (
+								<>
+									<Button href={playHref} disabled={!playHref} size="sm">
+										<PlayIcon aria-hidden="true" class="size-4.5" />
+										Play
+									</Button>
+									<Button href={shuffleHref} disabled={!shuffleHref} variant="secondary" size="sm">
+										<ShuffleIcon aria-hidden="true" class="size-4.5" />
+										Shuffle
+									</Button>
+								</>
+							)}
 							{user && (
 								<>
-									<Separator orientation="vertical" class="mx-1 h-5 self-center" />
+									{!laterPage && <Separator orientation="vertical" class="mx-1 h-5 self-center" />}
 									<form method="post" action={viewUrl} class="contents">
 										<input type="hidden" name="intent" value="copy" />
 										<Button type="submit" size="sm" variant="secondary">
@@ -283,7 +290,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						<GalleryVerticalEndIcon slot="icon" aria-hidden="true" class="-scale-y-100" />
 					</EmptyState>
 				) : (
-					<PlaylistRows page={page} moreAbove={Astro.url.searchParams.has('cursor')} />
+					<PlaylistRows page={page} moreAbove={laterPage} />
 				)}
 
 				{page.canEdit && page.videos.length > 0 && (

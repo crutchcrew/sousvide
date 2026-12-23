@@ -207,9 +207,11 @@ describe('loadMore', () => {
 
 		expect([row?.hidden, retry?.hidden]).toEqual([false, false])
 
+		// A click on the link while it tries again doesn't leave the page either.
 		send.mockResolvedValueOnce(new Response(null, { status: 502 }))
 		retry?.focus()
 		retry?.click()
+		nextLink()?.click()
 		await settle()
 
 		expect([row?.hidden, retry?.hidden]).toEqual([false, false])

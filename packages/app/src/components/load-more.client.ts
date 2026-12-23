@@ -252,21 +252,21 @@ class Pager {
 		this.#retryRow?.querySelector('button')?.setAttribute('hidden', '')
 	}
 
-	/** Leaves the link as the server made it: a click navigates, starting with the one that is waiting. */
+	/**
+	 * Leaves the link as the server made it: a click navigates, starting with the one that is waiting,
+	 * unless the list can offer to try again.
+	 */
 	#giveUp(status: HTMLElement): void {
 		this.#link.removeEventListener('click', this.#onClick)
 
-		if (this.#asked) {
-			this.#link.click()
-
-			return
-		}
-
 		if (this.#retryRow) {
+			this.#asked = false
 			// The button stays while it tries again, so whoever pressed it keeps their place.
 			this.#retryRow.querySelector('button')?.removeAttribute('hidden')
 			this.#showRow('Couldn’t load more.')
 			status.textContent = 'Couldn’t load more.'
+		} else if (this.#asked) {
+			this.#link.click()
 		}
 	}
 }

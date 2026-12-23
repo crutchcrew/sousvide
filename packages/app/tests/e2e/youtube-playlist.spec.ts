@@ -55,6 +55,7 @@ test.describe('YouTube playlist', () => {
 			await stubWatchPage(page, '/search')
 			await page.goto(`${origin}/playlist?list=PLlongtube`)
 			await expect(page.locator(ROWS)).toHaveCount(100)
+			await expect(page.getByRole('link', { name: 'Play', exact: true })).toBeVisible()
 			// One video of the second hundred can't be played, so it has no row.
 			await failThenRetry(page, ROWS, 199)
 			await scrollToCount(page, ROWS, 249)
@@ -70,6 +71,7 @@ test.describe('YouTube playlist', () => {
 			await expect(plain).toHaveURL(/\/playlist\?list=PLlongtube&cursor=/u)
 			await expect(plain.locator(ROWS)).toHaveCount(99)
 			await expect(plain.locator(ROWS).first()).toContainText('Tube 101')
+			await expect(plain.getByRole('link', { name: 'Play', exact: true })).toHaveCount(0)
 
 			const malformed = await plain.request.get(`${origin}/playlist?list=PLlongtube&cursor=abc`)
 
