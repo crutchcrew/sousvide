@@ -1,8 +1,8 @@
+import { plainPlaylists } from '../plain-playlists'
 import { streamParts } from '../stream'
 import { fileDate, type ExportFile, type ExportRequest } from '../writer'
 import { zipParts, type ZipEntry } from '../zip'
 import { subscriptionsJson } from './newpipe-subscriptions'
-import { plainPlaylists } from './plain-playlists'
 
 /** What fits in the name column of Piped's database: 200 characters, an emoji counting as one. */
 const NAME = /^.{1,200}/su
