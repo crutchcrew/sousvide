@@ -1,0 +1,31 @@
+---
+/*
+ * Goes inside a search form: suggests searches under its `type="search"` field as the visitor types
+ * (`search-suggestions.client.ts`). The form has to be positioned. Without script it renders nothing.
+ */
+---
+
+<div data-slot="search-suggestions" class="contents">
+	<p aria-live="polite" class="sr-only"></p>
+	<template>
+		<ul
+			role="listbox"
+			aria-label="Search suggestions"
+			class="absolute inset-x-0 top-full z-10 m-0 mt-2 max-h-[min(--spacing(90),50dvh)] list-none overflow-y-auto overscroll-contain rounded-xl border-raised bg-surface-raised p-1.5 text-left text-body text-foreground shadow-md"
+		>
+			<li
+				role="option"
+				aria-selected="false"
+				class="cursor-pointer rounded-lg px-2.5 py-2.5 wrap-break-word select-none hover:bg-menu-item-hover active:bg-menu-item-pressed aria-selected:bg-menu-item-hover"
+			></li>
+		</ul>
+	</template>
+</div>
+
+<script>
+	import { dismissSuggestions, syncSuggestions } from './search-suggestions.client'
+
+	document.addEventListener('astro:after-swap', dismissSuggestions)
+
+	document.addEventListener('astro:page-load', syncSuggestions)
+</script>

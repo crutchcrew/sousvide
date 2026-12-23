@@ -188,6 +188,17 @@ describe('PATCH /api/account/preferences', () => {
 		})
 	})
 
+	describe('search suggestions preference', () => {
+		it('saves the choice on the account', async () => {
+			const { response, userId } = await patch({ searchSuggestions: false })
+			const row = db.select().from(usersTable).where(eq(usersTable.id, userId)).get()
+
+			expect(response.status).toBe(200)
+			expect(await response.json()).toMatchObject({ searchSuggestions: false })
+			expect(row?.preferences.searchSuggestions).toBe(false)
+		})
+	})
+
 	describe('hide watched preference', () => {
 		it('saves the choice on the account', async () => {
 			const { response, userId } = await patch({ hideWatched: true })

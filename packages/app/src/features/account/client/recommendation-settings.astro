@@ -7,6 +7,8 @@ import { config } from '#/server/config'
 import { listBlockedChannels, listNotInterestedVideos } from '#/server/hidden'
 import type { User } from '#/server/user'
 
+import SearchSuggestionsSetting from '#/components/search-suggestions-setting.svelte'
+
 import AiChannelsSetting from './ai-channels-setting.svelte'
 import HistorySettings from './history-settings.svelte'
 import RecommendationKinds from './recommendation-kinds.svelte'
@@ -68,6 +70,16 @@ const redundant = countRedundantExclusions(user)
 			client:load
 			watchHistory={user.preferences.watchHistory}
 			savePlayerPosition={user.preferences.savePlayerPosition}
+		/>
+	</section>
+	<section aria-labelledby="recs-search-heading" class="flex flex-col gap-2">
+		<h2 id="recs-search-heading" class="text-body-lg font-medium">
+			Search
+		</h2>
+		<SearchSuggestionsSetting
+			client:load
+			authenticated
+			enabled={user.preferences.searchSuggestions}
 		/>
 	</section>
 	<p class="text-body leading-normal text-muted-foreground">

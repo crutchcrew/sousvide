@@ -20,6 +20,7 @@ import Layout from '#/layouts/layout.astro'
 import { parseChannelQuery, parseVideoQuery, watchUrl } from '#/lib/video-query'
 
 import LoadMore from '#/components/load-more.astro'
+import SearchSuggestions from '#/components/search-suggestions.astro'
 
 const limited = searchLimitDenial(Astro.locals.user, Astro.request, Astro.clientAddress)
 
@@ -101,6 +102,7 @@ const more = result?.nextCursor ? resultsSearch(text, type, result.nextCursor) :
 					required
 					class="pl-11"
 				/>
+				<SearchSuggestions />
 			</form>
 		)}
 		{!text ? null : unavailable ? (

@@ -88,6 +88,11 @@ AI-generated channels** keeps channels on that community list of AI-generated co
 recommendations. It is on by default; turn it off to see them again. The checkbox is not shown when
 the instance has the AiSList off.
 
+**Search suggestions** suggests searches while you type in the site's search fields. It is on by
+default. The server then sends the unfinished query to YouTube, and your browser contacts only the
+server; a pasted link is not sent. Turn it off to send nothing until you search. Signed-out visitors
+have the same checkbox at the bottom of every page, and it is kept in their browser.
+
 This tab also lists the channels and videos you told sousvide not to recommend, with an **Allow**
 action for each.
 
