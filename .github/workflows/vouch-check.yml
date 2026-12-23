@@ -7,12 +7,20 @@
 # and a failed read of the list as an empty list, so an API error would close a pull request from
 # a collaborator or a vouched author. An issue only closes for a denounced entry, which needs a
 # successful read.
+#
+# The pull request job runs on pull_request because GitHub blocks pull_request_target on public
+# repositories unless an Actions policy allows it, and the check only reads. That means:
+#   - An outside contributor's pull request from a fork waits, like Checks, until a maintainer
+#     approves its workflows to run, because the repository's Actions settings require approval for
+#     all external contributors. So does one GitHub Actions opens, such as a vouch/ one.
+#   - The workflow file comes from the pull request's merge commit, so an author can edit this check
+#     in their own pull request; the edit shows in the diff. The list is always read from the default
+#     branch, so adding yourself to it in the pull request doesn't pass the check.
+#   - A pull request opened with a merge conflict gets no run until it is reopened without one.
 name: Vouch check
 
 on:
-  # pull_request_target runs with a write token on the base branch. Neither job checks out code,
-  # so nothing from the pull request runs.
-  pull_request_target:
+  pull_request:
     types: [opened, reopened]
   issues:
     types: [opened, reopened]
@@ -22,11 +30,11 @@ permissions: {}
 jobs:
   pull-request:
     name: Pull request author
-    if: github.repository == 'crutchcrew/sousvide' && github.event_name == 'pull_request_target'
+    if: github.repository == 'crutchcrew/sousvide' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
     steps:
       - id: vouch
         uses: mitchellh/vouch/action/check-pr@d66fa29a64600490892131ad87597c30c91fcac4 # v1.5.0
