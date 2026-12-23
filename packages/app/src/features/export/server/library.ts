@@ -1,10 +1,6 @@
-import { setImmediate as yieldToEventLoop } from 'node:timers/promises'
-
 import { and, asc, eq, gt, isNull } from 'drizzle-orm'
 
-import { BACKUP_FORMAT, BACKUP_VERSION } from '#/lib/sousvide-backup'
 import { db } from '#/server/db'
-import { chunks } from '#/server/db/chunks'
 import { hiddenChannelsTable, hiddenVideosTable } from '#/server/db/schema/feed'
 import {
 	playlistsTable,
@@ -12,14 +8,68 @@ import {
 	subscriptionsTable,
 	systemPlaylistId,
 	videoRatingsTable,
+	type PLAYLIST_PRIVACY,
 } from '#/server/db/schema/library'
 import { channelsTable, videosTable } from '#/server/db/schema/youtube'
 
-/** Rows read or written at a time, so a large library never holds up other requests for long. */
+/** Rows read at a time, so a large library never holds up other requests for long. */
 const PAGE = 1000
 
+/** What the instance knows about a video; null where it knows nothing. */
+export interface LibraryVideo {
+	videoId: string
+	title: string | null
+	channelId: string | null
+	channelTitle: string | null
+	/** In seconds. */
+	duration: number | null
+}
+
+export interface LibraryChannel {
+	channelId: string
+	title: string
+	createdAt: Date
+}
+
+export interface LibraryPlaylistVideo extends LibraryVideo {
+	addedAt: Date
+}
+
+export interface LibraryPlaylist {
+	title: string
+	description: string
+	privacy: (typeof PLAYLIST_PRIVACY)[number]
+	createdAt: Date
+	updatedAt: Date
+	/** From the top. */
+	videos: LibraryPlaylistVideo[]
+}
+
+export interface LibraryLikedVideo extends LibraryPlaylistVideo {
+	ratedAt: Date | null
+}
+
+export interface LibraryDislike extends LibraryVideo {
+	ratedAt: Date
+}
+
+export interface LibraryWatch extends LibraryVideo {
+	watchedAt: Date
+	/** Where playback stopped, in seconds; may be a fraction. */
+	progress: number | null
+	progressAt: Date | null
+}
+
+export interface LibraryHiddenChannel extends Omit<LibraryChannel, 'title'> {
+	title: string | null
+}
+
+export interface LibraryHiddenVideo extends LibraryVideo {
+	createdAt: Date
+}
+
 /*
- * What the instance knows about a video, so a backup still names one that is gone from YouTube. Every
+ * What the instance knows about a video, so an export still names one that is gone from YouTube. Every
  * query below lists its columns: nothing of the account itself may end up in the file.
  */
 const VIDEO = {
@@ -29,7 +79,7 @@ const VIDEO = {
 	duration: videosTable.duration,
 }
 
-function subscriptions(userId: string) {
+export function readSubscriptions(userId: string): LibraryChannel[] {
 	return db
 		.select({
 			channelId: subscriptionsTable.channelId,
@@ -44,7 +94,7 @@ function subscriptions(userId: string) {
 }
 
 /** A playlist's videos from the top. */
-function playlistVideos(playlistId: string) {
+function playlistVideos(playlistId: string): LibraryPlaylistVideo[] {
 	return db
 		.select({
 			videoId: playlistVideosTable.videoId,
@@ -59,8 +109,42 @@ function playlistVideos(playlistId: string) {
 		.all()
 }
 
+/** The user's own playlists, each read when it is asked for, so one at a time is in memory. */
+export function* readPlaylists(userId: string): Generator<LibraryPlaylist, undefined> {
+	const ids = db
+		.select({ id: playlistsTable.id })
+		.from(playlistsTable)
+		.where(and(eq(playlistsTable.userId, userId), isNull(playlistsTable.kind)))
+		.orderBy(asc(playlistsTable.createdAt), asc(playlistsTable.id))
+		.all()
+
+	for (const { id } of ids) {
+		const head = db
+			.select({
+				title: playlistsTable.title,
+				description: playlistsTable.description,
+				privacy: playlistsTable.privacy,
+				createdAt: playlistsTable.createdAt,
+				updatedAt: playlistsTable.updatedAt,
+			})
+			.from(playlistsTable)
+			.where(eq(playlistsTable.id, id))
+			.get()
+
+		// Undefined when it was deleted since the download began.
+		if (head !== undefined) {
+			yield { ...head, videos: playlistVideos(id) }
+		}
+	}
+}
+
+/** Watch later from the top. */
+export function readWatchLater(userId: string): LibraryPlaylistVideo[] {
+	return playlistVideos(systemPlaylistId(userId, 'watch_later'))
+}
+
 /** Liked videos from the top. Liking one again dates the rating but not the entry, so both dates count. */
-function liked(userId: string) {
+export function readLiked(userId: string): LibraryLikedVideo[] {
 	return db
 		.select({
 			videoId: playlistVideosTable.videoId,
@@ -87,7 +171,7 @@ function liked(userId: string) {
  * The watch history a page at a time, by video id. A video watched during the download moves to the
  * top of the history but keeps its id, so none is left out or listed twice; `watchedAt` has the order.
  */
-function* historyPages(userId: string) {
+export function* readHistory(userId: string): Generator<LibraryWatch[], undefined> {
 	const historyId = systemPlaylistId(userId, 'history')
 	let after = ''
 
@@ -122,7 +206,7 @@ function* historyPages(userId: string) {
 	}
 }
 
-function dislikes(userId: string) {
+export function readDislikes(userId: string): LibraryDislike[] {
 	return db
 		.select({ videoId: videoRatingsTable.videoId, ratedAt: videoRatingsTable.ratedAt, ...VIDEO })
 		.from(videoRatingsTable)
@@ -133,7 +217,7 @@ function dislikes(userId: string) {
 		.all()
 }
 
-function hiddenChannels(userId: string) {
+export function readHiddenChannels(userId: string): LibraryHiddenChannel[] {
 	return db
 		.select({
 			channelId: hiddenChannelsTable.channelId,
@@ -147,7 +231,7 @@ function hiddenChannels(userId: string) {
 		.all()
 }
 
-function hiddenVideos(userId: string) {
+export function readHiddenVideos(userId: string): LibraryHiddenVideo[] {
 	return db
 		.select({
 			videoId: hiddenVideosTable.videoId,
@@ -160,125 +244,4 @@ function hiddenVideos(userId: string) {
 		.where(eq(hiddenVideosTable.userId, userId))
 		.orderBy(asc(hiddenVideosTable.createdAt), asc(hiddenVideosTable.videoId))
 		.all()
-}
-
-/** A JSON array with a row per line; dates become ISO 8601 strings. */
-function* jsonArray(pages: Iterable<object[]>): Generator<string, undefined> {
-	yield '['
-
-	let separator = '\n'
-
-	for (const page of pages) {
-		if (page.length > 0) {
-			yield separator + page.map((row) => JSON.stringify(row)).join(',\n')
-			separator = ',\n'
-		}
-	}
-
-	yield ']'
-}
-
-function jsonRows(rows: object[]): Generator<string, undefined> {
-	return jsonArray(chunks(rows, PAGE))
-}
-
-function* playlists(userId: string): Generator<string, undefined> {
-	const ids = db
-		.select({ id: playlistsTable.id })
-		.from(playlistsTable)
-		.where(and(eq(playlistsTable.userId, userId), isNull(playlistsTable.kind)))
-		.orderBy(asc(playlistsTable.createdAt), asc(playlistsTable.id))
-		.all()
-
-	yield '['
-
-	let separator = '\n'
-
-	for (const { id } of ids) {
-		const head = db
-			.select({
-				title: playlistsTable.title,
-				description: playlistsTable.description,
-				privacy: playlistsTable.privacy,
-				createdAt: playlistsTable.createdAt,
-				updatedAt: playlistsTable.updatedAt,
-			})
-			.from(playlistsTable)
-			.where(eq(playlistsTable.id, id))
-			.get()
-
-		// Deleted since the download began.
-		if (head === undefined) {
-			continue
-		}
-
-		const videos = playlistVideos(id)
-
-		yield `${separator}${JSON.stringify(head).slice(0, -1)},"videos":`
-		yield* jsonRows(videos)
-		yield '}'
-		separator = ',\n'
-	}
-
-	yield ']'
-}
-
-/** The file in pieces, each read from the database when it is asked for. */
-function* backupParts(userId: string, now: Date): Generator<string, undefined> {
-	const watchLaterId = systemPlaylistId(userId, 'watch_later')
-
-	const head = JSON.stringify({
-		format: BACKUP_FORMAT,
-		version: BACKUP_VERSION,
-		exportedAt: now,
-	})
-
-	yield `${head.slice(0, -1)},\n"subscriptions":`
-	yield* jsonRows(subscriptions(userId))
-	yield ',\n"playlists":'
-	yield* playlists(userId)
-	yield ',\n"watchLater":'
-	yield* jsonRows(playlistVideos(watchLaterId))
-	yield ',\n"liked":'
-	yield* jsonRows(liked(userId))
-	yield ',\n"dislikes":'
-	yield* jsonRows(dislikes(userId))
-	yield ',\n"history":'
-	yield* jsonArray(historyPages(userId))
-	yield ',\n"hiddenChannels":'
-	yield* jsonRows(hiddenChannels(userId))
-	yield ',\n"hiddenVideos":'
-	yield* jsonRows(hiddenVideos(userId))
-	yield '}\n'
-}
-
-/**
- * The user's whole library as a sousvide backup. It is read and sent as the client takes it, so
- * memory holds a page of history or one playlist, never the file.
- */
-export function backupStream(userId: string, now: Date): ReadableStream<Uint8Array> {
-	const encoder = new TextEncoder()
-	const parts = backupParts(userId, now)
-	let cancelled = false
-
-	return new ReadableStream<Uint8Array>({
-		async pull(controller) {
-			await yieldToEventLoop()
-
-			if (cancelled) {
-				return
-			}
-
-			const part = parts.next()
-
-			if (part.done === true) {
-				controller.close()
-			} else {
-				controller.enqueue(encoder.encode(part.value))
-			}
-		},
-		cancel() {
-			cancelled = true
-		},
-	})
 }

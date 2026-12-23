@@ -46,6 +46,14 @@ export function isImportSection(value: string): value is ImportSection {
 	return IMPORT_SECTIONS.includes(value as ImportSection)
 }
 
+/** Reads a `types` parameter, a comma-separated list. Null when it names nothing, or anything unknown. */
+export function parseSections(types: string): ImportSection[] | null {
+	const requested = types.split(',').filter((value) => value !== '')
+	const sections = requested.filter((value) => isImportSection(value))
+
+	return sections.length === 0 || sections.length < requested.length ? null : [...new Set(sections)]
+}
+
 /**
  * What `POST /api/imports/preview` found in a file, without importing anything: the format the
  * server recognized from the contents and how much of each kind of data it holds.
