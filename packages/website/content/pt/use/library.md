@@ -73,6 +73,10 @@ mais recentes são mantidas, e os vídeos que faltam vão para o topo da sua pla
 Se essa playlist for compartilhada com mais gente do que a do backup, a do backup é adicionada
 separadamente, com “(imported)” no título.
 
+Um arquivo de outro aplicativo nunca adiciona vídeos a uma playlist que você compartilha. Se a sua
+playlist de mesmo título for pública ou não listada, eles vão para outra, privada, com “(imported)”
+no título.
+
 ## Exporte para outro aplicativo
 
 Para levar sua biblioteca para outro aplicativo, escolha o formato dele na mesma seção de **Settings

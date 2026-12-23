@@ -74,6 +74,10 @@ pozycje zostają, a brakujące filmy trafiają na górę twojej playlisty o tym 
 playlista jest udostępniona szerzej niż ta w kopii, playlista z kopii zostanie dodana osobno, z
 dopiskiem „(imported)” w tytule.
 
+Plik z innej aplikacji nigdy nie dodaje filmów do playlisty, którą udostępniasz. Jeśli twoja
+playlista o tym samym tytule jest publiczna lub niepubliczna (**unlisted**), filmy trafiają do
+osobnej, prywatnej, z dopiskiem „(imported)” w tytule.
+
 ## Eksport do innej aplikacji
 
 Aby przenieść bibliotekę do innej aplikacji, wybierz jej format w tej samej sekcji **Settings →
