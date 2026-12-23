@@ -79,3 +79,6 @@ qué tipos importar cuando contiene varios. Un archivo que ningún importador re
 
 Mientras se ejecuta una importación, el feed muestra su progreso. Los límites de tamaño de subida y
 el tope de historial por usuario aparecen en [límites de frecuencia y tamaño](../operate/limits.md).
+
+Para llevar tu biblioteca de sousvide a otra aplicación, consulta [exporta a otra
+aplicación](library.md#exporta-a-otra-aplicación).

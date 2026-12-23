@@ -81,3 +81,6 @@ n'est ajouté. Les exports à apporter :
 
 Pendant un import, le fil affiche sa progression. Les limites de taille des envois et le plafond
 d'historique par utilisateur sont indiqués dans [limites de débit et de taille](../operate/limits.md).
+
+Pour emporter votre bibliothèque de sousvide dans une autre application, voir [exporter vers une
+autre application](library.md#exporter-vers-une-autre-application).
