@@ -96,6 +96,17 @@ kinds you left out of it. In NewPipe, open **Settings → Backup and restore**, 
 database** to keep a copy, then **Import database**. The NewPipe subscriptions file replaces
 nothing: **Import subscriptions** in the same place adds its channels to the ones you have.
 
+To keep what NewPipe already has, merge it into your library first:
+
+1. In NewPipe, open **Settings → Backup and restore** and choose **Export database**.
+2. [Import that ZIP](subscriptions.md#import-your-data) into sousvide, which adds it to your
+   library.
+3. Export to NewPipe with every kind of data ticked, and import that file in NewPipe.
+
+This still loses channel groups, bookmarked online playlists, search history, how many times you
+watched a video, and anything from services other than YouTube. Playlists named “Watch later” or
+“Liked videos” come back with “(imported)” added.
+
 The Piped file is a ZIP, which Piped can't open, so unpack it first. Then import
 `subscriptions.json` on Piped's Subscriptions page and `playlists.json` on its Playlists page. Empty
 playlists are left out, and importing `playlists.json` twice creates its playlists twice.

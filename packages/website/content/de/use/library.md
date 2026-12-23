@@ -103,6 +103,18 @@ Arten von Daten, die du weggelassen hast. Öffne in NewPipe **Settings → Backu
 subscriptions ersetzt nichts: **Import subscriptions** an derselben Stelle fügt ihre Kanäle zu
 deinen hinzu.
 
+Um zu behalten, was NewPipe schon hat, führe es zuerst mit deiner Bibliothek zusammen:
+
+1. Öffne in NewPipe **Settings → Backup and restore** und wähle **Export database**.
+2. [Importiere diese ZIP-Datei](subscriptions.md#deine-daten-importieren) in sousvide. Sie wird zu
+   deiner Bibliothek hinzugefügt.
+3. Exportiere für NewPipe, wobei alle Arten von Daten ausgewählt sind, und importiere diese Datei in
+   NewPipe.
+
+Verloren gehen dabei trotzdem Kanalgruppen, gemerkte Online-Playlists, der Suchverlauf, wie oft du
+ein Video angesehen hast, und alles von anderen Diensten als YouTube. Playlists mit dem Namen „Watch
+later“ oder „Liked videos“ kommen mit dem Zusatz „(imported)“ zurück.
+
 Die Piped-Datei ist ein ZIP, das Piped nicht öffnen kann, also entpacke es zuerst. Importiere dann
 `subscriptions.json` in Piped auf der Seite Subscriptions und `playlists.json` auf der Seite
 Playlists. Leere Playlists fehlen darin, und wer `playlists.json` zweimal importiert, bekommt die

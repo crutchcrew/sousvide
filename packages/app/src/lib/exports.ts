@@ -76,7 +76,7 @@ const FORMATS = {
 
 	newpipe: {
 		title: 'NewPipe',
-		note: 'Importing this file replaces all subscriptions, history and playlists in NewPipe, even the kinds you leave out here. In NewPipe, open Settings → Backup and restore, choose Export database to keep a copy, then Import database. It needs NewPipe 0.27 or later.',
+		note: 'Importing this file replaces all subscriptions, history and playlists in NewPipe, even the kinds you leave out here. To keep what NewPipe has, import its export into sousvide first. In NewPipe 0.27 or later, open Settings → Backup and restore, choose Export database to keep a copy, then Import database.',
 		sections: {
 			subscriptions: HELD,
 			playlists: HELD,
