@@ -75,3 +75,21 @@ derselben Seite, auf diesem oder einem anderen Server. Der Import ergänzt nur, 
 jetzigen Bewertungen und neuere Positionen bleiben erhalten, und fehlende Videos kommen in deiner
 Playlist mit demselben Titel nach oben. Ist diese Playlist für mehr Personen sichtbar als die in der
 Sicherung, wird die gesicherte getrennt angelegt, mit „(imported)“ im Titel.
+
+## In eine andere App exportieren
+
+Um deine Bibliothek in eine andere App mitzunehmen, wähle im selben Abschnitt unter **Settings →
+Data** deren Format, entferne die Häkchen bei allem, was nicht mit soll, und lade die Datei
+herunter. Was ein Format nicht aufnehmen kann, steht dort mit dem Grund.
+
+| Format          | Für                                            | Was erhalten bleibt                                                                                                                                   |
+| --------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, auf diesem oder einem anderen Server | Alles: Abos, Playlists, positiv und negativ bewertete Videos, Watch later, Verlauf mit Zeiten und Positionen, ausgeblendete Kanäle und Videos         |
+| Invidious       | Invidious                                      | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos und Watch later als private Playlists, Verlauf ohne Zeiten und Positionen |
+| TubeHaus        | TubeHaus                                       | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists, Verlauf ohne Zeiten und Positionen                                           |
+| OPML            | Feedreader und jede App, die OPML importiert   | Nur Abos                                                                                                                                              |
+
+Öffne in Invidious **Settings → Import/export data** und wähle **Import Invidious JSON data**.
+Invidious nimmt höchstens 500 Videos pro Playlist an, deshalb kommt eine längere in Teilen an, etwa
+„Mix“ und „Mix (part 2)“; bei TubeHaus liegt die Grenze bei 5.000. Wer dieselbe Datei zweimal in
+Invidious importiert, bekommt ihre Playlists doppelt.

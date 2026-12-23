@@ -79,3 +79,6 @@ adicionado. Exportações que você pode trazer:
 
 Enquanto uma importação roda, o feed mostra o progresso dela. Os limites de tamanho de envio e o teto
 de histórico por usuário estão listados em [limites de taxa e de tamanho](../operate/limits.md).
+
+Para levar sua biblioteca do sousvide para outro aplicativo, veja [exporte para outro
+aplicativo](library.md#exporte-para-outro-aplicativo).

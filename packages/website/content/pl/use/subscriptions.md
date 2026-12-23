@@ -79,3 +79,6 @@ wybierasz, które zaimportować. Plik, którego nie rozpoznaje żaden importer, 
 
 Podczas importu feed pokazuje jego postęp. Limity rozmiaru przesyłanych plików i limit historii na
 użytkownika są opisane w [limitach liczby żądań i rozmiaru](../operate/limits.md).
+
+Jak przenieść bibliotekę z sousvide do innej aplikacji, opisuje [eksport do innej
+aplikacji](library.md#eksport-do-innej-aplikacji).

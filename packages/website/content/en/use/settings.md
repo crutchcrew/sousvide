@@ -64,6 +64,9 @@ or an OPML file. See [import your data](subscriptions.md#import-your-data).
 **Download backup** saves your whole library as one file that you can import again. See [back up
 your library](library.md#back-up-your-library).
 
+The same section makes a file for another app. See [export to another
+app](library.md#export-to-another-app).
+
 ## Recommendations
 
 Choose which kinds of video can appear in your recommendations: VODs (past live streams), live

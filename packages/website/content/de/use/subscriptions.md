@@ -82,3 +82,6 @@ mitbringen kannst:
 
 Während ein Import läuft, zeigt der Feed seinen Fortschritt. Größenlimits für Uploads und die
 Obergrenze für den Verlauf pro Benutzer stehen unter [Rate- und Größenlimits](../operate/limits.md).
+
+Wie du deine Bibliothek aus sousvide in eine andere App mitnimmst, steht unter [In eine andere App
+exportieren](library.md#in-eine-andere-app-exportieren).
