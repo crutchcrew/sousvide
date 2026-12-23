@@ -1,4 +1,5 @@
 ---
+import { hasSubscriptionGroup } from '#/features/feed/server/subscription-groups'
 import { parseSubscriptionsSubTab } from '#/features/feed/tabs'
 import { signInUrl } from '#/server/auth/next-path'
 
@@ -19,10 +20,12 @@ if (Astro.params.tab === 'vods') {
 
 const tab = parseSubscriptionsSubTab(Astro.params.tab)
 
-if (tab === null) {
+const group = Astro.url.searchParams.get('group')
+
+if (tab === null || (group !== null && !hasSubscriptionGroup(user.id, group))) {
 	// oxlint-disable-next-line unicorn/prefer-module
 	return new Response(null, { status: 404 })
 }
 ---
 
-<SubscriptionsFeed user={user} tab={tab} />
+<SubscriptionsFeed user={user} tab={tab} group={group} />

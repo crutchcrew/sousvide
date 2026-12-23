@@ -1,15 +1,18 @@
 ---
 import { CheckCheckIcon, InboxIcon } from '@lucide/svelte'
 import { Button } from '@sousvide/ui/button'
+import { Chip } from '@sousvide/ui/chip'
 import { EmptyState } from '@sousvide/ui/empty-state'
 import { Page } from '@sousvide/ui/page'
 import { SectionHeading } from '@sousvide/ui/section-heading'
 import { Tab, Tabs } from '@sousvide/ui/tabs'
 
 import HideWatched from '#/features/feed/client/hide-watched.svelte'
+import SubscriptionGroups from '#/features/feed/client/subscription-groups.svelte'
 import FeedFreshnessNotice from '#/features/feed/feed-freshness-notice.astro'
 import { fetchSubscriptionVideos } from '#/features/feed/server/feed'
-import type { SubscriptionsTab } from '#/features/feed/tabs'
+import { listSubscriptionGroups } from '#/features/feed/server/subscription-groups'
+import { subscriptionsHref, UNGROUPED, type SubscriptionsTab } from '#/features/feed/tabs'
 import ImportInProgress from '#/features/import/client/import-in-progress.svelte'
 import Layout from '#/layouts/layout.astro'
 import { hiddenIds } from '#/server/hidden'
@@ -22,9 +25,11 @@ import VideoCard from '#/components/video-card.astro'
 interface Props {
 	user: User
 	tab: SubscriptionsTab
+	/** The group to show: its id, `UNGROUPED`, or null for every subscription. */
+	group: string | null
 }
 
-const { user, tab } = Astro.props
+const { user, tab, group } = Astro.props
 
 // While an import is warming the feed, show its progress instead of seeding channels inline.
 const importing = warmingProgress(user.id)
@@ -37,13 +42,33 @@ const { latestVideos, hiddenVideos, caughtUp } = importing
 			hiddenVideos: [],
 			caughtUp: { latest: false, hidden: false },
 		}
-	: await fetchSubscriptionVideos(user)
+	: await fetchSubscriptionVideos(user, undefined, group)
 
 const subscriptionIds = importing ? [] : await getSubscriptions(user)
 
 const subscriptionCount = importing ? null : subscriptionIds.length
 
 const noSubscriptions = subscriptionCount === 0
+
+const groups = listSubscriptionGroups(user.id)
+
+const selectedGroup = groups.find(({ id }) => id === group) ?? null
+
+const groupedIds = new Set(groups.flatMap(({ channelIds }) => channelIds))
+
+const ungroupedCount = subscriptionIds.filter((id) => !groupedIds.has(id)).length
+
+/* How many channels the list draws from. */
+const shownCount =
+	group === UNGROUPED
+		? ungroupedCount
+		: (selectedGroup ?? { channelIds: subscriptionIds }).channelIds.length
+
+const groupLinks = [
+	{ id: null, name: 'All' },
+	{ id: UNGROUPED, name: 'Ungrouped' },
+	...groups.map(({ id, name }) => ({ id, name })),
+]
 
 const selectedVideos = { latest: latestVideos, hidden: hiddenVideos }[tab]
 
@@ -58,7 +83,7 @@ const selectedTitle = { latest: 'Latest videos', hidden: 'Hidden' }[tab]
 			<h1 class="text-page-title wrap-break-word">Subscriptions</h1>
 			{subscriptionCount ? (
 				<div class="text-body leading-[1.4] text-muted-foreground">
-					{subscriptionCount} {subscriptionCount === 1 ? 'channel' : 'channels'}
+					{shownCount} {shownCount === 1 ? 'channel' : 'channels'}
 				</div>
 			) : null}
 		</header>
@@ -76,12 +101,30 @@ const selectedTitle = { latest: 'Latest videos', hidden: 'Hidden' }[tab]
 			<>
 				<section class="flex flex-col gap-stack">
 					{!noSubscriptions && (
+						<div class="flex flex-wrap items-center gap-2">
+							{groups.length > 0 && (
+								<nav aria-label="Subscription groups" class="flex min-w-0 flex-wrap gap-2">
+									{groupLinks.map(({ id, name }) => (
+										<Chip href={subscriptionsHref(tab, id)} selected={group === id}>
+											<span class="max-w-60 truncate leading-normal">{name}</span>
+										</Chip>
+									))}
+								</nav>
+							)}
+							<SubscriptionGroups
+								client:load
+								group={selectedGroup && { id: selectedGroup.id, name: selectedGroup.name }}
+								tab={tab}
+							/>
+						</div>
+					)}
+					{!noSubscriptions && (
 						<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
 							<Tabs label="Subscription videos" size="sm" client:load>
-								<Tab href="/feed/subscriptions" selected={tab === 'latest'}>
+								<Tab href={subscriptionsHref('latest', group)} selected={tab === 'latest'}>
 									Latest videos
 								</Tab>
-								<Tab href="/feed/subscriptions/hidden" selected={tab === 'hidden'}>
+								<Tab href={subscriptionsHref('hidden', group)} selected={tab === 'hidden'}>
 									Hidden
 								</Tab>
 							</Tabs>
@@ -119,6 +162,19 @@ const selectedTitle = { latest: 'Latest videos', hidden: 'Hidden' }[tab]
 										hasHiddenChannels
 											? "Your hidden channels haven't posted anything recently."
 											: "Hide a channel from a video's menu and its videos show up here instead of the main feed."
+									}
+								>
+									<InboxIcon slot="icon" aria-hidden="true" />
+								</EmptyState>
+							) : group !== null && !noSubscriptions ? (
+								<EmptyState
+									title={shownCount === 0 ? 'No channels here' : 'No recent videos'}
+									description={
+										shownCount > 0
+											? "These channels haven't posted lately."
+											: group === UNGROUPED
+												? 'Every channel you subscribe to is in a group.'
+												: 'Select Edit group to add channels to this group.'
 									}
 								>
 									<InboxIcon slot="icon" aria-hidden="true" />

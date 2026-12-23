@@ -18,7 +18,7 @@ import {
 	type SQL,
 } from 'drizzle-orm'
 
-import type { SubscriptionsTab } from '#/features/feed/tabs'
+import { UNGROUPED, type SubscriptionsTab } from '#/features/feed/tabs'
 import type { ImportProgress } from '#/lib/imports'
 import type { VideoCardData } from '#/lib/video-card'
 import { WATCHED_RATIO } from '#/lib/watch-progress'
@@ -43,6 +43,7 @@ import {
 } from '#/server/db/schema/feed'
 import {
 	playlistVideosTable,
+	subscriptionGroupChannelsTable,
 	subscriptionsTable,
 	systemPlaylistId,
 } from '#/server/db/schema/library'
@@ -686,6 +687,27 @@ function hiddenConditions(userId: string, mode: 'exclude' | 'only', database: Db
 }
 
 /**
+ * Keeps the subscriptions in `group`, or with `UNGROUPED` those in none. A semi-join, so a channel
+ * in several groups still lists each video once. Bound to the user: another account's group is empty.
+ */
+function groupCondition(userId: string, group: string, database: Db): SQL {
+	const { userId: owner, channelId, groupId } = subscriptionGroupChannelsTable
+
+	const member = database
+		.select({ one: sql`1` })
+		.from(subscriptionGroupChannelsTable)
+		.where(
+			and(
+				eq(owner, userId),
+				eq(channelId, subscriptionsTable.channelId),
+				group === UNGROUPED ? undefined : eq(groupId, group),
+			),
+		)
+
+	return group === UNGROUPED ? notExists(member) : exists(member)
+}
+
+/**
  * Keeps a video unless it counts as watched: a history row exists and `isWatched` holds for it.
  * With positions not saved every history row means watched (`getHistoryProgress`). Written as the
  * keep side with every operand non-null, so a NULL never drops a row. Needs the history join.
@@ -726,6 +748,8 @@ export function subscriptionVideosQuery(
 		hidden?: 'exclude' | 'only' | 'ignore'
 		/** Leave out what the account has watched, mirroring `isWatched`; applies before the limit. */
 		hideWatched?: boolean
+		/** Only the channels of this group, or `UNGROUPED`; applies before the limit. */
+		group?: string | null
 	},
 	database: Db,
 ) {
@@ -741,6 +765,10 @@ export function subscriptionVideosQuery(
 
 	if (hidden !== 'ignore') {
 		conditions.push(...hiddenConditions(user.id, hidden, database))
+	}
+
+	if (opts.group !== undefined && opts.group !== null) {
+		conditions.push(groupCondition(user.id, opts.group, database))
 	}
 
 	if (opts.cursor) {
@@ -801,15 +829,20 @@ interface SubscriptionTabQuery {
 	since: Date
 	limit: number
 	hidden?: 'only'
+	group?: string | null
 }
 
 /**
  * What each tab of the subscriptions page lists, as `listSubscriptionVideos` options: the page and
  * `GET /api/feed/subscriptions` share it, so the app shows the page's tabs. Hidden is the hidden
- * channels' videos of both kinds, newest first.
+ * channels' videos of both kinds, newest first. `group` narrows either tab to one group.
  */
-export function subscriptionTabQuery(tab: SubscriptionsTab): SubscriptionTabQuery {
+export function subscriptionTabQuery(
+	tab: SubscriptionsTab,
+	group: string | null = null,
+): SubscriptionTabQuery {
 	const base = {
+		group,
 		since: new Date(Date.now() - SUBSCRIPTION_MAX_AGE),
 		limit: SUBSCRIPTIONS_PAGE_SIZE,
 	}
@@ -840,26 +873,34 @@ const keysetSchema = type({ publishedAt: 'number.integer >= 0', id: 'string > 0'
 
 /*
  * Every list pages the same query over `(publishedAt, id)`, so one list's keyset would decode on
- * another and answer a page of the wrong list. Each list has its own kind instead (R8).
+ * another and answer a page of the wrong list. Each list has its own kind instead (R8), and so does
+ * each group of a tab.
  */
-function subscriptionsCursor(list: SubscriptionVideoList): CursorKind<typeof keysetSchema> {
-	return cursorKind(list === 'live' ? 'feed-live' : `feed-subscriptions:${list}`, keysetSchema)
+function subscriptionsCursor(
+	list: SubscriptionVideoList,
+	group: string | null,
+): CursorKind<typeof keysetSchema> {
+	const name = list === 'live' ? 'feed-live' : `feed-subscriptions:${list}`
+
+	return cursorKind(group === null ? name : `${name}:${group}`, keysetSchema)
 }
 
 /** A page's `nextCursor` as the opaque string API clients send back; null on the last page. */
 export function encodeSubscriptionCursor(
 	list: SubscriptionVideoList,
 	cursor: SubscriptionVideosCursor | null,
+	group: string | null = null,
 ): string | null {
-	return cursor === null ? null : encodeCursor(subscriptionsCursor(list), cursor)
+	return cursor === null ? null : encodeCursor(subscriptionsCursor(list, group), cursor)
 }
 
 /** Inverse of `encodeSubscriptionCursor`; 400 `INVALID_CURSOR` when `value` is not a cursor of this list. */
 export function decodeSubscriptionCursor(
 	list: SubscriptionVideoList,
 	value: string,
+	group: string | null = null,
 ): SubscriptionVideosCursor {
-	return decodeCursor(subscriptionsCursor(list), value)
+	return decodeCursor(subscriptionsCursor(list, group), value)
 }
 
 /**
@@ -880,6 +921,7 @@ export async function listSubscriptionVideos(
 		cursor?: SubscriptionVideosCursor
 		hidden?: 'exclude' | 'only' | 'ignore'
 		hideWatched?: boolean
+		group?: string | null
 	},
 	db: Db = defaultDb,
 ): Promise<SubscriptionVideosPage> {
@@ -906,6 +948,7 @@ export async function listSubscriptionVideos(
 			withProgress,
 			hidden: opts.hidden,
 			hideWatched: opts.hideWatched,
+			group: opts.group,
 		},
 		db,
 	)
@@ -1174,11 +1217,13 @@ export async function isCaughtUp(
 
 /**
  * Subscription uploads read from the DB for the subscriptions page. Live streams and VODs moved to
- * the Live page (`fetchLiveVideos`), so this does no per-channel live check.
+ * the Live page (`fetchLiveVideos`), so this does no per-channel live check. `group` narrows both
+ * tabs to one group.
  */
 export async function fetchSubscriptionVideos(
 	user: User,
 	db: Db = defaultDb,
+	group: string | null = null,
 ): Promise<{
 	latestVideos: VideoCardData[]
 	hiddenVideos: VideoCardData[]
@@ -1198,8 +1243,8 @@ export async function fetchSubscriptionVideos(
 	await ensureChannelsSeeded(subscriptions, db)
 
 	const { hideWatched } = user.preferences
-	const latestQuery = subscriptionTabQuery('latest')
-	const hiddenQuery = subscriptionTabQuery('hidden')
+	const latestQuery = subscriptionTabQuery('latest', group)
+	const hiddenQuery = subscriptionTabQuery('hidden', group)
 
 	const noHiddenVideos: SubscriptionVideosPage = { videos: [], nextCursor: null }
 	const hasHidden = await hasHiddenChannels(user.id, db)
