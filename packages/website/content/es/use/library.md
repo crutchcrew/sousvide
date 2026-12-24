@@ -20,9 +20,9 @@ recientes; consulta [límites de frecuencia y tamaño](../operate/limits.md).
 ## Sesión privada
 
 Para ver algo sin que quede registrado, abre el menú de la cuenta y elige **Start private session**.
-Se aplica solo a esa pestaña, aunque cambies de página o la recargues, hasta que abras **Private** en la
-cabecera y elijas **End private session**. Tus ajustes no cambian y tus otras pestañas siguen
-registrando.
+Se aplica solo a esa pestaña, aunque cambies de página o la recargues, hasta que abras **Private**
+(un icono de máscara en pantallas estrechas) en la cabecera y elijas **End private session**. Tus
+ajustes no cambian y tus otras pestañas siguen registrando.
 
 Durante la sesión, los vídeos que ves no se añaden al historial, las posiciones guardadas se quedan
 como estaban y nada de lo que ves o abres en el feed de inicio afecta a tus recomendaciones. Un vídeo

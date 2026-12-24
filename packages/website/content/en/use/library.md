@@ -19,8 +19,9 @@ instance keeps at most 50,000 history entries per user, keeping the newest; see
 ## Private session
 
 To watch something without recording it, open the account menu and choose **Start private session**.
-It applies to that tab only, across pages and reloads, until you open **Private** in the header and
-choose **End private session**. Your settings don't change, and your other tabs keep recording.
+It applies to that tab only, across pages and reloads, until you open **Private** (a mask icon on a
+narrow screen) in the header and choose **End private session**. Your settings don't change, and
+your other tabs keep recording.
 
 During the session, the videos you watch are not added to your history, your saved positions stay as
 they were, and nothing you see or open on the home feed affects your recommendations. A video you

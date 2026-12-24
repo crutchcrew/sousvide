@@ -222,6 +222,36 @@ test.describe('private session', () => {
 		expect(records(instance.database, userId)).toEqual(before)
 	})
 
+	test('a guest’s video that comes back from the back/forward cache into a session stops saving', async () => {
+		async function savedPosition() {
+			const position = await page.evaluate(
+				(id) =>
+					Object.values(localStorage)
+						.map((value) => new RegExp(`"${id}":(?<seconds>[\\d.]+)`, 'u').exec(`${value}`))
+						.find((match) => match !== null)?.groups?.seconds,
+				OTHER_VIDEO,
+			)
+
+			return position
+		}
+
+		await page.goto(`/watch?v=${OTHER_VIDEO}`)
+		await playTo(page, 20)
+		await expect.poll(savedPosition).toBe('20')
+
+		// Chromium keeps no page here, so this is what a restored one sees: the tab's flag, then `pageshow`.
+		await page.evaluate(() => {
+			sessionStorage.setItem('sousvide_private', 'on')
+			globalThis.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+		})
+		await expect(indicator(page)).toBeVisible()
+		await playTo(page, 60)
+		await page.evaluate(() => {
+			globalThis.dispatchEvent(new Event('pagehide'))
+		})
+		expect(await savedPosition()).toBe('20')
+	})
+
 	test('the session stays with the tab through sign-out and another account', async () => {
 		await signUp(page, instance.database)
 		await startPrivate(page)

@@ -18,10 +18,10 @@ Instancja przechowuje najwyżej 50 000 wpisów historii na użytkownika, zachowu
 
 ## Sesja prywatna
 
-Aby obejrzeć coś bez zapisywania, otwórz menu konta i wybierz **Start private session**. Sesja dotyczy
-tylko tej karty, także po przejściu na inną stronę i po odświeżeniu, dopóki nie otworzysz **Private** w
-nagłówku i nie wybierzesz **End private session**. Twoje ustawienia się nie zmieniają, a pozostałe karty
-nadal zapisują.
+Aby obejrzeć coś bez zapisywania, otwórz menu konta i wybierz **Start private session**. Sesja
+dotyczy tylko tej karty, także po przejściu na inną stronę i po odświeżeniu, dopóki nie otworzysz
+**Private** (na wąskim ekranie ikona maski) w nagłówku i nie wybierzesz **End private session**.
+Twoje ustawienia się nie zmieniają, a pozostałe karty nadal zapisują.
 
 Podczas sesji oglądane filmy nie trafiają do historii, zapisane pozycje pozostają bez zmian, a nic, co
 widzisz lub otwierasz na stronie głównej, nie wpływa na twoje rekomendacje. Film oglądany w trakcie

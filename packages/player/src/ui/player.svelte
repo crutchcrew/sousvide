@@ -22,7 +22,7 @@
 		live?: boolean
 		/** A 24/7 stream: nothing to seek, so no progress bar. */
 		station?: boolean
-		/** Keep the viewer's positions in this browser and resume from them. */
+		/** Keep the viewer's positions in this browser and resume from them. Turning it off stops a loaded video too. */
 		localPosition?: boolean
 		/** Where to resume the video, unless the viewer had all but finished it. */
 		resumePosition?: ResumePosition | null
@@ -81,7 +81,7 @@
 			cellularQuality,
 			minimumQuality,
 			diagnostics,
-			localPosition,
+			localPosition: () => localPosition,
 			resumePosition,
 			captions,
 			loadCues,

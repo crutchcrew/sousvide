@@ -701,7 +701,7 @@ export class PlayerState {
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly minimumQuality: string
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly localPosition: boolean
+	readonly localPosition: () => boolean
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly resumePosition: ResumePosition | null
 	/** The caption tracks the settings menu lists; `id` is the track's place in `captions`. */
@@ -750,7 +750,7 @@ export class PlayerState {
 		minimumQuality: string
 		/** Loads what the engine reports playback diagnostics to; it plays without them if this fails. */
 		diagnostics?: () => Promise<DiagnosticsListener>
-		localPosition?: boolean
+		localPosition?: () => boolean
 		resumePosition?: ResumePosition | null
 		/** The video's caption tracks; none without `loadCues`. */
 		captions?: readonly TranscriptTrack[]
@@ -773,7 +773,7 @@ export class PlayerState {
 		this.quality = options.quality
 		this.cellularQuality = options.cellularQuality
 		this.minimumQuality = options.minimumQuality
-		this.localPosition = options.localPosition ?? true
+		this.localPosition = options.localPosition ?? (() => true)
 		this.resumePosition = options.resumePosition ?? null
 		const saved = readVolume()
 		this.#s.volume = saved.level
@@ -990,6 +990,8 @@ export class PlayerState {
 					return
 				}
 
+				const { localPosition } = this
+
 				const engine = new Player(
 					video,
 					this.#backend,
@@ -1026,7 +1028,13 @@ export class PlayerState {
 						cellular: this.cellularQuality,
 						minimum: this.minimumQuality,
 					},
-					{ local: this.localPosition, resume: this.resumePosition },
+					{
+						// Read at each save: a private session can start while the video is loaded.
+						get local() {
+							return localPosition()
+						},
+						resume: this.resumePosition,
+					},
 					diagnostics ?? undefined,
 				)
 

@@ -18,10 +18,10 @@ instância guarda no máximo 50.000 entradas de histórico por usuário, mantend
 
 ## Sessão privada
 
-Para assistir a algo sem que fique registrado, abra o menu da conta e escolha **Start private session**.
-Ela vale só para aquela aba, mesmo ao mudar de página ou recarregar, até você abrir **Private** no
-cabeçalho e escolher **End private session**. Suas configurações não mudam e suas outras abas continuam
-registrando.
+Para assistir a algo sem que fique registrado, abra o menu da conta e escolha **Start private
+session**. Ela vale só para aquela aba, mesmo ao mudar de página ou recarregar, até você abrir
+**Private** (um ícone de máscara em telas estreitas) no cabeçalho e escolher **End private
+session**. Suas configurações não mudam e suas outras abas continuam registrando.
 
 Durante a sessão, os vídeos que você assiste não entram no histórico, as posições salvas ficam como
 estavam e nada do que você vê ou abre no feed inicial afeta suas recomendações. Um vídeo assistido na

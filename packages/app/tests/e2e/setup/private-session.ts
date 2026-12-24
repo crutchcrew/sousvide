@@ -101,23 +101,6 @@ export async function signUp(page: Page, database: string): Promise<string> {
 
 	const now = Date.now()
 
-	for (const [id, channelId] of [
-		[FEED_VIDEO, FEED_CHANNEL],
-		[SEEN_VIDEO, OTHER_CHANNEL],
-		[OTHER_VIDEO, OTHER_CHANNEL],
-	] as const) {
-		db.query(
-			'insert or ignore into channels (id, title, deleted, createdAt, refreshedAt) values (?, ?, 0, ?, ?)',
-		).run(channelId, 'Offline channel', now, now)
-		db.query(
-			`insert or ignore into videos (id, channelId, title, type, duration, views, publishedAt, updatedAt)
-			 values (?, ?, ?, 'video', 600, 1000, ?, ?)`,
-		).run(id, channelId, `Offline ${id}`, now - 3_600_000, now)
-		db.query(
-			'insert or ignore into video_details (videoId, description, fetchedAt) values (?, ?, ?)',
-		).run(id, '', now)
-	}
-
 	db.query('insert into subscriptions (userId, channelId, createdAt) values (?, ?, ?)').run(
 		userId,
 		FEED_CHANNEL,
@@ -131,6 +114,31 @@ export async function signUp(page: Page, database: string): Promise<string> {
 	await expect(page).toHaveURL(/\/$/u)
 
 	return userId
+}
+
+/** The videos and their channels, with fresh details. */
+function seedVideos(database: string): void {
+	using db = new Database(database)
+	const now = Date.now()
+
+	for (const [id, channelId] of [
+		[FEED_VIDEO, FEED_CHANNEL],
+		[SEEN_VIDEO, OTHER_CHANNEL],
+		[OTHER_VIDEO, OTHER_CHANNEL],
+	] as const) {
+		db.query(
+			'insert or ignore into channels (id, title, deleted, createdAt, refreshedAt) values (?, ?, 0, ?, ?)',
+		).run(channelId, 'Offline channel', now, now)
+		db.query(
+			`insert into videos (id, channelId, title, type, duration, views, publishedAt, updatedAt)
+			 values (?, ?, ?, 'video', 600, 1000, ?, ?)`,
+		).run(id, channelId, `Offline ${id}`, now - 3_600_000, now)
+		db.query('insert into video_details (videoId, description, fetchedAt) values (?, ?, ?)').run(
+			id,
+			'',
+			now,
+		)
+	}
 }
 
 /** Starts the built app with a database of its own and no way out to YouTube. */
@@ -178,6 +186,7 @@ export async function startOfflineInstance(): Promise<{
 
 			expect(response.status).toBe(200)
 		}).toPass({ timeout: 30_000 })
+		seedVideos(database)
 	} catch (error) {
 		await stop()
 

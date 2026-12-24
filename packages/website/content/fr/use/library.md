@@ -20,10 +20,11 @@ entrées d'historique par utilisateur, en gardant les plus récentes ; voir
 
 ## Session privée
 
-Pour regarder quelque chose sans l'enregistrer, ouvrez le menu du compte et choisissez **Start private
-session**. La session ne concerne que cet onglet, d'une page à l'autre et après un rechargement, jusqu'à
-ce que vous ouvriez **Private** dans l'en-tête et choisissiez **End private session**. Vos paramètres ne
-changent pas et vos autres onglets continuent d'enregistrer.
+Pour regarder quelque chose sans l'enregistrer, ouvrez le menu du compte et choisissez **Start
+private session**. La session ne concerne que cet onglet, d'une page à l'autre et après un
+rechargement, jusqu'à ce que vous ouvriez **Private** (une icône de masque sur un écran étroit) dans
+l'en-tête et choisissiez **End private session**. Vos paramètres ne changent pas et vos autres
+onglets continuent d'enregistrer.
 
 Pendant la session, les vidéos regardées ne sont pas ajoutées à l'historique, les positions
 enregistrées restent telles quelles, et rien de ce que vous voyez ou ouvrez dans le fil d'accueil

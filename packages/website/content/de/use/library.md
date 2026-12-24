@@ -22,8 +22,8 @@ Verlaufseinträge pro Benutzer, und zwar die neuesten; siehe
 
 Um etwas anzusehen, ohne dass es aufgezeichnet wird, öffne das Kontomenü und wähle **Start private
 session**. Die Sitzung gilt nur für diesen Tab, auch beim Seitenwechsel und Neuladen, bis du in der
-Kopfzeile **Private** öffnest und **End private session** wählst. Deine Einstellungen ändern sich
-nicht, und deine anderen Tabs zeichnen weiter auf.
+Kopfzeile **Private** (auf schmalen Bildschirmen ein Maskensymbol) öffnest und **End private
+session** wählst. Deine Einstellungen ändern sich nicht, und deine anderen Tabs zeichnen weiter auf.
 
 Während der Sitzung kommen angesehene Videos nicht in den Verlauf, gespeicherte Positionen bleiben,
 wie sie waren, und nichts, was du auf der Startseite siehst oder öffnest, beeinflusst deine
