@@ -16,6 +16,7 @@ import { notifyVideoFetched } from './video-fetched'
 import {
 	isBotCheck,
 	isBotCheckReason,
+	isPrivateReason,
 	isVideoId,
 	parseLockup,
 	withTimeout,
@@ -117,8 +118,8 @@ function isKnownStationMetadata(title: string, description: string): boolean {
 }
 
 /**
- * A player response with no `videoDetails`: the video is gone (deleted, private or taken down).
- * Distinct from members-only, which still has full metadata. Per PLAN.md, only
+ * A player response with no `videoDetails`: the video is gone (deleted or taken down; a private one
+ * answers `LOGIN_REQUIRED`, see `isPrivateReason`). Distinct from members-only, which still has full metadata. Per PLAN.md, only
  * `playability_status.status === 'ERROR'` (with no details) counts — a bot check / rate-limit
  * response (e.g. `LOGIN_REQUIRED`, "confirm you're not a bot") must not be mistaken for it.
  * Exported for unit testing.
@@ -234,6 +235,8 @@ async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 		)
 	) {
 		const reason = info.playability_status?.reason
+
+		unavailableInvariant(!isPrivateReason(reason), () => videoId)
 
 		throw new YoutubeBlockedError(reason, isBotCheckReason(reason))
 	}

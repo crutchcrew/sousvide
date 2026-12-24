@@ -633,14 +633,18 @@ describe('video', () => {
 				}
 			})
 
-			it('leaves the proxy alone for a private video, which no address can play', async () => {
+			it('stores a private video as gone and leaves the proxy alone, since no address can play it', async () => {
 				const request = spyOn(rotation, 'requestProxyRotation').mockResolvedValue(true)
-				const { getBasicInfo, spy } = stubSequence(signInRequired('This video is private'))
+				const { getBasicInfo, spy } = stubSequence(signInRequired('Private video'))
+				testDb.insert(videosTable).values({ id: 'privateVid1' }).run()
 
 				try {
 					expect(
 						await getVideoInfo('privateVid1', { db: testDb }).catch((error) => error),
-					).toBeInstanceOf(YoutubeBlockedError)
+					).toBeInstanceOf(UnavailableVideoError)
+					expect(
+						testDb.select().from(videosTable).where(eq(videosTable.id, 'privateVid1')).get(),
+					).toMatchObject({ unavailable: true })
 					expect(getBasicInfo).toHaveBeenCalledTimes(1)
 					expect(request).not.toHaveBeenCalled()
 				} finally {

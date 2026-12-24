@@ -30,7 +30,11 @@ import { UnavailableVideoError, type VideoInfo } from '#/server/video'
 import * as youtubeModule from '#/server/youtube'
 import { parseLockup } from '#/server/youtube'
 import { videoInfoFactory } from '#tests/factories/video'
-import { youtubeLockupFactory, youtubeRssEntryFactory } from '#tests/factories/youtube'
+import {
+	youtubeLockupFactory,
+	youtubePlayerInfoFactory,
+	youtubeRssEntryFactory,
+} from '#tests/factories/youtube'
 
 import { parseAbout } from './server'
 
@@ -105,6 +109,8 @@ const lockupCases = {
 type TabLoader = () => Promise<{ videos: unknown[] }>
 
 type ChannelLoader = () => Promise<object>
+
+type PlayerLoader = (id: string) => Promise<object>
 
 const xmlParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@' })
 
@@ -1179,7 +1185,7 @@ describe('channel server', () => {
 		}
 
 		// oxlint-disable-next-line unicorn/consistent-function-scoping
-		function mockTab(getVideos: TabLoader) {
+		function mockTab(getVideos: TabLoader, getBasicInfo?: PlayerLoader) {
 			// oxlint-disable-next-line typescript/no-unsafe-argument, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
 			return spyOn(youtubeModule, 'youtube').mockResolvedValue({
 				getChannel: mock<ChannelLoader>().mockResolvedValue({
@@ -1188,6 +1194,7 @@ describe('channel server', () => {
 					has_live_streams: false,
 					getVideos,
 				}),
+				getBasicInfo,
 				// oxlint-disable-next-line typescript/no-explicit-any
 			} as any)
 		}
@@ -1417,6 +1424,39 @@ describe('channel server', () => {
 				await refresh(fullFeed)
 
 				expect(availability(deletedId)).toEqual({ unlisted: false, unavailable: false })
+			})
+
+			it('marks a first copy that was made private, by the refusal the player really sends', async () => {
+				const privateChannelId = 'UCprivatecopy00000000j00'
+				const privateId = 'privateCopy'
+				upsertVideo(
+					{
+						id: privateId,
+						channelId: privateChannelId,
+						title: 'Stored while public',
+						publishedAt: new Date(Date.now() - 48 * 3_600_000),
+					},
+					tabDb,
+				)
+
+				const refusal = youtubePlayerInfoFactory.build({
+					playability_status: { status: 'LOGIN_REQUIRED', reason: 'Private video' },
+				})
+
+				refusal.basic_info.id = undefined
+				refusal.basic_info.channel = null
+
+				const getBasicInfo = mock<PlayerLoader>().mockResolvedValue(refusal)
+
+				mockRssEntries(['privateNew1'])
+				const spy = mockTab(async () => ({ videos: [tabNode('privateNew1')] }), getBasicInfo)
+
+				await refreshChannel(privateChannelId, { streams: false, db: tabDb })
+				await refreshChannel(privateChannelId, { streams: false, db: tabDb })
+				spy.mockRestore()
+
+				expect(availability(privateId)).toEqual({ unlisted: false, unavailable: true })
+				expect(getBasicInfo.mock.calls).toEqual([[privateId]])
 			})
 
 			it('marks the first copy of a channel whose only listed video is its reupload', async () => {
