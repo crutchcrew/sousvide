@@ -37,9 +37,17 @@ function spyOnFetch() {
 }
 
 describe('savePositions', () => {
+	// New ones for each case: what was sent for a video is remembered as long as the page is open.
+	let A = ''
+	let B = ''
+	let cases = 0
+
 	let fetchSpy: ReturnType<typeof spyOnFetch>
 
 	beforeEach(() => {
+		cases += 1
+		A = `videoA${cases}`
+		B = `videoB${cases}`
 		fetchSpy = spyOnFetch()
 		fetchSpy.mockImplementation(
 			Object.assign(async () => Response.json({}), { preconnect: fetch.preconnect }),
@@ -56,33 +64,33 @@ describe('savePositions', () => {
 	}
 
 	it('saves the old video under its own id, even at the second the new one is at', () => {
-		const { player, offer } = fakePlayer({ videoId: 'videoBBBBBB', seconds: null })
+		const { player, offer } = fakePlayer({ videoId: B, seconds: null })
 		savePositions(player)
 
-		offer('videoAAAAAA', 40, true)
-		offer('videoBBBBBB', 40, true)
+		offer(A, 40, true)
+		offer(B, 40, true)
 
 		expect(saves()).toEqual([
-			['/api/watch/videoAAAAAA', '{"progress":40}'],
-			['/api/watch/videoBBBBBB', '{"progress":40}'],
+			[`/api/watch/${A}`, '{"progress":40}'],
+			[`/api/watch/${B}`, '{"progress":40}'],
 		])
 	})
 
 	it('sends the old video now, and does not hold the new one up for its request', async () => {
 		const first = Promise.withResolvers<Response>()
 		fetchSpy.mockReturnValueOnce(first.promise)
-		const { player, offer } = fakePlayer({ videoId: 'videoBBBBBB', seconds: null })
+		const { player, offer } = fakePlayer({ videoId: B, seconds: null })
 		savePositions(player)
 
-		offer('videoAAAAAA', 10)
-		offer('videoAAAAAA', 20)
-		offer('videoAAAAAA', 20.5, true)
-		offer('videoBBBBBB', 5)
+		offer(A, 10)
+		offer(A, 20)
+		offer(A, 20.5, true)
+		offer(B, 5)
 		await sleep(0)
 		expect(saves()).toEqual([
-			['/api/watch/videoAAAAAA', '{"progress":10}'],
-			['/api/watch/videoAAAAAA', '{"progress":20.5}'],
-			['/api/watch/videoBBBBBB', '{"progress":5}'],
+			[`/api/watch/${A}`, '{"progress":10}'],
+			[`/api/watch/${A}`, '{"progress":20.5}'],
+			[`/api/watch/${B}`, '{"progress":5}'],
 		])
 		first.resolve(Response.json({}))
 	})
@@ -107,71 +115,71 @@ describe('savePositions', () => {
 				{ preconnect: fetch.preconnect },
 			),
 		)
-		const { player, offer } = fakePlayer({ videoId: 'videoBBBBBB', seconds: null })
+		const { player, offer } = fakePlayer({ videoId: B, seconds: null })
 		const stop = savePositions(player)
 
-		offer('videoAAAAAA', 10)
-		offer('videoAAAAAA', 20, true)
+		offer(A, 10)
+		offer(A, 20, true)
 		// Leaving again, as when a hidden page closes, has nothing to add.
-		offer('videoAAAAAA', 20, true)
+		offer(A, 20, true)
 		stop()
 		await sleep(0)
-		expect(stored.get('/api/watch/videoAAAAAA')).toBe('{"progress":20}')
+		expect(stored.get(`/api/watch/${A}`)).toBe('{"progress":20}')
 		expect(requests).toBe(2)
 
 		slow.resolve(null)
 		await sleep(0)
-		expect(stored.get('/api/watch/videoAAAAAA')).toBe('{"progress":20}')
+		expect(stored.get(`/api/watch/${A}`)).toBe('{"progress":20}')
 		expect(requests).toBe(3)
 	})
 
 	it('waits for a leaving save too, when the viewer comes back while it is on its way', async () => {
 		const leaving = Promise.withResolvers<Response>()
 		fetchSpy.mockReturnValueOnce(leaving.promise)
-		const { player, offer } = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		const { player, offer } = fakePlayer({ videoId: A, seconds: null })
 		savePositions(player)
 
-		offer('videoAAAAAA', 20, true)
-		offer('videoAAAAAA', 500)
+		offer(A, 20, true)
+		offer(A, 500)
 		expect(saves()).toHaveLength(1)
 
 		leaving.resolve(Response.json({}))
 		await sleep(0)
-		expect(saves().slice(1)).toEqual([['/api/watch/videoAAAAAA', '{"progress":500}']])
+		expect(saves().slice(1)).toEqual([[`/api/watch/${A}`, '{"progress":500}']])
 	})
 
 	it('does not repeat an old position over what a new player of the same video saved', async () => {
 		// The server has the first position, but its answer is slow.
 		const answer = Promise.withResolvers<Response>()
 		fetchSpy.mockReturnValueOnce(answer.promise)
-		const old = fakePlayer({ videoId: 'videoAAAAAA', seconds: 20 })
+		const old = fakePlayer({ videoId: A, seconds: 20 })
 		const stop = savePositions(old.player)
-		old.offer('videoAAAAAA', 10)
+		old.offer(A, 10)
 		stop()
 
-		const next = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		const next = fakePlayer({ videoId: A, seconds: null })
 		savePositions(next.player)
-		next.offer('videoAAAAAA', 500)
+		next.offer(A, 500)
 		answer.resolve(Response.json({}))
 		await sleep(0)
 
-		expect(saves().at(-1)).toEqual(['/api/watch/videoAAAAAA', '{"progress":500}'])
+		expect(saves().at(-1)).toEqual([`/api/watch/${A}`, '{"progress":500}'])
 	})
 
 	it('saves an earlier position again once the old player sent a later one for it', async () => {
 		const answer = Promise.withResolvers<Response>()
 		fetchSpy.mockReturnValueOnce(answer.promise)
-		const old = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		const old = fakePlayer({ videoId: A, seconds: null })
 		savePositions(old.player)
-		old.offer('videoAAAAAA', 10)
+		old.offer(A, 10)
 
-		const next = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		const next = fakePlayer({ videoId: A, seconds: null })
 		savePositions(next.player)
-		next.offer('videoAAAAAA', 100, true)
-		next.offer('videoAAAAAA', 500)
+		next.offer(A, 100, true)
+		next.offer(A, 500)
 		answer.resolve(Response.json({}))
 		await sleep(0)
-		next.offer('videoAAAAAA', 100)
+		next.offer(A, 100)
 
 		expect(saves().map(([, body]) => body)).toEqual([
 			'{"progress":10}',
@@ -184,26 +192,84 @@ describe('savePositions', () => {
 
 	it('saves a position again after its request failed', async () => {
 		fetchSpy.mockResolvedValueOnce(Response.json({}, { status: 503 }))
-		const { player, offer } = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		const { player, offer } = fakePlayer({ videoId: A, seconds: null })
 		savePositions(player)
 
-		offer('videoAAAAAA', 20)
+		offer(A, 20)
 		await sleep(0)
-		offer('videoAAAAAA', 20, true)
+		offer(A, 20, true)
 		await sleep(0)
-		offer('videoAAAAAA', 20, true)
+		offer(A, 20, true)
 
 		expect(saves()).toHaveLength(2)
 	})
 
+	it('retries for the new player when the repeat the old one sent for it failed', async () => {
+		const answer = Promise.withResolvers<Response>()
+		fetchSpy.mockReturnValueOnce(answer.promise)
+		const old = fakePlayer({ videoId: A, seconds: null })
+		savePositions(old.player)
+		old.offer(A, 10)
+
+		const next = fakePlayer({ videoId: A, seconds: null })
+		savePositions(next.player)
+		next.offer(A, 500, true)
+		await sleep(0)
+		fetchSpy.mockResolvedValueOnce(Response.json({}, { status: 503 }))
+		answer.resolve(Response.json({}))
+		await sleep(0)
+		next.offer(A, 500)
+
+		expect(saves().map(([, body]) => body)).toEqual([
+			'{"progress":10}',
+			'{"progress":500}',
+			'{"progress":500}',
+			'{"progress":500}',
+		])
+	})
+
+	it('gives up on a request that never gets an answer, so later positions are saved', async () => {
+		const deadline = new AbortController()
+		spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal)
+		fetchSpy.mockImplementationOnce(
+			Object.assign(
+				async (...[, init]: Parameters<typeof fetch>) => {
+					const aborted = Promise.withResolvers<Response>()
+					init?.signal?.addEventListener('abort', () => {
+						aborted.reject(new Error('timed out'))
+					})
+
+					return aborted.promise
+				},
+				{ preconnect: fetch.preconnect },
+			),
+		)
+		const { player, offer } = fakePlayer({ videoId: A, seconds: null })
+		savePositions(player)
+
+		offer(A, 10)
+		offer(A, 20)
+		expect(saves()).toHaveLength(1)
+
+		deadline.abort()
+		await sleep(0)
+		offer(A, 30)
+
+		expect(saves().map(([, body]) => body)).toEqual([
+			'{"progress":10}',
+			'{"progress":20}',
+			'{"progress":30}',
+		])
+	})
+
 	it('saves the current video once more when it goes away', () => {
-		const { player, offer, handlers } = fakePlayer({ videoId: 'videoBBBBBB', seconds: 12 })
+		const { player, offer, handlers } = fakePlayer({ videoId: B, seconds: 12 })
 		const stop = savePositions(player)
 
-		offer('videoBBBBBB', 5, true)
+		offer(B, 5, true)
 		stop()
 
-		expect(saves().at(-1)).toEqual(['/api/watch/videoBBBBBB', '{"progress":12}'])
+		expect(saves().at(-1)).toEqual([`/api/watch/${B}`, '{"progress":12}'])
 		expect(handlers.size).toBe(0)
 	})
 })

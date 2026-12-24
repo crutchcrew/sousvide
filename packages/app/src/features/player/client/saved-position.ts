@@ -25,70 +25,68 @@ const inFlight = new Map<string, number>()
 /** By video, the position to send once none is in flight. */
 const pending = new Map<string, number>()
 
+/** By video, the last position sent, unless that failed. */
+const sent = new Map<string, Position>()
+
+async function send(videoId: string, seconds: number) {
+	const position = { videoId, seconds }
+	sent.set(videoId, position)
+	inFlight.set(videoId, (inFlight.get(videoId) ?? 0) + 1)
+	const saved = await patchWatch(videoId, { progress: seconds })
+
+	if (saved === null && sent.get(videoId) === position) {
+		sent.delete(videoId)
+	}
+
+	const left = (inFlight.get(videoId) ?? 1) - 1
+
+	if (left > 0) {
+		inFlight.set(videoId, left)
+
+		return
+	}
+
+	inFlight.delete(videoId)
+	const next = pending.get(videoId)
+
+	if (next !== undefined) {
+		pending.delete(videoId)
+		await send(videoId, next)
+	}
+}
+
+/* Within a second of the last send is nothing worth sending (repeated pause and hidden events), unless another position waits to follow it. */
+function save({ videoId, seconds }: Position, leaving: boolean) {
+	const before = sent.get(videoId)
+	const last = pending.get(videoId) ?? seconds
+
+	if (
+		before !== undefined &&
+		Math.abs(seconds - before.seconds) < 1 &&
+		Math.abs(seconds - last) < 1
+	) {
+		return
+	}
+
+	const busy = inFlight.has(videoId)
+
+	// Requests can reach the server out of order, so the last position goes once the others are done.
+	if (busy) {
+		pending.set(videoId, seconds)
+	}
+
+	// Leaving doesn't wait, since the page may be closing. If it stays, the position above follows.
+	if (leaving || !busy) {
+		// oxlint-disable-next-line eslint/no-void -- `patchWatch` never rejects.
+		void send(videoId, seconds)
+	}
+}
+
 /**
  * Sends each position `player` offers to the account, under the video it was offered for. Returns the
  * remover, which sends the last one.
  */
 export function savePositions(player: PositionSource): () => void {
-	/** The last position sent, unless that failed. */
-	let sent: Position | null = null
-
-	async function send(videoId: string, seconds: number) {
-		const position = { videoId, seconds }
-		sent = position
-		inFlight.set(videoId, (inFlight.get(videoId) ?? 0) + 1)
-		const saved = await patchWatch(videoId, { progress: seconds })
-
-		if (saved === null && sent === position) {
-			sent = null
-		}
-
-		const left = (inFlight.get(videoId) ?? 1) - 1
-
-		if (left > 0) {
-			inFlight.set(videoId, left)
-
-			return
-		}
-
-		inFlight.delete(videoId)
-		const next = pending.get(videoId)
-
-		if (next !== undefined) {
-			pending.delete(videoId)
-			await send(videoId, next)
-		}
-	}
-
-	/* Within a second of the last send is nothing worth sending (repeated pause and hidden events), unless another position waits to follow it. */
-	function save({ videoId, seconds }: Position, leaving: boolean) {
-		const last = pending.get(videoId) ?? seconds
-
-		if (
-			sent?.videoId === videoId &&
-			Math.abs(seconds - sent.seconds) < 1 &&
-			Math.abs(seconds - last) < 1
-		) {
-			return
-		}
-
-		const busy = inFlight.has(videoId)
-
-		// Requests can reach the server out of order, so the last position goes once the others are done.
-		if (busy) {
-			pending.set(videoId, seconds)
-		}
-
-		// Leaving doesn't wait, since the page may be closing. If it stays, the position above follows.
-		if (leaving || !busy) {
-			// oxlint-disable-next-line eslint/no-void -- `patchWatch` never rejects.
-			void send(videoId, seconds)
-		} else {
-			// Another player's request may send it, so what went last is no longer known here.
-			sent = null
-		}
-	}
-
 	const off = player.on('position', ({ leaving, ...position }) => {
 		save(position, leaving)
 	})
