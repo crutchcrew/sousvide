@@ -1339,11 +1339,14 @@ describe('channel server', () => {
 			const publicId = 'stillPublic'
 			const beforeRssId = 'beforeRss01'
 			const onlyVideoId = 'onlyVideo01'
+			const gone = new Set([deletedId])
+			/* Read on every refresh: the channel page, and the loader on it, is cached between them. */
+			const tabIds: string[] = []
 			/* A full feed, so its oldest entry limits which stored uploads it should still hold. */
 			const fullFeed = [reuploadId, ...Array.from({ length: 14 }, (_, i) => `rssFiller${i + 10}`)]
 
 			const player = mock<(id: string) => Promise<VideoInfo>>(async (id) =>
-				id === deletedId
+				gone.has(id)
 					? Promise.reject(new UnavailableVideoError(id))
 					: Promise.resolve(
 							videoInfoFactory.build({
@@ -1357,7 +1360,7 @@ describe('channel server', () => {
 
 			async function refresh(listedIds: string[], id = channelId): Promise<void> {
 				mockRssEntries(listedIds, new Date(Date.now() - 24 * 3_600_000).toISOString())
-				const spy = mockTab(mock<TabLoader>().mockResolvedValue({ videos: [] }))
+				const spy = mockTab(async () => ({ videos: tabIds.map((tabId) => tabNode(tabId)) }))
 				await refreshChannel(id, { streams: false, db: tabDb, fetchFromYoutube: player })
 				spy.mockRestore()
 			}
@@ -1405,6 +1408,15 @@ describe('channel server', () => {
 				await refresh([...fullFeed, unlistedId])
 
 				expect(availability(unlistedId)).toEqual({ unlisted: false, unavailable: false })
+			})
+
+			it('brings back an upload marked gone once it is listed and plays again', async () => {
+				gone.delete(deletedId)
+				tabIds.push(deletedId)
+
+				await refresh(fullFeed)
+
+				expect(availability(deletedId)).toEqual({ unlisted: false, unavailable: false })
 			})
 
 			it('marks the first copy of a channel whose only listed video is its reupload', async () => {

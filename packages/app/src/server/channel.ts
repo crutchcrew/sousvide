@@ -628,6 +628,9 @@ async function confirmUnlistedTypes(
  * twice. This asks the player about stored uploads that no listing has any more though the RSS feed
  * reaches back far enough to hold them, and `fillVideo` stores whether each is unlisted or gone. It skips the cached
  * `getVideoInfo`, whose answer may date from when the copy was still public.
+ *
+ * An upload marked gone that is listed again, such as one that was private for a while, is asked
+ * about too: a listing can lag behind a deletion, so only the player clears `unavailable`.
  */
 // oxlint-disable-next-line eslint/max-params
 async function checkDelistedUploads(
@@ -645,22 +648,23 @@ async function checkDelistedUploads(
 	const { fetchedAt } = videoDetailsTable
 	const dueForCheck = or(isNull(fetchedAt), lt(fetchedAt, new Date(now - DELISTED_RECHECK_MS)))
 
+	const delisted = and(
+		gt(videosTable.publishedAt, since),
+		inArray(videosTable.type, ['video', 'vod', 'short']),
+		eq(videosTable.unlisted, false),
+		eq(videosTable.unavailable, false),
+		eq(videosTable.membersOnly, false),
+		notInArray(videosTable.id, listedIds),
+		dueForCheck,
+	)
+
+	const listedAgain = and(eq(videosTable.unavailable, true), inArray(videosTable.id, listedIds))
+
 	const rows = await database
 		.select({ id: videosTable.id })
 		.from(videosTable)
 		.leftJoin(videoDetailsTable, eq(videoDetailsTable.videoId, videosTable.id))
-		.where(
-			and(
-				eq(videosTable.channelId, channelId),
-				gt(videosTable.publishedAt, since),
-				inArray(videosTable.type, ['video', 'vod', 'short']),
-				eq(videosTable.unlisted, false),
-				eq(videosTable.unavailable, false),
-				eq(videosTable.membersOnly, false),
-				notInArray(videosTable.id, listedIds),
-				dueForCheck,
-			),
-		)
+		.where(and(eq(videosTable.channelId, channelId), or(delisted, listedAgain)))
 		.orderBy(desc(videosTable.publishedAt))
 		.limit(DELISTED_CHECKS_MAX)
 
