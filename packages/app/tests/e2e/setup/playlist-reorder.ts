@@ -126,6 +126,23 @@ export async function expectNoSlides(page: Page): Promise<void> {
 		.toBe(0)
 }
 
+/** The row that is held away from the edges has stopped scrolling the page. */
+export async function expectScrollStopped(page: Page): Promise<void> {
+	await expect
+		.poll(async () =>
+			page.evaluate(async () => {
+				const before = window.scrollY
+
+				await new Promise((resolve) => {
+					setTimeout(resolve, 200)
+				})
+
+				return window.scrollY - before
+			}),
+		)
+		.toBe(0)
+}
+
 /** Everything a drag puts on the rows is gone, and so are the slides. */
 export async function expectAtRest(page: Page): Promise<void> {
 	await expect(

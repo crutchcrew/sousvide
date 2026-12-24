@@ -207,9 +207,10 @@ class SortableList {
 	}
 
 	#lift(row: HTMLElement, { pointerId, pointerType, clientY }: PointerEvent): void {
+		// First: it throws for a pointer that is gone, which must not leave a drag behind.
+		this.#list.setPointerCapture(pointerId)
 		this.#dragging = pointerId
 		this.#ownsTouch = pointerType !== 'mouse'
-		this.#list.setPointerCapture(pointerId)
 		document.addEventListener('keydown', this.#onEscape, { capture: true })
 		this.#mover.lift(row, clientY)
 	}

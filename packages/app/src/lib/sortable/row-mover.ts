@@ -58,6 +58,7 @@ export class RowMover {
 	public swap(row: HTMLElement, neighbour: HTMLElement, after: HTMLElement | null): void {
 		this.#slides.run([row, neighbour], () => {
 			this.#move(row, after)
+			row.scrollIntoView({ block: 'nearest', behavior: 'instant' })
 		})
 	}
 
@@ -88,10 +89,12 @@ export class RowMover {
 
 	/** Lets the row go where it is. */
 	public drop(): void {
-		if (this.#lifted) {
+		if (this.#lifted?.row.isConnected === true) {
 			// The pointer can come and go between two frames.
 			this.#follow(this.#lifted)
 			this.#settle(this.#lifted.after)
+		} else {
+			this.#settle()
 		}
 	}
 
@@ -228,7 +231,7 @@ export class RowMover {
 
 		// Moving an element in the DOM takes the focus from it.
 		if (focused instanceof HTMLElement) {
-			focused.focus()
+			focused.focus({ preventScroll: true })
 		}
 	}
 }

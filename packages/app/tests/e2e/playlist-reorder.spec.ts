@@ -7,6 +7,7 @@ import {
 	countMoves,
 	expectAtRest,
 	expectNoSlides,
+	expectScrollStopped,
 	gripAt,
 	lift,
 	moved,
@@ -44,6 +45,7 @@ test.describe('playlist reorder', () => {
 		await page.mouse.move(start.x, 700, { steps: 5 })
 		await expect(rowAt(page, 39)).toBeInViewport({ ratio: 1 })
 		await page.mouse.move(start.x, 400, { steps: 5 })
+		await expectScrollStopped(page)
 
 		// Over the place of the fortieth row, which has made room already if the lifted one is past it.
 		const slot = await rowAt(page, 39).evaluate((row: HTMLElement) => {
@@ -129,6 +131,24 @@ test.describe('playlist reorder', () => {
 		await expect(page.locator('#playlist-live')).toContainText('Order 1 moved to position 1 of')
 		await expect(gripAt(page, 1)).toBeFocused()
 		await expect.poll(() => savedOrder(playlistId)).toEqual(moved(1, 0))
+
+		// Key repeat past the fold and back, faster than the slides: the row stays on the screen, below the header.
+		await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+		for (const key of ['ArrowDown', 'ArrowUp']) {
+			for (let step = 0; step < 12; step += 1) {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- one key press after another
+				await page.keyboard.press(key)
+			}
+
+			// oxlint-disable-next-line eslint/no-await-in-loop -- see above
+			await expectAtRest(page)
+			// oxlint-disable-next-line eslint/no-await-in-loop -- see above
+			const top = await topOf(rowAt(page, 1))
+
+			expect(top).toBeGreaterThanOrEqual(52)
+			expect(top).toBeLessThan(620)
+		}
 	})
 
 	test('a move that is not saved puts the list back', async ({ page }) => {

@@ -41,7 +41,7 @@ const isSystem = isSystemPage(page)
 			<ListRow
 				tone={row.unavailable ? 'dimmed' : 'default'}
 				class:list={[
-					'items-center gap-0.5 data-dragging:relative data-dragging:z-10 data-dragging:rounded-xl data-dragging:bg-surface data-dragging:shadow-md',
+					'scroll-mt-(--header-h) items-center gap-0.5 data-dragging:relative data-dragging:z-10 data-dragging:rounded-xl data-dragging:bg-surface data-dragging:shadow-md',
 					/* A finger held on the row lifts it, so it must not select the title or open the link's menu. */
 					page.canEdit && '[-webkit-touch-callout:none] pointer-coarse:select-none',
 				]}

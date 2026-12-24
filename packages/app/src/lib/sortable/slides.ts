@@ -22,11 +22,12 @@ export class Slides {
 		const isReduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 		const before = new Map(rows.map((row) => [row, this.#topOf(row)]))
 
-		change()
-
+		// First, so that a scroll the change makes goes to where the rows are and not where they are seen.
 		for (const row of rows) {
 			this.stop(row)
 		}
+
+		change()
 
 		const distances = rows.map((row) => (before.get(row) ?? 0) - this.#topOf(row))
 
