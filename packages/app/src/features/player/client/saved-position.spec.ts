@@ -140,6 +140,62 @@ describe('savePositions', () => {
 		expect(saves().slice(1)).toEqual([['/api/watch/videoAAAAAA', '{"progress":500}']])
 	})
 
+	it('does not repeat an old position over what a new player of the same video saved', async () => {
+		// The server has the first position, but its answer is slow.
+		const answer = Promise.withResolvers<Response>()
+		fetchSpy.mockReturnValueOnce(answer.promise)
+		const old = fakePlayer({ videoId: 'videoAAAAAA', seconds: 20 })
+		const stop = savePositions(old.player)
+		old.offer('videoAAAAAA', 10)
+		stop()
+
+		const next = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		savePositions(next.player)
+		next.offer('videoAAAAAA', 500)
+		answer.resolve(Response.json({}))
+		await sleep(0)
+
+		expect(saves().at(-1)).toEqual(['/api/watch/videoAAAAAA', '{"progress":500}'])
+	})
+
+	it('saves an earlier position again once the old player sent a later one for it', async () => {
+		const answer = Promise.withResolvers<Response>()
+		fetchSpy.mockReturnValueOnce(answer.promise)
+		const old = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		savePositions(old.player)
+		old.offer('videoAAAAAA', 10)
+
+		const next = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		savePositions(next.player)
+		next.offer('videoAAAAAA', 100, true)
+		next.offer('videoAAAAAA', 500)
+		answer.resolve(Response.json({}))
+		await sleep(0)
+		next.offer('videoAAAAAA', 100)
+
+		expect(saves().map(([, body]) => body)).toEqual([
+			'{"progress":10}',
+			'{"progress":100}',
+			'{"progress":500}',
+			'{"progress":100}',
+		])
+		await sleep(0)
+	})
+
+	it('saves a position again after its request failed', async () => {
+		fetchSpy.mockResolvedValueOnce(Response.json({}, { status: 503 }))
+		const { player, offer } = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		savePositions(player)
+
+		offer('videoAAAAAA', 20)
+		await sleep(0)
+		offer('videoAAAAAA', 20, true)
+		await sleep(0)
+		offer('videoAAAAAA', 20, true)
+
+		expect(saves()).toHaveLength(2)
+	})
+
 	it('saves the current video once more when it goes away', () => {
 		const { player, offer, handlers } = fakePlayer({ videoId: 'videoBBBBBB', seconds: 12 })
 		const stop = savePositions(player)

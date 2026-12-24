@@ -14,22 +14,35 @@ interface PositionSource {
 	on: (name: 'position', handler: (event: PlayerEventMap['position']) => void) => () => void
 }
 
+/*
+ * Shared by every player of the page: after a client navigation, a new player of the same video can
+ * start while a request of the old one is still in flight.
+ */
+
+/** By video, how many requests are in flight. One video's never hold up another's. */
+const inFlight = new Map<string, number>()
+
+/** By video, the position to send once none is in flight. */
+const pending = new Map<string, number>()
+
 /**
  * Sends each position `player` offers to the account, under the video it was offered for. Returns the
  * remover, which sends the last one.
  */
 export function savePositions(player: PositionSource): () => void {
-	/** The last position sent. */
+	/** The last position sent, unless that failed. */
 	let sent: Position | null = null
-	/** By video, how many requests are in flight. One video's never hold up another's. */
-	const inFlight = new Map<string, number>()
-	/** By video, the position to send once none is in flight. */
-	const pending = new Map<string, number>()
 
 	async function send(videoId: string, seconds: number) {
-		sent = { videoId, seconds }
+		const position = { videoId, seconds }
+		sent = position
 		inFlight.set(videoId, (inFlight.get(videoId) ?? 0) + 1)
-		await patchWatch(videoId, { progress: seconds })
+		const saved = await patchWatch(videoId, { progress: seconds })
+
+		if (saved === null && sent === position) {
+			sent = null
+		}
+
 		const left = (inFlight.get(videoId) ?? 1) - 1
 
 		if (left > 0) {
@@ -70,6 +83,9 @@ export function savePositions(player: PositionSource): () => void {
 		if (leaving || !busy) {
 			// oxlint-disable-next-line eslint/no-void -- `patchWatch` never rejects.
 			void send(videoId, seconds)
+		} else {
+			// Another player's request may send it, so what went last is no longer known here.
+			sent = null
 		}
 	}
 
