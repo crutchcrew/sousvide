@@ -19,8 +19,11 @@ const { user } = Astro.locals
 
 const feedItems = user ? await fetchFeedFull(user) : []
 
+// Set by a tab in a private session, whose feed must not teach the recommendations anything.
+const privateSession = Astro.url.searchParams.has('private')
+
 // Fire-and-forget: record impressions without delaying the render.
-if (user && feedItems.length > 0) {
+if (user && feedItems.length > 0 && !privateSession) {
 	// oxlint-disable-next-line unicorn/prefer-top-level-await
 	recordImpressions(user, feedItems).catch((error) =>
 		invariant.error('[feed] recordImpressions failed:', error),

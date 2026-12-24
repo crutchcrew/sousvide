@@ -18,6 +18,29 @@ Wie du den Verlauf aus einer anderen App mitbringst, steht unter
 Verlaufseinträge pro Benutzer, und zwar die neuesten; siehe
 [Rate- und Größenlimits](../operate/limits.md).
 
+## Private Sitzung
+
+Um etwas anzusehen, ohne dass es aufgezeichnet wird, öffne das Kontomenü und wähle **Start private
+session**. Die Sitzung gilt nur für diesen Tab, auch beim Seitenwechsel und Neuladen, bis du in der
+Kopfzeile **Private** öffnest und **End private session** wählst. Deine Einstellungen ändern sich
+nicht, und deine anderen Tabs zeichnen weiter auf.
+
+Während der Sitzung kommen angesehene Videos nicht in den Verlauf, gespeicherte Positionen bleiben,
+wie sie waren, und nichts, was du auf der Startseite siehst oder öffnest, beeinflusst deine
+Empfehlungen. Ein in der Sitzung angesehenes Video wird auch nach ihrem Ende nicht aufgezeichnet, bis
+du es erneut öffnest. Ein Link, den du in einem neuen Tab öffnest, ist nicht privat und wird wie
+üblich aufgezeichnet. Ein duplizierter Tab kann ebenfalls privat starten: Achte auf **Private** in der
+Kopfzeile.
+
+Eine private Sitzung macht dich nicht anonym. Sie umfasst nicht:
+
+- Den Verlauf deines Browsers.
+- Die Protokolle des Servers und eines vorgeschalteten Proxys sowie die Videodetails, die der Server für
+  alle zwischenspeichert.
+- Die Anfragen des Servers an YouTube und andere Dienste.
+- Was du bewusst tust: speichern, liken, ausblenden oder abonnieren, **Mark as watched** und
+  Einstellungen ändern.
+
 ## Likes und Watch Later
 
 Like ein Video mit der Like-Schaltfläche unter dem Player. Gelikte Videos stehen unter **Liked**.

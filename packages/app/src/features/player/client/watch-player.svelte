@@ -10,6 +10,7 @@
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 	import { tick } from 'svelte'
 
+	import { isPrivateSession, onPrivateSession } from '#/lib/private-session'
 	import type { SponsorBlockPreferences, SponsorBlockSegment } from '#/lib/sponsorblock'
 	import { fetchTranscript } from '#/lib/transcript'
 	import type { VideoType } from '#/lib/video-type'
@@ -113,6 +114,18 @@
 		}),
 	})
 
+	/*
+	 * Stays true once the video has played in a private session, also after the session ends: a
+	 * position or a watch recorded then would still tell of the private part.
+	 */
+	let watchedPrivately = $state(isPrivateSession())
+
+	$effect(() =>
+		onPrivateSession((active) => {
+			watchedPrivately ||= active
+		}),
+	)
+
 	// svelte-ignore state_referenced_locally
 	const autoplayed = takeAdvance(videoId)
 
@@ -201,7 +214,7 @@
 	{backend}
 	live={type === 'livestream'}
 	station={type === 'station'}
-	localPosition={!isAuthenticated && savePosition}
+	localPosition={!isAuthenticated && savePosition && !watchedPrivately}
 	resumePosition={savePosition && progress !== null ? { videoId, seconds: progress } : null}
 	startTime={startTime()}
 	{autoplayed}
@@ -241,9 +254,11 @@
 		/>
 	{/if}
 
-	{#if recordHistory}<WatchHistory />{/if}
+	{#if recordHistory && !watchedPrivately}<WatchHistory />{/if}
 
-	{#if isAuthenticated && savePosition && !live}<SavedPosition {videoId} />{/if}
+	{#if isAuthenticated && savePosition && !live && !watchedPrivately}
+		<SavedPosition {videoId} />
+	{/if}
 
 	<SeekRequests />
 	<RouterSwap />

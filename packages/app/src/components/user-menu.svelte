@@ -1,10 +1,18 @@
 <!-- Header account menu. The avatar is rendered by Astro and passed in as the slot. -->
 <script lang="ts">
-	import { BookOpenIcon, ContrastIcon, LogOutIcon, SettingsIcon } from '@lucide/svelte'
+	import {
+		BookOpenIcon,
+		ContrastIcon,
+		LogOutIcon,
+		SettingsIcon,
+		VenetianMaskIcon,
+	} from '@lucide/svelte'
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@sousvide/ui/menu'
+	import { toast } from '@sousvide/ui/toast'
 	import type { Snippet } from 'svelte'
 
 	import type { ColorScheme } from '#/lib/appearance'
+	import { onPrivateSession, startPrivateSession } from '#/lib/private-session'
 
 	import ThemeSwitcher from './theme-switcher.svelte'
 
@@ -29,6 +37,22 @@
 		'h-9 cursor-pointer gap-3 rounded-lg px-2.5 py-0 text-body font-normal transition-[background-color,box-shadow,color,border-color] duration-hover ease-[ease] hover:bg-menu-item-hover focus:bg-transparent focus-visible:bg-menu-item-hover focus-visible:ring-1 focus-visible:ring-field-focus-edge focus-visible:ring-inset active:bg-menu-item-pressed'
 
 	let signOutForm = $state<HTMLFormElement | null>(null)
+
+	let privateSession = $state(false)
+
+	$effect(() =>
+		onPrivateSession((active) => {
+			privateSession = active
+		}),
+	)
+
+	function goPrivate() {
+		toast({
+			message: startPrivateSession()
+				? 'Private session started in this tab'
+				: 'This browser blocks tab storage, so a private session can’t start',
+		})
+	}
 </script>
 
 <Menu>
@@ -63,6 +87,15 @@
 			{/snippet}
 			Settings
 		</MenuItem>
+		<!-- The header's indicator ends it. -->
+		{#if !privateSession}
+			<MenuItem onSelect={goPrivate} class={row}>
+				{#snippet icon()}
+					<VenetianMaskIcon strokeWidth={1.75} />
+				{/snippet}
+				Start private session
+			</MenuItem>
+		{/if}
 		{#if docs}
 			<MenuItem href="/docs" class={row}>
 				{#snippet icon()}

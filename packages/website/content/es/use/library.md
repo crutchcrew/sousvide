@@ -17,6 +17,28 @@ Para traer el historial de otra app, consulta [importa tus datos](subscriptions.
 Una instancia guarda como máximo 50 000 entradas de historial por usuario, conservando las más
 recientes; consulta [límites de frecuencia y tamaño](../operate/limits.md).
 
+## Sesión privada
+
+Para ver algo sin que quede registrado, abre el menú de la cuenta y elige **Start private session**.
+Se aplica solo a esa pestaña, aunque cambies de página o la recargues, hasta que abras **Private** en la
+cabecera y elijas **End private session**. Tus ajustes no cambian y tus otras pestañas siguen
+registrando.
+
+Durante la sesión, los vídeos que ves no se añaden al historial, las posiciones guardadas se quedan
+como estaban y nada de lo que ves o abres en el feed de inicio afecta a tus recomendaciones. Un vídeo
+visto en la sesión sigue sin registrarse cuando la terminas, hasta que lo abras de nuevo. Un enlace
+que abras en una pestaña nueva no es privado y se registra como siempre. Una pestaña duplicada también
+puede empezar en privado: comprueba si aparece **Private** en la cabecera.
+
+Una sesión privada no te hace anónimo. No cubre:
+
+- El historial de tu navegador.
+- Los registros del servidor y de un proxy situado delante, ni los detalles de los vídeos que el servidor
+  guarda en caché para todos.
+- Las peticiones del servidor a YouTube y a otros servicios.
+- Lo que haces a propósito: guardar, dar me gusta, ocultar o suscribirte, **Mark as watched** y cambiar
+  los ajustes.
+
 ## Me gusta y Watch Later
 
 Da me gusta a un vídeo con el botón de me gusta bajo el reproductor. Los vídeos que te gustan
