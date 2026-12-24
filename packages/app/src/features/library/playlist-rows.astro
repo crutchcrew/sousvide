@@ -14,7 +14,7 @@ import { isSystemPage, type LocalPlaylistPage } from './server/playlist-page'
 /* One page of a local playlist's rows, for the playlist page and its partial. */
 interface Props {
 	page: LocalPlaylistPage
-	/** The list starts in the middle of the playlist (`landsOffPage` in client/playlist-reorder.ts). */
+	/** The list starts in the middle of the playlist (`onMove` in client/playlist-reorder.ts). */
 	moreAbove: boolean
 }
 
@@ -40,7 +40,11 @@ const isSystem = isSystemPage(page)
 		return (
 			<ListRow
 				tone={row.unavailable ? 'dimmed' : 'default'}
-				class="items-center gap-0.5 data-dragging:relative data-dragging:z-10 data-dragging:rounded-xl data-dragging:bg-surface data-dragging:shadow-md"
+				class:list={[
+					'items-center gap-0.5 data-dragging:relative data-dragging:z-10 data-dragging:rounded-xl data-dragging:bg-surface data-dragging:shadow-md',
+					/* A finger held on the row lifts it, so it must not select the title or open the link's menu. */
+					page.canEdit && '[-webkit-touch-callout:none] pointer-coarse:select-none',
+				]}
 				data-video-id={row.videoId}
 			>
 				{page.canEdit && (
