@@ -1,7 +1,8 @@
 import { invariant } from '@crutchcrew/invariant'
 import * as v from 'valibot'
 
-import { parseChannelQuery, parseVideoQuery } from '#/lib/video-query'
+import { parseRetryAfter } from '#/lib/retry-after'
+import { isYoutubeAddress, parseVideoQuery } from '#/lib/video-query'
 
 import {
 	closeList,
@@ -31,7 +32,7 @@ let request: AbortController | null = null
 /** Until when a 429 asked to wait. */
 let pausedUntil = 0
 
-/** The viewer who turned suggestions off in this tab. */
+/** The viewer who turned suggestions off while this tab was open. */
 let optedOut: string | undefined
 
 /** Whether the search fields may suggest anything now. */
@@ -39,11 +40,16 @@ export function suggestionsEnabled(): boolean {
 	return Object.hasOwn(document.documentElement.dataset, 'searchSuggestions')
 }
 
-/** Closes the list and drops what is still on its way. */
-export function dismissSuggestions(): void {
+/** Drops the answer that is still on its way. */
+function cancelRequest() {
 	clearTimeout(timer)
 	request?.abort()
 	request = null
+}
+
+/** Closes the list and drops what is still on its way. */
+export function dismissSuggestions(): void {
+	cancelRequest()
 	closeList()
 }
 
@@ -61,8 +67,8 @@ function searchText(input: HTMLInputElement): string | null {
 		text === '' ||
 		text.length > MAX_QUERY_LENGTH ||
 		/^https?:/iu.test(text) ||
-		parseVideoQuery(text) ||
-		parseChannelQuery(text) !== null
+		isYoutubeAddress(text) ||
+		parseVideoQuery(text)
 	) {
 		return null
 	}
@@ -84,7 +90,9 @@ async function ask(input: HTMLInputElement, text: string) {
 		})
 
 		if (response.status === 429) {
-			pausedUntil = Date.now() + Number(response.headers.get('Retry-After')) * 1000
+			const now = Date.now()
+
+			pausedUntil = now + (parseRetryAfter(response.headers.get('Retry-After'), now) ?? 0) * 1000
 		}
 
 		if (response.ok) {
@@ -102,8 +110,7 @@ async function ask(input: HTMLInputElement, text: string) {
 }
 
 function suggestFor(input: HTMLInputElement) {
-	clearTimeout(timer)
-	request?.abort()
+	cancelRequest()
 
 	const text = searchText(input)
 
@@ -138,6 +145,8 @@ function onKeydown(event: KeyboardEvent) {
 
 	if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 		event.preventDefault()
+		// A late answer would replace the list, and with it the option picked here.
+		cancelRequest()
 		moveSelection(event.key === 'ArrowDown' ? 1 : -1)
 	} else if (event.key === 'Enter' && selected) {
 		event.preventDefault()
@@ -211,8 +220,28 @@ export function syncSuggestions(): void {
 	}
 }
 
-/** Turns suggestions on or off on this page. Off also holds on the pages opened from it. */
+const message = v.object({ enabled: v.boolean(), viewer: v.string() })
+
+/** The other open tabs of this browser. */
+const tabs = new BroadcastChannel('sousvide:search-suggestions')
+
+tabs.addEventListener('message', (event) => {
+	const sent = v.safeParse(message, event.data)
+
+	if (sent.success && sent.output.viewer === document.documentElement.dataset.viewer) {
+		applyChoice(sent.output.enabled)
+	}
+})
+
+/** Turns suggestions on or off here and in the viewer's other open tabs. */
 export function chooseSuggestions(enabled: boolean): void {
+	applyChoice(enabled)
+	// oxlint-disable-next-line unicorn/require-post-message-target-origin -- a BroadcastChannel only reaches its own origin
+	tabs.postMessage({ enabled, viewer: document.documentElement.dataset.viewer })
+}
+
+/** Off also holds on the pages opened from this one. */
+function applyChoice(enabled: boolean) {
 	const root = document.documentElement
 
 	optedOut = enabled ? undefined : root.dataset.viewer
@@ -222,7 +251,7 @@ export function chooseSuggestions(enabled: boolean): void {
 
 /**
  * A page rendered before the opt-out was saved still has suggestions on, whenever it arrives. Only
- * off is kept: a page that has them off may know of a newer choice, made in another tab.
+ * off is kept: a page that has them off may know of a newer choice, made on another device.
  */
 export function keepOptOut(): void {
 	const root = document.documentElement

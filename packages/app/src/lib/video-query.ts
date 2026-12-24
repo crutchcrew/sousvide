@@ -22,6 +22,8 @@ const VIDEO_HOSTS = new Set([
 
 const CHANNEL_HOSTS = new Set(VIDEO_HOSTS)
 
+const YOUTUBE_HOSTS = new Set([...VIDEO_HOSTS, 'youtu.be'])
+
 /** Path roots followed by the video id, e.g. `/shorts/<id>`. */
 const ID_PATH_ROOTS = new Set(['shorts', 'embed', 'live', 'v', 'e'])
 
@@ -83,6 +85,13 @@ export function parseVideoQuery(query: string): VideoTarget | null {
 export function watchUrl({ id, t }: VideoTarget): string {
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
 	return t ? `/watch?v=${id}&t=${t}` : `/watch?v=${id}`
+}
+
+/** Whether the text is an address on a YouTube host, with or without `https://`, whatever it points at. */
+export function isYoutubeAddress(text: string): boolean {
+	const url = URL.parse(/^https?:\/\//iu.test(text) ? text : `https://${text}`)
+
+	return url !== null && YOUTUBE_HOSTS.has(url.hostname)
 }
 
 /** Recognizes a YouTube channel handle URL and returns the handle without `@`. */

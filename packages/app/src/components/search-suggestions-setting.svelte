@@ -30,9 +30,20 @@
 
 	const id = $props.id()
 
-	/* Turned off in this tab, it stays off on a page that was rendered before that was saved. */
-	onMount(() => {
+	function followPage() {
 		enabled = suggestionsEnabled()
+	}
+
+	/* The page can differ from what it was rendered with: the choice was still being saved, or is made in another tab. */
+	onMount(() => {
+		const observer = new MutationObserver(followPage)
+
+		followPage()
+		observer.observe(document.documentElement, { attributeFilter: ['data-search-suggestions'] })
+
+		return () => {
+			observer.disconnect()
+		}
 	})
 
 	async function save() {
