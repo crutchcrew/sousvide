@@ -222,10 +222,10 @@ export function syncSuggestions(): void {
 
 const message = v.object({ enabled: v.boolean(), viewer: v.string() })
 
-/** The other open tabs of this browser. */
-const tabs = new BroadcastChannel('sousvide:search-suggestions')
+/** The other open tabs of this browser. The server loads this module too, to render the setting. */
+const tabs = import.meta.env.SSR ? null : new BroadcastChannel('sousvide:search-suggestions')
 
-tabs.addEventListener('message', (event) => {
+tabs?.addEventListener('message', (event) => {
 	const sent = v.safeParse(message, event.data)
 
 	if (sent.success && sent.output.viewer === document.documentElement.dataset.viewer) {
@@ -237,7 +237,7 @@ tabs.addEventListener('message', (event) => {
 export function chooseSuggestions(enabled: boolean): void {
 	applyChoice(enabled)
 	// oxlint-disable-next-line unicorn/require-post-message-target-origin -- a BroadcastChannel only reaches its own origin
-	tabs.postMessage({ enabled, viewer: document.documentElement.dataset.viewer })
+	tabs?.postMessage({ enabled, viewer: document.documentElement.dataset.viewer })
 }
 
 /** Off also holds on the pages opened from this one. */
