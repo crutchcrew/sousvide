@@ -53,6 +53,8 @@ export interface VideoInfo {
 	 */
 	likeCount: number | null
 	membersOnly: boolean
+	/** Playable by link but not listed by its channel; null when the response doesn't say. */
+	unlisted: boolean | null
 	/** Epoch ms when a live stream started; null for VODs, upcoming streams, and offline. */
 	startedAt: number | null
 	/** YouTube category (e.g. "Music", "Science & Technology"). Null when absent. */
@@ -171,6 +173,7 @@ export function videoInfoToLibraryVideoInfo(info: VideoInfo): LibraryVideoInfo {
 		membersOnly: info.membersOnly,
 		// A successful full player fetch is proof the video plays — heals a wrongly `unavailable` row.
 		unavailable: false,
+		unlisted: info.unlisted ?? undefined,
 	}
 }
 
@@ -306,6 +309,7 @@ async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 		publishedAt,
 		likeCount: null,
 		membersOnly,
+		unlisted: basic_info.is_unlisted ?? null,
 		startedAt,
 		genre,
 		license,
@@ -397,6 +401,7 @@ export async function readFreshVideo(
 		publishedAt: row.video.publishedAt?.getTime() ?? null,
 		likeCount: null,
 		membersOnly: row.video.membersOnly,
+		unlisted: row.video.unlisted,
 		startedAt: null,
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof
 		genre: typeof extra?.genre === 'string' ? extra.genre : null,

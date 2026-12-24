@@ -55,6 +55,11 @@ export const videosTable = sqliteTable(
 		membersOnly: integer({ mode: 'boolean' }).notNull().default(false),
 		/** Deleted, private or taken down. The row stays so playlists keep the entry. */
 		unavailable: integer({ mode: 'boolean' }).notNull().default(false),
+		/**
+		 * Playable by link but no longer listed by its channel, such as the first copy of a video that
+		 * was uploaded again. Playlists and history keep it; feeds leave it out.
+		 */
+		unlisted: integer({ mode: 'boolean' }).notNull().default(false),
 		/** Last fetch from YouTube; null marks a stub the refresh job still has to fill in. */
 		updatedAt: integer({ mode: 'timestamp_ms' }),
 	},

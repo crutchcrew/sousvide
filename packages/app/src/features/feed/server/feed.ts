@@ -734,6 +734,7 @@ export function subscriptionVideosQuery(
 		inArray(videosTable.type, opts.types),
 		eq(videosTable.membersOnly, false),
 		eq(videosTable.unavailable, false),
+		eq(videosTable.unlisted, false),
 		gte(videosTable.publishedAt, opts.since),
 	]
 
@@ -864,7 +865,7 @@ export function decodeSubscriptionCursor(
 
 /**
  * The DB-backed subscription feed (PLAN.md Step 3): `subscriptions ⨝ videos`, newest first,
- * excluding `membersOnly` and `unavailable`, with a keyset cursor on `(publishedAt, id)`.
+ * excluding `membersOnly`, `unavailable` and `unlisted`, with a keyset cursor on `(publishedAt, id)`.
  * Exported for the subscriptions page and for testing the query plan/performance directly.
  */
 export async function listSubscriptionVideos(
