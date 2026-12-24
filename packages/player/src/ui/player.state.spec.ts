@@ -25,6 +25,8 @@ const B: PlayerSpec = { ...A, videoId: 'videoBBBBBB', title: 'B', poster: '/b.jp
 /** What playback does to the element: it plays, and gets to `seconds`. */
 function playTo(video: HTMLVideoElement, seconds: number) {
 	video.currentTime = seconds
+	// oxlint-disable-next-line eslint/no-void -- happy-dom's `play` settles at once.
+	void video.play()
 	video.dispatchEvent(new Event('playing'))
 }
 
@@ -99,6 +101,22 @@ describe('PlayerState', () => {
 			{ name: 'videochange', videoId: 'videoAAAAAA' },
 			{ name: 'firstplaying', videoId: 'videoAAAAAA' },
 		])
+	})
+
+	it('does not take an autoplay the browser blocked for a first play', async () => {
+		const { player, video, events } = await mounted(A)
+
+		// Safari's order: the element is paused again by the time `playing` arrives.
+		video.pause()
+		video.dispatchEvent(new Event('playing'))
+		video.dispatchEvent(new Event('pause'))
+
+		expect(player.position()).toBeNull()
+		expect(events).toEqual([{ name: 'videochange', videoId: 'videoAAAAAA' }])
+
+		playTo(video, 40)
+
+		expect(events.at(-1)).toEqual({ name: 'firstplaying', videoId: 'videoAAAAAA' })
 	})
 
 	it('ignores a load of the video it has', async () => {

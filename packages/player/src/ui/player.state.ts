@@ -1032,7 +1032,8 @@ export class PlayerState {
 		const onPlaying = () => {
 			sync()
 
-			if (!this.#played) {
+			// Safari fires this for an autoplay it blocked too, paused and still at 0.
+			if (!this.#played && !video.paused) {
 				this.#played = true
 				this.#emit('firstplaying', { videoId })
 			}
