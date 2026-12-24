@@ -151,22 +151,36 @@ test.describe('playlist reorder', () => {
 		}
 	})
 
-	test('a move that is not saved puts the list back', async ({ page }) => {
-		await openPlaylist(page)
-		await page.route('**/api/playlists/**', async (route) => route.fulfill({ status: 500 }))
+	test('a move that is not saved puts the list back, and the moves after it are not sent', async ({
+		page,
+	}) => {
+		const playlistId = await openPlaylist(page)
+		const moves = countMoves(page)
+		const answer = Promise.withResolvers<null>()
+
+		await page.route('**/api/playlists/**', async (route) => {
+			await answer.promise
+			await route.fulfill({ status: 500 })
+		})
 
 		const start = await lift(page, 0)
 
 		await page.mouse.move(start.x, start.y + 150, { steps: 5 })
+		await page.mouse.up()
+		await expect.poll(moves).toBe(1)
+		// Waits for the first move, and counts on it.
+		await gripAt(page, 4).press('ArrowUp')
 
 		const reloaded = page.waitForEvent('load')
 
-		await page.mouse.up()
+		answer.resolve(null)
 		await reloaded
 		await expect(page.locator('#playlist-list > li').first()).toHaveAttribute(
 			'data-video-id',
 			videoIdAt(0),
 		)
+		expect(moves()).toBe(1)
+		expect(savedOrder(playlistId)).toEqual(ORDER)
 	})
 
 	test.describe('by touch', () => {

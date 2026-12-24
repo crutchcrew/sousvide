@@ -4,6 +4,9 @@ import { makeSortable } from '#/lib/sortable/sortable-list'
 
 let pending = Promise.resolve()
 
+/* A move wasn't saved, and the page is reloading to the saved order. */
+let failed = false
+
 /* The API moves a video to just below the one it names: the row above, or null for the top. */
 function saveOrder(list: HTMLElement, row: HTMLElement, after: HTMLElement | null) {
 	const { playlistId } = list.dataset
@@ -17,6 +20,16 @@ function saveOrder(list: HTMLElement, row: HTMLElement, after: HTMLElement | nul
 
 	/* One request at a time, so quick key presses land in order. */
 	pending = pending.then(async () => {
+		/*
+		 * The moves after a failed one were made in an order the server doesn't have. Reload again: the
+		 * visitor can have stopped the first one, and would go on with moves that are never saved.
+		 */
+		if (failed) {
+			location.reload()
+
+			return
+		}
+
 		const res = await fetch(`/api/playlists/${playlistId}/videos/${videoId}`, {
 			method: 'PATCH',
 			headers: { 'Content-Type': 'application/json' },
@@ -26,6 +39,7 @@ function saveOrder(list: HTMLElement, row: HTMLElement, after: HTMLElement | nul
 		if (res?.ok === true) {
 			announcePlaylistChange(playlistId)
 		} else {
+			failed = true
 			location.reload()
 		}
 	})
