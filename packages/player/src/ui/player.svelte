@@ -65,11 +65,15 @@
 	// svelte-ignore state_referenced_locally
 	player.load(spec)
 
+	const videoId = $derived(spec.videoId)
+
+	// Only another id loads, whether `spec` is replaced or a `$state` one changes in place.
 	$effect(() => {
-		const next = spec
+		// oxlint-disable-next-line eslint/no-unused-expressions -- Read to rerun the effect for a new video.
+		videoId
 
 		untrack(() => {
-			player.load(next)
+			player.load(spec)
 		})
 	})
 </script>
@@ -77,7 +81,7 @@
 <div class={['relative h-full w-full', className]}>
 	<div
 		role="region"
-		aria-label={spec.title}
+		aria-label={player.title}
 		tabindex="-1"
 		data-fullscreen={player.fullscreen}
 		data-inpage={player.inPageFullscreen}

@@ -162,6 +162,30 @@ describe('PlayerState', () => {
 		])
 	})
 
+	it('leaves picture-in-picture to the video an ended listener loads', async () => {
+		const { player, video } = await mounted(A)
+
+		const exit = mock(async () => {
+			// Happy-dom has no picture-in-picture.
+		})
+
+		Object.assign(document, { exitPictureInPicture: exit })
+		Object.defineProperty(document, 'pictureInPictureElement', { configurable: true, value: video })
+
+		const off = player.on('ended', () => {
+			player.load(B)
+		})
+
+		video.dispatchEvent(new Event('ended'))
+		expect(exit).not.toHaveBeenCalled()
+
+		off()
+		await sleep(0)
+		video.dispatchEvent(new Event('ended'))
+		expect(exit).toHaveBeenCalledTimes(1)
+		Reflect.deleteProperty(document, 'pictureInPictureElement')
+	})
+
 	it('skips a video that is replaced before its engine starts', async () => {
 		const { player } = await mounted(A)
 

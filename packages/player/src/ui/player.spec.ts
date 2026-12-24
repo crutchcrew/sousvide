@@ -2,10 +2,15 @@ import { sleep } from 'bun'
 import { afterEach, describe, expect, it, vi } from 'bun:test'
 
 import { compose, press, update } from '../../tests/harness/compose'
+import type { MutatedPlayer } from '../../tests/harness/mutated-spec'
 import { engines } from '../../tests/harness/player-dom'
 import type { PlayerSpec } from './player.state'
 
-const { flushSync, unmount } = await import('svelte')
+const { flushSync, mount, unmount } = await import('svelte')
+
+function regionName() {
+	return document.querySelector('[role="region"]')?.getAttribute('aria-label')
+}
 
 describe('Player', () => {
 	const mounted: object[] = []
@@ -143,6 +148,43 @@ describe('Player', () => {
 		expect(target.querySelector('[role="region"]')?.getAttribute('aria-label')).toBe('Next')
 		expect(engines.slice(loaded).map(({ load }) => load.mock.calls[0]?.[0])).toEqual([
 			'aqz-KE-bpKQ',
+		])
+	})
+
+	it('follows a $state spec changed in place, and names the video that load() plays', async () => {
+		const { default: MutatedSpec } = await import('../../tests/harness/mutated-spec.svelte')
+		const loaded = engines.length
+		const exposed: MutatedPlayer[] = []
+
+		mounted.push(
+			mount(MutatedSpec, {
+				target: document.body,
+				props: { expose: (player: MutatedPlayer) => exposed.push(player) },
+			}),
+		)
+		flushSync()
+		await sleep(0)
+		const [{ player, change }] = exposed
+
+		change('videoBBBBBB', 'B')
+		flushSync()
+		await sleep(0)
+		expect(regionName()).toBe('B')
+
+		player.load({ videoId: 'videoCCCCCC', type: 'video', title: 'C', poster: '' })
+		flushSync()
+		await sleep(0)
+		expect(regionName()).toBe('C')
+
+		// The prop still names B, and a change to the rest of it doesn't bring B back.
+		change('videoBBBBBB', 'B, renamed')
+		flushSync()
+		await sleep(0)
+		expect(regionName()).toBe('C')
+		expect(engines.slice(loaded).map(({ load }) => load.mock.calls[0]?.[0])).toEqual([
+			'videoAAAAAA',
+			'videoBBBBBB',
+			'videoCCCCCC',
 		])
 	})
 

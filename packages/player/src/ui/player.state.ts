@@ -717,6 +717,10 @@ export class PlayerState {
 	public get videoId(): string | null {
 		return this.#s.spec?.videoId ?? null
 	}
+	/** The loaded video's title; empty before the first `load`. */
+	public get title(): string {
+		return this.#s.spec?.title ?? ''
+	}
 	/** The image shown before the video's first frame, and behind the glow until it samples one. */
 	public get poster(): string {
 		return this.#s.spec?.poster ?? ''
@@ -1047,6 +1051,11 @@ export class PlayerState {
 		const onEnded = () => {
 			sync()
 			this.#emit('ended', { videoId })
+
+			// A listener loaded another video, which keeps the window.
+			if (cancelled) {
+				return
+			}
 
 			if (document.pictureInPictureElement === video) {
 				document.exitPictureInPicture().catch(invariant.error)

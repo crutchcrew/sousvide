@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, spyOn } from 'bun:test'
 
 import { playbackFactory } from '../../tests/factories/playback'
 import { fakeBackend } from './engine-backend-test-harness'
-import { loadingEngine, setupEngineTests, shaka } from './engine-test-harness'
+import { loadingEngine, pending, setupEngineTests, shaka } from './engine-test-harness'
 
 /* The next video's engine takes over the same element. */
 describe('player engine disposal', () => {
@@ -45,5 +45,52 @@ describe('player engine disposal', () => {
 
 		expect(video.hasAttribute('src')).toBe(false)
 		expect(unloaded).toHaveBeenCalledTimes(1)
+	})
+
+	it('destroys the Shaka player and stops its timers when unloading fails', async () => {
+		const { engine, video } = await loadingEngine(false, playbackFactory.build())
+		const destroy = spyOn(shaka.Player.prototype, 'destroy')
+
+		// Once: Shaka's own `destroy` unloads again.
+		const unload = spyOn(shaka.Player.prototype, 'unload').mockRejectedValueOnce(
+			new Error('unload'),
+		)
+
+		const stopped = spyOn(globalThis, 'clearInterval')
+		pending.push(() => {
+			for (const spy of [destroy, unload, stopped]) {
+				spy.mockRestore()
+			}
+		})
+
+		await engine.dispose()
+
+		expect(destroy).toHaveBeenCalledTimes(1)
+		expect(stopped).toHaveBeenCalled()
+		expect(video.hasAttribute('src')).toBe(false)
+	})
+
+	it('starts the next video on the receiver, where the viewer left it', async () => {
+		const { Player } = await import('./engine')
+		const video = document.createElement('video')
+		Object.defineProperty(video, 'webkitCurrentPlaybackTargetIsWireless', { value: true })
+		const play = spyOn(video, 'play').mockResolvedValue()
+		const backend = fakeBackend()
+		backend.playback.mockResolvedValue(
+			playbackFactory.build({ durationSecs: 600, airplay: { url: 'http://localhost/b.m3u8' } }),
+		)
+
+		const engine = new Player(video, backend, {}, undefined, {
+			local: false,
+			resume: { videoId: 'abcdefghijk', seconds: 120 },
+		})
+
+		await engine.load('abcdefghijk')
+		video.dispatchEvent(new Event('loadedmetadata'))
+
+		expect(video.getAttribute('src')).toBe('http://localhost/b.m3u8')
+		expect(video.currentTime).toBe(120)
+		expect(play).toHaveBeenCalledTimes(1)
+		await engine.dispose()
 	})
 })
