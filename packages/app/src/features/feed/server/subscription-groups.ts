@@ -57,16 +57,17 @@ function ownGroup(userId: string, id: string) {
 	return and(eq(subscriptionGroupsTable.id, id), eq(subscriptionGroupsTable.userId, userId))
 }
 
+function findGroup(userId: string, id: string, db: Db) {
+	return db
+		.select({ id: subscriptionGroupsTable.id, name: subscriptionGroupsTable.name })
+		.from(subscriptionGroupsTable)
+		.where(ownGroup(userId, id))
+		.get()
+}
+
 /** Whether a feed's `group` value names something this user can filter by: `UNGROUPED` or a group of theirs. */
 export function hasSubscriptionGroup(userId: string, group: string, db: Db = defaultDb): boolean {
-	return (
-		group === UNGROUPED ||
-		db
-			.select({ id: subscriptionGroupsTable.id })
-			.from(subscriptionGroupsTable)
-			.where(ownGroup(userId, group))
-			.get() !== undefined
-	)
+	return group === UNGROUPED || findGroup(userId, group, db) !== undefined
 }
 
 function groupNotFound(): HttpError {
@@ -75,13 +76,24 @@ function groupNotFound(): HttpError {
 
 /** The group as it is stored now; 404 when the user has none with this id. */
 function readGroup(userId: string, id: string, db: Db): SubscriptionGroup {
-	const group = listSubscriptionGroups(userId, db).find((candidate) => candidate.id === id)
+	const group = findGroup(userId, id, db)
 
 	if (group === undefined) {
 		throw groupNotFound()
 	}
 
-	return group
+	const members = db
+		.select({ channelId: subscriptionGroupChannelsTable.channelId })
+		.from(subscriptionGroupChannelsTable)
+		.where(
+			and(
+				eq(subscriptionGroupChannelsTable.groupId, id),
+				eq(subscriptionGroupChannelsTable.userId, userId),
+			),
+		)
+		.all()
+
+	return { ...group, channelIds: members.map(({ channelId }) => channelId) }
 }
 
 function groupName(value: string): string {
@@ -185,8 +197,9 @@ export function updateSubscriptionGroup(
 	const { id, addChannelIds = [], removeChannelIds = [] } = changes
 
 	return db.transaction((tx) => {
-		// Refuses a group that isn't the user's before anything is written.
-		readGroup(userId, id, tx)
+		if (findGroup(userId, id, tx) === undefined) {
+			throw groupNotFound()
+		}
 
 		if (changes.name !== undefined) {
 			const name = groupName(changes.name)

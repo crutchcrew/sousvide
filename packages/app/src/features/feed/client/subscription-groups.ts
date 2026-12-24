@@ -7,7 +7,11 @@ const listedGroup = v.object({ id: v.string(), channelIds: v.array(v.string()) }
 
 const groupsDocument = v.object({ groups: v.array(listedGroup) })
 
-const listedChannel = v.object({ id: v.string(), name: v.string() })
+const listedChannel = v.object({
+	id: v.string(),
+	name: v.string(),
+	handle: v.nullable(v.string()),
+})
 
 const channelsDocument = v.object({ channels: v.array(listedChannel) })
 
@@ -24,6 +28,8 @@ export interface GroupHead {
 export interface GroupChannel {
 	id: string
 	name: string
+	/** Without the leading "@". Tells channels of the same name apart. */
+	handle: string | null
 	member: boolean
 	checked: boolean
 }
@@ -56,10 +62,10 @@ export async function loadGroupChannels(groupId: string | null): Promise<GroupCh
 		groupId === null ? new Set<string>() : loadMembers(groupId),
 	])
 
-	return channels.map(({ id, name }) => {
+	return channels.map(({ id, name, handle }) => {
 		const member = members.has(id)
 
-		return { id, name, member, checked: member }
+		return { id, name, handle, member, checked: member }
 	})
 }
 

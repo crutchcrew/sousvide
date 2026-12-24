@@ -56,13 +56,13 @@ const selectedGroup = groups.find(({ id }) => id === group) ?? null
 
 const groupedIds = new Set(groups.flatMap(({ channelIds }) => channelIds))
 
-const ungroupedCount = subscriptionIds.filter((id) => !groupedIds.has(id)).length
-
-/* How many channels the list draws from. */
-const shownCount =
+/* The channels the list draws from. */
+const shownIds =
 	group === UNGROUPED
-		? ungroupedCount
-		: (selectedGroup ?? { channelIds: subscriptionIds }).channelIds.length
+		? subscriptionIds.filter((id) => !groupedIds.has(id))
+		: (selectedGroup?.channelIds ?? subscriptionIds)
+
+const shownCount = shownIds.length
 
 const groupLinks = [
 	{ id: null, name: 'All' },
@@ -72,7 +72,10 @@ const groupLinks = [
 
 const selectedVideos = { latest: latestVideos, hidden: hiddenVideos }[tab]
 
-const hasHiddenChannels = tab === 'hidden' && hiddenIds(user.id).channels.size > 0
+const hiddenChannels = tab === 'hidden' ? hiddenIds(user.id).channels : new Set<string>()
+
+const hasHiddenChannels =
+	group === null ? hiddenChannels.size > 0 : shownIds.some((id) => hiddenChannels.has(id))
 
 const selectedTitle = { latest: 'Latest videos', hidden: 'Hidden' }[tab]
 ---
@@ -100,7 +103,7 @@ const selectedTitle = { latest: 'Latest videos', hidden: 'Hidden' }[tab]
 		) : (
 			<>
 				<section class="flex flex-col gap-stack">
-					{!noSubscriptions && (
+					{(!noSubscriptions || groups.length > 0) && (
 						<div class="flex flex-wrap items-center gap-2">
 							{groups.length > 0 && (
 								<nav aria-label="Subscription groups" class="flex min-w-0 flex-wrap gap-2">

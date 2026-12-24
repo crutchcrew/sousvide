@@ -18,8 +18,8 @@ function subscribe(username: string): void {
 
 	for (const { id, name, videoId, video } of CHANNELS) {
 		db.query(
-			'insert or ignore into channels (id, title, deleted, createdAt, refreshedAt) values (?, ?, 0, ?, ?)',
-		).run(id, name, now, now)
+			'insert or ignore into channels (id, title, handle, deleted, createdAt, refreshedAt) values (?, ?, ?, 0, ?, ?)',
+		).run(id, name, name.toLowerCase(), now, now)
 		db.query(
 			`insert into subscriptions (userId, channelId, createdAt)
 			 select id, ?, ? from users where username = ?`,
@@ -119,7 +119,7 @@ test.describe('subscription groups', () => {
 		const groupUrl = page.url()
 
 		await openDialog(page, 'Edit group')
-		await expect(dialog.getByRole('checkbox', { name: 'Kitchen' })).toBeChecked()
+		await expect(dialog.getByRole('checkbox', { name: 'Kitchen @kitchen' })).toBeChecked()
 		await dialog.getByLabel('Group name').fill('Everything')
 		await dialog.getByText('Garage').click()
 		await dialog.getByRole('button', { name: 'Save' }).click()
@@ -139,5 +139,84 @@ test.describe('subscription groups', () => {
 		const missing = await page.request.get(groupUrl)
 
 		expect(missing.status()).toBe(404)
+	})
+
+	test('the Hidden tab of a group ignores channels hidden outside it', async ({
+		page,
+		baseURL,
+	}) => {
+		const viewer = credentialsFactory.build()
+
+		await register(page, viewer)
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		subscribe(viewer.username)
+		await page.request.put(`/api/hidden/channels/${CHANNELS[0].id}`, {
+			headers: { origin: baseURL ?? '' },
+		})
+		await page.goto('/feed/subscriptions')
+		await createGroup(page, 'Cars', 'Garage')
+		await page.getByRole('tab', { name: 'Hidden' }).click()
+		await expect(page.getByText('No hidden channels')).toBeVisible()
+	})
+
+	test('a group can still be edited and deleted after the last unsubscribe', async ({
+		page,
+		baseURL,
+	}) => {
+		const leaver = credentialsFactory.build()
+		const dialog = page.getByRole('dialog')
+
+		await register(page, leaver)
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		subscribe(leaver.username)
+		await page.goto('/feed/subscriptions')
+		await createGroup(page, 'Food', 'Kitchen')
+
+		for (const { id } of CHANNELS) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- One request at a time.
+			await page.request.delete(`/api/subscriptions/${id}`, { headers: { origin: baseURL ?? '' } })
+		}
+
+		await page.goto('/feed/subscriptions')
+		await page.getByRole('link', { name: 'Food' }).click()
+		await openDialog(page, 'Edit group')
+		await dialog.getByRole('button', { name: 'Delete group' }).click()
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+		await expect(page).toHaveURL(/\/feed\/subscriptions$/u)
+		await expect(page.getByRole('link', { name: 'Food' })).toBeHidden()
+	})
+
+	test('a dialog stays open until its save is answered', async ({ page }) => {
+		const saver = credentialsFactory.build()
+		const dialog = page.getByRole('dialog')
+		const answer = Promise.withResolvers<null>()
+
+		await register(page, saver)
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+		subscribe(saver.username)
+		await page.goto('/feed/subscriptions')
+		await page.route('**/api/subscription-groups', async (route) => {
+			await answer.promise
+			await route.fulfill({ status: 409, json: { error: { code: 'X', message: 'Name taken' } } })
+		})
+		await openDialog(page, 'New group')
+		await dialog.getByLabel('Group name').fill('Food')
+		await dialog.getByRole('button', { name: 'Save' }).click()
+		await expect(dialog.getByRole('button', { name: 'Saving…' })).toBeVisible()
+
+		// Escape twice: browsers let a second one through a cancelled first.
+		await page.keyboard.press('Escape')
+		await page.keyboard.press('Escape')
+		await page.mouse.click(5, 5)
+		await expect(dialog).toBeVisible()
+		await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+
+		answer.resolve(null)
+		await expect(dialog.getByRole('alert')).toHaveText('Name taken')
+		await page.keyboard.press('Escape')
+		await expect(dialog).toBeHidden()
 	})
 })

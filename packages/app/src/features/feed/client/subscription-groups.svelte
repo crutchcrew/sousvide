@@ -121,6 +121,15 @@
 	}
 </script>
 
+<!-- Back can restore the page as it was left, with the dialog of a finished save still locked. -->
+<svelte:window
+	onpageshow={(event) => {
+		if (event.persisted) {
+			busy = false
+		}
+	}}
+/>
+
 {#if group}
 	<Button variant="ghost" size="sm" onclick={() => edit(group)}>
 		<PencilIcon class="size-4" aria-hidden="true" />
@@ -132,7 +141,8 @@
 	New group
 </Button>
 
-<Dialog bind:ref={editDialog}>
+<!-- Neither dialog closes while its request runs: the answer belongs to it, and may leave the page. -->
+<Dialog bind:ref={editDialog} closedby={busy ? 'none' : 'any'}>
 	<DialogContent>
 		<form class="flex flex-col gap-4" onsubmit={save}>
 			<DialogTitle>{editing ? 'Edit group' : 'New group'}</DialogTitle>
@@ -157,7 +167,12 @@
 								bind:checked={channel.checked}
 								disabled={busy}
 							>
-								<span class="truncate">{channel.name}</span>
+								<span class="truncate">
+									{channel.name}
+									{#if channel.handle}
+										<span class="font-normal text-muted-foreground">@{channel.handle}</span>
+									{/if}
+								</span>
 							</Checkbox>
 						</li>
 					{/each}
@@ -178,7 +193,12 @@
 						Delete group
 					</Button>
 				{/if}
-				<Button type="button" variant="secondary" onclick={() => editDialog?.close()}>
+				<Button
+					type="button"
+					variant="secondary"
+					disabled={busy}
+					onclick={() => editDialog?.close()}
+				>
 					Cancel
 				</Button>
 				<Button type="submit" disabled={busy || channels === null || !name.trim()}>
@@ -190,7 +210,7 @@
 </Dialog>
 
 {#if group}
-	<Dialog bind:ref={deleteDialog}>
+	<Dialog bind:ref={deleteDialog} closedby={busy ? 'none' : 'any'}>
 		<DialogContent>
 			<DialogTitle>Delete “{group.name}”?</DialogTitle>
 			<DialogDescription>You stay subscribed to its channels.</DialogDescription>
@@ -198,7 +218,9 @@
 				<p role="alert" class="m-0 text-body text-destructive">{error}</p>
 			{/if}
 			<DialogFooter>
-				<Button variant="secondary" onclick={() => deleteDialog?.close()}>Cancel</Button>
+				<Button variant="secondary" disabled={busy} onclick={() => deleteDialog?.close()}>
+					Cancel
+				</Button>
 				<Button variant="destructive" disabled={busy} onclick={remove}>
 					{busy ? 'Deleting…' : 'Delete'}
 				</Button>
