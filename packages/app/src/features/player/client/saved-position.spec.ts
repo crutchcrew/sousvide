@@ -78,20 +78,66 @@ describe('savePositions', () => {
 		offer('videoAAAAAA', 20)
 		offer('videoAAAAAA', 20.5, true)
 		offer('videoBBBBBB', 5)
-		offer('videoBBBBBB', 15)
-
-		const sent = [
+		await sleep(0)
+		expect(saves()).toEqual([
 			['/api/watch/videoAAAAAA', '{"progress":10}'],
 			['/api/watch/videoAAAAAA', '{"progress":20.5}'],
 			['/api/watch/videoBBBBBB', '{"progress":5}'],
-		]
-
-		expect(saves()).toEqual(sent)
-
-		// The old request's end sends nothing of the new video's, which waits for its own.
+		])
 		first.resolve(Response.json({}))
+	})
+
+	it('ends at the last position when an older request reaches the server after it', async () => {
+		const stored = new Map()
+		const slow = Promise.withResolvers<null>()
+		let requests = 0
+		fetchSpy.mockImplementation(
+			Object.assign(
+				async (...[url, init]: Parameters<typeof fetch>) => {
+					requests += 1
+
+					if (requests === 1) {
+						await slow.promise
+					}
+
+					stored.set(url, init?.body)
+
+					return Response.json({})
+				},
+				{ preconnect: fetch.preconnect },
+			),
+		)
+		const { player, offer } = fakePlayer({ videoId: 'videoBBBBBB', seconds: null })
+		const stop = savePositions(player)
+
+		offer('videoAAAAAA', 10)
+		offer('videoAAAAAA', 20, true)
+		// Leaving again, as when a hidden page closes, has nothing to add.
+		offer('videoAAAAAA', 20, true)
+		stop()
 		await sleep(0)
-		expect(saves()).toEqual([...sent, ['/api/watch/videoBBBBBB', '{"progress":15}']])
+		expect(stored.get('/api/watch/videoAAAAAA')).toBe('{"progress":20}')
+		expect(requests).toBe(2)
+
+		slow.resolve(null)
+		await sleep(0)
+		expect(stored.get('/api/watch/videoAAAAAA')).toBe('{"progress":20}')
+		expect(requests).toBe(3)
+	})
+
+	it('waits for a leaving save too, when the viewer comes back while it is on its way', async () => {
+		const leaving = Promise.withResolvers<Response>()
+		fetchSpy.mockReturnValueOnce(leaving.promise)
+		const { player, offer } = fakePlayer({ videoId: 'videoAAAAAA', seconds: null })
+		savePositions(player)
+
+		offer('videoAAAAAA', 20, true)
+		offer('videoAAAAAA', 500)
+		expect(saves()).toHaveLength(1)
+
+		leaving.resolve(Response.json({}))
+		await sleep(0)
+		expect(saves().slice(1)).toEqual([['/api/watch/videoAAAAAA', '{"progress":500}']])
 	})
 
 	it('saves the current video once more when it goes away', () => {

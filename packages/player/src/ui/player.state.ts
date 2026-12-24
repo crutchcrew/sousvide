@@ -821,10 +821,13 @@ export class PlayerState {
 			return
 		}
 
-		if (this.#stop !== null && videoId !== null) {
+		// Also without a `<video>`: the old video's position outlives it, and must not pass for the new one's.
+		if (videoId !== null) {
 			this.#offerPosition(videoId, true)
-			this.#stop()
 		}
+
+		this.#stop?.()
+		this.#played = false
 
 		// A copy, so a caller changing its object can't rename the video that plays.
 		this.#s.spec = { ...spec }

@@ -224,6 +224,23 @@ describe('PlayerState', () => {
 		])
 	})
 
+	it("offers the old video's position when another one loads without a <video>", async () => {
+		const { player, video, events } = await mounted(A)
+		playTo(video, 40)
+		unmount?.()
+
+		player.load(B)
+
+		expect(events.at(-1)).toEqual({
+			name: 'position',
+			videoId: 'videoAAAAAA',
+			seconds: 40,
+			leaving: true,
+		})
+		// B hasn't played, so there is nothing to save under its id.
+		expect(player.position()).toBeNull()
+	})
+
 	it('stops on unmount', async () => {
 		const { video, events } = await mounted(A)
 		playTo(video, 40)
