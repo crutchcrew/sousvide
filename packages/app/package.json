@@ -29,7 +29,7 @@
 		"@astrojs/svelte": "^9.1.7",
 		"@crutchcrew/invariant": "^1.1.1",
 		"@crutchcrew/shaka": "5.3.8-r1",
-		"@floating-ui/dom": "^1.8.0",
+		"@floating-ui/dom": "^1.8.1",
 		"@leeoniya/ufuzzy": "^1.0.19",
 		"@lucide/svelte": "^1.94.0",
 		"@sousvide/aislist": "workspace:*",
