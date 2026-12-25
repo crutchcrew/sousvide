@@ -13,7 +13,7 @@ import {
 } from './engine-sabr-test-harness'
 import { createRecoverableError } from './shaka-utils'
 
-function attestationStallError(): Shaka.util.Error {
+export function attestationStallError(): Shaka.util.Error {
 	const inner = createRecoverableError('Empty response with no redirect information', {
 		sabrAttestationStall: true,
 	})
