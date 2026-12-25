@@ -1459,6 +1459,56 @@ describe('channel server', () => {
 				expect(getBasicInfo.mock.calls).toEqual([[privateId]])
 			})
 
+			it('stops storing an ended stream as live once the channel no longer lists it', async () => {
+				const streamChannelId = 'UCendedstream00000000k00'
+				const endedId = 'endedStream'
+				const scheduledId = 'nextStream1'
+
+				for (const [id, scheduledAt] of [
+					[endedId, null],
+					[scheduledId, new Date(Date.now() + 3_600_000)],
+				] as const) {
+					upsertVideo(
+						{
+							id,
+							channelId: streamChannelId,
+							title: 'Stored while live',
+							type: 'livestream',
+							scheduledAt,
+							publishedAt: new Date(Date.now() - 80 * 24 * 3_600_000),
+						},
+						tabDb,
+					)
+				}
+
+				const endedPlayer = mock<(id: string) => Promise<VideoInfo>>().mockResolvedValue(
+					videoInfoFactory.build({
+						id: endedId,
+						channelId: streamChannelId,
+						type: 'vod',
+						unlisted: true,
+					}),
+				)
+
+				mockRssEntries(['listedVid01'])
+				const spy = mockTab(async () => ({ videos: [tabNode('listedVid01')] }))
+				await refreshChannel(streamChannelId, {
+					streams: false,
+					db: tabDb,
+					fetchFromYoutube: endedPlayer,
+				})
+				spy.mockRestore()
+
+				const types = tabDb
+					.select({ id: videosTable.id, type: videosTable.type, unlisted: videosTable.unlisted })
+					.from(videosTable)
+					.where(eq(videosTable.channelId, streamChannelId))
+					.all()
+
+				expect(types).toContainEqual({ id: endedId, type: 'vod', unlisted: true })
+				expect(endedPlayer.mock.calls).toEqual([[endedId]])
+			})
+
 			it('marks the first copy of a channel whose only listed video is its reupload', async () => {
 				const smallChannelId = 'UCsmallchannel0000000i00'
 				upsertVideo(

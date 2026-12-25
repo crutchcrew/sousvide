@@ -629,6 +629,9 @@ async function confirmUnlistedTypes(
  * reaches back far enough to hold them, and `fillVideo` stores whether each is unlisted or gone. It skips the cached
  * `getVideoInfo`, whose answer may date from when the copy was still public.
  *
+ * A live stream that ends and is unlisted, deleted or made members-only at once is never listed as a
+ * past stream, so it would stay stored as live. It is asked about too, however old it is.
+ *
  * An upload marked gone that is listed again, such as one that was private for a while, is asked
  * about too: a listing can lag behind a deletion, so only the player clears `unavailable`.
  */
@@ -648,12 +651,19 @@ async function checkDelistedUploads(
 	const { fetchedAt } = videoDetailsTable
 	const dueForCheck = or(isNull(fetchedAt), lt(fetchedAt, new Date(now - DELISTED_RECHECK_MS)))
 
-	const delisted = and(
+	const upload = and(
 		gt(videosTable.publishedAt, since),
 		inArray(videosTable.type, ['video', 'vod', 'short']),
 		eq(videosTable.unlisted, false),
-		eq(videosTable.unavailable, false),
 		eq(videosTable.membersOnly, false),
+	)
+
+	/* Of any age: a stream that ended unseen stays stored as live until the player is asked. */
+	const live = and(eq(videosTable.type, 'livestream'), isNull(videosTable.scheduledAt))
+
+	const delisted = and(
+		or(upload, live),
+		eq(videosTable.unavailable, false),
 		notInArray(videosTable.id, listedIds),
 		dueForCheck,
 	)

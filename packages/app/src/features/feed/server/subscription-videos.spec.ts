@@ -166,7 +166,7 @@ describe('subscription videos', () => {
 		const failedResult = await fetchLiveVideos(user, db, failing)
 		expect(failedResult.liveVideos).toMatchObject([{ id: live.id }])
 		expect(warn).toHaveBeenCalledTimes(1)
-		spyOn(upstream, 'isYoutubeDegraded').mockReturnValue(true)
+		spyOn(upstream, 'isBrowseDegraded').mockReturnValue(true)
 		const fetchStreams = mock().mockResolvedValue([])
 		const degradedResult = await fetchLiveVideos(user, db, fetchStreams)
 		expect(degradedResult.liveVideos).toMatchObject([{ id: live.id }])

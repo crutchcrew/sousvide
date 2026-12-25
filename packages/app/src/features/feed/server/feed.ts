@@ -51,7 +51,7 @@ import { channelsTable, VIDEO_TYPES, videosTable, type VideoType } from '#/serve
 import type { LibraryDb as Db } from '#/server/db/types'
 import { hiddenIds } from '#/server/hidden'
 import { getHistoryProgress, upsertVideos, watchedIds, type VideoInfo } from '#/server/library'
-import { isYoutubeDegraded } from '#/server/upstream'
+import { isBrowseDegraded, isYoutubeDegraded } from '#/server/upstream'
 import { getSubscriptions, type User } from '#/server/user'
 import { getRelatedVideos, type RelatedVideo } from '#/server/video'
 import { fromDbRow, fromLockupVideo } from '#/server/video-card'
@@ -1116,6 +1116,7 @@ async function liveSubscriptionVideos(
 				eq(subscriptionsTable.userId, user.id),
 				eq(videosTable.type, 'livestream'),
 				isNull(videosTable.scheduledAt),
+				eq(videosTable.unavailable, false),
 				...hiddenConditions(user.id, 'exclude', database),
 			),
 		)
@@ -1123,7 +1124,8 @@ async function liveSubscriptionVideos(
 
 	const cards = rows.map(({ video, channel }) => fromDbRow(video, channel))
 
-	if (isYoutubeDegraded()) {
+	/* Confirming reads channel pages, so an RSS outage alone doesn't stop it. */
+	if (isBrowseDegraded()) {
 		return cards.map((card) => ({ ...card, liveViewers: null }))
 	}
 
