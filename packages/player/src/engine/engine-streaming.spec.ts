@@ -235,4 +235,49 @@ describe('player engine streaming failures', () => {
 			expect(play).toHaveBeenCalledTimes(paused ? 0 : 1)
 		},
 	)
+
+	it.each([false, true])(
+		'keeps the position when a switch replaces a reload that has metadata but has not started (paused: %s)',
+		async (paused) => {
+			const playback = playbackFactory.build()
+			const { engine, lookup, player, video } = await loadingEngine(false, playback)
+			const element = { readyState: 4, currentTime: 42, paused }
+
+			for (const key of ['readyState', 'currentTime', 'paused'] as const) {
+				Object.defineProperty(video, key, { configurable: true, get: () => element[key] })
+			}
+
+			const play = spyOn(video, 'play').mockResolvedValue()
+			const loading = Promise.withResolvers<undefined>()
+			const loaded = Promise.withResolvers<undefined>()
+
+			const unload = spyOn(player, 'unload').mockImplementation(async () => {
+				// As in a browser: the emptied element is paused at 0, without a pause event.
+				Object.assign(element, { readyState: 0, currentTime: 0, paused: true })
+			})
+
+			const load = spyOn(player, 'load').mockImplementationOnce(async () => {
+				// The new stream has metadata and sits at its start; load() has not resolved, so nothing plays it.
+				Object.assign(element, { readyState: 1, currentTime: 0, paused: true })
+				loading.resolve()
+				await loaded.promise
+			})
+
+			pending.push(() => {
+				play.mockRestore()
+				unload.mockRestore()
+				load.mockRestore()
+			})
+			lookup.mockResolvedValue(playback)
+
+			const recovery = engine.switchProtocol('dash')
+			await loading.promise
+			const switched = engine.switchProtocol('hls')
+			loaded.resolve()
+			await Promise.all([recovery, switched])
+
+			expect(load.mock.calls.at(-1)?.[1]).toBe(42)
+			expect(play).toHaveBeenCalledTimes(paused ? 0 : 1)
+		},
+	)
 })

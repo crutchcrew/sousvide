@@ -131,6 +131,49 @@ describe('player engine quality', () => {
 		},
 	)
 
+	it('holds a quality picked during a reload until the reload is done', async () => {
+		const playback = playbackFactory.build()
+		const pick = { height: 1080, fps: 24 }
+		const loaded = await loadingEngine(false, playback, preferences)
+		const { engine, lookup, player, onQualityLevels } = loaded
+		setTracks(widescreenTracks)
+		player.dispatchEvent(new shaka.util.FakeEvent('trackschanged'))
+
+		const configure = spyOn(player, 'configure')
+
+		const select = spyOn(player, 'selectVariantTrack').mockImplementation(() => {
+			// The tracks are fakes.
+		})
+
+		// Stay -1 if the reload never gets to 'streaming'.
+		let touched = -1
+		let published = -1
+
+		// The viewer picks between 'streaming' and Shaka's first variant choice.
+		const load = spyOn(player, 'load').mockImplementation(async () => {
+			const before = configure.mock.calls.length + select.mock.calls.length
+			player.dispatchEvent(new shaka.util.FakeEvent('streaming'))
+			engine.selectQuality(pick)
+			touched = configure.mock.calls.length + select.mock.calls.length - before
+			published = onQualityLevels.mock.calls.length
+		})
+
+		pending.push(() => {
+			for (const spy of [configure, select, load]) {
+				spy.mockRestore()
+			}
+		})
+		lookup.mockResolvedValueOnce(playback)
+		await engine.switchProtocol('hls')
+
+		expect(touched).toBe(0)
+		expect(select).toHaveBeenCalledTimes(1)
+		expect(player.getConfiguration().abr.enabled).toBe(false)
+		// The menu shows the pick at once, before the reload applies it.
+		expect(onQualityLevels).toHaveBeenNthCalledWith(published, expect.anything(), pick)
+		expect(onQualityLevels).toHaveBeenLastCalledWith(expect.anything(), pick)
+	})
+
 	it('lists a widescreen film by YouTube names', async () => {
 		const { engine } = await streamingEngine(widescreenTracks)
 		expect(engine.qualityLevels()).toEqual([
