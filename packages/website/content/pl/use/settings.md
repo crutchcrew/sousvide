@@ -64,7 +64,7 @@ użytkownikowi.
 Importuj subskrypcje, playlisty i historię oglądania z Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 lub pliku OPML. Zobacz [zaimportuj swoje dane](subscriptions.md#zaimportuj-swoje-dane).
 
-**Download backup** zapisuje całą bibliotekę w jednym pliku, który można ponownie zaimportować.
+**Download backup** zapisuje całą bibliotekę oprócz grup subskrypcji w jednym pliku, który można ponownie zaimportować.
 Zobacz [kopia zapasowa biblioteki](library.md#kopia-zapasowa-biblioteki).
 
 Ta sama sekcja tworzy też plik dla innej aplikacji. Zobacz [eksport do innej
