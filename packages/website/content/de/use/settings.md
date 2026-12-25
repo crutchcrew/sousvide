@@ -65,7 +65,7 @@ anderen Benutzer.
 Importiere Abos, Playlists und Wiedergabeverlauf aus Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 oder einer OPML-Datei. Siehe [Deine Daten importieren](subscriptions.md#deine-daten-importieren).
 
-**Download backup** speichert deine ganze Bibliothek in einer Datei, die du wieder importieren
+**Download backup** speichert deine ganze Bibliothek außer Abo-Gruppen in einer Datei, die du wieder importieren
 kannst. Siehe [Deine Bibliothek sichern](library.md#deine-bibliothek-sichern).
 
 Derselbe Abschnitt erstellt auch eine Datei für eine andere App. Siehe [In eine andere App

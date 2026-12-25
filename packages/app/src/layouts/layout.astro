@@ -12,6 +12,7 @@ import { isAdmin } from '#/server/admin'
 import { resolveAppearance } from '#/server/appearance'
 import { canaryStatus } from '#/server/canary'
 import { docsAccess } from '#/server/docs-access'
+import { getLocale, getTextDirection } from '#/server/i18n/paraglide/runtime'
 import { viewerKey } from '#/server/partials'
 import { needsSignIn } from '#/server/policy'
 import { shareMeta } from '#/server/share-meta'
@@ -27,6 +28,7 @@ import VideoCardMenu from '#/components/video-card-menu.svelte'
 import Header from './header.astro'
 import NavigationProgress from './navigation-progress.astro'
 import PullToRefresh from './pull-to-refresh.astro'
+import { themeStrings } from './theme-strings'
 
 interface Props {
 	title?: string
@@ -68,7 +70,8 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 
 {/* The focus view locks scrolling only while its page is present, without changing the player's inline fullscreen lock. */}
 <html
-	lang="en"
+	lang={getLocale()}
+	dir={getTextDirection()}
 	data-scheme={scheme}
 	data-search-suggestions={searchSuggestions ? '' : undefined}
 	data-viewer={viewerKey(Astro.locals.user)}
@@ -159,11 +162,32 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 						<SearchSuggestionsSetting client:idle enabled={searchSuggestions} />
 					)}
 				</div>
-				<ThemeSwitcher client:idle scheme={scheme} />
+				<ThemeSwitcher client:idle scheme={scheme} strings={themeStrings()} />
 			</footer>
 		)}
 		<VideoCardMenu client:idle transition:persist isAuthenticated={isAuthenticated} />
 		<Toaster client:idle transition:persist />
+		<script>
+			/*
+			 * A page in another language loads in full: the header and the other persisted parts would keep the
+			 * old text. They can't be swapped instead, as this page's CSP blocks the new header's server islands.
+			 * A form's answer is left alone, since loading its address again would lose it.
+			 */
+			document.addEventListener('astro:before-preparation', (event) => {
+				const load = event.loader
+
+				event.loader = async () => {
+					await load()
+
+					if (
+						event.formData === undefined &&
+						event.newDocument.documentElement.lang !== document.documentElement.lang
+					) {
+						event.preventDefault()
+					}
+				}
+			})
+		</script>
 		<script>
 			import { toast } from '@sousvide/ui/toast'
 

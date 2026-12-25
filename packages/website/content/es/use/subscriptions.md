@@ -45,6 +45,13 @@ Marca **Hide watched** junto a las pestañas para excluir los vídeos que has vi
 80 % o más, o cualquier vídeo de tu historial cuando no se guardan las posiciones). La elección se
 aplica a ambas pestañas y a los directos pasados de la página Live, y se guarda en tu cuenta.
 
+Para seguir un tema, selecciona **New group**, ponle nombre al grupo y marca sus canales. Un canal puede
+estar en varios grupos. Los enlaces sobre las pestañas muestran entonces todos los canales (**All**),
+los que no tienen grupo (**Ungrouped**) o un solo grupo, en ambas pestañas. **Edit group** cambia el
+nombre del grupo que estás viendo, sus canales o lo elimina. Eliminar un grupo no cancela ninguna
+suscripción, y al cancelar una suscripción el canal sale de sus grupos. Los grupos se guardan en tu
+cuenta.
+
 La página **Live**, enlazada en la barra lateral, tiene los directos: **Live now** para los canales
 que están emitiendo, con su número junto al enlace de la barra lateral, y **Past streams** para los
 que han terminado hace poco.
@@ -69,7 +76,7 @@ qué tipos importar cuando contiene varios. Un archivo que ningún importador re
 
 | Formato        | Qué exportar                                                                                                                                                                                                                                                                                    | Qué trae                                                                                                  |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| sousvide       | En sousvide, abre Settings → Data y elige **Download backup**. Sube el archivo `.json`. Consulta [haz una copia de tu biblioteca](library.md#haz-una-copia-de-tu-biblioteca).                                                                                                                   | Toda tu biblioteca                                                                                        |
+| sousvide       | En sousvide, abre Settings → Data y elige **Download backup**. Sube el archivo `.json`. Consulta [haz una copia de tu biblioteca](library.md#haz-una-copia-de-tu-biblioteca).                                                                                                                   | Toda tu biblioteca menos los grupos de suscripciones                                                      |
 | Google Takeout | En [Google Takeout](https://takeout.google.com), elige YouTube y YouTube Music, luego suscripciones, listas de reproducción e historial, con JSON como formato del historial. Sube el `.zip` completo, o `subscriptions.csv`, los archivos `… videos.csv` de las listas o `watch-history.json`. | Suscripciones, listas de reproducción, historial de reproducción                                          |
 | TubeHaus       | Elige **TubeHaus backup** y sube el archivo `.json` de la versión 1. La copia conserva cuándo viste cada vídeo y dónde lo dejaste, datos que se pierden al exportar en formato Invidious.                                                                                                       | Suscripciones, listas, historial, Watch later, votos y canales ocultos                                    |
 | Invidious      | En tu instancia de Invidious, abre Settings → Import/Export data → Export data as JSON. Sube el archivo `.json`.                                                                                                                                                                                | Suscripciones, listas de reproducción, historial de reproducción                                          |

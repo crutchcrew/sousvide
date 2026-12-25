@@ -81,10 +81,10 @@ See [rate and size limits](../operate/limits.md), [monitoring](../operate/monito
 
 ## YouTube outbound proxy
 
-| Variable                            | Default | Purpose and when to change it                                                                                                                                                                                                                                                         |
-| ----------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_YOUTUBE_PROXY`            | Unset   | Absolute `http://` URL of an HTTP proxy that supports CONNECT, without credentials, for example `http://proxy:3128`. Every request to Google and YouTube hosts leaves through it. SponsorBlock, Return YouTube Dislike and the AiSList download stay direct. Unset connects directly. |
-| `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | Unset   | Absolute `http://` or `https://` URL, without credentials, that sousvide POSTs to for a new address when YouTube shows a bot check. Needs `SOUSVIDE_YOUTUBE_PROXY`. At least 60 seconds apart, at most three in 30 minutes. Set it only for a proxy that can change its address.      |
+| Variable                            | Default | Purpose and when to change it                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_YOUTUBE_PROXY`            | Unset   | Absolute `http://` URL of an HTTP proxy that supports CONNECT, without credentials, for example `http://proxy:3128`. Every request to Google and YouTube hosts leaves through it. SponsorBlock, Return YouTube Dislike and the AiSList download stay direct. Unset connects directly.                                                                         |
+| `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | Unset   | Absolute `http://` or `https://` URL, without credentials, that sousvide POSTs to for a new address when YouTube shows a bot check, or refuses a search when nobody has opened or played a video for 15 minutes. Needs `SOUSVIDE_YOUTUBE_PROXY`. At least 60 seconds apart, at most three in 30 minutes. Set it only for a proxy that can change its address. |
 
 Most installations need neither. A mistake in either stops sousvide at startup, outside production
 too: it does not fall back to a direct connection. See
@@ -104,9 +104,10 @@ which player settings credit.
 
 ## DeArrow
 
-| Variable               | Default                    | Purpose and when to change it                                                                                                                                                                                                                  |
-| ---------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_DEARROW_URL` | `https://sponsor.ajay.app` | Base URL of the DeArrow server that supplies the titles and thumbnails its users voted for. Point it at your own mirror, or set it to an empty value to turn lookups off. No page shows them yet, so the instance makes no request either way. |
+| Variable                         | Default                          | Purpose and when to change it                                                                                                                                                                                                                  |
+| -------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_DEARROW_URL`           | `https://sponsor.ajay.app`       | Base URL of the DeArrow server that supplies the titles and thumbnails its users voted for. Point it at your own mirror, or set it to an empty value to turn lookups off. No page shows them yet, so the instance makes no request either way. |
+| `SOUSVIDE_DEARROW_THUMBNAIL_URL` | `https://dearrow-thumb.ajay.app` | Base URL of the DeArrow server that renders the voted thumbnails. An empty value hides the DeArrow thumbnails setting. No page shows these thumbnails yet, so the instance makes no request either way.                                        |
 
 ## YouTube dislikes
 

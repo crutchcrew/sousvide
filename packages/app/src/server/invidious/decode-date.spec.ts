@@ -30,7 +30,9 @@ const cases: [string, number][] = [
 ]
 
 describe('decode-date', () => {
-	afterEach(() => setSystemTime())
+	afterEach(() => {
+		setSystemTime()
+	})
 
 	it.each(cases)('relative %s ago', (text, seconds) => {
 		setSystemTime(now)

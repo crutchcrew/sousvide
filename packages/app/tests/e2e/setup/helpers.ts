@@ -71,6 +71,10 @@ export async function signInAsAdmin(page: Page, instance: 'main' | 'docs' = 'mai
 			? [env.E2E_DOCS_ADMIN_USERNAME, env.E2E_DOCS_ADMIN_PASSWORD]
 			: [env.E2E_ADMIN_USERNAME, env.E2E_ADMIN_PASSWORD]
 
+	const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
+
+	// The main instance limits sign-ins to five a minute per address and account, so each comes from its own address.
+	await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
 	await page.goto('/signin')
 	await page.getByLabel('Username').fill(username ?? '')
 	await page

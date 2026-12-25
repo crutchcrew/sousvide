@@ -26,11 +26,15 @@ import {
 import { channelsTable, videosTable } from '#/server/db/schema/youtube'
 import { upsertVideo } from '#/server/library'
 import { circuitStates } from '#/server/upstream'
-import type { VideoInfo } from '#/server/video'
+import { UnavailableVideoError, type VideoInfo } from '#/server/video'
 import * as youtubeModule from '#/server/youtube'
 import { parseLockup } from '#/server/youtube'
 import { videoInfoFactory } from '#tests/factories/video'
-import { youtubeLockupFactory, youtubeRssEntryFactory } from '#tests/factories/youtube'
+import {
+	youtubeLockupFactory,
+	youtubePlayerInfoFactory,
+	youtubeRssEntryFactory,
+} from '#tests/factories/youtube'
 
 import { parseAbout } from './server'
 
@@ -105,6 +109,8 @@ const lockupCases = {
 type TabLoader = () => Promise<{ videos: unknown[] }>
 
 type ChannelLoader = () => Promise<object>
+
+type PlayerLoader = (id: string) => Promise<object>
 
 const xmlParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@' })
 
@@ -1156,12 +1162,9 @@ describe('channel server', () => {
 			resetCircuits()
 		})
 
-		function mockRssEntries(videoIds: string[]): void {
+		function mockRssEntries(videoIds: string[], published = exactDate): void {
 			const entries = videoIds
-				.map(
-					(videoId) =>
-						youtubeRssEntryFactory.transient({ videoId, published: exactDate }).build().xml,
-				)
+				.map((videoId) => youtubeRssEntryFactory.transient({ videoId, published }).build().xml)
 				.join('')
 
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions, anti-slop/require-safety-comment-for-type-assertion, typescript/promise-function-async
@@ -1182,7 +1185,7 @@ describe('channel server', () => {
 		}
 
 		// oxlint-disable-next-line unicorn/consistent-function-scoping
-		function mockTab(getVideos: TabLoader) {
+		function mockTab(getVideos: TabLoader, getBasicInfo?: PlayerLoader) {
 			// oxlint-disable-next-line typescript/no-unsafe-argument, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
 			return spyOn(youtubeModule, 'youtube').mockResolvedValue({
 				getChannel: mock<ChannelLoader>().mockResolvedValue({
@@ -1191,6 +1194,7 @@ describe('channel server', () => {
 					has_live_streams: false,
 					getVideos,
 				}),
+				getBasicInfo,
 				// oxlint-disable-next-line typescript/no-explicit-any
 			} as any)
 		}
@@ -1210,6 +1214,14 @@ describe('channel server', () => {
 
 		function publishedAt(videoId: string): Date | null | undefined {
 			return tabDb.select().from(videosTable).where(eq(videosTable.id, videoId)).get()?.publishedAt
+		}
+
+		function availability(id: string) {
+			return tabDb
+				.select({ unlisted: videosTable.unlisted, unavailable: videosTable.unavailable })
+				.from(videosTable)
+				.where(eq(videosTable.id, id))
+				.get()
 		}
 
 		it('inserts a video only on the tab with an estimated date, and RSS later overwrites it with the exact one', async () => {
@@ -1323,6 +1335,145 @@ describe('channel server', () => {
 
 			it('asks the player only about the unlisted upload', () => {
 				expect(player.mock.calls.map(([id]) => id)).toEqual([nextStreamId])
+			})
+		})
+
+		describe('with stored uploads the channel no longer lists', () => {
+			const channelId = 'UCreuploadedvideo0000h00'
+			const reuploadId = 'reupload001'
+			const unlistedId = 'firstCopy01'
+			const deletedId = 'deletedVid1'
+			const publicId = 'stillPublic'
+			const beforeRssId = 'beforeRss01'
+			const onlyVideoId = 'onlyVideo01'
+			const gone = new Set([deletedId])
+			/* Read on every refresh: the channel page, and the loader on it, is cached between them. */
+			const tabIds: string[] = []
+			/* A full feed, so its oldest entry limits which stored uploads it should still hold. */
+			const fullFeed = [reuploadId, ...Array.from({ length: 14 }, (_, i) => `rssFiller${i + 10}`)]
+
+			const player = mock<(id: string) => Promise<VideoInfo>>(async (id) =>
+				gone.has(id)
+					? Promise.reject(new UnavailableVideoError(id))
+					: Promise.resolve(
+							videoInfoFactory.build({
+								id,
+								channelId,
+								unlisted: id === unlistedId || id === onlyVideoId,
+								publishedAt: null,
+							}),
+						),
+			)
+
+			async function refresh(listedIds: string[], id = channelId): Promise<void> {
+				mockRssEntries(listedIds, new Date(Date.now() - 24 * 3_600_000).toISOString())
+				const spy = mockTab(async () => ({ videos: tabIds.map((tabId) => tabNode(tabId)) }))
+				await refreshChannel(id, { streams: false, db: tabDb, fetchFromYoutube: player })
+				spy.mockRestore()
+			}
+
+			beforeAll(async () => {
+				for (const [id, hoursAgo] of [
+					[unlistedId, 2],
+					[deletedId, 3],
+					[publicId, 4],
+					[beforeRssId, 48],
+				] as const) {
+					upsertVideo(
+						{
+							id,
+							channelId,
+							title: 'Stored while public',
+							publishedAt: new Date(Date.now() - hoursAgo * 3_600_000),
+						},
+						tabDb,
+					)
+				}
+
+				await refresh(fullFeed)
+				await refresh(fullFeed)
+			})
+
+			it('marks the unlisted copy and the deleted one, and keeps the public ones', () => {
+				expect([unlistedId, deletedId, publicId, reuploadId].map((id) => availability(id))).toEqual(
+					[
+						{ unlisted: true, unavailable: false },
+						{ unlisted: false, unavailable: true },
+						{ unlisted: false, unavailable: false },
+						{ unlisted: false, unavailable: false },
+					],
+				)
+			})
+
+			it('asks the player once about each, and never about one older than the RSS feed', () => {
+				const asked = player.mock.calls.map(([id]) => id).filter((id) => !fullFeed.includes(id))
+
+				expect(asked.toSorted()).toEqual([deletedId, unlistedId, publicId].toSorted())
+			})
+
+			it('clears the mark when the channel lists the video again', async () => {
+				await refresh([...fullFeed, unlistedId])
+
+				expect(availability(unlistedId)).toEqual({ unlisted: false, unavailable: false })
+			})
+
+			it('brings back an upload marked gone once it is listed and plays again', async () => {
+				gone.delete(deletedId)
+				tabIds.push(deletedId)
+
+				await refresh(fullFeed)
+
+				expect(availability(deletedId)).toEqual({ unlisted: false, unavailable: false })
+			})
+
+			it('marks a first copy that was made private, by the refusal the player really sends', async () => {
+				const privateChannelId = 'UCprivatecopy00000000j00'
+				const privateId = 'privateCopy'
+				upsertVideo(
+					{
+						id: privateId,
+						channelId: privateChannelId,
+						title: 'Stored while public',
+						publishedAt: new Date(Date.now() - 48 * 3_600_000),
+					},
+					tabDb,
+				)
+
+				const refusal = youtubePlayerInfoFactory.build({
+					playability_status: { status: 'LOGIN_REQUIRED', reason: 'Private video' },
+				})
+
+				refusal.basic_info.id = undefined
+				refusal.basic_info.channel = null
+
+				const getBasicInfo = mock<PlayerLoader>().mockResolvedValue(refusal)
+
+				mockRssEntries(['privateNew1'])
+				const spy = mockTab(async () => ({ videos: [tabNode('privateNew1')] }), getBasicInfo)
+
+				await refreshChannel(privateChannelId, { streams: false, db: tabDb })
+				await refreshChannel(privateChannelId, { streams: false, db: tabDb })
+				spy.mockRestore()
+
+				expect(availability(privateId)).toEqual({ unlisted: false, unavailable: true })
+				expect(getBasicInfo.mock.calls).toEqual([[privateId]])
+			})
+
+			it('marks the first copy of a channel whose only listed video is its reupload', async () => {
+				const smallChannelId = 'UCsmallchannel0000000i00'
+				upsertVideo(
+					{
+						id: onlyVideoId,
+						channelId: smallChannelId,
+						title: 'Stored while public',
+						publishedAt: new Date(Date.now() - 48 * 3_600_000),
+					},
+					tabDb,
+				)
+
+				await refresh(['onlyVideo02'], smallChannelId)
+
+				expect(availability(onlyVideoId)).toEqual({ unlisted: true, unavailable: false })
 			})
 		})
 

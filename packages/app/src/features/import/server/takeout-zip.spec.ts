@@ -129,7 +129,6 @@ describe('Takeout ZIP', () => {
 		it('takes nothing from a Takeout that has the activity only in another product', async () => {
 			const activity = blob({ 'Takeout/Мои действия/YouTube/Мои действия.json': watched })
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(readTakeoutZip(activity)).rejects.toThrow('No YouTube data')
 		})
 
@@ -144,7 +143,6 @@ describe('Takeout ZIP', () => {
 		})
 	})
 
-	// oxlint-disable typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 	it('rejects an archive with no YouTube data and non-ZIP bytes', async () => {
 		const drive = blob({ 'Takeout/Drive/a.txt': 'x' })
 
@@ -197,7 +195,6 @@ describe('Takeout ZIP', () => {
 		const reader = archive.history!.getReader()
 
 		// The first read already fails: no chunk of the lying entry is handed out first.
-		// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 		await expect(reader.read()).rejects.toThrow('Invalid ZIP')
 	})
 
@@ -219,8 +216,6 @@ describe('Takeout ZIP', () => {
 
 		await expect(readTakeoutZip(playlists, NO_CAPS)).rejects.toThrow('too large')
 	})
-
-	// oxlint-enable typescript/await-thenable, typescript/no-confusing-void-expression
 
 	it('streams a decompression bomb of a history without holding it in memory', async () => {
 		const SIZE = 150 * 1024 * 1024
@@ -258,5 +253,6 @@ describe('Takeout ZIP', () => {
 		expect(total).toBe(SIZE)
 		// Reading it whole would add the full 150 MB, which no collection can free, and a copy while joining the chunks.
 		expect(peak).toBeLessThan(SIZE)
-	})
+		// Packing and inflating 150 MB is seconds of CPU work: a slow CI runner has needed more than the default 5 s.
+	}, 30_000)
 })

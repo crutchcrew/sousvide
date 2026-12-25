@@ -22,7 +22,9 @@ describe('player engine stream URL expiry', () => {
 		setSystemTime(START * 1000)
 	})
 
-	afterEach(() => setSystemTime())
+	afterEach(() => {
+		setSystemTime()
+	})
 
 	it('reloads where the viewer is after a 403 on a paused VOD segment', async () => {
 		const record = spyOn(PlaybackDiagnostics.prototype, 'record').mockImplementation(() => {

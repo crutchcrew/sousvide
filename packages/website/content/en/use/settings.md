@@ -61,7 +61,7 @@ delete their account; promote another user first.
 Import subscriptions, playlists and watch history from Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube
 or an OPML file. See [import your data](subscriptions.md#import-your-data).
 
-**Download backup** saves your whole library as one file that you can import again. See [back up
+**Download backup** saves your library, except subscription groups, as one file that you can import again. See [back up
 your library](library.md#back-up-your-library).
 
 The same section makes a file for another app. See [export to another

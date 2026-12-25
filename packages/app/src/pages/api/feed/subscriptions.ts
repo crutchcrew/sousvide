@@ -7,6 +7,7 @@ import {
 	listSubscriptionVideos,
 	subscriptionTabQuery,
 } from '#/features/feed/server/feed'
+import { hasSubscriptionGroup } from '#/features/feed/server/subscription-groups'
 import { parseSubscriptionsTab } from '#/features/feed/tabs'
 import { siteOrigin } from '#/server/csrf'
 import type { LibraryDb } from '#/server/db/types'
@@ -28,8 +29,16 @@ export function createGetHandler(db?: LibraryDb): APIRoute {
 				throw new HttpError(400, 'INVALID_TAB', 'Tab must be latest or hidden')
 			}
 
+			const group = queryString(url, 'group')
+
+			if (group !== null && !hasSubscriptionGroup(user.id, group, db)) {
+				throw new HttpError(404, 'GROUP_NOT_FOUND', 'Group does not exist')
+			}
+
 			const cursorParam = queryString(url, 'cursor')
-			const cursor = cursorParam === null ? undefined : decodeSubscriptionCursor(tab, cursorParam)
+
+			const cursor =
+				cursorParam === null ? undefined : decodeSubscriptionCursor(tab, cursorParam, group)
 
 			const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 			const subscriptions = await getSubscriptions(user, db)
@@ -50,21 +59,21 @@ export function createGetHandler(db?: LibraryDb): APIRoute {
 			}
 
 			// The page's own tab queries and Hide watched setting, so the app lists what the page does.
+			const query = subscriptionTabQuery(tab, group)
+
 			const page = await listSubscriptionVideos(
 				user,
-				{ ...subscriptionTabQuery(tab), cursor, hideWatched: user.preferences.hideWatched },
+				{ ...query, cursor, hideWatched: user.preferences.hideWatched },
 				db,
 			)
 
 			// "All caught up" belongs to the first page.
-			const caughtUp =
-				cursor === undefined &&
-				(await isCaughtUp(user, { query: subscriptionTabQuery(tab), page }, db))
+			const caughtUp = cursor === undefined && (await isCaughtUp(user, { query, page }, db))
 
 			return Response.json({
 				tab,
 				items: page.videos.map((video) => nativeVideoCard(video, options)),
-				nextCursor: encodeSubscriptionCursor(tab, page.nextCursor),
+				nextCursor: encodeSubscriptionCursor(tab, page.nextCursor, group),
 				caughtUp,
 				subscriptionCount: subscriptions.length,
 				hasHiddenChannels,
@@ -76,9 +85,9 @@ export function createGetHandler(db?: LibraryDb): APIRoute {
 }
 
 /**
- * `GET /api/feed/subscriptions?tab=&cursor=`: one page of a subscriptions tab, newest first, with
- * `nextCursor` (null on the last page; a tab's cursor is `INVALID_CURSOR` on the other) and the
- * page's summary: "All caught up", the channel count, whether any channel is hidden and the
+ * `GET /api/feed/subscriptions?tab=&group=&cursor=`: one page of a subscriptions tab, newest first,
+ * with `nextCursor` (null on the last page; a cursor of another tab or group is `INVALID_CURSOR`) and
+ * the page's summary: "All caught up", the channel count, whether any channel is hidden and the
  * import progress while one warms the feed. Live streams and VODs are `GET /api/feed/live`.
  */
 export const GET: APIRoute = createGetHandler()

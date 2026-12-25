@@ -3,7 +3,7 @@
 import { invariant } from '@crutchcrew/invariant'
 // The module has its own `type` locals, so arktype's builder takes another name.
 import { type as arkType } from 'arktype'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
 import { XMLParser } from 'fast-xml-parser'
 import { Utils, YTNodes, type Helpers, type Misc } from 'youtubei.js'
 
@@ -11,11 +11,11 @@ import type { VideoType } from '#/lib/video-type'
 import { cached, mapLimit, recordYoutubeRequest } from '#/server/cache'
 import { captureResponse } from '#/server/canary-response'
 import { db } from '#/server/db'
-import { channelsTable, videosTable } from '#/server/db/schema/youtube'
+import { channelsTable, videoDetailsTable, videosTable } from '#/server/db/schema/youtube'
 import type { LibraryDb as Db } from '#/server/db/types'
 import { upsertVideos, type VideoInfo as LibraryVideoInfo } from '#/server/library'
 import { guard, isYoutubeDegraded, UpstreamHttpError } from '#/server/upstream'
-import { getVideoInfo } from '#/server/video'
+import { fillVideo, getVideoInfo, UnavailableVideoError } from '#/server/video'
 import {
 	isChannelId,
 	isVideoId,
@@ -79,6 +79,20 @@ export interface Upload {
 const MINUTE = 60_000
 
 const HOUR = 60 * MINUTE
+
+const DAY = 24 * HOUR
+
+/** How far back a refresh looks for uploads the channel stopped listing: what the feeds show. */
+const DELISTED_MAX_AGE = 30 * DAY
+
+/** An upload the player still calls public is asked about again this long after the last answer. */
+const DELISTED_RECHECK_MS = HOUR
+
+/** YouTube's RSS feed holds a channel's latest 15 uploads. */
+const RSS_FEED_SIZE = 15
+
+/** Player requests one refresh may spend on uploads the channel stopped listing. */
+const DELISTED_CHECKS_MAX = 5
 
 // oxlint-disable-next-line typescript/promise-function-async
 export function browse<T>(fn: () => Promise<T>): Promise<T> {
@@ -412,6 +426,8 @@ export function uploadToVideoInfo(upload: Upload): LibraryVideoInfo {
 				? upload.startedAt
 				: new Date(upload.startedAt),
 		membersOnly: upload.membersOnly,
+		// A channel lists only its public videos, so this heals one that was unlisted for a while.
+		unlisted: false,
 	}
 }
 
@@ -482,7 +498,8 @@ function refreshFailure(
  * job's backoff, otherwise they're logged.
  *
  * An RSS upload that neither tab lists gets its type from the player (`confirmUnlistedTypes`);
- * `fetchFromYoutube` replaces the player fetch in tests.
+ * `fetchFromYoutube` replaces the player fetch in tests. A stored upload that dropped out of the
+ * listing is checked too (`checkDelistedUploads`).
  */
 export async function refreshChannel(
 	id: string,
@@ -547,6 +564,7 @@ export async function refreshChannel(
 	if (rss && tab) {
 		const listed = new Set([...tab.map((upload) => upload.id), ...streamMap.keys()])
 		await confirmUnlistedTypes(uploads, listed, database, opts.fetchFromYoutube)
+		await checkDelistedUploads(id, { rss, listed: merged }, database, opts.fetchFromYoutube)
 	}
 
 	// The first non-empty title in this fetch, if any; omitted otherwise so a fetch that found
@@ -600,6 +618,64 @@ async function confirmUnlistedTypes(
 			await getVideoInfo(id, { db: database, fetchFromYoutube })
 		} catch (error) {
 			invariant.warn(`[channel] type check ${id} failed:`, error)
+		}
+	})
+}
+
+/**
+ * A channel that uploads a video again usually unlists or deletes the first copy. That copy was
+ * stored while it was public and nothing lists it afterwards, so the feeds would show the video
+ * twice. This asks the player about stored uploads that no listing has any more though the RSS feed
+ * reaches back far enough to hold them, and `fillVideo` stores whether each is unlisted or gone. It skips the cached
+ * `getVideoInfo`, whose answer may date from when the copy was still public.
+ *
+ * An upload marked gone that is listed again, such as one that was private for a while, is asked
+ * about too: a listing can lag behind a deletion, so only the player clears `unavailable`.
+ */
+// oxlint-disable-next-line eslint/max-params
+async function checkDelistedUploads(
+	channelId: string,
+	{ rss, listed }: { rss: Upload[]; listed: Upload[] },
+	database: Db,
+	fetchFromYoutube?: FetchVideo,
+): Promise<void> {
+	const now = Date.now()
+	const oldestListed = Math.min(...rss.map(({ uploadedAt }) => uploadedAt ?? now))
+	/* A feed that isn't full holds every upload, so its oldest entry is no limit. */
+	const listedSince = rss.length < RSS_FEED_SIZE ? 0 : oldestListed
+	const since = new Date(Math.max(listedSince, now - DELISTED_MAX_AGE))
+	const listedIds = listed.map((upload) => upload.id)
+	const { fetchedAt } = videoDetailsTable
+	const dueForCheck = or(isNull(fetchedAt), lt(fetchedAt, new Date(now - DELISTED_RECHECK_MS)))
+
+	const delisted = and(
+		gt(videosTable.publishedAt, since),
+		inArray(videosTable.type, ['video', 'vod', 'short']),
+		eq(videosTable.unlisted, false),
+		eq(videosTable.unavailable, false),
+		eq(videosTable.membersOnly, false),
+		notInArray(videosTable.id, listedIds),
+		dueForCheck,
+	)
+
+	const listedAgain = and(eq(videosTable.unavailable, true), inArray(videosTable.id, listedIds))
+
+	const rows = await database
+		.select({ id: videosTable.id })
+		.from(videosTable)
+		.leftJoin(videoDetailsTable, eq(videoDetailsTable.videoId, videosTable.id))
+		.where(and(eq(videosTable.channelId, channelId), or(delisted, listedAgain)))
+		.orderBy(desc(videosTable.publishedAt))
+		.limit(DELISTED_CHECKS_MAX)
+
+	await mapLimit(rows, 4, async ({ id }) => {
+		try {
+			await fillVideo(id, { db: database, fetch: fetchFromYoutube })
+		} catch (error) {
+			/* Gone is an answer, which `fillVideo` has stored. */
+			if (!(error instanceof UnavailableVideoError)) {
+				invariant.warn(`[channel] delisted check ${id} failed:`, error)
+			}
 		}
 	})
 }

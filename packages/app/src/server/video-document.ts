@@ -25,7 +25,7 @@ import {
 	YOUTUBE_DEFAULT_TIMEOUT_MS,
 } from './youtube'
 import { onOneAddress } from './youtube-proxy-retry'
-import { onProxyRotation, requestProxyRotation } from './youtube-proxy-rotation'
+import { beginPlayback, onProxyRotation, requestProxyRotation } from './youtube-proxy-rotation'
 
 export type { VideoDocument } from './video-document-types'
 
@@ -285,6 +285,8 @@ export async function getVideoDocument(
 	if (!isVideoId(videoId)) {
 		throw new HttpError(400, 'BAD_REQUEST', 'Invalid video id')
 	}
+
+	await beginPlayback()
 
 	const document = await cached(`video:document:${videoId}`, 10 * 60_000, async () =>
 		loadVideoDocument(videoId),
