@@ -2,6 +2,7 @@ import type { Protocol } from '@sousvide/player/playback'
 import * as v from 'valibot'
 
 import { ticketHeaders } from '#/lib/playback-ticket'
+import { isPrivateSession } from '#/lib/private-session'
 import {
 	SPONSORBLOCK_ACTIONS,
 	SPONSORBLOCK_CATEGORIES,
@@ -123,11 +124,18 @@ const PROGRESS_TIMEOUT_MS = 15_000
  * the write failed. A position is sent with `keepalive`, so the request outlives the page and the
  * last one still lands when the tab closes (`sendBeacon` can only POST). The answer is always read
  * to the end: the browser keeps an uncached (`no-store`) one open until its body is.
+ *
+ * In a private session the watch and the position, which the player sends by itself, are not sent. A
+ * rating is the viewer's own choice and is.
  */
 export async function patchWatch(
 	videoId: string,
 	patch: WatchPatch,
 ): Promise<WatchPatchResult | null> {
+	if ((patch.played === true || patch.progress !== undefined) && isPrivateSession()) {
+		return null
+	}
+
 	try {
 		const response = await fetch(`/api/watch/${encodeURIComponent(videoId)}`, {
 			method: 'PATCH',

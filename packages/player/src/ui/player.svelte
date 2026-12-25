@@ -16,8 +16,8 @@
 		spec: PlayerSpec
 		/** Everything the engine asks the server. */
 		backend: PlayerBackend
-		/** Keep the viewer's positions in this browser and resume from them. */
-		localPosition?: boolean
+		/** Whether to keep the viewer's position in a video in this browser and resume from it. Read at each save. */
+		localPosition?: ((videoId: string) => boolean) | undefined
 		/** Seconds the arrow keys, media keys and side taps skip. */
 		seekStep?: number
 		quality?: string
@@ -35,7 +35,7 @@
 	let {
 		spec,
 		backend,
-		localPosition = true,
+		localPosition,
 		seekStep = 10,
 		quality = 'auto',
 		cellularQuality = 'auto',

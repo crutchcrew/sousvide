@@ -87,19 +87,19 @@ Declare `Player.Video` before the overlays, which paint over it.
 
 ### `Player`
 
-| Prop              | Type                                                                    | Default  | What it does                                                                                   |
-| ----------------- | ----------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------- |
-| `spec`            | `PlayerSpec`                                                            | required | The video to play                                                                              |
-| `backend`         | `PlayerBackend`                                                         | required | [Everything the engine asks the server](#the-backend)                                          |
-| `localPosition`   | `boolean`                                                               | `true`   | Keeps the viewer's positions in this browser and resumes from them                             |
-| `seekStep`        | `number`                                                                | `10`     | Seconds the arrow keys, media keys and side taps skip                                          |
-| `quality`         | `string`                                                                | `'auto'` | The preferred quality: a level such as `1080p`, `auto` or `max`                                |
-| `cellularQuality` | `string`                                                                | `'auto'` | The same, on a cellular connection                                                             |
-| `minimumQuality`  | `string`                                                                | `'144p'` | The lowest quality to play                                                                     |
-| `diagnostics`     | `() => Promise<DiagnosticsListener>`                                    | none     | Loads what the engine reports playback diagnostics to; playback goes on without it if it fails |
-| `loadCues`        | `(videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>` | none     | Loads the cues of one of a video's caption tracks                                              |
-| `class`           | `string`                                                                | none     | Added to the root element                                                                      |
-| `children`        | `Snippet`                                                               | none     | The parts, and features that read the player's context                                         |
+| Prop              | Type                                                                    | Default      | What it does                                                                                               |
+| ----------------- | ----------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `spec`            | `PlayerSpec`                                                            | required     | The video to play                                                                                          |
+| `backend`         | `PlayerBackend`                                                         | required     | [Everything the engine asks the server](#the-backend)                                                      |
+| `localPosition`   | `(videoId: string) => boolean`                                          | `() => true` | Whether to keep the viewer's position in that video in this browser and resume from it. Asked at each save |
+| `seekStep`        | `number`                                                                | `10`         | Seconds the arrow keys, media keys and side taps skip                                                      |
+| `quality`         | `string`                                                                | `'auto'`     | The preferred quality: a level such as `1080p`, `auto` or `max`                                            |
+| `cellularQuality` | `string`                                                                | `'auto'`     | The same, on a cellular connection                                                                         |
+| `minimumQuality`  | `string`                                                                | `'144p'`     | The lowest quality to play                                                                                 |
+| `diagnostics`     | `() => Promise<DiagnosticsListener>`                                    | none         | Loads what the engine reports playback diagnostics to; playback goes on without it if it fails             |
+| `loadCues`        | `(videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>` | none         | Loads the cues of one of a video's caption tracks                                                          |
+| `class`           | `string`                                                                | none         | Added to the root element                                                                                  |
+| `children`        | `Snippet`                                                               | none         | The parts, and features that read the player's context                                                     |
 
 `spec` and `class` follow their props. The other options are fixed for the player's lifetime: to change
 them, render a new player (`{#key …}`).
@@ -120,7 +120,7 @@ code.
 | `storyboard`     | `StoryboardSource \| null`                                 | `null`   | The frames `Player.ProgressBarPreview` shows                                                                                                        |
 | `captions`       | `readonly TranscriptTrack[]`                               | `[]`     | The video's caption tracks; none without `loadCues`                                                                                                 |
 | `startTime`      | `number`                                                   | none     | Where to start, in seconds; a live stream takes a negative offset from the edge                                                                     |
-| `resumePosition` | `number \| null`                                           | `null`   | Where to resume, in seconds, unless the viewer had all but finished the video. Read only with `localPosition={false}`, and `startTime` wins over it |
+| `resumePosition` | `number \| null`                                           | `null`   | Where to resume, in seconds, unless the viewer had all but finished the video. Read only where `localPosition` is off, and `startTime` wins over it |
 | `autoplayed`     | `boolean`                                                  | `false`  | Nobody chose this start: a queue or Autoplay advance                                                                                                |
 
 ### Parts

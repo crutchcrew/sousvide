@@ -10,6 +10,7 @@
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 	import { tick, untrack } from 'svelte'
 
+	import { onPrivateSession } from '#/lib/private-session'
 	import type { SponsorBlockPreferences, SponsorBlockSegment } from '#/lib/sponsorblock'
 	import { fetchTranscript } from '#/lib/transcript'
 
@@ -98,6 +99,30 @@
 	let sponsorblockSegments = $state.raw<{ segments: SponsorBlockSegment[]; late: boolean }>(
 		NO_SEGMENTS,
 	)
+
+	/*
+	 * The videos that played in a private session, also after it ends: a position or a watch recorded
+	 * then would still tell of the private part. By id, as the last video's position is saved while the
+	 * next one takes its place. Opened again, a video starts in the tab's mode.
+	 */
+	const watchedPrivately = new Set<string>()
+
+	// Before the player's own effect, which starts the new video.
+	$effect.pre(() => {
+		const id = videoId
+
+		watchedPrivately.delete(id)
+
+		return onPrivateSession((active) => {
+			if (active) {
+				watchedPrivately.add(id)
+			}
+		})
+	})
+
+	function records(id: string): boolean {
+		return !watchedPrivately.has(id)
+	}
 
 	function backendOptions(): AppPlayerBackendOptions {
 		return {
@@ -192,7 +217,7 @@
 <Player
 	spec={playing}
 	{backend}
-	localPosition={!isAuthenticated && savePosition}
+	localPosition={(id) => !isAuthenticated && savePosition && records(id)}
 	{seekStep}
 	{quality}
 	{cellularQuality}
@@ -228,9 +253,9 @@
 		/>
 	{/if}
 
-	{#if recordHistory}<WatchHistory />{/if}
+	{#if recordHistory}<WatchHistory {records} />{/if}
 
-	{#if isAuthenticated && savePosition && !live}<SavedPosition />{/if}
+	{#if isAuthenticated && savePosition && !live}<SavedPosition {records} />{/if}
 
 	<SeekRequests />
 	<RouterSwap />

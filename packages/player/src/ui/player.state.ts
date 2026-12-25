@@ -206,8 +206,8 @@ export interface PlayerOptions {
 	minimumQuality: string
 	/** Loads what the engine reports playback diagnostics to; it plays without them if this fails. */
 	diagnostics?: (() => Promise<DiagnosticsListener>) | undefined
-	/** Keep the viewer's positions in this browser and resume from them, not from `resumePosition`. */
-	localPosition?: boolean
+	/** Whether to keep the viewer's position in a video in this browser and resume from it, not from `resumePosition`. */
+	localPosition?: ((videoId: string) => boolean) | undefined
 	/** The cues of one of a video's caption tracks. */
 	loadCues?: ((videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
 }
@@ -759,7 +759,7 @@ export class PlayerState {
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly minimumQuality: string
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly localPosition: boolean
+	readonly localPosition: (videoId: string) => boolean
 	readonly #loadCues: PlayerOptions['loadCues']
 	/** Selects a caption track of the mounted video; null while nothing is mounted. */
 	#selectCaptions: ((track: TranscriptTrack | null) => Promise<void>) | null = null
@@ -804,7 +804,7 @@ export class PlayerState {
 		this.quality = options.quality
 		this.cellularQuality = options.cellularQuality
 		this.minimumQuality = options.minimumQuality
-		this.localPosition = options.localPosition ?? true
+		this.localPosition = options.localPosition ?? (() => true)
 		const saved = readVolume()
 		this.#s.volume = saved.level
 		this.#s.muted = saved.muted
@@ -1136,6 +1136,8 @@ export class PlayerState {
 					listen()
 				}
 
+				const { localPosition } = this
+
 				const engine = new Player(
 					video,
 					this.#backend,
@@ -1175,7 +1177,10 @@ export class PlayerState {
 						minimum: this.minimumQuality,
 					},
 					{
-						local: this.localPosition,
+						// Read at each save: a private session can start while the video is loaded.
+						get local() {
+							return localPosition(videoId)
+						},
 						resume:
 							spec.resumePosition === undefined || spec.resumePosition === null
 								? null

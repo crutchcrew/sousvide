@@ -16,6 +16,28 @@ To bring in history from another app, see [import your data](subscriptions.md#im
 instance keeps at most 50,000 history entries per user, keeping the newest; see
 [rate and size limits](../operate/limits.md).
 
+## Private session
+
+To watch something without recording it, open the account menu and choose **Start private session**.
+It applies to that tab only, across pages and reloads, until you open **Private** (a mask icon on a
+narrow screen) in the header and choose **End private session**. Your settings don't change, and
+your other tabs keep recording.
+
+During the session, the videos you watch are not added to your history, your saved positions stay as
+they were, and nothing you see or open on the home feed affects your recommendations. A video you
+watched in the session stays unrecorded after you end it, until you open it again. A link you open
+in a new tab is not private and is recorded as usual. A duplicate of the tab may start private too:
+check for **Private** in the header.
+
+A private session does not make you anonymous. It doesn't cover:
+
+- Your browser's history.
+- The logs of the server and of a proxy in front of it, and the video details the server caches for
+  everyone.
+- The requests the server makes to YouTube and other services.
+- What you do on purpose: saving, liking, hiding or subscribing, **Mark as watched**, and changing
+  settings.
+
 ## Likes and Watch Later
 
 Like a video with the like button below the player. Liked videos are listed under **Liked**.

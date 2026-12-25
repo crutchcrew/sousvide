@@ -102,14 +102,15 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 </Layout>
 
 <script>
+	import { isPrivateSession } from '#/lib/private-session'
+
 	/*
 	 * Click beacon: when the user navigates to a watch page from the home feed, send the video id to
-	 * /api/feed/click so clickedAt is recorded in feed_events. The feed is a partial that arrives
-	 * after page load, so one delegated listener serves it.
+	 * /api/feed/click so clickedAt is recorded in feed_events, unless the tab is in a private session.
+	 * The feed is a partial that arrives after page load, so one delegated listener serves it.
 	 */
 	let bound = false
 
-	// oxlint-disable-next-line eslint/no-implicit-globals
 	function bind() {
 		if (bound) {
 			return
@@ -121,7 +122,7 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
 			const link = (e.target as Element).closest<HTMLAnchorElement>('[data-feed-grid] a[href]')
 
-			if (!link) {
+			if (!link || isPrivateSession()) {
 				return
 			}
 
@@ -159,10 +160,12 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 	 * Swaps the feed in. When it cannot be loaded (offline, a server error, a signed-out session) the
 	 * skeleton gives way to an error with a retry: left alone it would look like a feed still loading.
 	 */
-	// oxlint-disable-next-line eslint/no-implicit-globals
 	async function loadFeed(container: Element) {
 		try {
-			const response = await fetch('/partials/home-feed')
+			// The mode goes with the request: a feed asked for in a private session isn't recorded even if it renders later.
+			const response = await fetch(
+				isPrivateSession() ? '/partials/home-feed?private=1' : '/partials/home-feed',
+			)
 
 			if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) {
 				throw new Error(`The feed answered ${response.status}`)

@@ -86,7 +86,10 @@ function save({ videoId, seconds }: Position, leaving: boolean) {
  * Sends each position `player` offers to the account, under the video it was offered for. Returns the
  * remover, which sends the last one.
  */
-export function savePositions(player: PositionSource): () => void {
+export function savePositions(
+	player: PositionSource,
+	records: (videoId: string) => boolean = () => true,
+): () => void {
 	// The viewer may have changed what the server holds since the last player, e.g. "Mark as watched".
 	for (const videoId of sent.keys()) {
 		if (!inFlight.has(videoId)) {
@@ -95,7 +98,9 @@ export function savePositions(player: PositionSource): () => void {
 	}
 
 	const off = player.on('position', ({ leaving, ...position }) => {
-		save(position, leaving)
+		if (records(position.videoId)) {
+			save(position, leaving)
+		}
 	})
 
 	return () => {
@@ -103,7 +108,7 @@ export function savePositions(player: PositionSource): () => void {
 		const { videoId } = player
 		const seconds = player.position()
 
-		if (videoId !== null && seconds !== null) {
+		if (videoId !== null && seconds !== null && records(videoId)) {
 			save({ videoId, seconds }, true)
 		}
 	}

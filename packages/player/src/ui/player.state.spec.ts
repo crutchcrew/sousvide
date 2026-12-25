@@ -42,7 +42,7 @@ describe('PlayerState', () => {
 	})
 
 	/* A player on a `<video>`, with every event it emits in `events`. */
-	async function mounted(spec: PlayerSpec) {
+	async function mounted(spec: PlayerSpec, localPosition?: (videoId: string) => boolean) {
 		const loadCues = mock<(videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>>()
 		loadCues.mockResolvedValue([])
 
@@ -53,6 +53,7 @@ describe('PlayerState', () => {
 			cellularQuality: 'auto',
 			minimumQuality: '144p',
 			loadCues,
+			localPosition,
 		})
 
 		const events: unknown[] = []
@@ -101,6 +102,18 @@ describe('PlayerState', () => {
 			{ name: 'videochange', videoId: 'videoAAAAAA' },
 			{ name: 'firstplaying', videoId: 'videoAAAAAA' },
 		])
+	})
+
+	it('asks at each save whether to keep a position, for the video each engine plays', async () => {
+		const refused = new Set<string>()
+		const { player } = await mounted(A, (videoId) => !refused.has(videoId))
+		expect(engines[0]?.position?.local).toBe(true)
+
+		refused.add(A.videoId)
+		player.load(B)
+		await sleep(0)
+
+		expect(engines.map(({ position }) => position?.local)).toEqual([false, true])
 	})
 
 	it('does not take an autoplay the browser blocked for a first play', async () => {

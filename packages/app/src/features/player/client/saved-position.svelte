@@ -7,7 +7,10 @@
 
 	import { savePositions } from './saved-position'
 
+	/** Whether to record this video: not once it played in a private session. */
+	let { records }: { records: (videoId: string) => boolean } = $props()
+
 	const player = getPlayerContext()
 
-	$effect(() => savePositions(player))
+	$effect(() => savePositions(player, records))
 </script>
