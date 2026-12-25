@@ -103,8 +103,12 @@ async function ask(input: HTMLInputElement, text: string) {
 	}
 
 	if (!signal.aborted) {
-		showList(input, suggestions.slice(0, MAX_SUGGESTIONS), (option) => {
-			choose(input, option)
+		showList(input, suggestions.slice(0, MAX_SUGGESTIONS), {
+			// A late answer would replace the list, and the option under the pointer with it.
+			press: cancelRequest,
+			choose: (option) => {
+				choose(input, option)
+			},
 		})
 	}
 }

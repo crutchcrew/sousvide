@@ -52,8 +52,7 @@ export function parseVideoQuery(query: string): VideoTarget | null {
 		return null
 	}
 
-	// oxlint-disable-next-line eslint/require-unicode-regexp
-	const url = URL.parse(/^https?:\/\//i.test(text) ? text : `https://${text}`)
+	const url = parseAddress(text)
 
 	if (!url) {
 		return null
@@ -89,7 +88,12 @@ export function watchUrl({ id, t }: VideoTarget): string {
 
 /** Whether the text is an address on a YouTube host, with or without `https://`, whatever it points at. */
 export function isYoutubeAddress(text: string): boolean {
-	const url = URL.parse(/^https?:\/\//iu.test(text) ? text : `https://${text}`)
+	// Every YouTube host has it, and ordinary search text never reaches URL parsing.
+	if (!/youtu/iu.test(text)) {
+		return false
+	}
+
+	const url = parseAddress(text)
 
 	return url !== null && YOUTUBE_HOSTS.has(url.hostname)
 }
@@ -103,8 +107,7 @@ export function parseChannelQuery(query: string): string | null {
 		return null
 	}
 
-	// oxlint-disable-next-line eslint/require-unicode-regexp
-	const url = URL.parse(/^https?:\/\//i.test(text) ? text : `https://${text}`)
+	const url = parseAddress(text)
 
 	if (!url || !CHANNEL_HOSTS.has(url.hostname.toLowerCase())) {
 		return null
@@ -114,6 +117,15 @@ export function parseChannelQuery(query: string): string | null {
 	const match = /^\/@([\w.-]{3,30})\/?$/.exec(url.pathname)
 
 	return match?.[1] ?? null
+}
+
+/** The address in `text`, with or without `https://`. Not `URL.parse`: Safari 17 doesn't have it. */
+function parseAddress(text: string): URL | null {
+	try {
+		return new URL(/^https?:\/\//iu.test(text) ? text : `https://${text}`)
+	} catch {
+		return null
+	}
 }
 
 /**

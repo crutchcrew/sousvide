@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright'
-import { devices, expect, test } from '@playwright/test'
+import { devices, expect, type Page, test } from '@playwright/test'
 
 import { expectAsked, openField, options, stubServer, suggest } from './setup/search-suggestions'
 
@@ -88,33 +88,72 @@ test.describe('search suggestions', () => {
 		await expectAsked(page, asked, ['c', 'cats', 'dogs'])
 	})
 
-	test('keep the picked option when an answer comes late', async ({ page }) => {
-		const late = Promise.withResolvers<undefined>()
+	for (const { by, pick } of [
+		{
+			by: 'the arrow keys',
+			pick: async (page: Page, answerLate: () => Promise<void>) => {
+				const field = page.getByRole('combobox', { name: 'Search' })
 
-		const asked = await stubServer(page, async (route, query) => {
-			if (query === 'cats') {
-				await late.promise
-			}
+				await field.press('ArrowDown')
+				await field.press('ArrowDown')
+				await answerLate()
+				await expect(options(page).nth(1)).toHaveAttribute('aria-selected', 'true')
+				await field.press('Enter')
+			},
+		},
+		{
+			by: 'the mouse',
+			pick: async (page: Page, answerLate: () => Promise<void>) => {
+				await options(page).nth(1).hover()
+				await page.mouse.down()
+				await answerLate()
+				await page.mouse.up()
+			},
+		},
+	]) {
+		test(`keep the option picked with ${by} when an answer comes late`, async ({ page }) => {
+			const late = Promise.withResolvers<undefined>()
 
-			const suggestions = ['cats videos', 'cats music', 'cat live']
-			// The page may have cancelled the request by now.
-			await route.fulfill({ json: { query, suggestions } }).catch(() => null)
+			const asked = await stubServer(page, async (route, query) => {
+				if (query === 'cats') {
+					await late.promise
+				}
+
+				const suggestions = ['cats videos', 'cats music', 'cat live']
+				// The page may have cancelled the request by now.
+				await route.fulfill({ json: { query, suggestions } }).catch(() => null)
+			})
+
+			const field = await openField(page)
+
+			await field.pressSequentially('cat')
+			await expect(options(page)).toHaveCount(3)
+			await field.pressSequentially('s')
+			await expect(options(page)).toHaveText(['cats videos', 'cats music'])
+			await expect.poll(() => asked).toEqual(['cat', 'cats'])
+			await pick(page, async () => {
+				late.resolve()
+				await expectAsked(page, asked, ['cat', 'cats'])
+			})
+			await expect(page).toHaveURL(/\/search\?q=cats\+music$/u)
+		})
+	}
+
+	test('work in a browser without URL.parse', async ({ page }) => {
+		await page.addInitScript(() => {
+			Reflect.deleteProperty(URL, 'parse')
 		})
 
+		const asked = await stubServer(page)
 		const field = await openField(page)
 
-		await field.pressSequentially('cat')
-		await expect(options(page)).toHaveCount(3)
-		await field.pressSequentially('s')
-		await expect(options(page)).toHaveText(['cats videos', 'cats music'])
-		await expect.poll(() => asked).toEqual(['cat', 'cats'])
-		await field.press('ArrowDown')
-		await field.press('ArrowDown')
-		late.resolve()
-		await expectAsked(page, asked, ['cat', 'cats'])
-		await expect(options(page).nth(1)).toHaveAttribute('aria-selected', 'true')
-		await field.press('Enter')
-		await expect(page).toHaveURL(/\/search\?q=cats\+music$/u)
+		await field.fill('cats')
+		await expect(options(page).first()).toHaveText('cats videos')
+		await field.fill('youtube cats')
+		await expect(options(page).first()).toHaveText('youtube cats videos')
+		await field.fill('youtube.com/@handle/videos')
+		await expect(options(page)).toHaveCount(0)
+		await expectAsked(page, asked, ['cats', 'youtube cats'])
 	})
 
 	test('ask for nothing for an empty field or a link', async ({ page }) => {

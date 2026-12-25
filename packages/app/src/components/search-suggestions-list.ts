@@ -52,11 +52,14 @@ export function closeList(): void {
 	announce(input, '')
 }
 
-/** Lists `suggestions` under the field in place of what it listed before; none closes the list. */
+/**
+ * Lists `suggestions` under the field in place of what it listed before; none closes the list.
+ * `press` runs when a mouse or finger goes down on the list, `choose` once it has clicked an option.
+ */
 export function showList(
 	input: HTMLInputElement,
 	suggestions: string[],
-	choose: (option: Element) => void,
+	{ press, choose }: { press: () => void; choose: (option: Element) => void },
 ): void {
 	closeList()
 
@@ -89,6 +92,7 @@ export function showList(
 		}),
 	)
 
+	list.addEventListener('pointerdown', press)
 	// A press on the list keeps the focus, and the phone's keyboard, in the field.
 	list.addEventListener('mousedown', (event) => {
 		event.preventDefault()
