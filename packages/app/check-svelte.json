@@ -1,0 +1,8 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"types": ["astro/client", "bun"]
+	},
+	"include": ["src/**/*.d.ts", "src/**/*.svelte", "src/**/*.svelte.ts"],
+	"exclude": ["dist"]
+}

@@ -1,10 +1,7 @@
-import { env } from 'bun'
-import { Database } from 'bun:sqlite'
-
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
-import { register, signInAsAdmin } from './setup/helpers'
+import { openE2eDb, register, signInAsAdmin } from './setup/helpers'
 
 /* The not-found page is translated; the servers run with E2E_LOCALES=ar (playwright.config.ts). */
 const PAGE = '/no-such-page'
@@ -54,7 +51,7 @@ test.describe('interface language', () => {
 		await register(page, user)
 
 		// Nothing writes the preference yet (#58): store it, then save another one so the server reads the row again
-		using db = new Database(env.E2E_DATABASE_PATH)
+		using db = openE2eDb()
 		db.query(
 			"update users set preferences = json_set(preferences, '$.language', 'ar') where username = ?",
 		).run(user.username)

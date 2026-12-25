@@ -178,6 +178,7 @@ const HLS_UNAVAILABLE_REASON = 'HLS playlists are not available for this video y
 interface DocumentLoaders {
 	probe?: typeof probeHlsMaster
 	loadInfo?: (videoId: string) => Promise<VideoInfo | null>
+	progressiveTimeoutMs?: number
 }
 
 /* An unavailable video has no info; the document keeps its empty values then. */
@@ -190,21 +191,19 @@ async function loadVideoInfo(videoId: string): Promise<VideoInfo | null> {
 /*
  * The client asked for the progressive itag 18 MP4, the one format the video document adds to the
  * VISIONOS response (which lists none). Measured 2026-11-14 on `7JOW7TTOGfI`, `aqz-KE-bpKQ` and
- * `dQw4w9WgXcQ`: googlevideo serves the ANDROID URL in full, an open-ended `Range: bytes=0-`
- * included, which is what AVPlayer sends. The ANDROID_VR URL asked for before answered 403 to any
- * range ending past the first 3.67 MiB of 40.6 (about a minute), or to every request, and a WEB PO
- * token in `pot` did not change that.
+ * `dQw4w9WgXcQ`: googlevideo serves the ANDROID URL in full (open-ended `Range: bytes=0-`), whereas
+ * ANDROID_VR answered 403 past 3.67 MiB even with a WEB PO token.
  */
 const PROGRESSIVE_CLIENT = 'ANDROID'
 
 export async function fetchVideoDocument(
 	videoId: string,
-	request: DocumentRequest = async (path, client) => {
-		const response = await requestVideo(videoId, path, client)
-
-		return response
-	},
-	{ probe = probeHlsMaster, loadInfo = loadVideoInfo }: DocumentLoaders = {},
+	request: DocumentRequest = async (path, client) => requestVideo(videoId, path, client),
+	{
+		probe = probeHlsMaster,
+		loadInfo = loadVideoInfo,
+		progressiveTimeoutMs = 800,
+	}: DocumentLoaders = {},
 ): Promise<VideoDocument> {
 	const visionos = request('/player', 'VISIONOS')
 
@@ -220,7 +219,7 @@ export async function fetchVideoDocument(
 	const [player, next, android, health, info] = await Promise.all([
 		visionos,
 		request('/next', 'WEB'),
-		withTimeout(request('/player', PROGRESSIVE_CLIENT), 800).catch(() => null),
+		withTimeout(request('/player', PROGRESSIVE_CLIENT), progressiveTimeoutMs).catch(() => null),
 		probed,
 		loadInfo(videoId),
 	])

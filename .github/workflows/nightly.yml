@@ -29,11 +29,33 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+      - name: Cache Bun install
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
       - name: Install dependencies
         working-directory: .
         run: bun install --frozen-lockfile
+      - name: Resolve Playwright version
+        id: playwright-version
+        working-directory: .
+        run: |
+          version=$(jq -r .version packages/app/node_modules/@playwright/test/package.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cache Chromium
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}
       - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: bun --bun playwright install --with-deps chromium
+      - name: Install Chromium system libraries
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: bun --bun playwright install-deps chromium
       - name: Build and run YouTube suite
         run: bun run e2e:nightly
       - name: Check JavaScript size budgets

@@ -1,10 +1,7 @@
-import { env } from 'bun'
-import { Database } from 'bun:sqlite'
-
 import { expect, test, type Page } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { openE2eDb, register } from './setup/helpers'
 
 /* Rows the server never has to ask YouTube about: titled videos of a channel refreshed just now. */
 const CHANNEL_ID = 'UCLibraryFlowsE2eTest000'
@@ -44,7 +41,7 @@ async function signUpWithLibrary(page: Page, seed: Seed = {}): Promise<Library> 
 	await page.getByRole('button', { name: 'Skip setup' }).click()
 	await expect(page).toHaveURL(/\/$/u)
 
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 	const now = Date.now()
 
 	const user = db

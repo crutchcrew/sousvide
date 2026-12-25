@@ -87,6 +87,7 @@ describe('VideoDocument', () => {
 
 				return info
 			},
+			progressiveTimeoutMs: 10,
 		})
 
 		const document = await pending
