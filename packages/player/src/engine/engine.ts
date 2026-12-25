@@ -493,8 +493,14 @@ export class Player {
 	#startup = true
 	/** A protocol switch kept the manual quality: pick it on the new tracks once they are known. */
 	#reselectManual = false
+	/** Set while Shaka's `load()` runs, the one that set it: see `selectQuality`. */
+	#shakaLoad: object | null = null
+	/** A quality the viewer picked while Shaka loads, applied once it is done: see `selectQuality`. */
+	#queuedQuality: { quality: QualitySelection | null } | null = null
 	/** What the last load resumes: see `#unreached`. */
 	#resume: Resume | null = null
+	/** A load unloaded the element and has not yet started the new stream as `#resume` says. */
+	#resumePending = false
 	/** Auto stays below this nominal height once decoding fell behind at it (this video only). */
 	#decodeCeiling = Infinity
 	/** What earlier videos showed this device can't decode (decode-caps.ts), read on each load. */
@@ -612,8 +618,18 @@ export class Player {
 			return
 		}
 
-		this.#manualQuality = quality && { height: quality.height, fps: quality.fps }
 		this.#autoplayed = false
+
+		/* Inside load(), configure() or selectVariantTrack() can break Shaka's first variant choice
+		 * (see `#refreshQualityLevels`). The menu shows the pick now; the load applies it when done. */
+		if (this.#shakaLoad !== null) {
+			this.#queuedQuality = { quality }
+			this.#publishQuality()
+
+			return
+		}
+
+		this.#manualQuality = quality && { height: quality.height, fps: quality.fps }
 		this.#applyQualityMode(this.#startup)
 
 		if (quality !== null) {
@@ -1088,7 +1104,10 @@ export class Player {
 	}
 
 	#publishQuality() {
-		this.#events.onQualityLevels?.(this.qualityLevels(), this.#manualQuality)
+		const selected =
+			this.#queuedQuality === null ? this.#manualQuality : this.#queuedQuality.quality
+
+		this.#events.onQualityLevels?.(this.qualityLevels(), selected)
 	}
 
 	#refreshQualityLevels(trigger: NonNullable<DiagnosticEvent['trigger']>) {
@@ -1291,10 +1310,13 @@ export class Player {
 	/**
 	 * What the last load resumes, while the element doesn't show it yet, so a reload that replaces the
 	 * load keeps the viewer's place: an unloaded element reads as paused at 0, and until another video
-	 * is resolved it still plays the one before.
+	 * is resolved it still plays the one before. Once the new stream has metadata it still reads as
+	 * paused until the load starts it.
 	 */
 	#unreached(): Resume | null {
-		return this.#video.readyState === HAVE_NOTHING || this.#playback?.videoId !== this.#videoId
+		return this.#resumePending ||
+			this.#video.readyState === HAVE_NOTHING ||
+			this.#playback?.videoId !== this.#videoId
 			? this.#resume
 			: null
 	}
@@ -1544,6 +1566,7 @@ export class Player {
 
 			const paused = this.#pausedBeforeUnload(switching)
 			this.#resume = { start: startTime, paused }
+			this.#resumePending = true
 			await this.#unloadVideo(switching)
 			unloaded = true
 			this.#bandwidthSeed = seed
@@ -1553,6 +1576,9 @@ export class Player {
 			if (isStale()) {
 				return true
 			}
+
+			// The stream now plays, or stays paused, as `#resume` said; the element tells the truth again.
+			this.#resumePending = false
 
 			// Reported once the load worked, so a failed switch leaves the UI on the protocol in use.
 			this.#events.onProtocol?.(playback.protocol, playback.sources)
@@ -1602,7 +1628,17 @@ export class Player {
 				this.#watchColdStartStall()
 				// 'playing' may have fired during the load, which counts no playing time.
 				this.#updatePlayingClock()
+				this.#applyQueuedQuality()
 			}
+		}
+	}
+
+	#applyQueuedQuality() {
+		const queued = this.#queuedQuality
+
+		if (queued !== null) {
+			this.#queuedQuality = null
+			this.selectQuality(queued.quality)
 		}
 	}
 
@@ -2958,6 +2994,8 @@ export class Player {
 		const time = startTime ?? video.currentTime
 		const { paused } = video
 		this.#resume = { start: time, paused }
+		// The receiver starts from `#resume`; until it has metadata, `readyState` says so.
+		this.#resumePending = false
 		// oxlint-disable-next-line eslint/no-plusplus
 		const loadId = ++this.#loadId
 		await this.#unloadVideo()
@@ -3000,13 +3038,29 @@ export class Player {
 
 		this.#airplay = false
 		const video = this.#video
-		const time = video.currentTime
-		const { paused } = video
+		// A receiver that left before its stream loaded never had the position: keep where it would start.
+		const unreached = this.#unreached()
+		const time = unreached?.start ?? video.currentTime
+		const paused = unreached?.paused ?? video.paused
 		const start = this.#isLive ? undefined : time
 		this.#resume = { start, paused }
 		video.removeAttribute('src')
 		video.load()
 		await this.#load(this.#videoId, start, this.#protocolBeforeAirplay, { paused })
+	}
+
+	/** Shaka's `load()`, marked so a quality pick waits for it: see `selectQuality`. */
+	async #loadShaka(player: shaka.Player, manifestUri: string, start: number | undefined) {
+		const shakaLoad = {}
+		this.#shakaLoad = shakaLoad
+
+		try {
+			await player.load(manifestUri, start)
+		} finally {
+			if (this.#shakaLoad === shakaLoad) {
+				this.#shakaLoad = null
+			}
+		}
 	}
 
 	// oxlint-disable-next-line eslint/max-params
@@ -3083,7 +3137,7 @@ export class Player {
 				: undefined
 			: (startTime ?? resumeAt)
 
-		await player.load(manifestUri, start)
+		await this.#loadShaka(player, manifestUri, start)
 
 		if (isStale()) {
 			return
@@ -3092,6 +3146,7 @@ export class Player {
 		this.#installAirplaySource(player, playback)
 		this.#refreshQualityLevels('loaded')
 		this.#publishTracks()
+		this.#applyQueuedQuality()
 
 		if (!autoplay) {
 			return
