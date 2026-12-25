@@ -43,6 +43,11 @@ export interface Preferences {
 	/** Whether the player draws and prompts for each SponsorBlock category; `toUser` fills categories the row lacks. */
 	sponsorblockCategories: SponsorBlockPreferences
 	colorScheme: ColorScheme
+	/**
+	 * The interface language as a BCP 47 tag; absent, it follows the browser. Not in `DEFAULT_PREFERENCES`,
+	 * which is the column's SQL default: a new key there rebuilds the table.
+	 */
+	language?: string
 	defaultHome: 'home' | 'subscriptions' | 'playlists' | 'history'
 	/** The first-sign-in flow (`/welcome`) was finished or skipped; it is shown only until then. */
 	onboarded: boolean
