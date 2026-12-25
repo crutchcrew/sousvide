@@ -76,6 +76,14 @@ export function isRefusedAddress(error: Error): boolean {
 	return error instanceof Utils.InnertubeError && SORRY_PAGE.allows(error.info)
 }
 
+/**
+ * Whether the reason of a `LOGIN_REQUIRED` refusal without video details says the video is private:
+ * "Private video" from the player on 2026-12-24.
+ */
+export function isPrivateReason(reason?: string): boolean {
+	return reason !== undefined && /private/iu.test(reason) && !BOT_CHECK_REASON.test(reason)
+}
+
 // ---------------------------------------------------------------------------
 // Timeout helpers
 // ---------------------------------------------------------------------------

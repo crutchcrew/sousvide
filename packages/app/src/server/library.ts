@@ -58,6 +58,11 @@ export interface VideoInfo {
 	 * a wrongly `unavailable` row; `video.ts`'s `markVideoUnavailable` sets `true` directly.
 	 */
 	unavailable?: boolean
+	/**
+	 * Omit when the caller can't tell. A channel's own listing passes `false`, since it holds only
+	 * public videos; the player passes what it reports.
+	 */
+	unlisted?: boolean
 }
 
 export interface PlaylistVideoRow {
@@ -157,6 +162,7 @@ export function upsertVideoInTx(info: VideoInfo, tx: Db): void {
 			membersOnly: info.membersOnly ?? false,
 			// oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread
 			...(info.unavailable === undefined ? {} : { unavailable: info.unavailable }),
+			unlisted: info.unlisted ?? false,
 			updatedAt: new Date(),
 		})
 		.onConflictDoUpdate({
@@ -187,6 +193,7 @@ export function upsertVideoInTx(info: VideoInfo, tx: Db): void {
 				// Omitted (caller can't attest to availability) leaves the existing flag alone.
 				// oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread
 				...(info.unavailable === undefined ? {} : { unavailable: sql`excluded.unavailable` }),
+				unlisted: info.unlisted === undefined ? sql`"videos"."unlisted"` : sql`excluded.unlisted`,
 				updatedAt: sql`excluded.updatedAt`,
 			},
 		})
