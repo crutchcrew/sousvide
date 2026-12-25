@@ -3103,23 +3103,27 @@ export class Player {
 		}
 
 		const video = this.#video
-		const done = new AbortController()
+		const events = ['durationchange', 'progress', 'canplay']
 
 		const seek = () => {
 			const { start, end } = this.seekRange()
+			const current = this.#airplay && loadId === this.#loadId
 
-			if (!this.#airplay || loadId !== this.#loadId) {
-				done.abort()
-			} else if (end > start) {
-				done.abort()
+			if (current && end <= start) {
+				return
+			}
+
+			for (const event of events) {
+				video.removeEventListener(event, seek)
+			}
+
+			if (current) {
 				video.currentTime = Math.max(start, end + offset)
 			}
 		}
 
-		const signal = AbortSignal.any([this.#listeners.signal, done.signal])
-
-		for (const event of ['durationchange', 'progress', 'canplay']) {
-			video.addEventListener(event, seek, { signal })
+		for (const event of events) {
+			video.addEventListener(event, seek, { signal: this.#listeners.signal })
 		}
 
 		seek()
