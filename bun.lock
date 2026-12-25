@@ -27,7 +27,7 @@
         "@astrojs/node": "^11.2.1",
         "@astrojs/svelte": "^9.1.7",
         "@crutchcrew/invariant": "^1.1.1",
-        "@crutchcrew/shaka": "5.3.8",
+        "@crutchcrew/shaka": "5.3.8-r1",
         "@floating-ui/dom": "^1.8.0",
         "@leeoniya/ufuzzy": "^1.0.19",
         "@lucide/svelte": "^1.94.0",
@@ -80,7 +80,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@crutchcrew/invariant": "^1.1.1",
-        "@crutchcrew/shaka": "5.3.8",
+        "@crutchcrew/shaka": "5.3.8-r1",
         "@lucide/svelte": "^1.94.0",
         "@sousvide/ui": "workspace:*",
         "arktype": "^3.0.10",
@@ -314,7 +314,7 @@
 
     "@crutchcrew/invariant": ["@crutchcrew/invariant@1.1.1", "", {}, "sha512-pprhHcLNZR9/sxvKjQmUt9RDs1Txq54ChzWu9nWSI7DvJ7GjkzGHHbYN49H2GeLTQ4zgas+D5a4uiRJBzKQyfA=="],
 
-    "@crutchcrew/shaka": ["@crutchcrew/shaka@5.3.8", "", {}, "sha512-LqYI0WTimhPCU5p+m3S+d7j1Q82E9MKR1c0QCvV+7fYsiHKkrCy+XawBVHdOTULN9HuNlTvi1Vj78uZlwaiczA=="],
+    "@crutchcrew/shaka": ["@crutchcrew/shaka@5.3.8-r1", "", {}, "sha512-alwuQ1jdJfbxht1AADrm80zLPR+OtTZtTTf2uhNQCq1k5dVC34iWRv86pnpgMZhfJqTJL5ezLEeu+YZLzkr5nQ=="],
 
     "@emmetio/abbreviation": ["@emmetio/abbreviation@2.3.3", "", { "dependencies": { "@emmetio/scanner": "^1.0.4" } }, "sha512-mgv58UrU3rh4YgbE/TzgLQwJ3pFsHHhCLqY20aJq+9comytTXUDNGG/SMtSeMJdkpxgXSXunBGLD8Boka3JyVA=="],
 
