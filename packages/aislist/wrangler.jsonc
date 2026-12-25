@@ -3,13 +3,11 @@
 	"name": "sousvide-aislist",
 	"main": "worker/index.ts",
 	"compatibility_date": "2026-12-01",
+	// It only runs on its schedule: the bucket's own domain, aislist.crutchcrew.org, serves the list
 	"workers_dev": false,
 	"preview_urls": false,
-	"routes": [{ "pattern": "aislist.crutchcrew.org", "custom_domain": true }],
-	// Without an id, the first `wrangler deploy` creates the namespace and writes its id here
-	"kv_namespaces": [{ "binding": "LISTS" }],
+	"r2_buckets": [{ "binding": "LISTS", "bucket_name": "sousvide-aislist" }],
 	// AiSList regenerates its channel id list at 03:00, 11:00 and 19:00 UTC and commits it within 15 minutes
 	"triggers": { "crons": ["30 3,11,19 * * *"] },
-	// Logs what a refresh did, but not requests, which would record the addresses of sousvide instances
-	"observability": { "enabled": true, "logs": { "invocation_logs": false } },
+	"observability": { "enabled": true },
 }

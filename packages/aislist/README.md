@@ -8,8 +8,8 @@ search, channel pages and direct video links are unaffected.
 The package has two parts:
 
 - `src`, `data` and `scripts`: the committed CSV that instances download, its loader and its refresh.
-- `worker`: a Cloudflare Worker that serves the list as JSON and keeps it up to date by itself. No
-  instance reads it yet.
+- `worker`: a Cloudflare Worker that turns AiSList's own id list into a JSON file in a public R2 bucket
+  and keeps it up to date by itself. No instance reads it yet.
 
 ## Worker
 
@@ -27,27 +27,40 @@ The package has two parts:
 }
 ```
 
-`updatedAt` is when the list last changed. The response has an `ETag`; send it back as `If-None-Match`
-to get a 304 while the list is the same.
+`updatedAt` is when the list last changed. R2 serves the file and its `ETag`; the Worker only writes it.
 
 The ids come from
 [`aislist_blocklist_channelids.txt`](https://github.com/Override92/AiSList/blob/main/AiSList/aislist_blocklist_channelids.txt),
 where AiSList resolves the handles of its blocklist itself. It regenerates the file at 03:00, 11:00 and
-19:00 UTC, so the Worker checks at 03:30, 11:30 and 19:30 and keeps the JSON in Workers KV. When
-AiSList is unreachable, or its list has fewer than 1,000 channels or is more than 10% shorter than the
-stored one, the refresh fails and the stored list stays.
+19:00 UTC, so the Worker checks at 03:30, 11:30 and 19:30. When AiSList is unreachable, or its list has
+fewer than 1,000 channels or is more than 10% shorter than the stored one, the refresh fails and the
+stored file stays.
+
+To run it against a local bucket, start `bun run dev` in `packages/aislist` and open
+<http://localhost:8787/__scheduled?cron=30+3,11,19+*+*+*>.
+
+### Deploying
+
+Needs a Cloudflare account with R2 enabled and `bunx wrangler login`, or `CLOUDFLARE_API_TOKEN`. Once,
+create the bucket and give it its domain; the zone id is on the overview page of `crutchcrew.org`:
+
+```sh
+bunx wrangler r2 bucket create sousvide-aislist
+bunx wrangler r2 bucket domain add sousvide-aislist --domain aislist.crutchcrew.org --zone-id <zone id>
+```
+
+Then, and after each change to the Worker:
 
 ```sh
 cd packages/aislist
-bun run dev       # http://localhost:8787, refresh with /__scheduled?cron=30+3,11,19+*+*+*
-bun run deploy    # needs `bunx wrangler login`, or CLOUDFLARE_API_TOKEN
+bun run deploy
 ```
 
-- **First deploy:** Wrangler creates the KV namespace and writes its id to `wrangler.jsonc`; commit
-  that. The first request answers 503 and fetches the list, and the next one a minute later has it.
-- **After a real drop of more than 10%:** delete the stored list, and the next request fetches the new one:
-  `bunx wrangler kv key delete --remote --binding LISTS v1/blocklist.json`.
-- **Plan:** a refresh that finds a new list takes about 11 ms of CPU time on an Apple silicon Mac. The
+- **The file appears with the next scheduled run.** Until then the URL answers 404.
+- **After a real drop of more than 10%,** delete the file, and the next scheduled run writes the new one:
+  `bunx wrangler r2 object delete sousvide-aislist/v1/blocklist.json --remote`. Until then the URL
+  answers 404.
+- **CPU time:** a refresh that finds a new list takes about 11 ms on an Apple silicon Mac. The Workers
   free plan allows 10 ms and tolerates infrequent overruns. If the Worker's metrics show
   `Exceeded CPU limit`, it needs the paid plan.
 

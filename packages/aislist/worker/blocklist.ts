@@ -3,7 +3,7 @@ import { CHANNEL_ID_PATTERN, MIN_CHANNELS } from '../src/constants'
 export const UPSTREAM_URL =
 	'https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist_channelids.txt'
 
-/** Names the shape of the JSON too: a change that breaks its readers gets a new key and path. */
+/** The path the bucket's domain serves the list at. A change that breaks its readers gets a new one. */
 export const BLOCKLIST_KEY = 'v1/blocklist.json'
 
 /*
@@ -14,20 +14,22 @@ const MAX_SHRINK = 0.1
 
 const FETCH_TIMEOUT_MS = 30_000
 
-/** Kept next to the stored JSON, so a refresh or a 304 never has to parse it. */
-export interface BlocklistMetadata {
-	/** Upstream's ETag. The JSON changes only when the upstream file does, so it is the JSON's ETag as well. */
-	etag: string | null
-	count: number
+/** Kept on the stored object, so a refresh never has to read the list back. R2 metadata holds only strings. */
+export interface BlocklistMetadata extends Record<string, string> {
+	count: string
+	/** The upstream file's ETag, empty when it had none. */
+	upstreamEtag: string
 }
 
-/** The part of a Workers KV namespace the worker uses. */
-export interface ListStore {
-	getWithMetadata: (
-		key: string,
-		type: 'stream',
-	) => Promise<{ value: ReadableStream | null; metadata: BlocklistMetadata | null }>
-	put: (key: string, value: string, options: { metadata: BlocklistMetadata }) => Promise<void>
+interface PutOptions {
+	httpMetadata: { contentType: string; cacheControl: string }
+	customMetadata: BlocklistMetadata
+}
+
+/** The part of an R2 bucket the worker uses. */
+export interface ListBucket {
+	head: (key: string) => Promise<{ customMetadata?: Partial<BlocklistMetadata> } | null>
+	put: (key: string, value: string, options: PutOptions) => Promise<void>
 }
 
 export interface Blocklist {
@@ -50,17 +52,17 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>
  * upstream can't be fetched or its list is implausibly short.
  */
 export async function refreshBlocklist(
-	store: ListStore,
+	bucket: ListBucket,
 	{ fetch: fetchList = fetch, now = new Date() }: { fetch?: Fetch; now?: Date } = {},
 ): Promise<Refresh> {
-	const { value, metadata } = await store.getWithMetadata(BLOCKLIST_KEY, 'stream')
-
-	await value?.cancel()
+	const stored = await bucket.head(BLOCKLIST_KEY)
+	const upstreamEtag = stored?.customMetadata?.upstreamEtag ?? ''
+	const previous = stored === null ? null : Number(stored.customMetadata?.count ?? 0)
 
 	const headers = new Headers({ 'user-agent': 'sousvide-aislist' })
 
-	if (metadata !== null && metadata.etag !== null) {
-		headers.set('if-none-match', metadata.etag)
+	if (upstreamEtag !== '') {
+		headers.set('if-none-match', upstreamEtag)
 	}
 
 	const response = await fetchList(UPSTREAM_URL, {
@@ -79,7 +81,6 @@ export async function refreshBlocklist(
 	const text = await response.text()
 	const channelIds = text.match(new RegExp(CHANNEL_ID_PATTERN.source, 'gmu')) ?? []
 	const count = channelIds.length
-	const previous = metadata?.count ?? null
 
 	if (count < Math.max(MIN_CHANNELS, (previous ?? 0) * (1 - MAX_SHRINK))) {
 		throw new Error(
@@ -97,9 +98,13 @@ export async function refreshBlocklist(
 		channelIds,
 	}
 
-	const next: BlocklistMetadata = { etag: response.headers.get('etag'), count }
-
-	await store.put(BLOCKLIST_KEY, JSON.stringify(blocklist), { metadata: next })
+	await bucket.put(BLOCKLIST_KEY, JSON.stringify(blocklist), {
+		httpMetadata: {
+			contentType: 'application/json; charset=utf-8',
+			cacheControl: 'public, max-age=3600',
+		},
+		customMetadata: { count: `${count}`, upstreamEtag: response.headers.get('etag') ?? '' },
+	})
 
 	return { changed: true, count, previous }
 }
