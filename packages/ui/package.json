@@ -18,7 +18,7 @@
 	},
 	"dependencies": {
 		"@crutchcrew/invariant": "^1.1.1",
-		"@floating-ui/dom": "^1.8.0",
+		"@floating-ui/dom": "^1.8.1",
 		"@lucide/svelte": "^1.94.0",
 		"valibot": "^1.6.0"
 	},
