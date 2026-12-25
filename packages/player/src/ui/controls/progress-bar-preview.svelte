@@ -7,10 +7,10 @@
 	import { storyboardFrame } from '../storyboard-frame'
 	import { getProgressBarContext } from './progress-bar-context'
 
-	/** The frames to preview, and where their sheets load from; null shows none. */
-	let { storyboard }: { storyboard: StoryboardSource | null } = $props()
-
 	const player = getPlayerContext()
+
+	/** The frames to preview, and where their sheets load from; null shows none. */
+	const storyboard = $derived(player.storyboard)
 
 	const bar = getProgressBarContext()
 

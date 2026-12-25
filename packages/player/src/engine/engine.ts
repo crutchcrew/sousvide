@@ -469,6 +469,8 @@ export class Player {
 	#loadId = 0
 	#loadingId: number | null = null
 	#airplayRequested = false
+	/** The Shaka player taking the element, which `#player` holds once it has it. */
+	#attaching: Promise<void> | null = null
 	/** Aborted on dispose: the video element outlives the engine. */
 	readonly #listeners = new AbortController()
 	#disposed = false
@@ -1549,14 +1551,7 @@ export class Player {
 			this.#attachDiagnostics(player, playback)
 
 			if (this.#canAirplay(playback)) {
-				this.#playback = playback
-				this.#isLive = playback.mode === 'live'
-				this.#events.onProtocol?.(playback.protocol, playback.sources)
-				this.#events.onLive?.(this.#isLive)
-				// A new video or protocol while casting still needs a fresh receiver URL.
-				this.#airplay = false
-				this.#airplayRequested = false
-				await this.#enterAirplay(startTime)
+				await this.#loadOnReceiver(playback, startTime, switching)
 
 				return true
 			}
@@ -1690,9 +1685,13 @@ export class Player {
 
 		if (this.#airplay) {
 			this.#video.removeAttribute('src')
+			// Without it the element plays on, into the next video's load.
+			this.#video.load()
 		}
 
 		await this.#unloadVideo()
+		// A player still attaching would take the element from the next engine; attached, it can be destroyed.
+		await this.#attaching?.catch(() => null)
 		await this.#player?.destroy()
 		this.#player = null
 		this.#abr = null
@@ -2199,11 +2198,17 @@ export class Player {
 			video.disableRemotePlayback = true
 		}
 
-		await player.attach(video)
-
-		this.#player = player
+		await this.#attach(player)
 
 		return player
+	}
+
+	/** Gives `player` the element; `dispose()` waits for an attach still in flight. */
+	async #attach(player: shaka.Player) {
+		this.#attaching = player.attach(this.#video)
+		await this.#attaching
+
+		this.#player = player
 	}
 
 	#watchQuality(player: shaka.Player, signal: AbortSignal) {
@@ -2387,7 +2392,14 @@ export class Player {
 		this.#finishBandwidth()
 
 		if (player) {
-			await player.unload()
+			await player.unload().catch((error) => {
+				if (!this.#disposed) {
+					throw error
+				}
+
+				// Disposal goes on: the timers below and the Shaka player must not outlive the engine.
+				invariant.warn('[player]', 'unload on dispose failed', error)
+			})
 			const networking = player.getNetworkingEngine()
 			networking?.clearAllRequestFilters()
 			networking?.clearAllResponseFilters()
@@ -2994,7 +3006,28 @@ export class Player {
 		}
 	}
 
-	async #enterAirplay(startTime?: number) {
+	/** A new video or protocol while casting, which still needs a fresh receiver URL. */
+	async #loadOnReceiver(
+		playback: Playback,
+		startTime: number | undefined,
+		switching: PlaybackReload | undefined,
+	) {
+		// A new video plays. A reload keeps the viewer's pause, which an empty element doesn't show.
+		const paused =
+			switching !== undefined && this.#unreached() === null
+				? this.#video.paused
+				: (switching?.paused ?? false)
+
+		this.#playback = playback
+		this.#isLive = playback.mode === 'live'
+		this.#events.onProtocol?.(playback.protocol, playback.sources)
+		this.#events.onLive?.(this.#isLive)
+		this.#airplay = false
+		this.#airplayRequested = false
+		await this.#enterAirplay(this.#startAt(playback, startTime) ?? 0, paused)
+	}
+
+	async #enterAirplay(startTime?: number, paused = this.#video.paused) {
 		if (this.#airplay) {
 			return
 		}
@@ -3013,7 +3046,6 @@ export class Player {
 		clearTimeout(this.#liveRefreshTimer)
 		const video = this.#video
 		const time = startTime ?? video.currentTime
-		const { paused } = video
 		this.#resume = { start: time, paused }
 		// The receiver starts from `#resume`; until it has metadata, `readyState` says so.
 		this.#resumePending = false
@@ -3068,6 +3100,30 @@ export class Player {
 		video.removeAttribute('src')
 		video.load()
 		await this.#load(this.#videoId, start, this.#protocolBeforeAirplay, { paused })
+	}
+
+	/** Where a load starts: the asked-for time, or where the viewer left off. */
+	#startAt({ durationSecs }: Playback, startTime: number | undefined): number | undefined {
+		// A live start is relative to the edge (negative); an absolute `?t=` means nothing there.
+		if (this.#isLive) {
+			return startTime !== undefined && startTime < 0 ? startTime : undefined
+		}
+
+		// Resume where the viewer left off, unless they had (nearly) finished the video. The position is
+		// applied by the player: asking YouTube to start mid-video changes the manifest and breaks SABR.
+		// oxlint-disable-next-line eslint/no-nested-ternary
+		const saved = this.#position.local
+			? getPlaybackPosition(this.#videoId)
+			: // oxlint-disable-next-line unicorn/no-nested-ternary
+				this.#position.resume?.videoId === this.#videoId
+				? this.#position.resume.seconds
+				: 0
+
+		const resumeAt =
+			// oxlint-disable-next-line typescript/strict-boolean-expressions
+			durationSecs && saved > 0 && saved < durationSecs * RESUME_CUTOFF_RATIO ? saved : undefined
+
+		return startTime ?? resumeAt
 	}
 
 	/** Shaka's `load()`, marked so a quality pick waits for it: see `selectQuality`. */
@@ -3129,36 +3185,11 @@ export class Player {
 				? `data:application/dash+xml;charset=utf-8,${encodeURIComponent(manifest.mpd)}`
 				: manifest.url
 
-		// Resume where the viewer left off, unless they had (nearly) finished the video. The position is
-		// applied by the player: asking YouTube to start mid-video changes the manifest and breaks SABR.
-		// oxlint-disable-next-line eslint/no-nested-ternary
-		const saved = this.#position.local
-			? getPlaybackPosition(this.#videoId)
-			: // oxlint-disable-next-line unicorn/no-nested-ternary
-				this.#position.resume?.videoId === this.#videoId
-				? this.#position.resume.seconds
-				: 0
-
-		const { durationSecs } = playback
-
-		const resumeAt =
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			durationSecs && saved > 0 && saved < durationSecs * RESUME_CUTOFF_RATIO ? saved : undefined
-
 		if (isStale()) {
 			return
 		}
 
-		// A live start is relative to the edge (negative); an absolute `?t=` means nothing there.
-		// oxlint-disable-next-line eslint/no-nested-ternary
-		const start = this.#isLive
-			? // oxlint-disable-next-line unicorn/no-nested-ternary
-				startTime !== undefined && startTime < 0
-				? startTime
-				: undefined
-			: (startTime ?? resumeAt)
-
-		await this.#loadShaka(player, manifestUri, start)
+		await this.#loadShaka(player, manifestUri, this.#startAt(playback, startTime))
 
 		if (isStale()) {
 			return

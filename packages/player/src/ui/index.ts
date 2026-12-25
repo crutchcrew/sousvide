@@ -89,6 +89,7 @@ export const Player = Object.assign(Root, {
 export {
 	getPlayerContext,
 	type PlayerEventMap,
+	type PlayerSpec,
 	type PlayerState,
 	type ProgressSegment,
 	type StoryboardSource,

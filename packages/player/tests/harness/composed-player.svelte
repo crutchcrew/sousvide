@@ -15,7 +15,14 @@
 		loadCues?: () => Promise<TranscriptCue[]>
 	} = $props()
 
-	let shown = $state<Parts>({
+	let shown = $state.raw<Parts>({
+		spec: {
+			videoId: 'dQw4w9WgXcQ',
+			type: 'video',
+			title: 'A video',
+			poster: '',
+			captions: ['English', 'German'].map((name) => ({ languageCode: name, name, kind: '' })),
+		},
 		controls: false,
 		keyboard: true,
 		segments: [],
@@ -28,14 +35,7 @@
 	})
 </script>
 
-<Player
-	videoId="dQw4w9WgXcQ"
-	title="A video"
-	poster=""
-	{backend}
-	captions={['English', 'German'].map((name) => ({ languageCode: name, name, kind: '' }))}
-	{loadCues}
->
+<Player spec={shown.spec} {backend} {loadCues}>
 	<Player.Video />
 	<Player.SpeedIndicator />
 	{#if shown.autoSkip}<Player.Skip start={10} end={20} mode="auto" />{/if}
