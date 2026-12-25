@@ -1,4 +1,5 @@
 ---
+import { hasSubscriptionGroup } from '#/features/feed/server/subscription-groups'
 import { signInUrl } from '#/server/auth/next-path'
 
 import SubscriptionsFeed from './_subscriptions-feed.astro'
@@ -9,6 +10,13 @@ if (!user) {
 	// oxlint-disable-next-line unicorn/prefer-module
 	return Astro.redirect(signInUrl(Astro.url))
 }
+
+const group = Astro.url.searchParams.get('group')
+
+if (group !== null && !hasSubscriptionGroup(user.id, group)) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return new Response(null, { status: 404 })
+}
 ---
 
-<SubscriptionsFeed user={user} tab="latest" />
+<SubscriptionsFeed user={user} tab="latest" group={group} />

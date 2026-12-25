@@ -493,8 +493,14 @@ export class Player {
 	#startup = true
 	/** A protocol switch kept the manual quality: pick it on the new tracks once they are known. */
 	#reselectManual = false
+	/** Set while Shaka's `load()` runs, the one that set it: see `selectQuality`. */
+	#shakaLoad: object | null = null
+	/** A quality the viewer picked while Shaka loads, applied once it is done: see `selectQuality`. */
+	#queuedQuality: { quality: QualitySelection | null } | null = null
 	/** What the last load resumes: see `#unreached`. */
 	#resume: Resume | null = null
+	/** A load unloaded the element and has not yet started the new stream as `#resume` says. */
+	#resumePending = false
 	/** Auto stays below this nominal height once decoding fell behind at it (this video only). */
 	#decodeCeiling = Infinity
 	/** What earlier videos showed this device can't decode (decode-caps.ts), read on each load. */
@@ -612,8 +618,20 @@ export class Player {
 			return
 		}
 
-		this.#manualQuality = quality && { height: quality.height, fps: quality.fps }
 		this.#autoplayed = false
+
+		/* Inside load(), configure() or selectVariantTrack() can break Shaka's first variant choice
+		 * (see `#refreshQualityLevels`). The menu shows the pick now; the load applies it when done. */
+		if (this.#shakaLoad !== null) {
+			this.#queuedQuality = { quality }
+			this.#publishQuality()
+
+			return
+		}
+
+		// A pick queued in a load that was replaced is older than this one.
+		this.#queuedQuality = null
+		this.#manualQuality = quality && { height: quality.height, fps: quality.fps }
 		this.#applyQualityMode(this.#startup)
 
 		if (quality !== null) {
@@ -1088,7 +1106,10 @@ export class Player {
 	}
 
 	#publishQuality() {
-		this.#events.onQualityLevels?.(this.qualityLevels(), this.#manualQuality)
+		const selected =
+			this.#queuedQuality === null ? this.#manualQuality : this.#queuedQuality.quality
+
+		this.#events.onQualityLevels?.(this.qualityLevels(), selected)
 	}
 
 	#refreshQualityLevels(trigger: NonNullable<DiagnosticEvent['trigger']>) {
@@ -1291,10 +1312,13 @@ export class Player {
 	/**
 	 * What the last load resumes, while the element doesn't show it yet, so a reload that replaces the
 	 * load keeps the viewer's place: an unloaded element reads as paused at 0, and until another video
-	 * is resolved it still plays the one before.
+	 * is resolved it still plays the one before. Once the new stream has metadata it still reads as
+	 * paused until the load starts it.
 	 */
 	#unreached(): Resume | null {
-		return this.#video.readyState === HAVE_NOTHING || this.#playback?.videoId !== this.#videoId
+		return this.#resumePending ||
+			this.#video.readyState === HAVE_NOTHING ||
+			this.#playback?.videoId !== this.#videoId
 			? this.#resume
 			: null
 	}
@@ -1544,6 +1568,7 @@ export class Player {
 
 			const paused = this.#pausedBeforeUnload(switching)
 			this.#resume = { start: startTime, paused }
+			this.#resumePending = true
 			await this.#unloadVideo(switching)
 			unloaded = true
 			this.#bandwidthSeed = seed
@@ -1553,6 +1578,9 @@ export class Player {
 			if (isStale()) {
 				return true
 			}
+
+			// The stream now plays, or stays paused, as `#resume` said; the element tells the truth again.
+			this.#resumePending = false
 
 			// Reported once the load worked, so a failed switch leaves the UI on the protocol in use.
 			this.#events.onProtocol?.(playback.protocol, playback.sources)
@@ -1590,20 +1618,49 @@ export class Player {
 
 			invariant.error('[player]', error)
 			this.#setStatus('error')
-			this.#events.onError?.(errorMessage(error))
+			this.#events.onError?.(this.#failureMessage(error))
 
 			return !unloaded
 		} finally {
 			if (!isStale()) {
-				this.#loadingId = null
-				this.#startFrameChecks()
-				this.#sabrProbeReloading = false
-				this.#airplayRequested = false
-				this.#watchColdStartStall()
-				// 'playing' may have fired during the load, which counts no playing time.
-				this.#updatePlayingClock()
+				this.#settleLoad(unloaded)
 			}
 		}
+	}
+
+	/** What the current load leaves behind, however it ended. */
+	#settleLoad(unloaded: boolean) {
+		this.#loadingId = null
+
+		// The element still shows the stream before, so it reads true again.
+		if (!unloaded) {
+			this.#resumePending = false
+		}
+
+		this.#startFrameChecks()
+		this.#sabrProbeReloading = false
+		this.#airplayRequested = false
+		this.#watchColdStartStall()
+		// 'playing' may have fired during the load, which counts no playing time.
+		this.#updatePlayingClock()
+		this.#applyQueuedQuality()
+	}
+
+	#applyQueuedQuality() {
+		const queued = this.#queuedQuality
+
+		if (queued === null) {
+			return
+		}
+
+		this.#queuedQuality = null
+		const { quality } = queued
+
+		// The pick came from the tracks before the load; Auto stands in when the new ones lack it.
+		const available =
+			quality === null || this.#qualityLevels.some((level) => sameQuality(level, quality))
+
+		this.selectQuality(available ? quality : null)
 	}
 
 	// oxlint-disable-next-line typescript/explicit-module-boundary-types
@@ -1903,7 +1960,7 @@ export class Player {
 						)
 						this.#markNetworkRecovery(error)
 						this.#setStatus('error')
-						this.#events.onError?.(errorMessage(error))
+						this.#events.onError?.(this.#failureMessage(error))
 					}
 
 					this.#scheduleStreamingRetry()
@@ -2043,6 +2100,21 @@ export class Player {
 			// oxlint-disable-next-line typescript/strict-boolean-expressions
 			this.#setStatus(buffering ? 'buffering' : 'ready')
 		})
+		player.getNetworkingEngine()?.addEventListener('retry', (event: Event) => {
+			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+			const { error } = event as Event & { error?: shaka.util.Error }
+
+			if (error && this.#mediaRefused(error)) {
+				event.preventDefault()
+
+				/* YouTube refuses every variant alike, so don't try them in turn; the next load resets this.
+				 * An index request can fail before Shaka picks a variant, when configure() breaks the load
+				 * (see `#refreshQualityLevels`). */
+				if (player.getVariantTracks().some(({ active }) => active)) {
+					player.configure('streaming.maxDisabledTime', 0)
+				}
+			}
+		})
 		player.addEventListener('error', (event: Event) => {
 			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
 			const error = (event as Event & { detail?: shaka.util.Error }).detail
@@ -2096,7 +2168,7 @@ export class Player {
 				)
 				this.#markNetworkRecovery(error)
 				this.#setStatus('error')
-				this.#events.onError?.(errorMessage(error))
+				this.#events.onError?.(this.#failureMessage(error))
 			}
 
 			if (
@@ -2515,6 +2587,39 @@ export class Player {
 		return now - this.#manifestFailedAt >= LIVE_MANIFEST_OUTAGE_MS
 	}
 
+	/**
+	 * Whether YouTube refuses this video for good: DASH is the last resort once the SABR session was
+	 * refused, so a 403 on DASH media whose URLs are still fresh is the same refusal. Asking again
+	 * can't help, and Shaka's retries outlast `ACCESS_RECOVERY_INTERVAL_MS`, so reloads would repeat
+	 * for ever behind a spinner.
+	 */
+	#mediaRefused(error: shaka.util.Error): boolean {
+		const playback = this.#playback
+
+		if (
+			!this.#sabrRecoveryAttempted ||
+			playback?.protocol !== 'dash' ||
+			httpStatus(error) !== 403
+		) {
+			return false
+		}
+
+		const url = failedRequestUrl(error)
+		const expiresAt = playbackExpiry(playback)
+
+		return (
+			url !== null &&
+			this.#backend.requestKind(url) === 'media' &&
+			(expiresAt === null || expiresAt * 1000 > Date.now())
+		)
+	}
+
+	#failureMessage(cause: unknown): string {
+		return cause instanceof shaka.util.Error && this.#mediaRefused(cause)
+			? SABR_ATTESTATION_ERROR
+			: errorMessage(cause)
+	}
+
 	#recoverSabr(error: shaka.util.Error, reportedErrors?: WeakSet<shaka.util.Error>): boolean {
 		return (
 			this.#recoverSabrAttestationStall(error, reportedErrors) ||
@@ -2540,7 +2645,7 @@ export class Player {
 				return true
 			}
 
-			if (!this.#refreshExpiredUrls('forbidden')) {
+			if (this.#mediaRefused(error) || !this.#refreshExpiredUrls('forbidden')) {
 				return false
 			}
 
@@ -2910,6 +3015,8 @@ export class Player {
 		const time = startTime ?? video.currentTime
 		const { paused } = video
 		this.#resume = { start: time, paused }
+		// The receiver starts from `#resume`; until it has metadata, `readyState` says so.
+		this.#resumePending = false
 		// oxlint-disable-next-line eslint/no-plusplus
 		const loadId = ++this.#loadId
 		await this.#unloadVideo()
@@ -2952,13 +3059,29 @@ export class Player {
 
 		this.#airplay = false
 		const video = this.#video
-		const time = video.currentTime
-		const { paused } = video
+		// A receiver that left before its stream loaded never had the position: keep where it would start.
+		const unreached = this.#unreached()
+		const time = unreached?.start ?? video.currentTime
+		const paused = unreached?.paused ?? video.paused
 		const start = this.#isLive ? undefined : time
 		this.#resume = { start, paused }
 		video.removeAttribute('src')
 		video.load()
 		await this.#load(this.#videoId, start, this.#protocolBeforeAirplay, { paused })
+	}
+
+	/** Shaka's `load()`, marked so a quality pick waits for it: see `selectQuality`. */
+	async #loadShaka(player: shaka.Player, manifestUri: string, start: number | undefined) {
+		const shakaLoad = {}
+		this.#shakaLoad = shakaLoad
+
+		try {
+			await player.load(manifestUri, start)
+		} finally {
+			if (this.#shakaLoad === shakaLoad) {
+				this.#shakaLoad = null
+			}
+		}
 	}
 
 	// oxlint-disable-next-line eslint/max-params
@@ -3035,7 +3158,7 @@ export class Player {
 				: undefined
 			: (startTime ?? resumeAt)
 
-		await player.load(manifestUri, start)
+		await this.#loadShaka(player, manifestUri, start)
 
 		if (isStale()) {
 			return
@@ -3044,6 +3167,7 @@ export class Player {
 		this.#installAirplaySource(player, playback)
 		this.#refreshQualityLevels('loaded')
 		this.#publishTracks()
+		this.#applyQueuedQuality()
 
 		if (!autoplay) {
 			return

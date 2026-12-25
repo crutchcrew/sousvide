@@ -66,7 +66,7 @@ die App abzumelden. Tokens laufen außerdem nach 180 Tagen ohne Nutzung ab, und 
 bei jeder Anfrage dein Passwort mit und erscheinen deshalb nicht in der Liste; wenn du dein Passwort
 änderst, werden auch sie abgemeldet.
 
-Eine App kann auch deine ganze Bibliothek als Datei herunterladen, samt deinen negativ bewerteten
+Eine App kann auch deine ganze Bibliothek außer Abo-Gruppen als Datei herunterladen, samt deinen negativ bewerteten
 Videos und deinen ausgeblendeten Kanälen und Videos, aber nur, wenn du das erlaubt hast: Die Seite,
 auf der du die App genehmigst, sagt es dir. Voller Zugriff allein umfasst das nicht. Eine App, die
 dein Passwort hat, kann die Datei ebenfalls herunterladen.

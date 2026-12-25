@@ -65,7 +65,7 @@ wylogować aplikację. Tokeny wygasają też po 180 dniach nieużywania, a zmian
 wszystkie połączone aplikacje. Aplikacje korzystające z uwierzytelniania Basic wysyłają zamiast tego
 twoje hasło z każdym żądaniem, więc nie pojawiają się na liście; zmiana hasła również je wylogowuje.
 
-Aplikacja może też pobrać całą twoją bibliotekę jako plik, razem z filmami ocenionymi negatywnie
+Aplikacja może też pobrać całą twoją bibliotekę oprócz grup subskrypcji jako plik, razem z filmami ocenionymi negatywnie
 oraz ukrytymi kanałami i filmami, ale tylko jeśli na to zezwolisz: informuje o tym strona, na której
 zatwierdzasz aplikację. Sam pełny dostęp tego nie obejmuje. Aplikacja, która ma twoje hasło, również
 może pobrać ten plik.

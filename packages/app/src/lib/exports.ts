@@ -28,6 +28,7 @@ const NEWPIPE_SUBSCRIPTIONS_ONLY = missing('This file has only subscriptions.')
 const FORMATS = {
 	sousvide: {
 		title: 'sousvide backup',
+		note: 'Subscription groups are not in the backup yet.',
 		sections: {
 			subscriptions: HELD,
 			playlists: HELD,

@@ -22,6 +22,8 @@ const DEFAULT_SPONSORBLOCK_URL = 'https://sponsor.ajay.app'
 
 const DEFAULT_DEARROW_URL = 'https://sponsor.ajay.app'
 
+const DEFAULT_DEARROW_THUMBNAIL_URL = 'https://dearrow-thumb.ajay.app'
+
 const DEFAULT_YOUTUBE_DISLIKES_URL = 'https://returnyoutubedislikeapi.com'
 
 const ipv4 = type('string.ip.v4')
@@ -203,6 +205,8 @@ export const configSchema = type({
 	SOUSVIDE_SPONSORBLOCK_URL: serviceBaseUrl.or("''").default(DEFAULT_SPONSORBLOCK_URL),
 	// Empty turns DeArrow off, the same way.
 	SOUSVIDE_DEARROW_URL: serviceBaseUrl.or("''").default(DEFAULT_DEARROW_URL),
+	// Empty keeps YouTube's thumbnails.
+	SOUSVIDE_DEARROW_THUMBNAIL_URL: serviceBaseUrl.or("''").default(DEFAULT_DEARROW_THUMBNAIL_URL),
 	SOUSVIDE_YOUTUBE_DISLIKES_ENABLED: type
 		.enumerated('true', 'false')
 		.configure({ message: 'Invalid option: expected one of "true"|"false"' })
@@ -297,6 +301,7 @@ const EMPTY_MEANS_OFF = new Set([
 	'SOUSVIDE_SPONSORBLOCK_URL',
 	'SPONSORBLOCK_URL',
 	'SOUSVIDE_DEARROW_URL',
+	'SOUSVIDE_DEARROW_THUMBNAIL_URL',
 ])
 
 /*
@@ -442,6 +447,8 @@ export const config = Object.freeze({
 	sponsorblockUrl: values.SOUSVIDE_SPONSORBLOCK_URL.replace(/\/+$/u, ''),
 	// Empty when the instance turns DeArrow off, like `sponsorblockUrl`.
 	dearrowUrl: values.SOUSVIDE_DEARROW_URL.replace(/\/+$/u, ''),
+	// Empty when the instance has no DeArrow thumbnail server.
+	dearrowThumbnailUrl: values.SOUSVIDE_DEARROW_THUMBNAIL_URL.replace(/\/+$/u, ''),
 	youtubeDislikesEnabled: values.SOUSVIDE_YOUTUBE_DISLIKES_ENABLED === 'true',
 	// The override or the default source, without a trailing slash.
 	youtubeDislikesUrl: (

@@ -1,5 +1,8 @@
 erDiagram
     users ||--o{ subscriptions : has
+    users ||--o{ subscription_groups : owns
+    subscription_groups ||--o{ subscription_group_channels : contains
+    subscriptions ||--o{ subscription_group_channels : "grouped in"
     users ||--o{ playlists : "owns (incl. WL, LL, HL)"
     users ||--o{ video_ratings : rates
     users ||--o| import_warmups : "import in progress"
@@ -48,6 +51,17 @@ erDiagram
         text userId PK,FK "cascade"
         text channelId PK,FK "idx"
         int createdAt "timestamp_ms"
+    }
+    subscription_groups {
+        text id PK "nanoid(16); UK(id, userId)"
+        text userId FK "cascade"
+        text name "UK(userId, name)"
+        int createdAt "timestamp_ms"
+    }
+    subscription_group_channels {
+        text groupId PK,FK "FK(groupId, userId), cascade"
+        text userId FK "in both FKs; idx(userId, channelId)"
+        text channelId PK,FK "FK(userId, channelId) to subscriptions, cascade"
     }
     playlists {
         text id PK "nanoid(16) or WL/LL/HL+userId"
