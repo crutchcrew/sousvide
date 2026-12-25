@@ -135,7 +135,7 @@ async function requestVideo(
 ): Promise<DocumentResponse> {
 	const innertube = await youtube()
 
-	return guard(client === 'VISIONOS' ? 'innertube-player' : 'innertube-browse', async () => {
+	return guard(path === '/player' ? 'innertube-document' : 'innertube-browse', async () => {
 		recordYoutubeRequest()
 
 		const response = await withTimeout(
@@ -210,11 +210,8 @@ export async function fetchVideoDocument(
 	const [player, next, android, health, info] = await Promise.all([
 		visionos,
 		withTimeout(request('/next', 'WEB'), NEXT_TIMEOUT_MS).catch((error) => {
-			invariant.warn(
-				'[video-document] /next',
-				videoId,
-				error instanceof Error ? error.message : 'Unknown error',
-			)
+			const reason = error instanceof Error ? error.message : 'Unknown error'
+			invariant.warn('[video-document] /next', videoId, reason)
 
 			return null
 		}),

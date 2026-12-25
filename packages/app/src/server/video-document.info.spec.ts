@@ -57,21 +57,23 @@ describe('fetchVideoDocument video info', () => {
 		}
 	})
 
-	it('still asks for the player while timeouts of /next hold the browse circuit open', async () => {
+	it('still asks for the player and the progressive format while the browse and playback circuits are open', async () => {
 		const timeout = new DOMException('The operation timed out.', 'TimeoutError')
 
-		for (let attempt = 0; attempt < 5; attempt += 1) {
-			// oxlint-disable-next-line eslint/no-await-in-loop -- Each call advances the same circuit.
-			await guard('innertube-browse', async () => {
-				throw timeout
-			}).catch(() => null)
+		async function fail(): Promise<never> {
+			throw timeout
 		}
+
+		for (let attempt = 0; attempt < 5; attempt += 1) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- Each round advances both circuits.
+			await Promise.allSettled([guard('innertube-browse', fail), guard('innertube-player', fail)])
+		}
+
+		const execute = mock(async () => ({ data: visionosPlayer }))
 
 		// SAFETY: requestVideo only calls actions.execute; the client's private fields prevent structural typing.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- A stub cannot implement the unused private client surface.
-		const client = {
-			actions: { execute: async () => ({ data: visionosPlayer }) },
-		} as unknown as Innertube
+		const client = { actions: { execute } } as unknown as Innertube
 
 		spyOn(youtubeModule, 'youtube').mockResolvedValue(client)
 
@@ -81,6 +83,7 @@ describe('fetchVideoDocument video info', () => {
 		})
 
 		expect(document).toMatchObject({ title: 'Transformers', nextMissing: true })
+		expect(execute).toHaveBeenCalledTimes(2)
 	})
 
 	for (const failure of ['rejects', 'hangs']) {
