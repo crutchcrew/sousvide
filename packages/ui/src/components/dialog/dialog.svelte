@@ -19,6 +19,7 @@
 		children,
 		'aria-labelledby': labelledBy,
 		'aria-describedby': describedBy,
+		closedby = 'any',
 		...rest
 	}: Props = $props()
 
@@ -63,18 +64,24 @@
 
 <!--
 	A native modal `<dialog>`: `showModal()` traps focus and restores it to the opener, Escape and
-	`closedby="any"` close it, and the click handler covers browsers without `closedby`. The element is
-	transparent; `DialogContent` draws the surface.
+	`closedby="any"` close it, and the handlers cover browsers without `closedby`. With
+	`closedby="none"` only the owner's `close()` does. The element is transparent; `DialogContent`
+	draws the surface.
 -->
 <dialog
 	bind:this={ref}
 	data-slot="dialog"
 	data-size={size}
 	class={['dialog', className]}
-	closedby="any"
+	{closedby}
 	onkeydown={wrapTab}
+	oncancel={(event) => {
+		if (closedby === 'none' && event.target === ref) {
+			event.preventDefault()
+		}
+	}}
 	onclick={(event) => {
-		if (event.target === ref) {
+		if (event.target === ref && closedby === 'any') {
 			ref?.close()
 		}
 	}}

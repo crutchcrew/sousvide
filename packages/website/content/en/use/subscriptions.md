@@ -44,6 +44,12 @@ Tick **Hide watched** beside the tabs to leave out videos you have watched (80% 
 video in your history when positions are not saved). The choice applies to both tabs and to the past
 streams on the Live page, and is kept on your account.
 
+To follow one topic at a time, select **New group**, name the group and tick its channels. A channel can be
+in several groups. The links above the tabs then show **All** channels, the **Ungrouped** ones or one
+group, on both tabs. **Edit group** renames the group on screen, changes its channels or deletes it.
+Deleting a group never unsubscribes you, and unsubscribing takes the channel out of its groups. Groups are
+kept on your account.
+
 The **Live** page, linked in the sidebar, has the streams: **Live now** for the channels that are
 streaming, with their number shown beside the sidebar link, and **Past streams** for the ones that
 ended recently.
@@ -66,7 +72,7 @@ you choose which kinds to import when it holds several. A file that no importer 
 
 | Format         | What to export                                                                                                                                                                                                                                                             | What it brings                                                                         |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| sousvide       | In sousvide, open Settings → Data and select **Download backup**. Upload the `.json` file. See [back up your library](library.md#back-up-your-library).                                                                                                                    | Everything in your library                                                             |
+| sousvide       | In sousvide, open Settings → Data and select **Download backup**. Upload the `.json` file. See [back up your library](library.md#back-up-your-library).                                                                                                                    | Everything in your library except subscription groups                                  |
 | Google Takeout | At [Google Takeout](https://takeout.google.com), choose YouTube and YouTube Music, then subscriptions, playlists and history, with JSON as the history format. Upload the whole `.zip`, or `subscriptions.csv`, the playlist `… videos.csv` files or `watch-history.json`. | Subscriptions, playlists, watch history                                                |
 | TubeHaus       | Choose **TubeHaus backup** and upload the version 1 `.json` file. The backup includes Watch later, watch times and saved positions. The Invidious export leaves these out.                                                                                                 | Subscriptions, playlists, history, ratings, hidden channels                            |
 | Invidious      | On your Invidious instance, open Settings → Import/Export data → Export data as JSON. Upload the `.json` file.                                                                                                                                                             | Subscriptions, playlists, watch history                                                |

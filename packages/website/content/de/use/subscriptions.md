@@ -47,6 +47,12 @@ abgespielt, oder jedes Video in deinem Verlauf, wenn keine Positionen gespeicher
 Auswahl gilt für beide Tabs und für die vergangenen Streams auf der Live-Seite und wird in deinem
 Konto gespeichert.
 
+Um einem Thema zu folgen, wähle **New group**, benenne die Gruppe und hake ihre Kanäle an. Ein Kanal kann
+in mehreren Gruppen sein. Die Links über den Tabs zeigen dann alle Kanäle (**All**), die ohne Gruppe
+(**Ungrouped**) oder eine Gruppe, auf beiden Tabs. **Edit group** benennt die angezeigte Gruppe um,
+ändert ihre Kanäle oder löscht sie. Das Löschen einer Gruppe beendet kein Abo, und wenn du ein Abo
+beendest, verlässt der Kanal seine Gruppen. Gruppen werden in deinem Konto gespeichert.
+
 Die Seite **Live**, die in der Seitenleiste verlinkt ist, enthält die Streams: **Live now** für die
 Kanäle, die gerade streamen, deren Zahl neben dem Link in der Seitenleiste steht, und
 **Past streams** für die, die vor Kurzem geendet haben.
@@ -72,7 +78,7 @@ mitbringen kannst:
 
 | Format         | Was du exportierst                                                                                                                                                                                                                                                           | Was es mitbringt                                                        |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| sousvide       | Öffne in sousvide Settings → Data und wähle **Download backup**. Lade die `.json`-Datei hoch. Siehe [Deine Bibliothek sichern](library.md#deine-bibliothek-sichern).                                                                                                         | Alles in deiner Bibliothek                                              |
+| sousvide       | Öffne in sousvide Settings → Data und wähle **Download backup**. Lade die `.json`-Datei hoch. Siehe [Deine Bibliothek sichern](library.md#deine-bibliothek-sichern).                                                                                                         | Alles in deiner Bibliothek außer Abo-Gruppen                            |
 | Google Takeout | Wähle bei [Google Takeout](https://takeout.google.com) YouTube und YouTube Music, dann Abos, Playlists und Verlauf, mit JSON als Format für den Verlauf. Lade die ganze `.zip` hoch oder `subscriptions.csv`, die Playlist-Dateien `… videos.csv` oder `watch-history.json`. | Abos, Playlists, Wiedergabeverlauf                                      |
 | TubeHaus       | Wähle **TubeHaus backup** und lade die `.json`-Datei der Version 1 hoch. Die Sicherung enthält auch Watch later, Bewertungen, Wiedergabezeitpunkte und Abspielpositionen, die im Invidious-Export fehlen.                                                                    | Abos, Playlists, Verlauf, ausgeblendete Kanäle                          |
 | Invidious      | Öffne auf deiner Invidious-Instanz Settings → Import/Export data → Export data as JSON. Lade die `.json`-Datei hoch.                                                                                                                                                         | Abos, Playlists, Wiedergabeverlauf                                      |

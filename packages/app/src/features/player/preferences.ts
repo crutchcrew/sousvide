@@ -53,6 +53,9 @@ export const playerPreferenceFields = {
 	'autoplay?': booleanField,
 	'keyboardShortcuts?': booleanField,
 	'showDislikes?': booleanField,
+	'dearrowTitles?': booleanField,
+	'dearrowThumbnails?': booleanField,
+	'dearrowCasual?': booleanField,
 	...sponsorBlockFields,
 	seekStep: type('unknown')
 		.pipe(Number)

@@ -1,5 +1,5 @@
 <!--
-  The Player tab: arrow-key skip, keyboard shortcuts, preferred qualities, the lowest quality the player may offer, dislike counts and SponsorBlock. Autoplay is the switch in the control bar.
+  The Player tab: arrow-key skip, keyboard shortcuts, preferred qualities, the lowest quality the player may offer, dislike counts, SponsorBlock and DeArrow. Autoplay is the switch in the control bar.
   With script the form saves through `PATCH /api/account/preferences`. Without it the form posts to its page, which saves through the
   same command: each checkbox posts a hidden 'false' before its 'true', and each slider, which needs script to move, gives way to a select.
 -->
@@ -19,6 +19,7 @@
 	} from '#/features/player/shared/preferences'
 	import type { SponsorBlockPreferences } from '#/lib/sponsorblock'
 
+	import DeArrowSettings from './dearrow-settings.svelte'
 	import SponsorBlockSettings from './sponsorblock-settings.svelte'
 
 	interface Props {
@@ -33,6 +34,13 @@
 		sponsorblockCategories: SponsorBlockPreferences
 		/** The instance has SponsorBlock turned on (`SOUSVIDE_SPONSORBLOCK_URL` is not empty). */
 		sponsorblockAvailable: boolean
+		dearrowTitles: boolean
+		dearrowThumbnails: boolean
+		dearrowCasual: boolean
+		/** The instance has DeArrow turned on (`SOUSVIDE_DEARROW_URL` is not empty). */
+		dearrowAvailable: boolean
+		/** The instance has a DeArrow thumbnail server (`SOUSVIDE_DEARROW_THUMBNAIL_URL` is not empty). */
+		dearrowThumbnailsAvailable: boolean
 		showDislikes: boolean
 		/** The instance has a dislike source (`SOUSVIDE_YOUTUBE_DISLIKES_ENABLED` is not `false`). */
 		dislikesAvailable: boolean
@@ -72,6 +80,15 @@
 
 	// svelte-ignore state_referenced_locally
 	let sponsorblockCategories = $state(props.sponsorblockCategories)
+
+	// svelte-ignore state_referenced_locally
+	let dearrowTitles = $state(props.dearrowTitles)
+
+	// svelte-ignore state_referenced_locally
+	let dearrowThumbnails = $state(props.dearrowThumbnails)
+
+	// svelte-ignore state_referenced_locally
+	let dearrowCasual = $state(props.dearrowCasual)
 
 	// svelte-ignore state_referenced_locally
 	let message = $state(props.saved ? 'Changes saved.' : '')
@@ -137,6 +154,9 @@
 					/* Absent when the instance has no dislike source, so a hidden switch never saves. */
 					...(props.dislikesAvailable && { showDislikes }),
 					...sponsorblockFields(),
+					/* Like `showDislikes`: a switch the page doesn't show never saves. */
+					...(props.dearrowAvailable && { dearrowTitles, dearrowCasual }),
+					...(props.dearrowAvailable && props.dearrowThumbnailsAvailable && { dearrowThumbnails }),
 				}),
 			})
 
@@ -277,6 +297,15 @@
 				bind:enabled={sponsorblock}
 				bind:segmentsOnHover={sponsorblockSegmentsOnHover}
 				bind:categories={sponsorblockCategories}
+				disabled={saving}
+			/>
+		{/if}
+		{#if props.dearrowAvailable}
+			<DeArrowSettings
+				bind:titles={dearrowTitles}
+				bind:thumbnails={dearrowThumbnails}
+				bind:casual={dearrowCasual}
+				thumbnailsAvailable={props.dearrowThumbnailsAvailable}
 				disabled={saving}
 			/>
 		{/if}
