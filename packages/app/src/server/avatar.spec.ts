@@ -179,11 +179,9 @@ describe('avatar', () => {
 				.tiff()
 				.toBuffer()
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(sharp(new TextEncoder().encode(svg)).metadata()).rejects.toThrow(
 				'unsupported image format',
 			)
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(sharp(tiff).metadata()).rejects.toThrow('unsupported image format')
 		})
 

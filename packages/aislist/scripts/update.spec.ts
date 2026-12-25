@@ -166,7 +166,6 @@ describe('updateAislist', () => {
 		it('fails when the upstream list is too short', async () => {
 			const { deps } = stubDeps({ upstream: '! comment\n@only\n' })
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(updateAislist(csvRow, { deps })).rejects.toThrow('upstream list has 1 entries')
 		})
 
@@ -178,7 +177,6 @@ describe('updateAislist', () => {
 				fetch: async () => new Response('', { status: await Promise.resolve(503) }),
 			}
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(updateAislist('', { deps: failing })).rejects.toThrow('answered 503')
 		})
 	})

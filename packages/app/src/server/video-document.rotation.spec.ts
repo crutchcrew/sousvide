@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
-import { rotateProxy } from '#tests/helpers/proxy-rotation'
+import { rotateProxy, stubFetch } from '#tests/helpers/proxy-rotation'
 
-import { fetchVideoDocument, loadVideoDocument, type VideoDocument } from './video-document'
+import { cached } from './cache'
+import {
+	fetchVideoDocument,
+	getVideoDocument,
+	loadVideoDocument,
+	type VideoDocument,
+} from './video-document'
 import * as rotation from './youtube-proxy-rotation'
 
 const VIDEO_ID = 'dQw4w9WgXcQ'
@@ -23,6 +29,7 @@ const playable = await documentWith('OK')
 describe('the video document and the bot check', () => {
 	afterEach(() => {
 		spyOn(rotation, 'requestProxyRotation').mockRestore()
+		spyOn(globalThis, 'fetch').mockRestore()
 	})
 
 	it('asks once more from a new address', async () => {
@@ -65,5 +72,21 @@ describe('the video document and the bot check', () => {
 
 		expect(await loadVideoDocument(VIDEO_ID, load)).toBe(refused)
 		expect(request).not.toHaveBeenCalled()
+	})
+	it('does not hand out the cached document of the old address during a rotation', async () => {
+		const { promise, resolve } = Promise.withResolvers<Response>()
+		spyOn(globalThis, 'fetch').mockImplementation(stubFetch(async () => promise))
+		const key = 'video:document:rotating001'
+		await cached(key, 60_000, async () => ({ ...playable, title: 'old address' }))
+
+		const flight = rotation.createProxyRotation({ url: 'http://proxy.test/rotate' })('bot check')
+		const asked = getVideoDocument('rotating001')
+		resolve(new Response('new address'))
+		await flight
+		// Stands in for the document YouTube would answer the new address with.
+		await cached(key, 60_000, async () => ({ ...playable, title: 'new address' }))
+
+		const document = await asked
+		expect(document.title).toBe('new address')
 	})
 })

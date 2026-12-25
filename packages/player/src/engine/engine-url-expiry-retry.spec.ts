@@ -18,7 +18,9 @@ describe('player engine URL expiry lookup retries', () => {
 		setSystemTime(START * 1000)
 	})
 
-	afterEach(() => setSystemTime())
+	afterEach(() => {
+		setSystemTime()
+	})
 
 	it.each([
 		['a server error', new Error('The watch document answered 503')],

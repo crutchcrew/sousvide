@@ -42,7 +42,9 @@ describe('player engine', () => {
 			setSystemTime(1_794_078_000 * 1000)
 		})
 
-		afterEach(() => setSystemTime())
+		afterEach(() => {
+			setSystemTime()
+		})
 
 		it.each([
 			'https://manifest.googlevideo.com/api/manifest/dash/expire/1794099600/id/abcdefghijk.1/',
