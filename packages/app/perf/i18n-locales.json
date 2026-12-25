@@ -1,0 +1,82 @@
+{
+	"be": {
+		"spike_page_title": "Праверка перакладу",
+		"spike_page_intro": "Сервер стварыў гэтую старонку на мове: {language}.",
+		"queue_heading": "Паглядзець пазней",
+		"queue_hint": "Захаваныя тут відэа застаюцца, пакуль вы іх не прыбераце.",
+		"queue_owner": "Захаваў(-ла) {name}",
+		"queue_add": "Дадаць відэа",
+		"queue_remove": "Прыбраць відэа",
+		"queue_count": "{count, plural, =0 {Пакуль нічога не захавана} one {Захаваны {shown} відэазапіс} few {Захавана {shown} відэазапісы} many {Захавана {shown} відэазапісаў} other {Захавана {shown} відэазапісу}}"
+	},
+	"de": {
+		"spike_page_title": "Übersetzungstest",
+		"spike_page_intro": "Der Server hat diese Seite auf {language} erstellt.",
+		"queue_heading": "Später ansehen",
+		"queue_hint": "Hier gespeicherte Videos bleiben, bis du sie entfernst.",
+		"queue_owner": "Gespeichert von {name}",
+		"queue_add": "Video hinzufügen",
+		"queue_remove": "Video entfernen",
+		"queue_count": "{count, plural, =0 {Noch nichts gespeichert} one {{shown} Video gespeichert} other {{shown} Videos gespeichert}}"
+	},
+	"es": {
+		"spike_page_title": "Prueba de idioma",
+		"spike_page_intro": "El servidor generó esta página en {language}.",
+		"queue_heading": "Ver más tarde",
+		"queue_hint": "Los vídeos que guardes aquí se quedan hasta que los quites.",
+		"queue_owner": "Guardado por {name}",
+		"queue_add": "Añadir un vídeo",
+		"queue_remove": "Quitar un vídeo",
+		"queue_count": "{count, plural, =0 {Aún no hay nada guardado} one {{shown} vídeo guardado} many {{shown} de vídeos guardados} other {{shown} vídeos guardados}}"
+	},
+	"fr": {
+		"spike_page_title": "Test de langue",
+		"spike_page_intro": "Le serveur a généré cette page en {language}.",
+		"queue_heading": "À regarder plus tard",
+		"queue_hint": "Les vidéos enregistrées ici restent jusqu’à ce que vous les retiriez.",
+		"queue_owner": "Enregistré par {name}",
+		"queue_add": "Ajouter une vidéo",
+		"queue_remove": "Retirer une vidéo",
+		"queue_count": "{count, plural, =0 {Rien d’enregistré pour le moment} one {{shown} vidéo enregistrée} many {{shown} de vidéos enregistrées} other {{shown} vidéos enregistrées}}"
+	},
+	"ja": {
+		"spike_page_title": "言語テスト",
+		"spike_page_intro": "サーバーはこのページを{language}で生成しました。",
+		"queue_heading": "後で見る",
+		"queue_hint": "ここに保存した動画は、削除するまで残ります。",
+		"queue_owner": "{name}さんが保存",
+		"queue_add": "動画を追加",
+		"queue_remove": "動画を削除",
+		"queue_count": "{count, plural, =0 {まだ何も保存されていません} other {{shown}本の動画を保存済み}}"
+	},
+	"pl": {
+		"spike_page_title": "Test języka",
+		"spike_page_intro": "Serwer wygenerował tę stronę w języku: {language}.",
+		"queue_heading": "Do obejrzenia",
+		"queue_hint": "Zapisane tu filmy zostają, dopóki ich nie usuniesz.",
+		"queue_owner": "Zapisane przez: {name}",
+		"queue_add": "Dodaj film",
+		"queue_remove": "Usuń film",
+		"queue_count": "{count, plural, =0 {Nic jeszcze nie zapisano} one {Zapisano {shown} film} few {Zapisano {shown} filmy} many {Zapisano {shown} filmów} other {Zapisano {shown} filmu}}"
+	},
+	"pt": {
+		"spike_page_title": "Teste de idioma",
+		"spike_page_intro": "O servidor gerou esta página em {language}.",
+		"queue_heading": "Assistir mais tarde",
+		"queue_hint": "Os vídeos salvos aqui ficam até você removê-los.",
+		"queue_owner": "Salvo por {name}",
+		"queue_add": "Adicionar um vídeo",
+		"queue_remove": "Remover um vídeo",
+		"queue_count": "{count, plural, =0 {Nada salvo ainda} one {{shown} vídeo salvo} many {{shown} de vídeos salvos} other {{shown} vídeos salvos}}"
+	},
+	"uk": {
+		"spike_page_title": "Перевірка перекладу",
+		"spike_page_intro": "Сервер створив цю сторінку мовою: {language}.",
+		"queue_heading": "Переглянути пізніше",
+		"queue_hint": "Збережені тут відео залишаються, доки ви їх не приберете.",
+		"queue_owner": "Зберіг(-ла) {name}",
+		"queue_add": "Додати відео",
+		"queue_remove": "Прибрати відео",
+		"queue_count": "{count, plural, =0 {Поки нічого не збережено} one {Збережено {shown} відеозапис} few {Збережено {shown} відеозаписи} many {Збережено {shown} відеозаписів} other {Збережено {shown} відеозапису}}"
+	}
+}

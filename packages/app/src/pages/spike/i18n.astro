@@ -1,0 +1,66 @@
+---
+/*
+ * The i18n spike (#56, docs/i18n-library.md). Never merged. `?strings=` picks how the island gets its
+ * text: `props` (default), `paraglide`, `ambient` (Paraglide without being told the language) or
+ * `dictionary` (the fallback).
+ */
+import { Page } from '@sousvide/ui/page'
+
+import QueueDictionary from '#/features/i18n-spike/client/queue-dictionary.svelte'
+import QueueParaglide from '#/features/i18n-spike/client/queue-paraglide.svelte'
+import QueueProps from '#/features/i18n-spike/client/queue-props.svelte'
+import { translate } from '#/features/i18n-spike/client/translate'
+import LateLine from '#/features/i18n-spike/late-line.astro'
+import { countForms } from '#/features/i18n-spike/plural'
+import { dictionaries } from '#/features/i18n-spike/server/dictionary'
+import Layout from '#/layouts/layout.astro'
+import * as m from '#/lib/paraglide/messages'
+import { getLocale } from '#/lib/paraglide/runtime'
+
+const locale = getLocale()
+
+const strings = Astro.url.searchParams.get('strings') ?? 'props'
+
+const requestedDelay = Number(Astro.url.searchParams.get('delay'))
+
+const delay = requestedDelay > 0 ? Math.min(requestedDelay, 500) : 0
+
+const name = 'Ada'
+
+const {
+	spike_page_title: _title,
+	spike_page_intro: _intro,
+	...islandDictionary
+} = dictionaries[locale]
+
+const title =
+	strings === 'dictionary'
+		? translate({ locale, dictionary: dictionaries[locale] }, 'spike_page_title', {})
+		: m.spike_page_title()
+---
+
+<Layout title={title} lang={locale}>
+	<Page size="narrow">
+		<h1 class="text-title">{title}</h1>
+		<LateLine delay={delay} />
+		{strings === 'props' && (
+			<QueueProps
+				client:load
+				locale={locale}
+				strings={{
+					heading: m.queue_heading(),
+					hint: m.queue_hint(),
+					owner: m.queue_owner({ name }),
+					add: m.queue_add(),
+					remove: m.queue_remove(),
+					count: countForms(locale, (count, shown) => m.queue_count({ count, shown })),
+				}}
+			/>
+		)}
+		{strings === 'paraglide' && <QueueParaglide client:load name={name} locale={locale} />}
+		{strings === 'ambient' && <QueueParaglide client:load name={name} />}
+		{strings === 'dictionary' && (
+			<QueueDictionary client:load name={name} locale={locale} dictionary={islandDictionary} />
+		)}
+	</Page>
+</Layout>

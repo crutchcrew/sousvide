@@ -1,0 +1,10 @@
+{
+	"spike_page_title": "Language spike",
+	"spike_page_intro": "The server rendered this page in {language}.",
+	"queue_heading": "Watch later",
+	"queue_hint": "Videos you save here stay until you remove them.",
+	"queue_owner": "Saved by {name}",
+	"queue_add": "Add a video",
+	"queue_remove": "Remove a video",
+	"queue_count": "{count, plural, =0 {Nothing saved yet} one {{shown} video saved} other {{shown} videos saved}}"
+}

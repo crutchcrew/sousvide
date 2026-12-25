@@ -30,9 +30,11 @@ interface Props {
 	title?: string
 	/** What link previews show for this page; omitted, they get the site-wide card. */
 	share?: ShareMeta | null
+	/** The language the page is written in. */
+	lang?: string
 }
 
-const { title, share = null } = Astro.props
+const { title, share = null, lang = 'en' } = Astro.props
 
 const pageTitle = title ? `${title} · sousvide` : 'sousvide'
 
@@ -61,7 +63,7 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 
 {/* The focus view locks scrolling only while its page is present, without changing the player's inline fullscreen lock. */}
 <html
-	lang="en"
+	lang={lang}
 	data-scheme={scheme}
 	data-viewer={viewerKey(Astro.locals.user)}
 	class="has-data-watch-focus:overscroll-y-contain has-data-[watch-focus=on]:overflow-hidden [@media(display-mode:standalone)]:overscroll-y-contain"

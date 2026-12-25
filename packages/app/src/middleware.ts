@@ -2,6 +2,7 @@ import { invariant } from '@crutchcrew/invariant'
 import type { APIContext, MiddlewareNext } from 'astro'
 import { defineMiddleware } from 'astro:middleware'
 
+import { paraglideMiddleware } from './lib/paraglide/server'
 import { anonymousBudgetDenial } from './server/anonymous-budget'
 import { routeOrApiNotFound } from './server/api-not-found'
 import { syncAppearanceCookies } from './server/appearance'
@@ -82,6 +83,13 @@ function syncPageAppearance(context: APIContext, response: Response): void {
 	) {
 		syncAppearanceCookies(context.locals.user, context.cookies)
 	}
+}
+
+/** Renders the page; the i18n spike's page (#56) runs in the language of its request. */
+async function render(context: APIContext, next: MiddlewareNext): Promise<Response> {
+	return context.routePattern === '/spike/i18n'
+		? paraglideMiddleware(context.request, async () => next())
+		: next()
 }
 
 /** The response that stops a request (documentation rules, a private instance, or the anonymous page budget), if any. */
@@ -168,7 +176,7 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 	const requestsBefore = getYoutubeRequestCount()
 
 	const response = await routeOrApiNotFound(context, async () => {
-		const routed = await (denial === null ? next() : next('/404'))
+		const routed = await (denial === null ? render(context, next) : next('/404'))
 
 		return routed
 	})
