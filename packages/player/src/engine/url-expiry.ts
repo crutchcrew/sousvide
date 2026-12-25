@@ -10,12 +10,11 @@ function expirySeconds(value: string | null): number | null {
 	return Number.isSafeInteger(seconds) ? seconds : null
 }
 
-/** From an upstream URL (`expire`), or the path of the signed HLS master (`/player/<id>/airplay/<exp>/…`). */
 export function urlExpiry(url: string): number | null {
 	try {
 		// A fixed base keeps root-relative URLs parseable outside the browser.
 		const { pathname, searchParams } = new URL(url, 'https://example.invalid')
-		const pathExpiry = /\/(?:expire|airplay)\/(?<seconds>[^/]+)\//u.exec(pathname)?.groups?.seconds
+		const pathExpiry = /\/expire\/(?<seconds>[^/]+)\//u.exec(pathname)?.groups?.seconds
 
 		return expirySeconds(pathExpiry ?? searchParams.get('expire'))
 	} catch {

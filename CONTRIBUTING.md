@@ -59,8 +59,9 @@ cd packages/app
 bun run e2e
 ```
 
-A change to HLS playback also has specs for WebKit, on synthetic streams. They need a Mac and
-Playwright's WebKit (`bun --bun playwright install webkit` once), no build, and don't run in CI:
+A change to HLS playback also has specs for WebKit and Chromium, on synthetic streams. They need a
+Mac and Playwright's WebKit (`bun --bun playwright install webkit` once), no build, and don't run in
+CI:
 
 ```sh
 cd packages/app

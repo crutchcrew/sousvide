@@ -16,7 +16,6 @@ async function read(page: Page) {
 
 /** Opens `stream` and plays it muted, which browsers allow without a gesture. */
 async function open(page: Page, stream: string): Promise<void> {
-	await page.request.delete('/lookup')
 	await page.addInitScript(() => {
 		document.addEventListener(
 			'loadstart',
@@ -44,12 +43,6 @@ async function expectPlaying(page: Page): Promise<void> {
 		.toBeGreaterThan(1)
 }
 
-async function lookups(page: Page): Promise<number> {
-	const response = await page.request.get('/lookup')
-
-	return Number(await response.text())
-}
-
 test.describe('HLS playback', () => {
 	test('a live stream plays, seeks back in its window, pauses and goes live again', async ({
 		page,
@@ -58,7 +51,7 @@ test.describe('HLS playback', () => {
 		await expectPlaying(page)
 
 		const started = await read(page)
-		expect(started.src).toMatch(/\/live\/master\.m3u8$/u)
+		expect(started.src).toMatch(/^blob:/u)
 		expect(started.end - started.start).toBeGreaterThan(30)
 		await expect(page.getByRole('button', { name: 'Live', exact: true })).toBeVisible()
 
@@ -78,10 +71,17 @@ test.describe('HLS playback', () => {
 		await page.keyboard.press('k')
 		await expect(page.locator('video')).toHaveJSProperty('paused', true)
 		const paused = await read(page)
-		await page.waitForTimeout(3000)
+
+		await expect
+			.poll(async () => {
+				const now = await read(page)
+
+				return now.end
+			})
+			.toBeGreaterThan(paused.end)
+
 		const later = await read(page)
 		expect(later.time).toBeCloseTo(paused.time, 1)
-		expect(later.end).toBeGreaterThan(paused.end)
 
 		await goLive.click()
 		await expect(page.locator('video')).toHaveJSProperty('paused', false)
@@ -90,7 +90,7 @@ test.describe('HLS playback', () => {
 		await expect(page.getByRole('alert')).toHaveCount(0)
 	})
 
-	test('a recorded video plays, seeks and pauses in Shaka', async ({ page }) => {
+	test('a recorded video plays, seeks and pauses', async ({ page }) => {
 		await open(page, 'recorded')
 		await expectPlaying(page)
 		const started = await read(page)
@@ -108,23 +108,6 @@ test.describe('HLS playback', () => {
 
 	test('a live stream that fails to load shows an error', async ({ page }) => {
 		await open(page, 'broken')
-		await expect(page.getByText(/^Playback failed \(media error \d/u)).toBeVisible()
-	})
-
-	test('a live stream in a browser without HLS shows why, and is asked for once @no-hls', async ({
-		page,
-	}) => {
-		// Newer Chromium builds may play HLS themselves.
-		await page.addInitScript(() => {
-			HTMLMediaElement.prototype.canPlayType = () => ''
-		})
-		await open(page, 'live')
-		await expect(
-			page.getByText(
-				"This live stream is only available as HLS, which this browser can't play. Try Safari.",
-			),
-		).toBeVisible()
-		await page.waitForTimeout(3000)
-		expect(await lookups(page)).toBe(1)
+		await expect(page.getByText(/^Playback failed \(Shaka 1001\)/u)).toBeVisible()
 	})
 })

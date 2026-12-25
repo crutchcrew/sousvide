@@ -12,8 +12,3 @@ export function isWirelessTarget(video: HTMLVideoElement): boolean {
 		video.webkitCurrentPlaybackTargetIsWireless === true
 	)
 }
-
-/** Whether the browser plays an HLS playlist set as the element's `src` (Safari, and some Chromium builds). */
-export function playsHlsNatively(video: HTMLVideoElement): boolean {
-	return video.canPlayType(AIRPLAY_MIME) !== ''
-}

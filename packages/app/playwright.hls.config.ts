@@ -3,8 +3,8 @@ import { env } from 'bun'
 import { defineConfig, devices } from '@playwright/test'
 
 /*
- * HLS playback in WebKit, and in a browser without HLS, against synthetic streams. Apart from the main
- * suite: it needs Playwright's WebKit, no app build, and a system that decodes H.264 and AAC (macOS).
+ * HLS playback in WebKit and Chromium against synthetic streams. Apart from the main suite: it needs
+ * Playwright's WebKit, no app build, and a system that decodes H.264 and AAC (macOS).
  */
 const port = env.E2E_HLS_PORT ?? '4403'
 
@@ -19,8 +19,8 @@ export default defineConfig({
 	reporter: 'list',
 	use: { baseURL, trace: 'retain-on-failure' },
 	projects: [
-		{ name: 'webkit', use: devices['Desktop Safari'], grepInvert: /@no-hls/u },
-		{ name: 'chromium', use: devices['Desktop Chrome'], grep: /@no-hls/u },
+		{ name: 'webkit', use: devices['Desktop Safari'] },
+		{ name: 'chromium', use: devices['Desktop Chrome'] },
 	],
 	webServer: {
 		command: 'bun ./tests/e2e-hls/serve.ts',

@@ -21,7 +21,7 @@ const playback: Playback = {
 	durationSecs: null,
 	live: null,
 	drm: null,
-	airplay: { url: master },
+	airplay: null,
 	sabr: null,
 	poToken: null,
 	poTokenMinted: false,
@@ -29,12 +29,7 @@ const playback: Playback = {
 }
 
 const backend: PlayerBackend = {
-	playback: async () => {
-		// Counted by the specs: a player that can't play the stream must not keep asking.
-		await fetch('/lookup', { method: 'POST' })
-
-		return playback
-	},
+	playback: async () => playback,
 	access: () => null,
 	renewAccess: async () => ({ retry: false }),
 	headers: () => ({}),
