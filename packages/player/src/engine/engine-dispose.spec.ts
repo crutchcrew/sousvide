@@ -93,4 +93,41 @@ describe('player engine disposal', () => {
 		expect(play).toHaveBeenCalledTimes(1)
 		await engine.dispose()
 	})
+
+	it.each([
+		['behind the edge', -30, 170],
+		['at the start of a window shorter than the offset', -500, 100],
+		['at the edge without an offset', undefined, 0],
+	])('starts a live stream on the receiver %s', async (_place, startTime, expected) => {
+		const { Player } = await import('./engine')
+		const video = document.createElement('video')
+		Object.defineProperty(video, 'webkitCurrentPlaybackTargetIsWireless', { value: true })
+		spyOn(video, 'play').mockResolvedValue()
+		const seekable = { length: 0, start: () => 100, end: () => 200 }
+		Object.defineProperty(video, 'seekable', { value: seekable })
+		const backend = fakeBackend()
+		backend.playback.mockResolvedValue(
+			playbackFactory.build({
+				mode: 'live',
+				durationSecs: null,
+				airplay: { url: 'http://localhost/live.m3u8' },
+			}),
+		)
+		const engine = new Player(video, backend)
+
+		await engine.load('abcdefghijk', startTime)
+		video.dispatchEvent(new Event('loadedmetadata'))
+		expect(video.currentTime).toBe(0)
+
+		// The window can be known only after the metadata.
+		seekable.length = 1
+		video.dispatchEvent(new Event('progress'))
+		expect(video.currentTime).toBe(expected)
+
+		// Once: from here on the viewer decides.
+		video.currentTime = 150
+		video.dispatchEvent(new Event('progress'))
+		expect(video.currentTime).toBe(150)
+		await engine.dispose()
+	})
 })

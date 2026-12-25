@@ -1,5 +1,7 @@
 import type { PlayerEventMap } from '@sousvide/player'
 
+import { onPlaylistChange, type PlaylistChange } from '#/lib/list-changes'
+
 import { patchWatch } from './watch-parts'
 
 interface Position {
@@ -82,6 +84,23 @@ function save({ videoId, seconds }: Position, leaving: boolean) {
 	}
 }
 
+/*
+ * The viewer changed the history, e.g. removed a video or marked it as watched, which a repeat would
+ * undo. Nothing is lost: a player that left has sent its last position already, and one that plays
+ * offers another.
+ */
+function dropPending({ detail: { playlistId, videoId } }: CustomEvent<PlaylistChange>) {
+	if (!playlistId.startsWith('HL')) {
+		return
+	}
+
+	if (videoId === undefined) {
+		pending.clear()
+	} else {
+		pending.delete(videoId)
+	}
+}
+
 /**
  * Sends each position `player` offers to the account, under the video it was offered for. Returns the
  * remover, which sends the last one.
@@ -93,6 +112,9 @@ export function savePositions(player: PositionSource): () => void {
 			sent.delete(videoId)
 		}
 	}
+
+	// It stays when the player goes, since the queue does.
+	onPlaylistChange(dropPending)
 
 	const off = player.on('position', ({ leaving, ...position }) => {
 		save(position, leaving)

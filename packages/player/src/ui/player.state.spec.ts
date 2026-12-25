@@ -103,6 +103,29 @@ describe('PlayerState', () => {
 		])
 	})
 
+	it('offers the last position once when a listener loads another video', async () => {
+		const { player, video, events } = await mounted(A)
+		player.on('position', ({ videoId }) => {
+			if (videoId === 'videoAAAAAA') {
+				player.load({ ...B, videoId: 'videoCCCCCC' })
+			}
+		})
+		playTo(video, 40)
+
+		player.load(B)
+		await sleep(0)
+
+		expect(player.videoId).toBe('videoCCCCCC')
+		expect(events.slice(2)).toEqual([
+			{ name: 'position', videoId: 'videoAAAAAA', seconds: 40, leaving: true },
+			{ name: 'videochange', videoId: 'videoCCCCCC' },
+		])
+		expect(engines.map(({ load }) => load.mock.calls[0]?.[0])).toEqual([
+			'videoAAAAAA',
+			'videoCCCCCC',
+		])
+	})
+
 	it('does not take an autoplay the browser blocked for a first play', async () => {
 		const { player, video, events } = await mounted(A)
 
