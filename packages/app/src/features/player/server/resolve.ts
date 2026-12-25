@@ -161,9 +161,12 @@ async function resolveChosenSabr(
 		return known
 	}
 
-	// Live and post-live DVR streams are manifest-backed. Prefer the direct client's DASH when it has one.
+	// Live and post-live DVR streams are manifest-backed. Prefer the direct client's DASH when it has one,
+	// and its HLS to WEB's, whose segments googlevideo refuses with 403 (seen 2026-12-25).
 	if (sabr.mode !== 'sabr') {
-		return known && known.mode !== 'sabr' && known.protocol === 'dash' ? known : sabr
+		return known && known.mode !== 'sabr' && (known.protocol === 'dash' || sabr.protocol === 'hls')
+			? known
+			: sabr
 	}
 
 	return known ? { ...sabr, sources: known.sources, airplay: known.airplay } : sabr
