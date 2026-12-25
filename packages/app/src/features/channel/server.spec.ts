@@ -23,7 +23,7 @@ import {
 	type ChannelInfo,
 	type Upload,
 } from '#/server/channel'
-import { channelsTable, videosTable } from '#/server/db/schema/youtube'
+import { channelsTable, videoDetailsTable, videosTable } from '#/server/db/schema/youtube'
 import { upsertVideo } from '#/server/library'
 import { circuitStates } from '#/server/upstream'
 import { UnavailableVideoError, type VideoInfo } from '#/server/video'
@@ -1481,12 +1481,32 @@ describe('channel server', () => {
 					)
 				}
 
-				const endedPlayer = mock<(id: string) => Promise<VideoInfo>>().mockResolvedValue(
+				/* As many newer uploads as one refresh asks about, all due again: they must not push it out. */
+				const dueAgain = Array.from({ length: 5 }, (_, index) => `dueAgain${index}00`)
+
+				for (const id of dueAgain) {
+					upsertVideo(
+						{
+							id,
+							channelId: streamChannelId,
+							title: 'Still public',
+							type: 'video',
+							publishedAt: new Date(Date.now() - 3_600_000),
+						},
+						tabDb,
+					)
+					tabDb
+						.insert(videoDetailsTable)
+						.values({ videoId: id, fetchedAt: new Date(Date.now() - 2 * 3_600_000) })
+						.run()
+				}
+
+				const endedPlayer = mock(async (id: string) =>
 					videoInfoFactory.build({
-						id: endedId,
+						id,
 						channelId: streamChannelId,
-						type: 'vod',
-						unlisted: true,
+						type: id === endedId ? 'vod' : 'video',
+						unlisted: id === endedId,
 					}),
 				)
 
@@ -1506,7 +1526,8 @@ describe('channel server', () => {
 					.all()
 
 				expect(types).toContainEqual({ id: endedId, type: 'vod', unlisted: true })
-				expect(endedPlayer.mock.calls).toEqual([[endedId]])
+				expect(endedPlayer.mock.calls).toHaveLength(5)
+				expect(endedPlayer.mock.calls.flat()).not.toContain(scheduledId)
 			})
 
 			it('marks the first copy of a channel whose only listed video is its reupload', async () => {

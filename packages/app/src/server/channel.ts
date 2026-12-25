@@ -3,7 +3,7 @@
 import { invariant } from '@crutchcrew/invariant'
 // The module has its own `type` locals, so arktype's builder takes another name.
 import { type as arkType } from 'arktype'
-import { and, desc, eq, gt, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
 import { XMLParser } from 'fast-xml-parser'
 import { Utils, YTNodes, type Helpers, type Misc } from 'youtubei.js'
 
@@ -675,7 +675,8 @@ async function checkDelistedUploads(
 		.from(videosTable)
 		.leftJoin(videoDetailsTable, eq(videoDetailsTable.videoId, videosTable.id))
 		.where(and(eq(videosTable.channelId, channelId), or(delisted, listedAgain)))
-		.orderBy(desc(videosTable.publishedAt))
+		/* Never asked first (SQLite sorts null lowest), so rows due again can't crowd the rest out. */
+		.orderBy(asc(fetchedAt), desc(videosTable.publishedAt))
 		.limit(DELISTED_CHECKS_MAX)
 
 	await mapLimit(rows, 4, async ({ id }) => {
