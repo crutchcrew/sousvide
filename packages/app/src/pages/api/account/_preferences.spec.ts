@@ -163,6 +163,33 @@ describe('PATCH /api/account/preferences', () => {
 		})
 	})
 
+	describe('DeArrow preferences', () => {
+		it('saves the posted switches and leaves the others at their defaults', async () => {
+			const { response, userId } = await patch({ dearrowTitles: false, dearrowCasual: true })
+			const row = db.select().from(usersTable).where(eq(usersTable.id, userId)).get()
+			const expected = { dearrowTitles: false, dearrowThumbnails: true, dearrowCasual: true }
+
+			expect(response.status).toBe(200)
+			expect(await response.json()).toMatchObject(expected)
+			expect(row?.preferences).toMatchObject(expected)
+		})
+
+		it('fills the defaults when reading an older preferences blob', async () => {
+			const id = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+			const row = await userRowFactory.transient({ db }).create({ id, username: `older-${id}` })
+
+			for (const key of ['dearrowTitles', 'dearrowThumbnails', 'dearrowCasual']) {
+				Reflect.deleteProperty(row.preferences, key)
+			}
+
+			expect(toUser(row).preferences).toMatchObject({
+				dearrowTitles: true,
+				dearrowThumbnails: true,
+				dearrowCasual: false,
+			})
+		})
+	})
+
 	describe('hide AI-generated channels preference', () => {
 		it('saves the choice on the account', async () => {
 			const { response, userId } = await patch({ hideAiChannels: false })

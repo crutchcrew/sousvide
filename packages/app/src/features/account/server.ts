@@ -93,6 +93,9 @@ export type PublicPreferences = Pick<
 	| 'sponsorblock'
 	| 'sponsorblockSegmentsOnHover'
 	| 'sponsorblockCategories'
+	| 'dearrowTitles'
+	| 'dearrowThumbnails'
+	| 'dearrowCasual'
 	| 'quality'
 	| 'cellularQuality'
 	| 'minimumQuality'
@@ -123,6 +126,9 @@ export function publicPreferences(preferences: Preferences): PublicPreferences {
 		sponsorblock: preferences.sponsorblock,
 		sponsorblockSegmentsOnHover: preferences.sponsorblockSegmentsOnHover,
 		sponsorblockCategories: preferences.sponsorblockCategories,
+		dearrowTitles: preferences.dearrowTitles,
+		dearrowThumbnails: preferences.dearrowThumbnails,
+		dearrowCasual: preferences.dearrowCasual,
 		quality: preferences.quality,
 		cellularQuality: preferences.cellularQuality,
 		minimumQuality: preferences.minimumQuality,
