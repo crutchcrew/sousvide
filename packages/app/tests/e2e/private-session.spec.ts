@@ -31,7 +31,10 @@ async function endPrivate(page: Page): Promise<void> {
 async function playTo(page: Page, seconds: number): Promise<void> {
 	await page.locator('video').evaluate((video: HTMLVideoElement, at) => {
 		video.currentTime = at
+		// The element itself stays paused, and one that says so hasn't played.
+		Object.defineProperty(video, 'paused', { configurable: true, value: false })
 		video.dispatchEvent(new Event('playing'))
+		Reflect.deleteProperty(video, 'paused')
 		video.dispatchEvent(new Event('pause'))
 	}, seconds)
 }
