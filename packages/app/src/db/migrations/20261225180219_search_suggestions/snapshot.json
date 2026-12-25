@@ -1,9 +1,11 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "638601a3-de2d-45fb-9e99-d64996795322",
+  "id": "df73ae61-ebcb-4852-8860-61909a541f67",
   "prevIds": [
-    "726933a7-533e-4b07-ba63-15a65c70ac6c"
+    "0f6a635a-2faf-4d7e-b40c-c148471c0386",
+    "655dd4e6-74a8-455f-8fbb-76d8507337e3",
+    "c78cea66-4943-4f56-b506-ab07e7e23024"
   ],
   "ddl": [
     {
@@ -92,6 +94,14 @@
     },
     {
       "name": "playlists",
+      "entityType": "tables"
+    },
+    {
+      "name": "subscription_group_channels",
+      "entityType": "tables"
+    },
+    {
+      "name": "subscription_groups",
       "entityType": "tables"
     },
     {
@@ -1250,7 +1260,7 @@
       "type": "text",
       "notNull": true,
       "autoincrement": false,
-      "default": "'{\"autoplay\":false,\"playbackDiagnostics\":false,\"quality\":\"auto\",\"cellularQuality\":\"auto\",\"minimumQuality\":\"144p\",\"speed\":1,\"volume\":100,\"captions\":[],\"relatedVideos\":true,\"watchHistory\":true,\"savePlayerPosition\":true,\"seekStep\":10,\"keyboardShortcuts\":true,\"showDislikes\":true,\"sponsorblock\":true,\"sponsorblockSegmentsOnHover\":false,\"sponsorblockCategories\":{\"sponsor\":{\"segment\":false,\"button\":true},\"selfpromo\":{\"segment\":false,\"button\":false},\"interaction\":{\"segment\":false,\"button\":false},\"intro\":{\"segment\":false,\"button\":true},\"outro\":{\"segment\":false,\"button\":true},\"preview\":{\"segment\":false,\"button\":false},\"music_offtopic\":{\"segment\":false,\"button\":true},\"filler\":{\"segment\":false,\"button\":false},\"poi_highlight\":{\"segment\":false,\"button\":false},\"exclusive_access\":{\"segment\":false,\"button\":true}},\"colorScheme\":\"system\",\"defaultHome\":\"home\",\"onboarded\":false,\"recommendVods\":true,\"recommendLive\":false,\"recommendStations\":true,\"hideAiChannels\":true,\"hideWatched\":false,\"searchSuggestions\":true}'",
+      "default": "'{\"autoplay\":false,\"playbackDiagnostics\":false,\"quality\":\"auto\",\"cellularQuality\":\"auto\",\"minimumQuality\":\"144p\",\"speed\":1,\"volume\":100,\"captions\":[],\"relatedVideos\":true,\"watchHistory\":true,\"savePlayerPosition\":true,\"seekStep\":10,\"keyboardShortcuts\":true,\"showDislikes\":true,\"sponsorblock\":true,\"sponsorblockSegmentsOnHover\":false,\"sponsorblockCategories\":{\"sponsor\":{\"segment\":false,\"button\":true},\"selfpromo\":{\"segment\":false,\"button\":false},\"interaction\":{\"segment\":false,\"button\":false},\"intro\":{\"segment\":false,\"button\":true},\"outro\":{\"segment\":false,\"button\":true},\"preview\":{\"segment\":false,\"button\":false},\"music_offtopic\":{\"segment\":false,\"button\":true},\"filler\":{\"segment\":false,\"button\":false},\"poi_highlight\":{\"segment\":false,\"button\":false},\"exclusive_access\":{\"segment\":false,\"button\":true}},\"dearrowTitles\":true,\"dearrowThumbnails\":true,\"dearrowCasual\":false,\"colorScheme\":\"system\",\"defaultHome\":\"home\",\"onboarded\":false,\"recommendVods\":true,\"recommendLive\":false,\"recommendStations\":true,\"hideAiChannels\":true,\"hideWatched\":false,\"searchSuggestions\":true}'",
       "generated": null,
       "entityType": "columns"
     },
@@ -1447,6 +1457,76 @@
     {
       "table": "playlists",
       "name": "updatedAt",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription_group_channels",
+      "name": "groupId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription_group_channels",
+      "name": "userId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription_group_channels",
+      "name": "channelId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription_groups",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription_groups",
+      "name": "userId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription_groups",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "subscription_groups",
+      "name": "createdAt",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -1747,6 +1827,16 @@
     {
       "table": "videos",
       "name": "unavailable",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "videos",
+      "name": "unlisted",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -2071,6 +2161,24 @@
       ],
       "isUnique": true,
       "where": "(\"playlists\".\"kind\" is not null)",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "subscription_group_channels",
+      "name": "subscription_group_channels_user",
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false
+        },
+        {
+          "value": "channelId",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -2521,6 +2629,55 @@
       "entityType": "fks"
     },
     {
+      "table": "subscription_group_channels",
+      "name": "subscription_group_channels_group",
+      "columns": [
+        "groupId",
+        "userId"
+      ],
+      "tableTo": "subscription_groups",
+      "columnsTo": [
+        "id",
+        "userId"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": true,
+      "entityType": "fks"
+    },
+    {
+      "table": "subscription_group_channels",
+      "name": "subscription_group_channels_subscription",
+      "columns": [
+        "userId",
+        "channelId"
+      ],
+      "tableTo": "subscriptions",
+      "columnsTo": [
+        "userId",
+        "channelId"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": true,
+      "entityType": "fks"
+    },
+    {
+      "table": "subscription_groups",
+      "name": "fk_subscription_groups_userId_users_id_fk",
+      "columns": [
+        "userId"
+      ],
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "subscriptions",
       "name": "fk_subscriptions_userId_users_id_fk",
       "columns": [
@@ -2694,6 +2851,16 @@
       "entityType": "pks"
     },
     {
+      "table": "subscription_group_channels",
+      "name": "subscription_group_channels_pk",
+      "columns": [
+        "groupId",
+        "channelId"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "subscriptions",
       "name": "subscriptions_pk",
       "columns": [
@@ -2840,6 +3007,15 @@
       "entityType": "pks"
     },
     {
+      "table": "subscription_groups",
+      "name": "subscription_groups_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "channels",
       "name": "channels_pk",
       "columns": [
@@ -2872,6 +3048,26 @@
       "columns": [
         "userId",
         "title"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "subscription_groups",
+      "name": "subscription_groups_userId_name_unique",
+      "columns": [
+        "userId",
+        "name"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "subscription_groups",
+      "name": "subscription_groups_id_userId_unique",
+      "columns": [
+        "id",
+        "userId"
       ],
       "nameExplicit": false,
       "entityType": "uniques"
