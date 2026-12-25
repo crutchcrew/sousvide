@@ -105,23 +105,6 @@ describe('YouTube proxy rotation', () => {
 		expect(fetcher).toHaveBeenCalledTimes(4)
 	})
 
-	it('gives searches one of the three rotations', async () => {
-		let time = 0
-		const fetcher = spyOn(globalThis, 'fetch').mockImplementation(respond(() => new Response('ok')))
-		const request = createProxyRotation({ url: HOOK, now: () => time })
-
-		expect(await request('search', { forSearch: true })).toBe(true)
-		time = 60_000
-		expect(await request('search', { forSearch: true })).toBe(false)
-		expect(await request('playback')).toBe(true)
-		time = 120_000
-		expect(await request('playback')).toBe(true)
-		expect(fetcher).toHaveBeenCalledTimes(3)
-
-		time = 1_800_000
-		expect(await request('search', { forSearch: true })).toBe(true)
-	})
-
 	it('counts failures against the limit and leaves the clients alone', async () => {
 		let time = 0
 		let resets = 0

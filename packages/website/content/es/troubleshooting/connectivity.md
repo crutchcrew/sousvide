@@ -100,10 +100,14 @@ YouTube la acepte.
 - Las peticiones que fallan al mismo tiempo comparten una sola rotación.
 - Entre rotaciones pasan al menos 60 segundos y hay como máximo tres en 30 minutos. Las siguientes
   se omiten.
-- Las búsquedas reciben como máximo una de esas tres. La búsqueda de una persona puede detener los
-  vídeos que otras están viendo en la misma instancia.
-- Un vídeo que ya se estaba reproduciendo puede detenerse, porque sus URL de streaming pertenecen a
-  la dirección anterior. Recarga la página.
+- Las búsquedas reciben como máximo una de esas tres, y solo cuando nadie ha reproducido un vídeo a
+  través de la instancia durante 15 minutos, porque una rotación puede detener los vídeos en
+  reproducción. Hasta entonces, una búsqueda rechazada muestra el error habitual. Los 15 minutos
+  también vuelven a empezar cuando sousvide se reinicia. Si siempre hay alguien viendo un vídeo, la
+  búsqueda sigue rechazada hasta que termine la reproducción o cambies tú la dirección del proxy.
+- Una rotación por la comprobación antibots no espera: un vídeo que ya se estaba reproduciendo puede
+  detenerse, porque sus URL de streaming pertenecen a la dirección anterior. Tras cualquier rotación,
+  también puede pasarle a un vídeo que llevaba más de 15 minutos en pausa. Recarga la página.
 - Cada rotación escribe una línea de log `[youtube-proxy] rotation result=...` con su motivo y se
   cuenta en `sousvide_youtube_proxy_rotations_total` por `result` (`ok`, `failed` o `skipped`).
-  Mientras las rotaciones se omiten, solo se registra la primera.
+  Mientras las rotaciones se omiten por la misma causa, solo se registra la primera.

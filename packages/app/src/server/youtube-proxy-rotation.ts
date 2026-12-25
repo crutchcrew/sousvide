@@ -2,6 +2,7 @@ import { invariant } from '@crutchcrew/invariant'
 
 import { config } from './config'
 import { counter } from './metrics'
+import { maybeWatching, notePlayback } from './playback-activity'
 
 const ROTATION_TIMEOUT_MS = 45_000
 
@@ -13,8 +14,8 @@ const WINDOW_MS = 30 * 60_000
 const MAX_PER_WINDOW = 3
 
 /**
- * A rotation cuts off videos that still play for everyone on the instance, and a refused search does not
- * mean videos are refused. So searches get one per window, which leaves two for the bot check.
+ * A refused search does not mean videos are refused. So searches get one per window, which leaves two
+ * for the bot check, and none while someone may be watching: a rotation cuts off videos that still play.
  */
 const MAX_FOR_SEARCH_PER_WINDOW = 1
 
@@ -64,6 +65,15 @@ export async function rotationSettled(signal?: AbortSignal | null): Promise<void
 	}
 }
 
+/**
+ * Called before stream URLs are handed out, cached ones included: playback may start any moment, so a
+ * search must not rotate the address now, and those of an address on its way out must not be used.
+ */
+export async function beginPlayback(): Promise<void> {
+	notePlayback()
+	await rotationSettled()
+}
+
 /** A point in time to hand to `overlapsRotation` later. */
 export function rotationMark(): number {
 	return active > 0 ? -1 : started
@@ -93,22 +103,25 @@ interface RotationOptions {
 	url?: string
 	now?: () => number
 	reset?: () => void
+	watching?: (now: number) => boolean
 }
 
 /**
  * Asks the proxy for a new address. Resolves true once it has one, false when there is no rotation
- * URL, the limits skipped the request or the proxy did not answer 2xx. The clock and the reset are
- * injectable so the limits can be tested without waiting half an hour.
+ * URL, the request was skipped (the limits, or a search while someone may be watching) or the proxy did
+ * not answer 2xx. The clock, the reset and the playback check are injectable so the limits can be tested
+ * without waiting half an hour.
  */
 export function createProxyRotation({
 	url,
 	now = Date.now,
 	reset = notifyRotation,
+	watching = maybeWatching,
 }: RotationOptions): (reason: string, request?: RotationRequest) => Promise<boolean> {
 	let flight: Promise<boolean> | undefined
 	let lastFinished = -Infinity
 	let attempts: { at: number; forSearch: boolean }[] = []
-	let skipLogged = false
+	let skipLogged: 'limits' | 'watching' | undefined
 
 	async function rotate(endpoint: string, reason: string): Promise<boolean> {
 		started += 1
@@ -166,14 +179,23 @@ export function createProxyRotation({
 		if (time - lastFinished < COOLDOWN_MS || attempts.length >= MAX_PER_WINDOW || searchSpent) {
 			// Every request that meets the bot check lands here while the limits hold: count them all,
 			// log the first.
-			record('skipped', reason, !skipLogged)
-			skipLogged = true
+			record('skipped', reason, skipLogged !== 'limits')
+			skipLogged = 'limits'
+
+			return Promise.resolve(false)
+		}
+
+		// Nothing is awaited between this and the start of the rotation. Playback that begins after it
+		// waits for the new address.
+		if (forSearch && watching(time)) {
+			record('skipped', `someone may be watching, ${reason}`, skipLogged !== 'watching')
+			skipLogged = 'watching'
 
 			return Promise.resolve(false)
 		}
 
 		attempts.push({ at: time, forSearch })
-		skipLogged = false
+		skipLogged = undefined
 
 		const current = rotate(url, reason).finally(() => {
 			flights.delete(current)

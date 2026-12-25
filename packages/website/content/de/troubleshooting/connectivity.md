@@ -99,10 +99,14 @@ neue Adresse garantiert nicht, dass YouTube sie akzeptiert.
 - Anfragen, die gleichzeitig fehlschlagen, teilen sich eine Rotation.
 - Zwischen Rotationen liegen mindestens 60 Sekunden, und es gibt höchstens drei in 30 Minuten.
   Weitere werden übersprungen.
-- Suchen bekommen höchstens eine dieser drei Rotationen. Die Suche einer Person kann Videos anhalten,
-  die andere auf derselben Instanz gerade ansehen.
-- Ein Video, das bereits lief, kann stehen bleiben, weil seine Stream-URLs zur alten Adresse
-  gehören. Lade die Seite neu.
+- Suchen bekommen höchstens eine dieser drei Rotationen, und nur, wenn seit 15 Minuten niemand über
+  die Instanz ein Video abgespielt hat, denn eine Rotation kann laufende Videos anhalten. Bis dahin
+  zeigt eine abgelehnte Suche den üblichen Fehler. Auch nach einem Neustart von sousvide beginnen die
+  15 Minuten von vorn. Sieht immer jemand ein Video an, bleibt die Suche abgelehnt, bis die Wiedergabe
+  endet oder du die Adresse des Proxys selbst wechselst.
+- Eine Rotation wegen des Bot-Checks wartet nicht: Ein Video, das bereits lief, kann stehen bleiben,
+  weil seine Stream-URLs zur alten Adresse gehören. Nach jeder Rotation gilt das auch für ein Video,
+  das länger als 15 Minuten pausiert war. Lade die Seite neu.
 - Jede Rotation schreibt eine Log-Zeile `[youtube-proxy] rotation result=...` mit ihrem Grund und
   zählt in `sousvide_youtube_proxy_rotations_total` nach `result` (`ok`, `failed` oder `skipped`).
-  Solange Rotationen übersprungen werden, wird nur die erste protokolliert.
+  Solange Rotationen aus demselben Grund übersprungen werden, wird nur die erste protokolliert.

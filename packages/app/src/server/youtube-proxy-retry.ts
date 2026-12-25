@@ -69,7 +69,7 @@ export async function retryOnNewAddress<T>(label: string, attempt: () => Promise
 
 /**
  * Retries a search that Google refused on a new address. Videos may still play on the refused one, so
- * searches get fewer rotations.
+ * searches get fewer rotations, and none while someone may be watching.
  */
 export async function retrySearchOnNewAddress<T>(attempt: () => Promise<T>): Promise<T> {
 	return retryAfterRotation('search', attempt, {
