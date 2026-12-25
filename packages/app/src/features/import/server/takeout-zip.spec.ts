@@ -258,5 +258,6 @@ describe('Takeout ZIP', () => {
 		expect(total).toBe(SIZE)
 		// Reading it whole would add the full 150 MB, which no collection can free, and a copy while joining the chunks.
 		expect(peak).toBeLessThan(SIZE)
-	})
+		// Packing and inflating 150 MB is seconds of CPU work: a slow CI runner has needed more than the default 5 s.
+	}, 30_000)
 })
