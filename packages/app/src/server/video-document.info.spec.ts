@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
+
+import type { Innertube } from 'youtubei.js'
 
 import { videoInfoFactory } from '#tests/factories/video'
 import { documentPlayerFactory } from '#tests/factories/video-document'
 
+import { guard } from './upstream'
 import { fetchVideoDocument } from './video-document'
+import * as youtubeModule from './youtube'
 
 /* The VISIONOS player response the document is built from carries no microformat. */
 const visionosPlayer = documentPlayerFactory.build({ microformat: undefined })
@@ -45,6 +49,40 @@ function missingNext(failure: string) {
 }
 
 describe('fetchVideoDocument video info', () => {
+	afterEach(() => {
+		mock.restore()
+
+		for (const circuit of Object.values(globalThis.sousvideUpstreamCircuits ?? {})) {
+			Object.assign(circuit, { state: 'closed', failures: 0, openedAt: 0 })
+		}
+	})
+
+	it('still asks for the player while timeouts of /next hold the browse circuit open', async () => {
+		const timeout = new DOMException('The operation timed out.', 'TimeoutError')
+
+		for (let attempt = 0; attempt < 5; attempt += 1) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- Each call advances the same circuit.
+			await guard('innertube-browse', async () => {
+				throw timeout
+			}).catch(() => null)
+		}
+
+		// SAFETY: requestVideo only calls actions.execute; the client's private fields prevent structural typing.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- A stub cannot implement the unused private client surface.
+		const client = {
+			actions: { execute: async () => ({ data: visionosPlayer }) },
+		} as unknown as Innertube
+
+		spyOn(youtubeModule, 'youtube').mockResolvedValue(client)
+
+		const document = await fetchVideoDocument('dQw4w9WgXcQ', undefined, {
+			probe: probeUnknown,
+			loadInfo: loading(null),
+		})
+
+		expect(document).toMatchObject({ title: 'Transformers', nextMissing: true })
+	})
+
 	for (const failure of ['rejects', 'hangs']) {
 		it(`keeps the playable document when /next ${failure}`, async () => {
 			const document = await fetchVideoDocument('dQw4w9WgXcQ', missingNext(failure), {
