@@ -1,0 +1,15 @@
+{
+	"$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+	"name": "sousvide-aislist",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [{ "pattern": "aislist.crutchcrew.org", "custom_domain": true }],
+	// Without an id, the first `wrangler deploy` creates the namespace and writes its id here
+	"kv_namespaces": [{ "binding": "LISTS" }],
+	// AiSList regenerates its channel id list at 03:00, 11:00 and 19:00 UTC and commits it within 15 minutes
+	"triggers": { "crons": ["30 3,11,19 * * *"] },
+	// Logs what a refresh did, but not requests, which would record the addresses of sousvide instances
+	"observability": { "enabled": true, "logs": { "invocation_logs": false } },
+}
