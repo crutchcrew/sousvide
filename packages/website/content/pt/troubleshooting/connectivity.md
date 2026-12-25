@@ -92,13 +92,21 @@ nova identidade de visitante, e as URLs de stream que ele tinha guardado. Ele te
 requisição que falhou. Se ela também falhar, você vê o erro de sempre. Um novo endereço não garante
 que o YouTube o aceite.
 
-- Só a verificação anti-bot pede um novo endereço. Um vídeo privado ou com restrição de idade não
+- A verificação anti-bot pede um novo endereço, assim como uma busca que o Google responde com a
+  página "Sorry...". Um vídeo privado ou com restrição de idade não
   pede.
 - Requisições que falham ao mesmo tempo compartilham uma única rotação.
 - As rotações têm pelo menos 60 segundos de intervalo e são no máximo três a cada 30 minutos. As
   seguintes são ignoradas.
-- Um vídeo que já estava tocando pode parar, porque as URLs de stream dele pertencem ao endereço
-  antigo. Recarregue a página.
+- As buscas ficam com no máximo uma dessas três, e só quando ninguém abriu nem reproduziu um vídeo pela
+  instância nos últimos 15 minutos, porque uma rotação pode parar os vídeos em reprodução. Até lá, uma
+  busca recusada mostra o erro de sempre. Os 15 minutos também recomeçam quando o sousvide reinicia. Se
+  sempre houver alguém assistindo, a busca continua recusada até a reprodução parar ou você
+  trocar o endereço do proxy manualmente. Depois disso, reinicie o sousvide, porque ele guarda URLs de
+  stream do endereço antigo.
+- Uma rotação por causa da verificação anti-bot não espera: um vídeo que já estava tocando pode parar,
+  porque as URLs de stream dele pertencem ao endereço antigo. Depois de qualquer rotação, isso também
+  vale para um vídeo que ficou pausado por mais de 15 minutos. Recarregue a página.
 - Cada rotação escreve uma linha de log `[youtube-proxy] rotation result=...` com o motivo e é
   contada em `sousvide_youtube_proxy_rotations_total` por `result` (`ok`, `failed` ou `skipped`).
-  Enquanto as rotações são ignoradas, só a primeira é registrada.
+  Enquanto as rotações são ignoradas pela mesma causa, só a primeira é registrada.

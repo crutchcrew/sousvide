@@ -87,14 +87,21 @@ sousvide then starts over what belonged to the old address: its YouTube clients,
 identity, and the stream URLs it had kept. It tries the failed request once more. If that also
 fails, you see the usual error. A new address does not guarantee that YouTube accepts it.
 
-- Only the bot check asks for a new address. A private or age-restricted video does not.
+- The bot check asks for a new address, and so does a search that Google answers with its "Sorry..."
+  page. A private or age-restricted video does not.
 - Requests that fail at the same time share one rotation.
 - Rotations are at least 60 seconds apart and at most three in any 30 minutes. Later ones are skipped.
-- A video that was already playing may stop, because its stream URLs belong to the old address.
-  Reload the page.
+- Searches get at most one of those three, and only when nobody has opened or played a video through
+  the instance for 15 minutes, because a rotation can stop videos that are playing. Until then, a refused search
+  shows the usual error. The 15 minutes also start over when sousvide restarts. If someone is always
+  watching, search stays refused until playback stops or you change the proxy's address yourself.
+  Restart sousvide after that, because it keeps stream URLs of the old address.
+- A rotation for the bot check does not wait: a video that was already playing may stop, because its
+  stream URLs belong to the old address. After any rotation, so may a video that was paused for longer
+  than 15 minutes. Reload the page.
 - Each rotation writes a `[youtube-proxy] rotation result=...` log line with its reason and counts in
   `sousvide_youtube_proxy_rotations_total` by `result` (`ok`, `failed` or `skipped`). While
-  rotations are skipped, only the first one is logged.
+  rotations are skipped for the same cause, only the first one is logged.
 
 ### The WARP sidecar
 

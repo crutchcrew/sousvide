@@ -1,6 +1,7 @@
 import { Agent, request } from 'node:https'
 import { Readable } from 'node:stream'
 
+import { notePlayback } from './playback-activity'
 import { acrossRotation, youtubeProxyFor } from './youtube-proxy'
 
 /**
@@ -60,6 +61,11 @@ async function fetchThroughProxy(url: URL, init: UpstreamInit, proxy: string): P
  */
 // oxlint-disable-next-line typescript/promise-function-async
 export function upstreamFetch(url: URL, init: UpstreamInit): Promise<Response> {
+	// Every media and stream playlist request goes through here, whatever player it serves.
+	if (url.hostname.endsWith('.googlevideo.com')) {
+		notePlayback()
+	}
+
 	const proxy = youtubeProxyFor(url)
 
 	if (proxy !== undefined) {

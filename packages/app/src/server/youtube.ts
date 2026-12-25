@@ -1,7 +1,8 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
-import { Innertube, YTNodes, type Helpers } from 'youtubei.js'
+import { type } from 'arktype'
+import { Innertube, Utils, YTNodes, type Helpers } from 'youtubei.js'
 
 import { captureResponse } from './canary-response'
 import type { VideoType } from './db/schema/youtube'
@@ -62,6 +63,17 @@ export function isBotCheckReason(reason?: string): boolean {
 	}
 
 	return false
+}
+
+const SORRY_PAGE = type(/<title>Sorry\.\.\.<\/title>/u)
+
+/**
+ * Whether Google sent its "Sorry..." page in place of an InnerTube answer: it refuses the server's
+ * address, for that endpoint alone. Seen 2026-12-23, when search got it (403) while player and browse
+ * requests still worked. youtubei.js keeps the body in the error's `info`.
+ */
+export function isRefusedAddress(error: Error): boolean {
+	return error instanceof Utils.InnertubeError && SORRY_PAGE.allows(error.info)
 }
 
 /**
