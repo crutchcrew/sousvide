@@ -487,6 +487,8 @@ export const BODY_LIMITS = {
 	/** An avatar upload, and the most a Gravatar import reads from gravatar.com. */
 	avatar: 2 * 1024 * 1024,
 	progress: 1024,
+	/** A subscription group with its channels: some 35,000 ids. */
+	subscriptionGroup: 1024 * 1024,
 	/** A SABR request through the player proxy. */
 	proxy: 1024 * 1024,
 } as const

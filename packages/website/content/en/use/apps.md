@@ -63,8 +63,8 @@ days without use, and changing your password signs out every connected app. Apps
 authentication send your password with each request instead, so they don't appear in the list;
 changing your password signs them out too.
 
-An app can also download your whole library as a file, with your disliked videos and your hidden
-channels and videos in it, but only if you allowed that: the page where you approve the app says so.
+An app can also download your library, except subscription groups, as a file, with your disliked
+videos and your hidden channels and videos in it, but only if you allowed that: the page where you approve the app says so.
 Full access alone doesn't include it. An app that has your password can download the file too.
 
 ## What works
