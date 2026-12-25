@@ -1,3 +1,4 @@
+import type { VideoInfo } from './video'
 import type { PlayerResponse, VideoDocument } from './video-document-types'
 
 export function basicMetadata(
@@ -80,4 +81,28 @@ export function liveMetadata(
 	}
 
 	return result
+}
+
+/*
+ * The VISIONOS player response carries no microformat, so the publish date, category and live start
+ * come from the video info the web watch page reads. A microformat value, when present, wins.
+ */
+function isoOrNull(ms: number | null): string | null {
+	return ms !== null && Number.isFinite(ms) ? new Date(ms).toISOString() : null
+}
+
+export function withVideoInfo(document: VideoDocument, info: VideoInfo | null): VideoDocument {
+	if (info === null) {
+		return document
+	}
+
+	const published = isoOrNull(info.publishedAt)
+
+	return {
+		...document,
+		publishDate:
+			document.publishDate === '' && published !== null ? published : document.publishDate,
+		genre: document.genre === '' ? (info.genre ?? '') : document.genre,
+		startedAt: info.isLive ? isoOrNull(info.startedAt) : null,
+	}
 }

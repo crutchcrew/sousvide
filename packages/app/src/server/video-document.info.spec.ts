@@ -30,7 +30,36 @@ async function probeUnknown() {
 	return health
 }
 
+function missingNext(failure: string) {
+	return async function request(path: string) {
+		if (path === '/next') {
+			if (failure === 'rejects') {
+				throw new Error('status code 403')
+			}
+
+			return Promise.withResolvers<never>().promise
+		}
+
+		return { player: visionosPlayer }
+	}
+}
+
 describe('fetchVideoDocument video info', () => {
+	for (const failure of ['rejects', 'hangs']) {
+		it(`keeps the playable document when /next ${failure}`, async () => {
+			const document = await fetchVideoDocument('dQw4w9WgXcQ', missingNext(failure), {
+				probe: probeUnknown,
+				loadInfo: loading(null),
+			})
+
+			expect(document).toMatchObject({
+				title: 'Transformers',
+				nextMissing: true,
+				recommended: [],
+			})
+		})
+	}
+
 	it('fills the publish date and genre from the video info when the player has no microformat', async () => {
 		const info = videoInfoFactory.build({ publishedAt: Date.UTC(2009, 9, 25), genre: 'Music' })
 
