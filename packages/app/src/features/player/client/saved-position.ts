@@ -87,6 +87,13 @@ function save({ videoId, seconds }: Position, leaving: boolean) {
  * remover, which sends the last one.
  */
 export function savePositions(player: PositionSource): () => void {
+	// The viewer may have changed what the server holds since the last player, e.g. "Mark as watched".
+	for (const videoId of sent.keys()) {
+		if (!inFlight.has(videoId)) {
+			sent.delete(videoId)
+		}
+	}
+
 	const off = player.on('position', ({ leaving, ...position }) => {
 		save(position, leaving)
 	})

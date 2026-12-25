@@ -190,6 +190,22 @@ describe('savePositions', () => {
 		await sleep(0)
 	})
 
+	it('saves the same second again for a new player, since the server may hold another by then', async () => {
+		const first = fakePlayer({ videoId: A, seconds: 20 })
+		savePositions(first.player)()
+		await sleep(0)
+
+		// Meanwhile "Mark as watched" stored the video's end.
+		const { player, offer } = fakePlayer({ videoId: A, seconds: 20 })
+		savePositions(player)
+		offer(A, 20)
+
+		expect(saves()).toEqual([
+			[`/api/watch/${A}`, '{"progress":20}'],
+			[`/api/watch/${A}`, '{"progress":20}'],
+		])
+	})
+
 	it('saves a position again after its request failed', async () => {
 		fetchSpy.mockResolvedValueOnce(Response.json({}, { status: 503 }))
 		const { player, offer } = fakePlayer({ videoId: A, seconds: null })
