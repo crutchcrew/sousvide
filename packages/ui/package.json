@@ -29,7 +29,7 @@
 		"astro": "^7.5.2",
 		"astrobook": "https://github.com/crutchcrew/astrobook/releases/download/v0.14.0-crutchcrew.3/astrobook-0.14.0-crutchcrew.3.tgz",
 		"svelte": "^5.61.1",
-		"svelte-check": "^4.8.1",
+		"svelte-check": "^4.8.2",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^6.0.3",
 		"vite": "^8.4.5"
