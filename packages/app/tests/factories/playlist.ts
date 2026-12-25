@@ -75,6 +75,7 @@ export const youtubePlaylistFactory = Factory.define<YT.Playlist, YoutubePlaylis
 				subtitle: null,
 			},
 			items: transientParams.items ?? [],
+			page: {},
 			has_continuation: transientParams.next !== undefined,
 			next: transientParams.next,
 		}) as unknown as YT.Playlist,

@@ -7,7 +7,7 @@ not here, sousvide does not read it. Version-matched prose lives at
 
 Rules that apply to all of them:
 
-- Empty values count as unset (except `SOUSVIDE_SPONSORBLOCK_URL` and `SOUSVIDE_DEARROW_URL`, where empty turns the feature off).
+- Empty values count as unset (except `SOUSVIDE_SPONSORBLOCK_URL`, `SOUSVIDE_DEARROW_URL` and `SOUSVIDE_DEARROW_THUMBNAIL_URL`, where empty turns the feature off).
 - Invalid configuration stops startup when `NODE_ENV=production` (the image sets it) and logs
   `Invalid configuration:` with each variable and the reason. Outside production it logs a warning
   and falls back to the default for each invalid variable.
@@ -65,10 +65,10 @@ Rules that apply to all of them:
 
 ## YouTube outbound proxy
 
-| Variable                            | Type / allowed values                     | Default | Meaning                                                                                                                                                                              |
-| ----------------------------------- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SOUSVIDE_YOUTUBE_PROXY`            | absolute `http://` URL, no credentials    | unset   | HTTP proxy with CONNECT, such as `http://proxy:3128`. Every Google and YouTube request leaves through it; SponsorBlock, Return YouTube Dislike and the AiSList download stay direct. |
-| `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | absolute `http(s)://` URL, no credentials | unset   | POSTed for a new address on a YouTube bot check, then the failed request is retried once. Needs `SOUSVIDE_YOUTUBE_PROXY`. At least 60 s apart, at most three per 30 minutes.         |
+| Variable                            | Type / allowed values                     | Default | Meaning                                                                                                                                                                                                                                                                            |
+| ----------------------------------- | ----------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_YOUTUBE_PROXY`            | absolute `http://` URL, no credentials    | unset   | HTTP proxy with CONNECT, such as `http://proxy:3128`. Every Google and YouTube request leaves through it; SponsorBlock, Return YouTube Dislike and the AiSList download stay direct.                                                                                               |
+| `SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL` | absolute `http(s)://` URL, no credentials | unset   | POSTed for a new address on a YouTube bot check, or on a refused search when nobody opened or played a video for 15 minutes, then the failed request is retried once. Needs `SOUSVIDE_YOUTUBE_PROXY`. At least 60 s apart, at most three per 30 minutes, one of them for searches. |
 
 A server on a cloud address that gets YouTube's bot check can use this. The proxy must send all
 traffic from one address, because Google video URLs only work from the address that asked for them.
@@ -89,9 +89,10 @@ It needs outbound UDP. If the build cannot find `git`, install it on the Docker 
 
 ## DeArrow
 
-| Variable               | Type / allowed values                                        | Default                    | Meaning                                                                                                          |
-| ---------------------- | ------------------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_DEARROW_URL` | `http(s)` URL without query or fragment, or empty to disable | `https://sponsor.ajay.app` | Base URL of the DeArrow server for voted titles and thumbnails. Empty turns lookups off. No page shows them yet. |
+| Variable                         | Type / allowed values                                        | Default                          | Meaning                                                                                                          |
+| -------------------------------- | ------------------------------------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_DEARROW_URL`           | `http(s)` URL without query or fragment, or empty to disable | `https://sponsor.ajay.app`       | Base URL of the DeArrow server for voted titles and thumbnails. Empty turns lookups off. No page shows them yet. |
+| `SOUSVIDE_DEARROW_THUMBNAIL_URL` | `http(s)` URL without query or fragment, or empty to disable | `https://dearrow-thumb.ajay.app` | Base URL of the DeArrow thumbnail server. Empty hides the thumbnails setting. No page shows them yet.            |
 
 ## YouTube dislikes
 

@@ -84,7 +84,7 @@ Otwórz **Settings → Data** i wybierz **Download backup**, aby pobrać jeden p
 biblioteką: subskrypcjami, playlistami z ich prywatnością, opisem i kolejnością, listą Watch later,
 filmami ocenionymi pozytywnie i negatywnie, historią oglądania z pozycją w każdym filmie oraz
 ukrytymi kanałami i filmami. Plik zawiera też prywatne playlisty, więc nie udostępniaj go innym. Nie
-ma w nim konta, ustawień ani wyborów dotyczących rekomendacji (**Not interested**, **Don't recommend
+ma w nim konta, ustawień, grup subskrypcji ani wyborów dotyczących rekomendacji (**Not interested**, **Don't recommend
 channel**).
 
 Na początku zaznaczone jest wszystko. Kopia zawiera tylko to, co zaznaczone, więc aby była pełna,
@@ -106,14 +106,14 @@ Aby przenieść bibliotekę do innej aplikacji, wybierz jej format w tej samej s
 Data**, odznacz to, czego nie chcesz zabierać, i pobierz plik. Czego dany format nie pomieści, widać
 tam wraz z powodem.
 
-| Format          | Dla                                                                         | Co zachowuje                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, na tym lub innym serwerze                                         | Wszystko: subskrypcje, playlisty, filmy ocenione pozytywnie i negatywnie, Watch later, historię z czasami i pozycjami, ukryte kanały i filmy   |
-| Google Takeout  | Aplikacje, które importują Google Takeout, na przykład LibreTube i TubeHaus | Subskrypcje, playlisty z opisem i prywatnością, filmy ocenione pozytywnie, Watch later, historię z czasami, ale bez pozycji                    |
-| FreeTube        | FreeTube                                                                    | Subskrypcje, playlisty z opisem, filmy ocenione pozytywnie jako Favorites, Watch later, historię z czasami i pozycjami                         |
-| Invidious       | Invidious                                                                   | Subskrypcje, playlisty z opisem i prywatnością, filmy ocenione pozytywnie i Watch later jako prywatne playlisty, historię bez czasów i pozycji |
-| TubeHaus        | TubeHaus                                                                    | Subskrypcje, playlisty, filmy ocenione pozytywnie i Watch later jako playlisty, historię bez czasów i pozycji                                  |
-| OPML            | Czytniki kanałów i każda aplikacja, która importuje OPML                    | Tylko subskrypcje                                                                                                                              |
+| Format          | Dla                                                                         | Co zachowuje                                                                                                                                                         |
+| --------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, na tym lub innym serwerze                                         | Wszystko oprócz grup subskrypcji: subskrypcje, playlisty, filmy ocenione pozytywnie i negatywnie, Watch later, historię z czasami i pozycjami, ukryte kanały i filmy |
+| Google Takeout  | Aplikacje, które importują Google Takeout, na przykład LibreTube i TubeHaus | Subskrypcje, playlisty z opisem i prywatnością, filmy ocenione pozytywnie, Watch later, historię z czasami, ale bez pozycji                                          |
+| FreeTube        | FreeTube                                                                    | Subskrypcje, playlisty z opisem, filmy ocenione pozytywnie jako Favorites, Watch later, historię z czasami i pozycjami                                               |
+| Invidious       | Invidious                                                                   | Subskrypcje, playlisty z opisem i prywatnością, filmy ocenione pozytywnie i Watch later jako prywatne playlisty, historię bez czasów i pozycji                       |
+| TubeHaus        | TubeHaus                                                                    | Subskrypcje, playlisty, filmy ocenione pozytywnie i Watch later jako playlisty, historię bez czasów i pozycji                                                        |
+| OPML            | Czytniki kanałów i każda aplikacja, która importuje OPML                    | Tylko subskrypcje                                                                                                                                                    |
 
 Formaty dla NewPipe i Piped:
 

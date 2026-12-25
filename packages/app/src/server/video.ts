@@ -16,6 +16,7 @@ import { notifyVideoFetched } from './video-fetched'
 import {
 	isBotCheck,
 	isBotCheckReason,
+	isPrivateReason,
 	isVideoId,
 	parseLockup,
 	withTimeout,
@@ -53,6 +54,8 @@ export interface VideoInfo {
 	 */
 	likeCount: number | null
 	membersOnly: boolean
+	/** Playable by link but not listed by its channel; null when the response doesn't say. */
+	unlisted: boolean | null
 	/** Epoch ms when a live stream started; null for VODs, upcoming streams, and offline. */
 	startedAt: number | null
 	/** YouTube category (e.g. "Music", "Science & Technology"). Null when absent. */
@@ -115,8 +118,8 @@ function isKnownStationMetadata(title: string, description: string): boolean {
 }
 
 /**
- * A player response with no `videoDetails`: the video is gone (deleted, private or taken down).
- * Distinct from members-only, which still has full metadata. Per PLAN.md, only
+ * A player response with no `videoDetails`: the video is gone (deleted or taken down; a private one
+ * answers `LOGIN_REQUIRED`, see `isPrivateReason`). Distinct from members-only, which still has full metadata. Per PLAN.md, only
  * `playability_status.status === 'ERROR'` (with no details) counts — a bot check / rate-limit
  * response (e.g. `LOGIN_REQUIRED`, "confirm you're not a bot") must not be mistaken for it.
  * Exported for unit testing.
@@ -171,6 +174,7 @@ export function videoInfoToLibraryVideoInfo(info: VideoInfo): LibraryVideoInfo {
 		membersOnly: info.membersOnly,
 		// A successful full player fetch is proof the video plays — heals a wrongly `unavailable` row.
 		unavailable: false,
+		unlisted: info.unlisted ?? undefined,
 	}
 }
 
@@ -231,6 +235,8 @@ async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 		)
 	) {
 		const reason = info.playability_status?.reason
+
+		unavailableInvariant(!isPrivateReason(reason), () => videoId)
 
 		throw new YoutubeBlockedError(reason, isBotCheckReason(reason))
 	}
@@ -306,6 +312,7 @@ async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 		publishedAt,
 		likeCount: null,
 		membersOnly,
+		unlisted: basic_info.is_unlisted ?? null,
 		startedAt,
 		genre,
 		license,
@@ -397,6 +404,7 @@ export async function readFreshVideo(
 		publishedAt: row.video.publishedAt?.getTime() ?? null,
 		likeCount: null,
 		membersOnly: row.video.membersOnly,
+		unlisted: row.video.unlisted,
 		startedAt: null,
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof
 		genre: typeof extra?.genre === 'string' ? extra.genre : null,

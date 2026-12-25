@@ -83,8 +83,9 @@ See [recommendation settings](settings.md#recommendations).
 Go to **Settings → Data** and select **Download backup** for one `.json` file with your whole
 library: subscriptions, playlists with their privacy, description and order, Watch later, liked and
 disliked videos, watch history with your position in each video, and hidden channels and videos.
-Private playlists are included, so keep the file private. Your account, your settings and your
-recommendation choices (**Not interested**, **Don't recommend channel**) are not in it.
+Private playlists are included, so keep the file private. Your account, your settings, your
+subscription groups and your recommendation choices (**Not interested**, **Don't recommend channel**)
+are not in it.
 
 Everything is ticked at first. The backup has only what is ticked, so for a full one leave every box
 ticked.
@@ -104,14 +105,14 @@ To take your library to another app, pick its format in the same section of **Se
 untick what you want to leave out, and download the file. What a format can't hold is shown there
 with the reason.
 
-| Format          | For                                                               | What it keeps                                                                                                                                      |
-| --------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, on this server or another one                           | Everything: subscriptions, playlists, liked and disliked videos, Watch later, history with times and positions, hidden channels and videos         |
-| Google Takeout  | Apps that import a Google Takeout, such as LibreTube and TubeHaus | Subscriptions, playlists with their description and privacy, liked videos, Watch later, history with times but without positions                   |
-| FreeTube        | FreeTube                                                          | Subscriptions, playlists with their description, liked videos as Favorites, Watch later, history with times and positions                          |
-| Invidious       | Invidious                                                         | Subscriptions, playlists with their description and privacy, liked videos and Watch later as private playlists, history without times or positions |
-| TubeHaus        | TubeHaus                                                          | Subscriptions, playlists, liked videos and Watch later as playlists, history without times or positions                                            |
-| OPML            | Feed readers, and any app that imports OPML                       | Subscriptions only                                                                                                                                 |
+| Format          | For                                                               | What it keeps                                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| sousvide backup | sousvide, on this server or another one                           | Everything but subscription groups: subscriptions, playlists, liked and disliked videos, Watch later, history with times and positions, hidden channels and videos |
+| Google Takeout  | Apps that import a Google Takeout, such as LibreTube and TubeHaus | Subscriptions, playlists with their description and privacy, liked videos, Watch later, history with times but without positions                                   |
+| FreeTube        | FreeTube                                                          | Subscriptions, playlists with their description, liked videos as Favorites, Watch later, history with times and positions                                          |
+| Invidious       | Invidious                                                         | Subscriptions, playlists with their description and privacy, liked videos and Watch later as private playlists, history without times or positions                 |
+| TubeHaus        | TubeHaus                                                          | Subscriptions, playlists, liked videos and Watch later as playlists, history without times or positions                                                            |
+| OPML            | Feed readers, and any app that imports OPML                       | Subscriptions only                                                                                                                                                 |
 
 The formats for NewPipe and Piped:
 

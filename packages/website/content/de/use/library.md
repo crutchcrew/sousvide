@@ -90,7 +90,7 @@ Empfehlungen aus. Siehe [Empfehlungseinstellungen](settings.md#empfehlungen).
 deiner ganzen Bibliothek: Abos, Playlists mit Sichtbarkeit, Beschreibung und Reihenfolge, Watch
 later, positiv und negativ bewertete Videos, den Wiedergabeverlauf mit deiner Position in jedem
 Video sowie ausgeblendete Kanäle und Videos. Private Playlists sind enthalten, halte die Datei also
-unter Verschluss. Dein Konto, deine Einstellungen und deine Angaben zu Empfehlungen (**Not
+unter Verschluss. Dein Konto, deine Einstellungen, deine Abo-Gruppen und deine Angaben zu Empfehlungen (**Not
 interested**, **Don't recommend channel**) sind nicht enthalten.
 
 Anfangs ist alles angehakt. Die Sicherung enthält nur, was angehakt ist, lass für eine vollständige
@@ -112,14 +112,14 @@ Um deine Bibliothek in eine andere App mitzunehmen, wähle im selben Abschnitt u
 Data** deren Format, entferne die Häkchen bei allem, was nicht mit soll, und lade die Datei
 herunter. Was ein Format nicht aufnehmen kann, steht dort mit dem Grund.
 
-| Format          | Für                                                                   | Was erhalten bleibt                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, auf diesem oder einem anderen Server                        | Alles: Abos, Playlists, positiv und negativ bewertete Videos, Watch later, Verlauf mit Zeiten und Positionen, ausgeblendete Kanäle und Videos         |
-| Google Takeout  | Apps, die ein Google Takeout importieren, etwa LibreTube und TubeHaus | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos, Watch later, Verlauf mit Zeiten, aber ohne Positionen                    |
-| FreeTube        | FreeTube                                                              | Abos, Playlists mit Beschreibung, positiv bewertete Videos als Favorites, Watch later, Verlauf mit Zeiten und Positionen                              |
-| Invidious       | Invidious                                                             | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos und Watch later als private Playlists, Verlauf ohne Zeiten und Positionen |
-| TubeHaus        | TubeHaus                                                              | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists, Verlauf ohne Zeiten und Positionen                                           |
-| OPML            | Feedreader und jede App, die OPML importiert                          | Nur Abos                                                                                                                                              |
+| Format          | Für                                                                   | Was erhalten bleibt                                                                                                                                             |
+| --------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, auf diesem oder einem anderen Server                        | Alles außer Abo-Gruppen: Abos, Playlists, positiv und negativ bewertete Videos, Watch later, Verlauf mit Zeiten und Positionen, ausgeblendete Kanäle und Videos |
+| Google Takeout  | Apps, die ein Google Takeout importieren, etwa LibreTube und TubeHaus | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos, Watch later, Verlauf mit Zeiten, aber ohne Positionen                              |
+| FreeTube        | FreeTube                                                              | Abos, Playlists mit Beschreibung, positiv bewertete Videos als Favorites, Watch later, Verlauf mit Zeiten und Positionen                                        |
+| Invidious       | Invidious                                                             | Abos, Playlists mit Beschreibung und Sichtbarkeit, positiv bewertete Videos und Watch later als private Playlists, Verlauf ohne Zeiten und Positionen           |
+| TubeHaus        | TubeHaus                                                              | Abos, Playlists, positiv bewertete Videos und Watch later als Playlists, Verlauf ohne Zeiten und Positionen                                                     |
+| OPML            | Feedreader und jede App, die OPML importiert                          | Nur Abos                                                                                                                                                        |
 
 Die Formate für NewPipe und Piped:
 

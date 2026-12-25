@@ -65,7 +65,7 @@ tokens também expiram depois de 180 dias sem uso, e alterar a sua senha descone
 conectados. Já os apps que usam autenticação Basic enviam a sua senha em cada requisição, então não
 aparecem na lista; alterar a sua senha também os desconecta.
 
-Um app também pode baixar a sua biblioteca inteira como arquivo, com os vídeos de que você não
+Um app também pode baixar a sua biblioteca inteira, menos os grupos de inscrições, como arquivo, com os vídeos de que você não
 gostou e os seus canais e vídeos ocultos, mas só se você tiver permitido isso: a página em que você
 aprova o app avisa. O acesso total, sozinho, não inclui essa permissão. Um app que tenha a sua senha
 também pode baixar o arquivo.

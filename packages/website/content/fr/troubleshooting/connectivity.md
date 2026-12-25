@@ -95,14 +95,22 @@ YouTube, avec une nouvelle identité de visiteur, et les URL de flux qu'il avait
 retente une fois la requête qui a échoué. Si elle échoue encore, vous voyez l'erreur habituelle. Une
 nouvelle adresse ne garantit pas que YouTube l'accepte.
 
-- Seule la vérification anti-bot demande une nouvelle adresse. Une vidéo privée ou soumise à une
+- La vérification anti-bot demande une nouvelle adresse, tout comme une recherche à laquelle Google
+  répond par sa page « Sorry... ». Une vidéo privée ou soumise à une
   limite d'âge ne le fait pas.
 - Les requêtes qui échouent en même temps partagent une seule rotation.
 - Les rotations sont espacées d'au moins 60 secondes, avec au plus trois par période de 30 minutes.
   Les suivantes sont ignorées.
-- Une vidéo déjà en cours de lecture peut s'arrêter, car ses URL de flux appartiennent à l'ancienne
-  adresse. Rechargez la page.
+- Les recherches ont droit à une seule de ces trois rotations, et seulement si personne n'a ouvert ni lu de
+  vidéo via l'instance depuis 15 minutes, car une rotation peut arrêter les vidéos en cours de lecture.
+  D'ici là, une recherche refusée affiche l'erreur habituelle. Les 15 minutes repartent aussi de zéro
+  quand sousvide redémarre. Si quelqu'un regarde toujours une vidéo, la recherche reste refusée jusqu'à
+  la fin de la lecture ou jusqu'à ce que vous changiez vous-même l'adresse du proxy.
+  Redémarrez ensuite sousvide, car il conserve des URL de flux de l'ancienne adresse.
+- Une rotation due à la vérification anti-bot n'attend pas : une vidéo déjà en cours de lecture peut
+  s'arrêter, car ses URL de flux appartiennent à l'ancienne adresse. Après toute rotation, c'est aussi
+  le cas d'une vidéo restée en pause plus de 15 minutes. Rechargez la page.
 - Chaque rotation écrit une ligne de journal `[youtube-proxy] rotation result=...` avec sa raison et
   est comptée dans `sousvide_youtube_proxy_rotations_total` par `result`
-  (`ok`, `failed` ou `skipped`). Tant que les rotations sont ignorées, seule la première est
-  journalisée.
+  (`ok`, `failed` ou `skipped`). Tant que les rotations sont ignorées pour la même
+  cause, seule la première est journalisée.

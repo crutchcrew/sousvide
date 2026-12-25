@@ -16,6 +16,7 @@ import UserMenu from '#/components/user-menu.svelte'
 
 /* A server island must be imported by relative path: through the `#/` alias it still builds, but rendering it throws "Could not find server component name". */
 import SidebarLiveCount from '../features/feed/client/sidebar-live-count.astro'
+import { themeStrings } from './theme-strings'
 
 const { user } = Astro.locals
 
@@ -103,6 +104,7 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 						handle={user.username}
 						scheme={scheme}
 						docs={docsAccess(user) === 'allow'}
+						themeStrings={themeStrings()}
 					>
 						<Avatar
 							size="sm"

@@ -135,6 +135,12 @@ describe('getDeArrowBranding', () => {
 			expect(await getDeArrowBranding([ONE], settings.SOUSVIDE_DEARROW_URL)).toEqual(new Map())
 			expect(requests).toEqual([])
 		})
+
+		it('keeps an empty thumbnail server URL, which hides the thumbnails setting', () => {
+			const settings = parseConfig(environmentSnapshot({ SOUSVIDE_DEARROW_THUMBNAIL_URL: '' }))
+
+			expect(settings.SOUSVIDE_DEARROW_THUMBNAIL_URL).toBe('')
+		})
 	})
 
 	describe('picking', () => {

@@ -4,6 +4,7 @@ import { invariant } from '@crutchcrew/invariant'
 
 import {
 	isBotCheckReason,
+	isPrivateReason,
 	isPlaylistId,
 	resetYoutubeClient,
 	withRequestTimeout,
@@ -27,6 +28,17 @@ describe('youtube client', () => {
 	afterEach(() => {
 		vi.useRealTimers()
 		resetYoutubeClient()
+	})
+
+	describe('isPrivateReason', () => {
+		it.each([
+			['Private video', true],
+			['Sign in to confirm your age', false],
+			["Sign in to confirm you're not a bot", false],
+			[undefined, false],
+		])('answers for %p: %p', (reason, isPrivate) => {
+			expect(isPrivateReason(reason)).toBe(isPrivate)
+		})
 	})
 
 	describe('isBotCheckReason', () => {

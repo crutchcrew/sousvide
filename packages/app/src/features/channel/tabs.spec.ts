@@ -120,12 +120,12 @@ describe('tabs', () => {
 		expect(feed.applyFilter.mock.calls).toEqual([['Popular']])
 	})
 
-	it('reports an absent optional tab with the upstream message', () => {
+	it('reports an absent optional tab with the upstream message', async () => {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: Only the availability flag is read.
 		spyOn(channel, 'getChannelPage').mockResolvedValue({ has_courses: false } as Awaited<
 			ReturnType<typeof channel.getChannelPage>
 		>)
-		expect(getChannelTab('UCabsentxxxxxxxxxxxxxxxx', 'courses')).rejects.toThrow(
+		await expect(getChannelTab('UCabsentxxxxxxxxxxxxxxxx', 'courses')).rejects.toThrow(
 			'This channel does not have a courses tab',
 		)
 	})

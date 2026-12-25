@@ -6,6 +6,13 @@ import { guard } from '#/server/upstream'
 import { fromLockupVideo } from '#/server/video-card'
 import { parseLockup, withTimeout, youtube, YOUTUBE_DEFAULT_TIMEOUT_MS } from '#/server/youtube'
 
+import {
+	continuationToken,
+	decodeContinuation,
+	encodeContinuation,
+	fetchContinuationFromYoutube,
+} from './youtube-playlist-continuation'
+
 export interface YoutubePlaylistHeader {
 	title: string
 	author: string
@@ -15,6 +22,8 @@ export interface YoutubePlaylistHeader {
 export interface YoutubePlaylistResult {
 	header: YoutubePlaylistHeader
 	videos: VideoCardData[]
+	/** The cursor of the next page; null on the last one. */
+	nextCursor: string | null
 }
 
 /**
@@ -93,6 +102,11 @@ export async function loadYoutubePlaylist(
 	try {
 		const playlist = await fetchPlaylist(id)
 
+		// The constructor looks at the first alert only, and an INFO one can come before the refusal.
+		if (playlist.page.alerts?.some((alert) => alert.alert_type === 'ERROR') === true) {
+			throw new PlaylistNotFoundError(id)
+		}
+
 		// Some deleted/unknown playlists pass through with no title and no items.
 		if ((playlist.info.title ?? '') === '' && playlist.items.length === 0) {
 			throw new PlaylistNotFoundError(id)
@@ -113,15 +127,32 @@ export async function loadYoutubePlaylist(
 	}
 }
 
+/** The YouTube calls of `getYoutubePlaylist`, injectable so a spec runs without the network. */
+export interface YoutubePlaylistPageDeps {
+	fetchPlaylist?: FetchPlaylist
+	fetchContinuation?: (token: string) => Promise<InstanceType<typeof YT.Playlist>>
+}
+
 /**
- * Fetches a YouTube playlist by id and returns the header and first ~100 items.
- * `opts.fetchPlaylist` is injectable for testing without network access.
+ * Fetches a YouTube playlist by id and returns the header and ~100 items: the first, or the ones
+ * `cursor` (a previous page's `nextCursor`) stands for. Nothing here is cached, and a later page
+ * asks for the playlist too: only YouTube knows whether its owner still shares it, and a token
+ * could outlive that. A cursor of another list is 400 `INVALID_CURSOR`. Throws `PlaylistNotFoundError`.
  */
 export async function getYoutubePlaylist(
 	id: string,
-	opts?: { fetchPlaylist?: FetchPlaylist },
+	{
+		cursor,
+		fetchPlaylist,
+		fetchContinuation = fetchContinuationFromYoutube,
+	}: YoutubePlaylistPageDeps & { cursor?: string } = {},
 ): Promise<YoutubePlaylistResult> {
-	const playlist = await loadYoutubePlaylist(id, opts?.fetchPlaylist)
+	const token = cursor === undefined ? null : decodeContinuation(id, cursor)
+	const playlist = await loadYoutubePlaylist(id, fetchPlaylist)
+
+	const page =
+		token === null ? playlist : await loadYoutubePlaylist(id, async () => fetchContinuation(token))
+
 	const title = playlist.info.title ?? ''
 
 	const author = playlistAuthor(playlist)?.name ?? ''
@@ -132,19 +163,21 @@ export async function getYoutubePlaylist(
 
 	const videos: VideoCardData[] = []
 
-	for (const item of playlist.items) {
+	for (const item of page.items) {
 		const card = playlistItemCard(item)
 
 		if (card) {
 			videos.push(card)
 		}
-
-		if (videos.length >= 100) {
-			break
-		}
 	}
 
-	return { header, videos }
+	const next = continuationToken(page)
+
+	return {
+		header,
+		videos,
+		nextCursor: next === null ? null : encodeContinuation(id, next),
+	}
 }
 
 /**

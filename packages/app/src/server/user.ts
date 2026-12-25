@@ -50,6 +50,7 @@ export function toUser({
 		preferences: {
 			...DEFAULT_PREFERENCES,
 			...knownPreferences(preferences),
+			language: preferences.language,
 			sponsorblockCategories: resolveSponsorBlockPreferences(preferences.sponsorblockCategories),
 		},
 	}

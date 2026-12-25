@@ -85,7 +85,7 @@ Ve a **Settings → Data** y elige **Download backup** para obtener un único ar
 tu biblioteca: suscripciones, playlists con su privacidad, descripción y orden, Watch later, vídeos
 que te gustan y que no te gustan, historial con tu posición en cada vídeo, y canales y vídeos
 ocultos. Incluye las playlists privadas, así que guarda el archivo en un lugar privado. No contiene
-tu cuenta, tus ajustes ni tus decisiones sobre recomendaciones (**Not interested**, **Don't
+tu cuenta, tus ajustes, tus grupos de suscripciones ni tus decisiones sobre recomendaciones (**Not interested**, **Don't
 recommend channel**).
 
 Al principio está todo marcado. La copia solo contiene lo que esté marcado, así que, para que sea
@@ -106,14 +106,14 @@ Para llevarte tu biblioteca a otra aplicación, elige su formato en la misma sec
 Data**, desmarca lo que no quieras incluir y descarga el archivo. Lo que un formato no puede guardar
 aparece ahí con el motivo.
 
-| Formato         | Para                                                                   | Qué conserva                                                                                                                                            |
-| --------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, en este servidor o en otro                                   | Todo: suscripciones, playlists, vídeos que te gustan y que no te gustan, Watch later, historial con horas y posiciones, canales y vídeos ocultos        |
-| Google Takeout  | Aplicaciones que importan un Google Takeout, como LibreTube y TubeHaus | Suscripciones, playlists con su descripción y privacidad, vídeos que te gustan, Watch later, historial con horas pero sin posiciones                    |
-| FreeTube        | FreeTube                                                               | Suscripciones, playlists con su descripción, vídeos que te gustan como Favorites, Watch later, historial con horas y posiciones                         |
-| Invidious       | Invidious                                                              | Suscripciones, playlists con su descripción y privacidad, vídeos que te gustan y Watch later como playlists privadas, historial sin horas ni posiciones |
-| TubeHaus        | TubeHaus                                                               | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists, historial sin horas ni posiciones                                          |
-| OPML            | Lectores de feeds y cualquier aplicación que importe OPML              | Solo suscripciones                                                                                                                                      |
+| Formato         | Para                                                                   | Qué conserva                                                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sousvide backup | sousvide, en este servidor o en otro                                   | Todo menos los grupos de suscripciones: suscripciones, playlists, vídeos que te gustan y que no te gustan, Watch later, historial con horas y posiciones, canales y vídeos ocultos |
+| Google Takeout  | Aplicaciones que importan un Google Takeout, como LibreTube y TubeHaus | Suscripciones, playlists con su descripción y privacidad, vídeos que te gustan, Watch later, historial con horas pero sin posiciones                                               |
+| FreeTube        | FreeTube                                                               | Suscripciones, playlists con su descripción, vídeos que te gustan como Favorites, Watch later, historial con horas y posiciones                                                    |
+| Invidious       | Invidious                                                              | Suscripciones, playlists con su descripción y privacidad, vídeos que te gustan y Watch later como playlists privadas, historial sin horas ni posiciones                            |
+| TubeHaus        | TubeHaus                                                               | Suscripciones, playlists, vídeos que te gustan y Watch later como playlists, historial sin horas ni posiciones                                                                     |
+| OPML            | Lectores de feeds y cualquier aplicación que importe OPML              | Solo suscripciones                                                                                                                                                                 |
 
 Los formatos para NewPipe y Piped:
 
