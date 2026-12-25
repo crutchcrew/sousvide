@@ -1,0 +1,130 @@
+{
+	"label": "ios-sim-background",
+	"userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1",
+	"moveBefore": {
+		"native": false,
+		"used": false
+	},
+	"viewTransitions": true,
+	"host": "persist",
+	"muted": true,
+	"mediaSource": {
+		"type": "ManagedMediaSource",
+		"created": 2,
+		"state": "open",
+		"sourceElements": 1
+	},
+	"sameElement": true,
+	"sameSource": true,
+	"hiddenSamples": 0,
+	"pausedSamples": 0,
+	"wentBack": false,
+	"run": {
+		"seconds": 32.984,
+		"currentTime": [0.5198551159137935, 33.504165923695],
+		"lagMs": 0,
+		"bufferEnd": [4.010666666666666, 60],
+		"videoSegmentsByPhase": [5, 20, 21, 31]
+	},
+	"steady": {
+		"longestFreezeMs": 0,
+		"longestFrameGapMs": 68
+	},
+	"swaps": [
+		{
+			"to": "/",
+			"hostDetached": 2,
+			"hostMovedAtomically": 0,
+			"swapMs": 9,
+			"pausedAfter": false,
+			"currentTime": [7.554339517309449, 7.563714920944653],
+			"bufferEnd": [36.010666666666665, 36.010666666666665],
+			"bufferGrewTo": 40,
+			"staySeconds": 19,
+			"readyState": [4, 4],
+			"lagMs": -1,
+			"longestFreezeMs": 0,
+			"longestFrameGapMs": 55
+		},
+		{
+			"to": "/watch",
+			"hostDetached": 2,
+			"hostMovedAtomically": 0,
+			"swapMs": 7,
+			"pausedAfter": false,
+			"currentTime": [26.485155260249815, 26.491949528515182],
+			"bufferEnd": [40, 40],
+			"bufferGrewTo": 60,
+			"staySeconds": 7,
+			"readyState": [4, 4],
+			"lagMs": 0,
+			"longestFreezeMs": 0,
+			"longestFrameGapMs": 57
+		}
+	],
+	"lock": {
+		"hiddenSeconds": 42.233,
+		"longEnough": true,
+		"atLock": {
+			"at": 50774,
+			"time": 47.956189737620036,
+			"paused": true,
+			"visible": false,
+			"ready": 4,
+			"bufferEnd": 60,
+			"src": "blob:http://127.0.0.1:4475/6ca0ea00-a12b-43f2-bf71-26ea4083af86"
+		},
+		"atUnlock": {
+			"at": 93006,
+			"time": 47.978505782,
+			"paused": false,
+			"visible": true,
+			"ready": 4,
+			"bufferEnd": 60,
+			"src": "blob:http://127.0.0.1:4475/6ca0ea00-a12b-43f2-bf71-26ea4083af86"
+		},
+		"tenSecondsLater": {
+			"at": 103075,
+			"time": 58.04972565614377,
+			"paused": false,
+			"visible": true,
+			"ready": 4,
+			"bufferEnd": 84.01066666666667,
+			"src": "blob:http://127.0.0.1:4475/6ca0ea00-a12b-43f2-bf71-26ea4083af86"
+		}
+	},
+	"events": [
+		[800, "emptied"],
+		[813, "loadstart"],
+		[814, "sourceopen"],
+		[820, "startstreaming"],
+		[839, "sourceclose"],
+		[839, "endstreaming"],
+		[839, "abort"],
+		[839, "emptied"],
+		[842, "loadstart"],
+		[843, "sourceopen"],
+		[969, "startstreaming"],
+		[972, "play"],
+		[973, "waiting"],
+		[1103, "pause"],
+		[1293, "play"],
+		[1294, "playing"],
+		[5558, "endstreaming"],
+		[8901, "swapped to /"],
+		[8918, "stalled"],
+		[27609, "startstreaming"],
+		[27829, "swapped to /watch"],
+		[30887, "endstreaming"],
+		[34156, "stalled"],
+		[34841, "navigations done"],
+		[49317, "pause"],
+		[50774, "page hidden"],
+		[93006, "page visible"],
+		[93041, "play"],
+		[93057, "playing"],
+		[95255, "startstreaming"],
+		[97816, "endstreaming"],
+		[101138, "stalled"]
+	]
+}

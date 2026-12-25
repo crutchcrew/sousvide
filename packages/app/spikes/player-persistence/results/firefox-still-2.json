@@ -1,0 +1,80 @@
+{
+	"label": "firefox-still-2",
+	"userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0",
+	"moveBefore": {
+		"native": true,
+		"used": true
+	},
+	"viewTransitions": true,
+	"host": "still",
+	"muted": false,
+	"mediaSource": {
+		"type": "MediaSource",
+		"created": 2,
+		"state": "open",
+		"sourceElements": 1
+	},
+	"sameElement": true,
+	"sameSource": true,
+	"hiddenSamples": 81,
+	"pausedSamples": 0,
+	"wentBack": false,
+	"run": {
+		"seconds": 21.079,
+		"currentTime": [0.514729, 21.579645],
+		"lagMs": 14,
+		"bufferEnd": [4.010666, 36],
+		"videoSegmentsByPhase": [5, 10, 14, 19]
+	},
+	"steady": {
+		"longestFreezeMs": 38,
+		"longestFrameGapMs": 80
+	},
+	"swaps": [
+		{
+			"to": "/",
+			"hostDetached": 0,
+			"hostMovedAtomically": 0,
+			"swapMs": 3,
+			"pausedAfter": false,
+			"currentTime": [7.56175, 7.56175],
+			"bufferEnd": [18, 18],
+			"bufferGrewTo": 26,
+			"staySeconds": 7,
+			"readyState": [4, 4],
+			"lagMs": -26,
+			"longestFreezeMs": 57,
+			"longestFrameGapMs": 62
+		},
+		{
+			"to": "/watch",
+			"hostDetached": 0,
+			"hostMovedAtomically": 0,
+			"swapMs": 6,
+			"pausedAfter": false,
+			"currentTime": [14.572208, 14.572208],
+			"bufferEnd": [26, 26],
+			"bufferGrewTo": 36,
+			"staySeconds": 7,
+			"readyState": [4, 4],
+			"lagMs": -20,
+			"longestFreezeMs": 94,
+			"longestFrameGapMs": 117
+		}
+	],
+	"lock": null,
+	"events": [
+		[472, "emptied"],
+		[472, "loadstart"],
+		[472, "sourceopen"],
+		[486, "emptied"],
+		[486, "loadstart"],
+		[486, "sourceclose"],
+		[486, "sourceopen"],
+		[547, "play"],
+		[547, "waiting"],
+		[653, "playing"],
+		[8353, "swapped to /"],
+		[15393, "swapped to /watch"]
+	]
+}
