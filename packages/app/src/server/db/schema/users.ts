@@ -42,6 +42,12 @@ export interface Preferences {
 	sponsorblockSegmentsOnHover: boolean
 	/** Whether the player draws and prompts for each SponsorBlock category; `toUser` fills categories the row lacks. */
 	sponsorblockCategories: SponsorBlockPreferences
+	/** Show the titles DeArrow users voted for (when the instance offers them). */
+	dearrowTitles: boolean
+	/** Show the thumbnails DeArrow users voted for (when the instance has a thumbnail server). */
+	dearrowThumbnails: boolean
+	/** Keep an original that DeArrow's casual votes call fine. */
+	dearrowCasual: boolean
 	colorScheme: ColorScheme
 	/**
 	 * The interface language as a BCP 47 tag; absent, it follows the browser. Not in `DEFAULT_PREFERENCES`,
@@ -91,6 +97,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	sponsorblock: true,
 	sponsorblockSegmentsOnHover: false,
 	sponsorblockCategories: resolveSponsorBlockPreferences(),
+	dearrowTitles: true,
+	dearrowThumbnails: true,
+	dearrowCasual: false,
 	colorScheme: 'system',
 	defaultHome: 'home',
 	onboarded: false,

@@ -45,6 +45,12 @@ Marque **Hide watched** ao lado das abas para deixar de fora os vídeos que voc�
 mais reproduzidos, ou qualquer vídeo do seu histórico quando as posições não são salvas). A escolha
 vale para as duas abas e para as transmissões anteriores na página Live, e fica salva na sua conta.
 
+Para acompanhar um assunto por vez, selecione **New group**, dê um nome ao grupo e marque os canais dele. Um
+canal pode estar em vários grupos. Os links acima das abas mostram então todos os canais (**All**), os
+sem grupo (**Ungrouped**) ou um só grupo, nas duas abas. **Edit group** renomeia o grupo aberto, muda os
+canais dele ou o exclui. Excluir um grupo nunca cancela uma inscrição, e cancelar uma inscrição tira o
+canal dos grupos dele. Os grupos ficam salvos na sua conta.
+
 A página **Live**, com link na barra lateral, reúne as transmissões: **Live now** para os canais que
 estão transmitindo, com a quantidade mostrada ao lado do link na barra lateral, e **Past streams**
 para as que terminaram recentemente.
@@ -69,7 +75,7 @@ adicionado. Exportações que você pode trazer:
 
 | Formato        | O que exportar                                                                                                                                                                                                                                                                  | O que ele traz                                                                         |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| sousvide       | No sousvide, abra Settings → Data e escolha **Download backup**. Envie o arquivo `.json`. Veja [faça backup da sua biblioteca](library.md#faça-backup-da-sua-biblioteca).                                                                                                       | Toda a sua biblioteca                                                                  |
+| sousvide       | No sousvide, abra Settings → Data e escolha **Download backup**. Envie o arquivo `.json`. Veja [faça backup da sua biblioteca](library.md#faça-backup-da-sua-biblioteca).                                                                                                       | Toda a sua biblioteca, menos os grupos de inscrições                                   |
 | Google Takeout | No [Google Takeout](https://takeout.google.com), escolha YouTube e YouTube Music, depois inscrições, playlists e histórico, com JSON como formato do histórico. Envie o `.zip` inteiro, ou `subscriptions.csv`, os arquivos de playlist `… videos.csv` ou `watch-history.json`. | Inscrições, playlists, histórico                                                       |
 | TubeHaus       | Escolha **TubeHaus backup** e envie o arquivo `.json` da versão 1. O backup inclui a lista Watch later e registra quando você assistiu a cada vídeo e onde parou. A exportação em formato Invidious omite esses dados.                                                          | Inscrições, playlists, histórico, avaliações e canais ocultos                          |
 | Invidious      | Na sua instância do Invidious, abra Settings → Import/Export data → Export data as JSON. Envie o arquivo `.json`.                                                                                                                                                               | Inscrições, playlists, histórico                                                       |

@@ -68,7 +68,7 @@ Ouvrez **Settings → Data** et choisissez **Download backup** pour obtenir un s
 avec toute votre bibliothèque : abonnements, playlists avec leur confidentialité, leur description
 et leur ordre, Watch later, vidéos aimées et non aimées, historique avec votre position dans chaque
 vidéo, chaînes et vidéos masquées. Les playlists privées sont incluses : gardez donc ce fichier pour
-vous. Votre compte, vos paramètres et vos choix de recommandation (**Not interested**, **Don't
+vous. Votre compte, vos paramètres, vos groupes d'abonnements et vos choix de recommandation (**Not interested**, **Don't
 recommend channel**) n'y figurent pas.
 
 Au départ, tout est coché. La sauvegarde ne contient que ce qui est coché : pour qu'elle soit
@@ -92,7 +92,7 @@ fichier. Ce qu'un format ne peut pas contenir y est indiqué avec la raison.
 
 | Format          | Pour                                                                      | Ce qu'il conserve                                                                                                                                                       |
 | --------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sousvide backup | sousvide, sur ce serveur ou un autre                                      | Tout : abonnements, playlists, vidéos aimées et non aimées, Watch later, historique avec heures et positions, chaînes et vidéos masquées                                |
+| sousvide backup | sousvide, sur ce serveur ou un autre                                      | Tout sauf les groupes d'abonnements : abonnements, playlists, vidéos aimées et non aimées, Watch later, historique avec heures et positions, chaînes et vidéos masquées |
 | Google Takeout  | Applications qui importent un Google Takeout, comme LibreTube et TubeHaus | Abonnements, playlists avec leur description et leur confidentialité, vidéos aimées, Watch later, historique avec heures mais sans positions                            |
 | FreeTube        | FreeTube                                                                  | Abonnements, playlists avec leur description, vidéos aimées dans Favorites, Watch later, historique avec heures et positions                                            |
 | Invidious       | Invidious                                                                 | Abonnements, playlists avec leur description et leur confidentialité, vidéos aimées et Watch later sous forme de playlists privées, historique sans heures ni positions |

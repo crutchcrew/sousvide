@@ -1,6 +1,7 @@
 import { isNotNull, sql } from 'drizzle-orm'
 import {
 	check,
+	foreignKey,
 	index,
 	integer,
 	primaryKey,
@@ -35,6 +36,55 @@ export const subscriptionsTable = sqliteTable(
 		primaryKey({ columns: [table.userId, table.channelId] }),
 		// The refresh job only refreshes channels someone is subscribed to.
 		index('subscriptions_channel').on(table.channelId),
+	],
+)
+
+/** A user's own named set of subscriptions. A channel can be in several, or in none ("Ungrouped"). */
+export const subscriptionGroupsTable = sqliteTable(
+	'subscription_groups',
+	{
+		id: text().primaryKey().$defaultFn(id),
+		userId: text()
+			.notNull()
+			.references(() => usersTable.id, { onDelete: 'cascade' }),
+		name: text().notNull(),
+		createdAt: integer({ mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date()),
+	},
+	(table) => [
+		unique().on(table.userId, table.name),
+		// The target of the members' foreign key, which needs a unique index over both columns.
+		unique().on(table.id, table.userId),
+	],
+)
+
+/**
+ * The channels in each group. Both foreign keys carry the user id, so a row can only join a group
+ * and a subscription of the same account. Unsubscribing or deleting the group deletes the row;
+ * nothing here ever touches a subscription.
+ */
+export const subscriptionGroupChannelsTable = sqliteTable(
+	'subscription_group_channels',
+	{
+		groupId: text().notNull(),
+		userId: text().notNull(),
+		channelId: text().notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.groupId, table.channelId] }),
+		foreignKey({
+			name: 'subscription_group_channels_group',
+			columns: [table.groupId, table.userId],
+			foreignColumns: [subscriptionGroupsTable.id, subscriptionGroupsTable.userId],
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'subscription_group_channels_subscription',
+			columns: [table.userId, table.channelId],
+			foreignColumns: [subscriptionsTable.userId, subscriptionsTable.channelId],
+		}).onDelete('cascade'),
+		// "Is this subscription in any group?" for Ungrouped, and the cascade from `subscriptions`.
+		index('subscription_group_channels_user').on(table.userId, table.channelId),
 	],
 )
 

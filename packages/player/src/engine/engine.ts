@@ -1590,7 +1590,7 @@ export class Player {
 
 			invariant.error('[player]', error)
 			this.#setStatus('error')
-			this.#events.onError?.(errorMessage(error))
+			this.#events.onError?.(this.#failureMessage(error))
 
 			return !unloaded
 		} finally {
@@ -1903,7 +1903,7 @@ export class Player {
 						)
 						this.#markNetworkRecovery(error)
 						this.#setStatus('error')
-						this.#events.onError?.(errorMessage(error))
+						this.#events.onError?.(this.#failureMessage(error))
 					}
 
 					this.#scheduleStreamingRetry()
@@ -2043,6 +2043,21 @@ export class Player {
 			// oxlint-disable-next-line typescript/strict-boolean-expressions
 			this.#setStatus(buffering ? 'buffering' : 'ready')
 		})
+		player.getNetworkingEngine()?.addEventListener('retry', (event: Event) => {
+			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
+			const { error } = event as Event & { error?: shaka.util.Error }
+
+			if (error && this.#mediaRefused(error)) {
+				event.preventDefault()
+
+				/* YouTube refuses every variant alike, so don't try them in turn; the next load resets this.
+				 * An index request can fail before Shaka picks a variant, when configure() breaks the load
+				 * (see `#refreshQualityLevels`). */
+				if (player.getVariantTracks().some(({ active }) => active)) {
+					player.configure('streaming.maxDisabledTime', 0)
+				}
+			}
+		})
 		player.addEventListener('error', (event: Event) => {
 			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
 			const error = (event as Event & { detail?: shaka.util.Error }).detail
@@ -2096,7 +2111,7 @@ export class Player {
 				)
 				this.#markNetworkRecovery(error)
 				this.#setStatus('error')
-				this.#events.onError?.(errorMessage(error))
+				this.#events.onError?.(this.#failureMessage(error))
 			}
 
 			if (
@@ -2515,6 +2530,39 @@ export class Player {
 		return now - this.#manifestFailedAt >= LIVE_MANIFEST_OUTAGE_MS
 	}
 
+	/**
+	 * Whether YouTube refuses this video for good: DASH is the last resort once the SABR session was
+	 * refused, so a 403 on DASH media whose URLs are still fresh is the same refusal. Asking again
+	 * can't help, and Shaka's retries outlast `ACCESS_RECOVERY_INTERVAL_MS`, so reloads would repeat
+	 * for ever behind a spinner.
+	 */
+	#mediaRefused(error: shaka.util.Error): boolean {
+		const playback = this.#playback
+
+		if (
+			!this.#sabrRecoveryAttempted ||
+			playback?.protocol !== 'dash' ||
+			httpStatus(error) !== 403
+		) {
+			return false
+		}
+
+		const url = failedRequestUrl(error)
+		const expiresAt = playbackExpiry(playback)
+
+		return (
+			url !== null &&
+			this.#backend.requestKind(url) === 'media' &&
+			(expiresAt === null || expiresAt * 1000 > Date.now())
+		)
+	}
+
+	#failureMessage(cause: unknown): string {
+		return cause instanceof shaka.util.Error && this.#mediaRefused(cause)
+			? SABR_ATTESTATION_ERROR
+			: errorMessage(cause)
+	}
+
 	#recoverSabr(error: shaka.util.Error, reportedErrors?: WeakSet<shaka.util.Error>): boolean {
 		return (
 			this.#recoverSabrAttestationStall(error, reportedErrors) ||
@@ -2540,7 +2588,7 @@ export class Player {
 				return true
 			}
 
-			if (!this.#refreshExpiredUrls('forbidden')) {
+			if (this.#mediaRefused(error) || !this.#refreshExpiredUrls('forbidden')) {
 				return false
 			}
 
