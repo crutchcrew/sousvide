@@ -28,7 +28,7 @@
 		"@astrojs/node": "^11.2.1",
 		"@astrojs/svelte": "^9.1.7",
 		"@crutchcrew/invariant": "^1.1.1",
-		"@crutchcrew/shaka": "5.3.8",
+		"@crutchcrew/shaka": "5.3.8-r1",
 		"@floating-ui/dom": "^1.8.0",
 		"@leeoniya/ufuzzy": "^1.0.19",
 		"@lucide/svelte": "^1.94.0",
