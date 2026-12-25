@@ -6,7 +6,15 @@
 	let { backend, live }: { backend: PlayerBackend; live: boolean } = $props()
 </script>
 
-<Player videoId="abcdefghijk" title="Synthetic HLS" poster="" {backend} {live}>
+<Player
+	spec={{
+		videoId: 'abcdefghijk',
+		type: live ? 'livestream' : 'video',
+		title: 'Synthetic HLS',
+		poster: '',
+	}}
+	{backend}
+>
 	<Player.Video />
 	<Player.Loading />
 	<Player.Error />
