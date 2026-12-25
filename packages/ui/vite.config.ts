@@ -6,11 +6,11 @@ export default defineConfig({
 		tasks: {
 			// The root `vp check` (tsrs) checks `.ts` files; these scoped checks cover `.astro` and `.svelte` in parallel
 			'typecheck:astro': {
-				command: 'bun --bun astro check --tsconfig ./check-astro.json',
+				command: 'bun --bun astro check --tsconfig ./tsconfig.astro.json',
 			},
 			'typecheck:svelte': {
 				command:
-					'bun --bun svelte-check --tsconfig ./check-svelte.json --diagnostic-sources js,svelte --fail-on-warnings',
+					'bun --bun svelte-check --tsconfig ./tsconfig.svelte.json --diagnostic-sources js,svelte --fail-on-warnings',
 				cache: { input: [{ auto: true }, '!.astro/**'] },
 			},
 			typecheck: {
