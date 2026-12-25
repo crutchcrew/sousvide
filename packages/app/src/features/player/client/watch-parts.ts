@@ -116,6 +116,9 @@ export function segmentsOf(document: Pick<WatchDocument, 'segments' | 'pending'>
 	}
 }
 
+/** A position still unanswered after this has failed, so the ones waiting behind it can go. */
+const PROGRESS_TIMEOUT_MS = 15_000
+
 /**
  * `PATCH /api/watch/<id>`: writes the viewer's state for the video and answers it, or null when
  * the write failed. A position is sent with `keepalive`, so the request outlives the page and the
@@ -138,7 +141,10 @@ export async function patchWatch(
 			method: 'PATCH',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(patch),
-			keepalive: patch.progress !== undefined,
+			...(patch.progress !== undefined && {
+				keepalive: true,
+				signal: AbortSignal.timeout(PROGRESS_TIMEOUT_MS),
+			}),
 		})
 
 		const body: unknown = await response.json()

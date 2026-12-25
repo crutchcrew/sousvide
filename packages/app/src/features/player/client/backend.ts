@@ -92,6 +92,7 @@ function toBase64Url(bytes: Uint8Array): string {
 	return btoa(binary).replaceAll('+', '-').replaceAll('/', '_')
 }
 
+/** What the backend needs for one video. */
 export interface AppPlayerBackendOptions {
 	/** Public mode, anonymous: the signed ticket `/player/*` requires. */
 	ticket: string | null
@@ -107,10 +108,15 @@ export interface AppPlayerBackendOptions {
  * ticket, the `/player/*` routes for the rest, and the ticket header on every request.
  */
 export class AppPlayerBackend implements PlayerBackend {
-	#access: TicketAccess | null
-	readonly #onSegments: AppPlayerBackendOptions['onSegments']
+	#access: TicketAccess | null = null
+	#onSegments: AppPlayerBackendOptions['onSegments']
 
-	public constructor({ ticket, onSegments }: AppPlayerBackendOptions) {
+	public constructor(options: AppPlayerBackendOptions) {
+		this.follow(options)
+	}
+
+	/** Takes what the next video needs, before the player loads it. */
+	public follow({ ticket, onSegments }: AppPlayerBackendOptions): void {
 		this.#access = ticketAccess(ticket)
 		this.#onSegments = onSegments
 		holdTicket(ticket)
@@ -122,8 +128,8 @@ export class AppPlayerBackend implements PlayerBackend {
 		protocol: Protocol | undefined,
 		{ reload, signal }: PlaybackRequest,
 	): Promise<Playback> {
-		const withSegments = !reload && this.#onSegments !== undefined
-		const parts = withSegments ? (['playback', 'segments'] as const) : (['playback'] as const)
+		const onSegments = reload ? undefined : this.#onSegments
+		const parts = onSegments ? (['playback', 'segments'] as const) : (['playback'] as const)
 
 		try {
 			const document = await fetchWatchParts(videoId, parts, {
@@ -135,9 +141,9 @@ export class AppPlayerBackend implements PlayerBackend {
 			const { playback } = document
 			playerInvariant(playback, () => playbackFailure(document.errors.playback))
 
-			if (withSegments && !signal.aborted) {
+			if (onSegments && !signal.aborted) {
 				const { segments, late } = segmentsOf(document)
-				this.#onSegments(segments, late)
+				onSegments(segments, late)
 			}
 
 			return playback

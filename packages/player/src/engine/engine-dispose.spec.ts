@@ -1,0 +1,96 @@
+import { beforeAll, describe, expect, it, spyOn } from 'bun:test'
+
+import { playbackFactory } from '../../tests/factories/playback'
+import { fakeBackend } from './engine-backend-test-harness'
+import { loadingEngine, pending, setupEngineTests, shaka } from './engine-test-harness'
+
+/* The next video's engine takes over the same element. */
+describe('player engine disposal', () => {
+	// Before the harness imports the engine, which reads it once.
+	beforeAll(() => {
+		Object.defineProperty(navigator, 'vendor', {
+			configurable: true,
+			value: 'Apple Computer, Inc.',
+		})
+	})
+	setupEngineTests()
+
+	it('gives the element back when disposed while still attaching', async () => {
+		const { Player } = await import('./engine')
+		const attached = Promise.withResolvers<null>()
+		const attach = spyOn(shaka.Player.prototype, 'attach').mockReturnValueOnce(attached.promise)
+		const destroy = spyOn(shaka.Player.prototype, 'destroy')
+		const engine = new Player(document.createElement('video'), fakeBackend())
+		const loading = engine.load('abcdefghijk')
+		const disposed = engine.dispose()
+
+		expect(attach).toHaveBeenCalledTimes(1)
+		await Promise.resolve()
+		expect(destroy).not.toHaveBeenCalled()
+
+		attached.resolve(null)
+		await Promise.all([loading, disposed])
+		expect(destroy).toHaveBeenCalledTimes(1)
+		destroy.mockRestore()
+	})
+
+	it('unloads the stream a receiver was playing', async () => {
+		const { engine, video, finishLoad } = await loadingEngine()
+		Object.defineProperty(video, 'webkitCurrentPlaybackTargetIsWireless', { value: true })
+		await finishLoad(playbackFactory.build({ airplay: { url: 'http://localhost/master.m3u8' } }))
+		expect(video.getAttribute('src')).toBe('http://localhost/master.m3u8')
+		const unloaded = spyOn(video, 'load')
+
+		await engine.dispose()
+
+		expect(video.hasAttribute('src')).toBe(false)
+		expect(unloaded).toHaveBeenCalledTimes(1)
+	})
+
+	it('destroys the Shaka player and stops its timers when unloading fails', async () => {
+		const { engine, video } = await loadingEngine(false, playbackFactory.build())
+		const destroy = spyOn(shaka.Player.prototype, 'destroy')
+
+		// Once: Shaka's own `destroy` unloads again.
+		const unload = spyOn(shaka.Player.prototype, 'unload').mockRejectedValueOnce(
+			new Error('unload'),
+		)
+
+		const stopped = spyOn(globalThis, 'clearInterval')
+		pending.push(() => {
+			for (const spy of [destroy, unload, stopped]) {
+				spy.mockRestore()
+			}
+		})
+
+		await engine.dispose()
+
+		expect(destroy).toHaveBeenCalledTimes(1)
+		expect(stopped).toHaveBeenCalled()
+		expect(video.hasAttribute('src')).toBe(false)
+	})
+
+	it('starts the next video on the receiver, where the viewer left it', async () => {
+		const { Player } = await import('./engine')
+		const video = document.createElement('video')
+		Object.defineProperty(video, 'webkitCurrentPlaybackTargetIsWireless', { value: true })
+		const play = spyOn(video, 'play').mockResolvedValue()
+		const backend = fakeBackend()
+		backend.playback.mockResolvedValue(
+			playbackFactory.build({ durationSecs: 600, airplay: { url: 'http://localhost/b.m3u8' } }),
+		)
+
+		const engine = new Player(video, backend, {}, undefined, {
+			local: false,
+			resume: { videoId: 'abcdefghijk', seconds: 120 },
+		})
+
+		await engine.load('abcdefghijk')
+		video.dispatchEvent(new Event('loadedmetadata'))
+
+		expect(video.getAttribute('src')).toBe('http://localhost/b.m3u8')
+		expect(video.currentTime).toBe(120)
+		expect(play).toHaveBeenCalledTimes(1)
+		await engine.dispose()
+	})
+})

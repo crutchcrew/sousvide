@@ -17,13 +17,7 @@ import {
 	type CaptionAnchor,
 } from '../engine/captions'
 import type { DiagnosticsListener } from '../engine/diagnostics'
-import type {
-	AudioLanguage,
-	PlaybackStatus,
-	Player,
-	ResumePosition,
-	TimeRange,
-} from '../engine/engine'
+import type { AudioLanguage, PlaybackStatus, Player, TimeRange } from '../engine/engine'
 import { isPresentedNatively } from '../engine/native-captions'
 import type { QualityLevel, QualitySelection } from '../engine/quality'
 import {
@@ -68,6 +62,9 @@ const NATIVE_EXIT_PAUSE_MS = 500
 
 /** How long the volume range stays out after a keyboard change. */
 const VOLUME_REVEAL_MS = 1500
+
+/** The picture's shape until the video reports its own. */
+const DEFAULT_RATIO = 16 / 9
 
 /** How often a position is offered for saving while the video plays. */
 const POSITION_INTERVAL_MS = 10_000
@@ -179,15 +176,52 @@ export interface ProgressSegment {
 	color?: string | undefined
 }
 
+/** One video to play. Everything else about the player is fixed for its lifetime (`PlayerOptions`). */
+export interface PlayerSpec {
+	videoId: string
+	/** Known before the engine loads, so a live stream never flashes a timer. A `station` has nothing to seek. */
+	type: 'video' | 'short' | 'vod' | 'livestream' | 'station'
+	title: string
+	/** The image shown before the video's first frame. */
+	poster: string
+	/** The frames the seek bar previews; null or missing shows none. */
+	storyboard?: StoryboardSource | null
+	/** The video's caption tracks; none without the player's `loadCues`. */
+	captions?: readonly TranscriptTrack[]
+	/** Where to start, in seconds; a live stream takes a negative offset from the edge. */
+	startTime?: number | undefined
+	/** Where to resume, in seconds, unless the viewer had all but finished the video. */
+	resumePosition?: number | null
+	/** Nobody chose this start (a queue or Autoplay advance), which the engine's quality caps tell apart. */
+	autoplayed?: boolean
+}
+
+/** What is fixed for the player's lifetime. */
+export interface PlayerOptions {
+	/** Everything the engine asks the server. */
+	backend: PlayerBackend
+	seekStep: number
+	quality: string
+	cellularQuality: string
+	minimumQuality: string
+	/** Loads what the engine reports playback diagnostics to; it plays without them if this fails. */
+	diagnostics?: (() => Promise<DiagnosticsListener>) | undefined
+	/** Whether to keep the viewer's position in a video in this browser and resume from it, not from `resumePosition`. */
+	localPosition?: ((videoId: string) => boolean) | undefined
+	/** The cues of one of a video's caption tracks. */
+	loadCues?: ((videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
+}
+
 /** What the player tells the features around it. */
 export interface PlayerEventMap {
-	/** A video starts loading. */
+	/** A video starts loading, the first one or another in its place. */
 	videochange: { videoId: string }
 	/** The video plays for the first time. */
 	firstplaying: { videoId: string }
 	/**
 	 * A moment to save the position at: every few seconds of playback, a pause, the end. `leaving`:
-	 * the page is being hidden or closed, so a save can't wait for one still on its way.
+	 * the page is being hidden or closed, or another video takes this one's place, so a save can't
+	 * wait for one still on its way.
 	 */
 	position: { videoId: string; seconds: number; leaving: boolean }
 	ended: { videoId: string }
@@ -198,6 +232,8 @@ type PlayerListeners = {
 }
 
 interface State {
+	/** The video that is loaded, or that will load once there is a `<video>`; null before the first one. */
+	spec: PlayerSpec | null
 	currentTime: number
 	paused: boolean
 	ended: boolean
@@ -271,6 +307,7 @@ interface State {
 
 export class PlayerState {
 	readonly #s = reactive<State>({
+		spec: null,
 		currentTime: 0,
 		paused: true,
 		ended: false,
@@ -321,7 +358,7 @@ export class PlayerState {
 		surface: null,
 		areaWidth: 0,
 		areaHeight: 0,
-		ratio: 16 / 9,
+		ratio: DEFAULT_RATIO,
 	})
 
 	/** How many parts take touches on the picture; see `takeTaps`. */
@@ -676,9 +713,35 @@ export class PlayerState {
 			this.currentTime >= this.seekRange.end - this.#s.liveEdgeSlack
 		)
 	}
+	/** The loaded video's id; null before the first `load`. */
+	public get videoId(): string | null {
+		return this.#s.spec?.videoId ?? null
+	}
+	/** The loaded video's title; empty before the first `load`. */
+	public get title(): string {
+		return this.#s.spec?.title ?? ''
+	}
 	/** The image shown before the video's first frame, and behind the glow until it samples one. */
 	public get poster(): string {
-		return this.#poster()
+		return this.#s.spec?.poster ?? ''
+	}
+	/** The frames the seek bar previews. */
+	public get storyboard(): StoryboardSource | null {
+		return this.#s.spec?.storyboard ?? null
+	}
+	/** A 24/7 stream. */
+	public get station(): boolean {
+		return this.#s.spec?.type === 'station'
+	}
+	public get canSeek(): boolean {
+		return !this.station
+	}
+	/** The caption tracks the settings menu lists; `id` is the track's place in the video's `captions`. */
+	public get textTracks(): readonly { id: number; label: string }[] {
+		return this.#captionTracks.map((track, id) => ({ id, label: trackLabel(track) }))
+	}
+	get #captionTracks(): readonly TranscriptTrack[] {
+		return this.#loadCues === undefined ? [] : (this.#s.spec?.captions ?? [])
 	}
 
 	/** Whether there is something to control: keys and clicks do nothing before a load or after a failure. */
@@ -687,13 +750,8 @@ export class PlayerState {
 		return this.status === 'ready' || this.status === 'buffering'
 	}
 
-	readonly #poster: () => string
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly seekStep: number
-	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly station: boolean
-	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly canSeek: boolean
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly quality: string
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
@@ -701,20 +759,18 @@ export class PlayerState {
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly minimumQuality: string
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly localPosition: () => boolean
-	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly resumePosition: ResumePosition | null
-	/** The caption tracks the settings menu lists; `id` is the track's place in `captions`. */
-	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly textTracks: readonly { id: number; label: string }[]
-	readonly #captionTracks: readonly TranscriptTrack[]
-	readonly #loadCues: (track: TranscriptTrack) => Promise<TranscriptCue[]>
+	readonly localPosition: (videoId: string) => boolean
+	readonly #loadCues: PlayerOptions['loadCues']
 	/** Selects a caption track of the mounted video; null while nothing is mounted. */
 	#selectCaptions: ((track: TranscriptTrack | null) => Promise<void>) | null = null
 
 	#video: HTMLVideoElement | null = null
 	#root: HTMLElement | null = null
 	#engine: Player | null = null
+	/** Tears down the playing video; null while nothing is mounted. */
+	#stop: (() => void) | null = null
+	/** Settles once the engines of earlier videos have let go of the `<video>`; null before there was one. */
+	#released: Promise<unknown> | null = null
 	readonly #backend: PlayerBackend
 	readonly #diagnostics: (() => Promise<DiagnosticsListener>) | undefined
 	/** The mounted video has played. */
@@ -729,132 +785,91 @@ export class PlayerState {
 	#lastTextTrack = 0
 	/** Whether captions were asked for: then a track that goes away failed to load. */
 	#captionsWanted = false
-	readonly #liveHint: boolean
+	/** Expected from the page before the engine knows, so a live stream never flashes a timer. */
+	get #liveHint(): boolean {
+		return this.#s.spec?.type === 'livestream'
+	}
 	/** Whether the page expects a live stream: the saved protocol is kept per kind. */
 	get #kind(): PlaybackKind {
 		return this.#liveHint || this.station ? 'live' : 'vod'
 	}
 
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	constructor(options: {
-		/** Everything the engine asks the server. */
-		backend: PlayerBackend
-		/** Read on each use, so the image follows the page's current video. */
-		poster?: () => string
-		seekStep: number
-		station?: boolean
-		/** Expected from the page before the engine knows, so a live stream never flashes a timer. */
-		live?: boolean
-		quality: string
-		cellularQuality: string
-		minimumQuality: string
-		/** Loads what the engine reports playback diagnostics to; it plays without them if this fails. */
-		diagnostics?: () => Promise<DiagnosticsListener>
-		localPosition?: () => boolean
-		resumePosition?: ResumePosition | null
-		/** The video's caption tracks; none without `loadCues`. */
-		captions?: readonly TranscriptTrack[]
-		/** The cues of one of `captions`. */
-		loadCues?: (track: TranscriptTrack) => Promise<TranscriptCue[]>
-	}) {
+	constructor(options: PlayerOptions) {
 		this.#backend = options.backend
-		this.#poster = options.poster ?? (() => '')
-		const { loadCues } = options
-		this.#captionTracks = loadCues === undefined ? [] : (options.captions ?? [])
-		this.#loadCues = loadCues ?? (async () => [])
-		this.textTracks = this.#captionTracks.map((track, id) => ({ id, label: trackLabel(track) }))
+		this.#loadCues = options.loadCues
 		this.#diagnostics = options.diagnostics
 		this.seekStep = options.seekStep
-		this.station = options.station ?? false
-		this.#liveHint = options.live ?? false
 		this.#s.ambientLight = readAmbient()
-		this.#s.live = this.#liveHint
-		this.canSeek = !this.station
 		this.quality = options.quality
 		this.cellularQuality = options.cellularQuality
 		this.minimumQuality = options.minimumQuality
 		this.localPosition = options.localPosition ?? (() => true)
-		this.resumePosition = options.resumePosition ?? null
 		const saved = readVolume()
 		this.#s.volume = saved.level
 		this.#s.muted = saved.muted
 	}
 
 	/**
-	 * Lazy-imports the engine and plays `videoId`; returns the teardown. `autoplayed`: nobody chose
-	 * this start (a queue or Autoplay advance), which the engine's quality caps tell apart.
+	 * Plays `spec`, now or once `mount` gives the player its `<video>`. Another video takes the place
+	 * of the loaded one on the same `<video>`; the loaded one again changes nothing.
 	 */
-	// oxlint-disable-next-line eslint/max-lines-per-function, eslint/max-params, typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types, eslint/max-statements
-	mount(
-		video: HTMLVideoElement,
-		root: HTMLElement,
-		videoId: string,
-		{
-			startTime,
-			autoplayed = false,
-		}: { startTime?: number | undefined; autoplayed?: boolean } = {},
-	) {
+	public load(spec: PlayerSpec): void {
+		const { videoId } = this
+
+		if (spec.videoId === videoId) {
+			return
+		}
+
+		// Also without a `<video>`: the old video's position outlives it, and must not pass for the new one's.
+		if (videoId !== null) {
+			this.#offerPosition(videoId, true)
+		}
+
+		this.#stop?.()
+		this.#played = false
+
+		// A copy, so a caller changing its object can't rename the video that plays.
+		this.#s.spec = { ...spec }
+		this.#s.live = this.#liveHint
+		this.#start()
+	}
+
+	/** Gives the player its `<video>` and root element, which outlive the videos; returns the teardown. */
+	public mount(video: HTMLVideoElement, root: HTMLElement): () => void {
 		this.#video = video
 		this.#root = root
 		this.#s.video = video
 		this.#s.root = root
-		this.#played = false
-		let cancelled = false
+		const unwatch = this.#watchPresentation(video, root)
+		this.#start()
 
-		this.#s.status = 'loading'
-		this.#s.error = null
-		this.#s.live = this.#liveHint
-		this.#s.protocol = null
-		this.#s.sources = []
-		this.#s.qualityLevels = []
-		this.#s.selectedQuality = null
-		this.#resetTracks()
-		this.#emit('videochange', { videoId })
+		return () => {
+			this.#stop?.()
+			unwatch()
+			clearTimeout(this.#idleTimer)
+			clearTimeout(this.#volumeTimer)
+			this.#video = null
+			this.#root = null
+			this.#s.video = null
+			this.#s.root = null
+			this.#s.fullscreen = false
+			this.#s.inPageFullscreen = false
+			this.#s.pip = false
+			this.#s.presentedNatively = false
+			this.#s.airplayAvailable = false
+			this.#s.airplay = false
+		}
+	}
 
-		const selectCaptions = captionSelector(
-			async (track) => this.#loadCues(track),
-			({ track, cues }) => {
-				this.#s.captionTrack = track
-				this.#s.cues = cues
-
-				if (track === null && this.#captionsWanted) {
-					this.#captionsWanted = false
-					this.announce('Captions failed to load')
-				}
-			},
-		)
-
-		this.#selectCaptions = selectCaptions
+	/** Follows where the `<video>` is shown, which changing the video leaves alone. Returns the remover. */
+	#watchPresentation(video: HTMLVideoElement, root: HTMLElement): () => void {
 		this.#readFullscreenChoice(video)
 		this.#s.pipAvailable = document.pictureInPictureEnabled
 		this.#s.pip = document.pictureInPictureElement === video
 		this.#s.presentedNatively = isPresentedNatively(video)
 		this.#s.airplayAvailable = false
 		this.#s.airplay = isWirelessTarget(video)
-		this.#s.loop = false
-		video.loop = this.#s.loop
-		video.playbackRate = 1
-		this.#s.speedHeld = false
-		/* Before playback starts, so a saved mute never lets a blip of sound through. */
-		const saved = readVolume()
-		video.volume = saved.level
-		video.muted = saved.muted
-
-		const sync = () => {
-			this.#s.currentTime = video.currentTime
-			this.#s.paused = video.paused
-			this.#s.ended = video.ended
-			this.#refreshRange()
-			this.#s.buffered = Array.from({ length: video.buffered.length }, (_, i) => ({
-				start: video.buffered.start(i),
-				end: video.buffered.end(i),
-			}))
-		}
-
-		const onVolume = () => {
-			this.#s.volume = video.volume
-			this.#s.muted = video.muted
-		}
 
 		/*
 		 * Closing iOS native fullscreen with the X button (or a swipe down) pauses the video on purpose:
@@ -865,45 +880,9 @@ export class PlayerState {
 		let nativeFullscreen = false
 		let nativePauseAt = Number.NEGATIVE_INFINITY
 
-		const onPause = () => {
-			sync()
-			this.#s.playPause = video.ended ? null : 'paused'
-
+		function onPause() {
 			if (nativeFullscreen) {
 				nativePauseAt = performance.now()
-			}
-		}
-
-		/* Playback running arms the hide timer, which only pointer activity did before: a touch screen
-		   never moves a pointer. Hidden controls stay hidden, so a stall's resume doesn't reveal them. */
-		const onPlaying = () => {
-			sync()
-
-			if (!this.#played) {
-				this.#played = true
-				this.#emit('firstplaying', { videoId })
-			}
-
-			if (!this.#s.idle) {
-				this.wake()
-			}
-		}
-
-		const onPlay = () => {
-			sync()
-			this.#s.playPause &&= 'playing'
-		}
-
-		/*
-		 * Safari's PiP "back to tab" button does nothing once the video has ended (a WebKit bug),
-		 * so the window would stay stuck open.
-		 */
-		const onEnded = () => {
-			sync()
-			this.#emit('ended', { videoId })
-
-			if (document.pictureInPictureElement === video) {
-				document.exitPictureInPicture().catch(invariant.error)
 			}
 		}
 
@@ -948,16 +927,8 @@ export class PlayerState {
 			this.#s.airplay = isWirelessTarget(video)
 		}
 
-		const videoEvents = {
-			timeupdate: sync,
-			progress: sync,
-			durationchange: sync,
-			seeked: sync,
-			playing: onPlaying,
-			ended: onEnded,
+		const events = {
 			pause: onPause,
-			play: onPlay,
-			volumechange: onVolume,
 			enterpictureinpicture: () => (this.#s.pip = true),
 			leavepictureinpicture: () => (this.#s.pip = false),
 			loadedmetadata: () => {
@@ -970,24 +941,199 @@ export class PlayerState {
 			webkitcurrentplaybacktargetiswirelesschanged: onAirplayTarget,
 		}
 
-		for (const [name, handler] of Object.entries(videoEvents)) {
+		for (const [name, handler] of Object.entries(events)) {
 			// oxlint-disable-next-line typescript/strict-void-return
 			video.addEventListener(name, handler)
 		}
 
 		document.addEventListener('fullscreenchange', onFullscreen)
-		const stopOffering = this.#offerPositions(video, videoId)
-		const stopSkipping = this.#autoSkip(video)
-		sync()
+
+		return () => {
+			for (const [name, handler] of Object.entries(events)) {
+				// oxlint-disable-next-line typescript/strict-void-return
+				video.removeEventListener(name, handler)
+			}
+
+			document.removeEventListener('fullscreenchange', onFullscreen)
+		}
+	}
+
+	/** Lazy-imports the engine and plays the loaded video, once there is one and a `<video>` to play it on. */
+	#start(): void {
+		const video = this.#video
+		const { spec } = this.#s
+
+		if (video !== null && spec !== null) {
+			this.#stop = this.#play(video, spec)
+			// Once it can be torn down: a listener may load yet another video.
+			this.#emit('videochange', { videoId: spec.videoId })
+		}
+	}
+
+	/** Plays `spec` on `video`; returns the teardown. */
+	// oxlint-disable-next-line eslint/max-lines-per-function, eslint/max-statements
+	#play(video: HTMLVideoElement, spec: PlayerSpec): () => void {
+		const { videoId } = spec
+		this.#played = false
+		let cancelled = false
+
+		this.#s.currentTime = 0
+		this.#s.paused = true
+		this.#s.ended = false
+		this.#s.buffered = []
+		this.#s.seekRange = { start: 0, end: 0 }
+		this.#s.ratio = DEFAULT_RATIO
+		this.#s.status = 'loading'
+		this.#s.error = null
+		this.#s.live = this.#liveHint
+		this.#s.protocol = null
+		this.#s.sources = []
+		this.#s.loop = false
+		this.#s.speedHeld = false
+
+		const selectCaptions = captionSelector(
+			async (track) => this.#loadCues?.(videoId, track) ?? [],
+			({ track, cues }) => {
+				this.#s.captionTrack = track
+				this.#s.cues = cues
+
+				if (track === null && this.#captionsWanted) {
+					this.#captionsWanted = false
+					this.announce('Captions failed to load')
+				}
+			},
+		)
+
+		this.#selectCaptions = selectCaptions
+
+		const sync = () => {
+			this.#s.currentTime = video.currentTime
+			this.#s.paused = video.paused
+			this.#s.ended = video.ended
+			this.#refreshRange()
+			this.#s.buffered = Array.from({ length: video.buffered.length }, (_, i) => ({
+				start: video.buffered.start(i),
+				end: video.buffered.end(i),
+			}))
+		}
+
+		const onVolume = () => {
+			this.#s.volume = video.volume
+			this.#s.muted = video.muted
+		}
+
+		const onPause = () => {
+			sync()
+			this.#s.playPause = video.ended ? null : 'paused'
+		}
+
+		/* Playback running arms the hide timer, which only pointer activity did before: a touch screen
+		   never moves a pointer. Hidden controls stay hidden, so a stall's resume doesn't reveal them. */
+		const onPlaying = () => {
+			sync()
+
+			// Safari fires this for an autoplay it blocked too, paused and still at 0.
+			if (!this.#played && !video.paused) {
+				this.#played = true
+				this.#emit('firstplaying', { videoId })
+			}
+
+			if (!this.#s.idle) {
+				this.wake()
+			}
+		}
+
+		const onPlay = () => {
+			sync()
+			this.#s.playPause &&= 'playing'
+		}
+
+		/*
+		 * Safari's PiP "back to tab" button does nothing once the video has ended (a WebKit bug),
+		 * so the window would stay stuck open.
+		 */
+		const onEnded = () => {
+			sync()
+			this.#emit('ended', { videoId })
+
+			// A listener loaded another video, which keeps the window.
+			if (cancelled) {
+				return
+			}
+
+			if (document.pictureInPictureElement === video) {
+				document.exitPictureInPicture().catch(invariant.error)
+			}
+		}
+
+		const videoEvents = {
+			timeupdate: sync,
+			progress: sync,
+			durationchange: sync,
+			seeked: sync,
+			playing: onPlaying,
+			ended: onEnded,
+			pause: onPause,
+			play: onPlay,
+			volumechange: onVolume,
+		}
+
+		let unlisten: (() => void) | null = null
+
+		// Once the last video's engine is off the element, whose events until then are still that video's.
+		const listen = () => {
+			video.loop = false
+			video.playbackRate = 1
+			/* Before playback starts, so a saved mute never lets a blip of sound through. */
+			const saved = readVolume()
+			video.volume = saved.level
+			video.muted = saved.muted
+			onVolume()
+
+			for (const [name, handler] of Object.entries(videoEvents)) {
+				video.addEventListener(name, handler)
+			}
+
+			const stopOffering = this.#offerPositions(video, videoId)
+			const stopSkipping = this.#autoSkip(video)
+			sync()
+
+			unlisten = () => {
+				for (const [name, handler] of Object.entries(videoEvents)) {
+					video.removeEventListener(name, handler)
+				}
+
+				stopOffering()
+				stopSkipping()
+			}
+		}
+
+		if (this.#released === null) {
+			listen()
+		}
+
+		// An engine reports a little more while it lets go, when the next video may be on screen.
+		function ifCurrent<Args extends unknown[]>(handler: (...args: Args) => void) {
+			return (...args: Args) => {
+				if (!cancelled) {
+					handler(...args)
+				}
+			}
+		}
 
 		Promise.all([
 			import('../engine/engine'),
 			// Diagnostics never stop playback: without them, the engine plays on.
 			this.#diagnostics?.().catch(() => null),
+			this.#released,
 		])
 			.then(async ([{ Player }, diagnostics]) => {
 				if (cancelled) {
 					return
+				}
+
+				if (unlisten === null) {
+					listen()
 				}
 
 				const { localPosition } = this
@@ -996,32 +1142,34 @@ export class PlayerState {
 					video,
 					this.#backend,
 					{
-						onStatus: (status) => {
+						onStatus: ifCurrent((status) => {
 							this.#s.status = status
 
 							if (status === 'ready' || status === 'loading') {
 								this.#s.error = null
 							}
-						},
-						// oxlint-disable-next-line typescript/strict-void-return
-						onError: (message) => (this.#s.error = message),
-						onLive: (live) => {
+						}),
+						onError: ifCurrent((message) => {
+							this.#s.error = message
+						}),
+						onLive: ifCurrent((live) => {
 							this.#s.live = live
 							this.#refreshRange()
-						},
-						onQualityLevels: (levels, selected) => {
+						}),
+						onQualityLevels: ifCurrent((levels, selected) => {
 							this.#s.qualityLevels = levels
 							this.#s.selectedQuality = selected
-						},
-						onTracks: (info) => {
+						}),
+						onTracks: ifCurrent((info) => {
 							this.#s.audioLanguages = info.audioLanguages
-						},
-						// oxlint-disable-next-line typescript/strict-void-return
-						onPlaybackRate: (rate) => (this.#s.playbackRate = rate),
-						onProtocol: (protocol, sources) => {
+						}),
+						onPlaybackRate: ifCurrent((rate) => {
+							this.#s.playbackRate = rate
+						}),
+						onProtocol: ifCurrent((protocol, sources) => {
 							this.#s.protocol = protocol
 							this.#s.sources = sources
-						},
+						}),
 					},
 					{
 						preferred: this.quality,
@@ -1031,20 +1179,23 @@ export class PlayerState {
 					{
 						// Read at each save: a private session can start while the video is loaded.
 						get local() {
-							return localPosition()
+							return localPosition(videoId)
 						},
-						resume: this.resumePosition,
+						resume:
+							spec.resumePosition === undefined || spec.resumePosition === null
+								? null
+								: { videoId, seconds: spec.resumePosition },
 					},
 					diagnostics ?? undefined,
 				)
 
 				this.#engine = engine
 
-				if (autoplayed) {
+				if (spec.autoplayed === true) {
 					engine.markAutoplayed()
 				}
 
-				await engine.load(videoId, startTime, readProtocol(this.#kind))
+				await engine.load(videoId, spec.startTime, readProtocol(this.#kind))
 			})
 			.catch((error) => {
 				if (cancelled) {
@@ -1058,44 +1209,40 @@ export class PlayerState {
 
 		return () => {
 			cancelled = true
+			this.#stop = null
+			unlisten?.()
+			clearTimeout(this.#skipTimer)
 
-			for (const [name, handler] of Object.entries(videoEvents)) {
-				// oxlint-disable-next-line typescript/strict-void-return
-				video.removeEventListener(name, handler)
+			if (this.#engine !== null) {
+				// The next video waits for this, and an engine only exists once the ones before it let go.
+				this.#released = this.#engine
+					.dispose()
+					// oxlint-disable-next-line typescript/no-confusing-void-expression
+					.catch((error) => invariant.error('[player] engine dispose failed', error))
+				this.#engine = null
 			}
 
-			document.removeEventListener('fullscreenchange', onFullscreen)
-			stopOffering()
-			stopSkipping()
-			clearTimeout(this.#skipTimer)
-			clearTimeout(this.#idleTimer)
-			clearTimeout(this.#volumeTimer)
-			this.#engine
-				?.dispose()
-				// oxlint-disable-next-line typescript/no-confusing-void-expression
-				.catch((error) => invariant.error('[player] engine dispose failed', error))
-			this.#engine = null
-			this.#video = null
-			this.#root = null
-			this.#s.video = null
-			this.#s.root = null
 			this.#s.skip = null
 			this.#s.playPause = null
 			this.#s.qualityLevels = []
 			this.#s.selectedQuality = null
 			this.#resetTracks()
+			this.#lastTextTrack = 0
 			this.#captionsWanted = false
 			// Off, which also drops the answer of a load still on its way: the cues were this video's.
 			// oxlint-disable-next-line eslint/no-void -- Selecting Off requests nothing, so nothing can fail.
 			void selectCaptions(null)
 			this.#selectCaptions = null
-			this.#s.fullscreen = false
-			this.#s.inPageFullscreen = false
-			this.#s.pip = false
-			this.#s.presentedNatively = false
-			this.#s.airplayAvailable = false
-			this.#s.airplay = false
 			this.#s.loop = false
+		}
+	}
+
+	/** Offers the position for saving, if there is one to save. */
+	#offerPosition(videoId: string, leaving: boolean): void {
+		const seconds = this.position()
+
+		if (seconds !== null) {
+			this.#emit('position', { videoId, seconds, leaving })
 		}
 	}
 
@@ -1105,11 +1252,7 @@ export class PlayerState {
 	 */
 	#offerPositions(video: HTMLVideoElement, videoId: string): () => void {
 		const offer = (leaving: boolean) => {
-			const seconds = this.position()
-
-			if (seconds !== null) {
-				this.#emit('position', { videoId, seconds, leaving })
-			}
+			this.#offerPosition(videoId, leaving)
 		}
 
 		function onStop() {
@@ -1706,7 +1849,7 @@ export class PlayerState {
 
 	#resetTracks() {
 		this.#s.audioLanguages = []
-		this.#s.playbackRate = this.#video?.playbackRate ?? 1
+		this.#s.playbackRate = 1
 	}
 
 	#refreshRange(): TimeRange {
