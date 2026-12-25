@@ -41,7 +41,7 @@ description: 个人资料、外观、播放器、安全、数据、推荐和隐�
 
 从 Google Takeout、TubeHaus、Invidious、NewPipe、FreeTube 或 OPML 文件导入订阅、播放列表和观看历史。请参阅[导入你的数据](subscriptions.md#导入你的数据)。
 
-**Download backup** 会将整个媒体库保存为一个可以重新导入的文件。请参阅[备份你的媒体库](library.md#备份你的媒体库)。
+**Download backup** 会将除订阅分组外的整个媒体库保存为一个可以重新导入的文件。请参阅[备份你的媒体库](library.md#备份你的媒体库)。
 
 同一部分还可以为其他应用生成文件。请参阅[导出到其他应用](library.md#导出到其他应用)。
 

@@ -17,7 +17,7 @@ if (env.E2E_DATABASE_PATH === undefined || env.E2E_DATABASE_PATH === '') {
 	env.E2E_DATABASE_PATH = join(new TextDecoder().decode(result.stdout).trim(), 'test.db')
 }
 
-// A second instance for the cases that need other settings: private access with SOUSVIDE_PUBLIC_DOCS=true.
+// A second instance for the cases that need other settings: private access with SOUSVIDE_PUBLIC_DOCS=true, and DeArrow off.
 env.E2E_DOCS_DATABASE_PATH ??= join(dirname(env.E2E_DATABASE_PATH), 'docs.db')
 
 const port = env.E2E_PORT ?? '4400'
@@ -56,6 +56,7 @@ const docsServer: WebServer = {
 		SOUSVIDE_ACCESS: 'private',
 		SOUSVIDE_REGISTRATION: 'closed',
 		SOUSVIDE_PUBLIC_DOCS: 'true',
+		SOUSVIDE_DEARROW_URL: '',
 	},
 }
 
@@ -101,6 +102,8 @@ export default defineConfig({
 				SOUSVIDE_REGISTRATION: 'open',
 				// Registration is limited to three per address; a spec that needs one more sends its own address.
 				SOUSVIDE_TRUST_PROXY: '127.0.0.1',
+				// Offers the unfinished Arabic catalog, for i18n.spec.ts
+				E2E_LOCALES: 'ar',
 			},
 		},
 		...(nightly ? [] : [docsServer, websiteServer]),

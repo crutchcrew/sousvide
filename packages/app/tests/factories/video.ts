@@ -36,6 +36,7 @@ export const videoFactory = Factory.define<
 		startedAt: null,
 		membersOnly: false,
 		unavailable: false,
+		unlisted: false,
 		updatedAt: null,
 
 		...transientParams.attributes?.(sequence),
@@ -56,6 +57,7 @@ export const videoInfoFactory = Factory.define<VideoInfo>(({ sequence }) => ({
 	publishedAt: Date.UTC(2026, 0, 1) + sequence,
 	likeCount: null,
 	membersOnly: false,
+	unlisted: false,
 	startedAt: null,
 	genre: null,
 	license: null,

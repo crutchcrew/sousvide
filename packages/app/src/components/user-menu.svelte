@@ -4,7 +4,7 @@
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@sousvide/ui/menu'
 	import type { Snippet } from 'svelte'
 
-	import type { ColorScheme } from '#/lib/appearance'
+	import type { ColorScheme, ThemeStrings } from '#/lib/appearance'
 
 	import ThemeSwitcher from './theme-switcher.svelte'
 
@@ -13,6 +13,7 @@
 		handle,
 		scheme = $bindable(),
 		docs = false,
+		themeStrings,
 		children,
 	}: {
 		name: string | null
@@ -20,6 +21,7 @@
 		scheme: ColorScheme
 		/** Whether this user may read the instance documentation: admins, or everyone with SOUSVIDE_PUBLIC_DOCS. */
 		docs?: boolean
+		themeStrings: ThemeStrings
 		children: Snippet
 	} = $props()
 
@@ -80,7 +82,7 @@
 				/>
 				Theme
 			</span>
-			<ThemeSwitcher bind:scheme authenticated menu />
+			<ThemeSwitcher bind:scheme authenticated menu strings={themeStrings} />
 		</div>
 		<MenuSeparator />
 		<!-- A real form post, as the header's no-script form makes. `submit()` fires no submit event, so the view-transition router leaves it to a full navigation. -->

@@ -17,6 +17,7 @@ import { compressResponse } from './server/compression'
 import { config } from './server/config'
 import { checkCsrf, csrfExempt, siteOrigin } from './server/csrf'
 import { requestDenial } from './server/docs-access'
+import { withRequestLocale } from './server/i18n/locale'
 import { INVIDIOUS_JSON } from './server/invidious/http'
 import './bootstrap'
 import './jobs'
@@ -168,7 +169,9 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 	const requestsBefore = getYoutubeRequestCount()
 
 	const response = await routeOrApiNotFound(context, async () => {
-		const routed = await (denial === null ? next() : next('/404'))
+		const routed = await withRequestLocale(context, async () =>
+			denial === null ? next() : next('/404'),
+		)
 
 		return routed
 	})

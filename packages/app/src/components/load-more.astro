@@ -13,10 +13,12 @@ interface Props {
 	/** The same page as a fragment: a `/partials/` URL with its `?cursor=`. */
 	partial: string
 	variant?: 'link' | 'button'
+	/** Shows a line under the link while a page loads, and a Retry button when it fails. */
+	retry?: boolean
 	class?: string
 }
 
-const { href, partial, variant = 'link', class: className } = Astro.props
+const { href, partial, variant = 'link', retry = false, class: className } = Astro.props
 
 const attributes = {
 	href,
@@ -36,6 +38,18 @@ const attributes = {
 	<a {...attributes} class:list={['self-center text-label hover:text-muted-foreground', className]}>
 		<slot />
 	</a>
+)}
+{retry && (
+	<div
+		hidden
+		data-load-more-retry
+		class="flex items-center gap-3 self-center text-label text-muted-foreground"
+	>
+		<span></span>
+		<Button type="button" variant="secondary" size="sm" hidden>
+			Retry
+		</Button>
+	</div>
 )}
 
 <script>

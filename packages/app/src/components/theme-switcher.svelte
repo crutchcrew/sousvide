@@ -1,22 +1,29 @@
 <script lang="ts">
 	import { MonitorIcon, MoonIcon, SunIcon } from '@lucide/svelte'
 
-	import { applyColorScheme, saveColorScheme, type ColorScheme } from '#/lib/appearance'
+	import {
+		applyColorScheme,
+		saveColorScheme,
+		type ColorScheme,
+		type ThemeStrings,
+	} from '#/lib/appearance'
 
 	let {
 		scheme = $bindable(),
 		authenticated = false,
 		menu = false,
+		strings,
 	}: {
 		scheme: ColorScheme
 		authenticated?: boolean
 		menu?: boolean
+		strings: ThemeStrings
 	} = $props()
 
 	const themes = [
-		{ value: 'system', label: 'System', icon: MonitorIcon },
-		{ value: 'light', label: 'Light', icon: SunIcon },
-		{ value: 'dark', label: 'Dark', icon: MoonIcon },
+		{ value: 'system', icon: MonitorIcon },
+		{ value: 'light', icon: SunIcon },
+		{ value: 'dark', icon: MoonIcon },
 	] as const
 
 	/* Saves run one after another so the last selection is the one persisted. */
@@ -60,15 +67,15 @@
 
 <div
 	role={menu ? 'group' : 'radiogroup'}
-	aria-label="Theme"
+	aria-label={strings.label}
 	class="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full bg-search-fill p-0.75"
 >
 	{#each themes as theme (theme.value)}
 		<button
 			type="button"
 			role={menu ? 'menuitemradio' : 'radio'}
-			aria-label={theme.label}
-			title={theme.label}
+			aria-label={strings[theme.value]}
+			title={strings[theme.value]}
 			aria-checked={scheme === theme.value}
 			data-scheme={theme.value}
 			tabindex={menu || scheme !== theme.value ? -1 : 0}

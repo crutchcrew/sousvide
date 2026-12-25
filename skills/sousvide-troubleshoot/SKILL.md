@@ -107,9 +107,11 @@ First decide scope: one video or all, VOD or live, signed in or anonymous, which
    Users can enable Settings -> Player -> Send playback diagnostics (off by default, no video URLs
    or tokens) to get `[playback-diag]` stall events.
 4. **Match the symptom** (details in `references/playback-symptoms.md`):
-   - Stops at about 60 s, "streamProtectionStatus: 2" or `[po-token]` errors, `GET /player/<id>` 502:
-     the playback token (PO token) minter failed; usually an upstream change. `/readyz` shows the
-     minter state. Restart once; if it persists after the latest release, report it.
+   - Stops at about 60 s, "YouTube stopped this stream because the server couldn't verify itself",
+     "streamProtectionStatus: 2" or `[po-token]` errors, `GET /player/<id>` 502: the playback token
+     (PO token) minter failed, or YouTube refused a token it minted (`"hasPoToken":true` with `"sps":2`
+     or `3` in the `[sabr]` lines); usually an upstream change. `/readyz` shows the minter state, not
+     whether YouTube accepts its tokens. Restart once; if it persists after the latest release, report it.
    - Many 503s on `videoplayback` then a redirect, stalls ~15 s: requests leaving from different IPs.
      The server pins upstream to IPv4 (see D); check nothing in front rewrites the egress address
      (a second proxy, VPN split routing, NAT64).

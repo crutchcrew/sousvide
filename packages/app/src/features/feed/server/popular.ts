@@ -58,6 +58,7 @@ export function popularVideos(
 				isNotNull(videosTable.publishedAt),
 				lte(videosTable.publishedAt, published),
 				eq(videosTable.unavailable, false),
+				eq(videosTable.unlisted, false),
 				eq(videosTable.membersOnly, false),
 				eq(channelsTable.deleted, false),
 				notListed,
