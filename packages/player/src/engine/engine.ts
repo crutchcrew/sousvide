@@ -629,6 +629,8 @@ export class Player {
 			return
 		}
 
+		// A pick queued in a load that was replaced is older than this one.
+		this.#queuedQuality = null
 		this.#manualQuality = quality && { height: quality.height, fps: quality.fps }
 		this.#applyQualityMode(this.#startup)
 
@@ -1621,25 +1623,44 @@ export class Player {
 			return !unloaded
 		} finally {
 			if (!isStale()) {
-				this.#loadingId = null
-				this.#startFrameChecks()
-				this.#sabrProbeReloading = false
-				this.#airplayRequested = false
-				this.#watchColdStartStall()
-				// 'playing' may have fired during the load, which counts no playing time.
-				this.#updatePlayingClock()
-				this.#applyQueuedQuality()
+				this.#settleLoad(unloaded)
 			}
 		}
+	}
+
+	/** What the current load leaves behind, however it ended. */
+	#settleLoad(unloaded: boolean) {
+		this.#loadingId = null
+
+		// The element still shows the stream before, so it reads true again.
+		if (!unloaded) {
+			this.#resumePending = false
+		}
+
+		this.#startFrameChecks()
+		this.#sabrProbeReloading = false
+		this.#airplayRequested = false
+		this.#watchColdStartStall()
+		// 'playing' may have fired during the load, which counts no playing time.
+		this.#updatePlayingClock()
+		this.#applyQueuedQuality()
 	}
 
 	#applyQueuedQuality() {
 		const queued = this.#queuedQuality
 
-		if (queued !== null) {
-			this.#queuedQuality = null
-			this.selectQuality(queued.quality)
+		if (queued === null) {
+			return
 		}
+
+		this.#queuedQuality = null
+		const { quality } = queued
+
+		// The pick came from the tracks before the load; Auto stands in when the new ones lack it.
+		const available =
+			quality === null || this.#qualityLevels.some((level) => sameQuality(level, quality))
+
+		this.selectQuality(available ? quality : null)
 	}
 
 	// oxlint-disable-next-line typescript/explicit-module-boundary-types
