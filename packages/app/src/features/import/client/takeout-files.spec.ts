@@ -62,14 +62,12 @@ describe('Takeout files', () => {
 				new File([SUBSCRIPTIONS], 'ещё.csv'),
 			]
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(takeoutBody(files)).rejects.toThrow('“ещё.csv” holds the same data')
 		})
 
 		it('refuses a file that is no Takeout file by name or content', async () => {
 			const files = [new File([SUBSCRIPTIONS], 'подписки.csv'), new File(['{}'], 'notes.json')]
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(takeoutBody(files)).rejects.toThrow('“notes.json” isn’t a Takeout file')
 		})
 	})
