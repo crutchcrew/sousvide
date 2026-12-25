@@ -29,8 +29,8 @@
 		"@astrojs/node": "^11.2.1",
 		"@astrojs/svelte": "^9.1.7",
 		"@crutchcrew/invariant": "^1.1.1",
-		"@crutchcrew/shaka": "5.3.8",
-		"@floating-ui/dom": "^1.8.0",
+		"@crutchcrew/shaka": "5.3.8-r1",
+		"@floating-ui/dom": "^1.8.1",
 		"@leeoniya/ufuzzy": "^1.0.19",
 		"@lucide/svelte": "^1.94.0",
 		"@sousvide/aislist": "workspace:*",
@@ -73,7 +73,7 @@
 		"drizzle-kit": "1.0.0-rc.6",
 		"fishery": "^2.4.0",
 		"happy-dom": "^21.0.4",
-		"svelte-check": "^4.8.1",
+		"svelte-check": "^4.8.2",
 		"typescript": "^6.0.3"
 	}
 }

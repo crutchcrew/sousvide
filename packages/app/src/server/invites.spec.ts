@@ -146,7 +146,6 @@ describe('invites', () => {
 				codes.push(await createInvite(null, { database: db, keys }))
 			}
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(createInvite(null, { database: db, keys })).rejects.toThrow(InviteLimitError)
 
 			expect(redeemInvite(hashesOf(codes[0], keys), userId, db)).toBe(true)
@@ -154,7 +153,6 @@ describe('invites', () => {
 
 			await createInvite(null, { database: db, keys })
 			await createInvite(null, { database: db, keys })
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(createInvite(null, { database: db, keys })).rejects.toThrow(InviteLimitError)
 		})
 
@@ -198,7 +196,6 @@ describe('invites', () => {
 
 			expect([first, second]).toEqual(['AAAAAA', 'BBBBBB'])
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(
 				createInvite(null, { database: db, keys, generateCode: () => 'AAAAAA' }),
 			).rejects.toThrow('Could not find an unused invite code')

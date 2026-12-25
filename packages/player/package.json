@@ -28,7 +28,7 @@
 	},
 	"dependencies": {
 		"@crutchcrew/invariant": "^1.1.1",
-		"@crutchcrew/shaka": "5.3.8",
+		"@crutchcrew/shaka": "5.3.8-r1",
 		"@lucide/svelte": "^1.94.0",
 		"@sousvide/ui": "workspace:*",
 		"arktype": "^3.0.10",
@@ -40,7 +40,7 @@
 		"fishery": "^2.4.0",
 		"happy-dom": "^21.0.4",
 		"svelte": "^5.61.1",
-		"svelte-check": "^4.8.1",
+		"svelte-check": "^4.8.2",
 		"typescript": "^6.0.3"
 	}
 }

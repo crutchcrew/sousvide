@@ -175,7 +175,7 @@ SOFTWARE.
 
 ## @crutchcrew/shaka
 
-**Version:** 5.3.8  
+**Version:** 5.3.8-r1  
 **License:** Apache-2.0
 
 ### License text
@@ -466,7 +466,7 @@ SOFTWARE.
 
 ## @floating-ui/dom
 
-**Version:** 1.8.0  
+**Version:** 1.8.1  
 **License:** MIT
 
 ### License text

@@ -9,7 +9,7 @@ import { Constants, YT, type ApiResponse, type Innertube } from 'youtubei.js'
 
 import { isBotCheckReason, withTimeout, YoutubeBlockedError } from '#/server/youtube'
 import { onOneAddress, retryOnNewAddress } from '#/server/youtube-proxy-retry'
-import { rotationMark } from '#/server/youtube-proxy-rotation'
+import { beginPlayback, rotationMark } from '#/server/youtube-proxy-rotation'
 
 import { buildSabrFormat } from 'googlevideo/utils'
 
@@ -91,6 +91,8 @@ export async function resolvePlayback(
 	videoId: string,
 	requested?: Protocol,
 ): Promise<ResolvedPlayback> {
+	await beginPlayback()
+
 	return retryOnNewAddress('playback', async () =>
 		onOneAddress(async () => resolvePlaybackOnce(videoId, requested)),
 	)

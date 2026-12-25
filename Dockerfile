@@ -1,6 +1,8 @@
 # ---------- build stage ----------
 ARG BUN_VERSION
-FROM oven/bun:${BUN_VERSION}-alpine AS build
+# This stage and the next run on the build machine's own platform, whatever the image is for: Bun can hang
+# forever under emulation. The build's output is JavaScript and assets, the same for every platform.
+FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION}-alpine AS build
 
 # Bun workspace: the root lockfile covers every package, so the root and each
 # workspace package.json must be present for a frozen install.
@@ -31,12 +33,13 @@ RUN bun --bun astro build
 # The admin CLI (invites, promote, reset-password), bundled because the runtime has no app sources
 RUN bun build scripts/admin.ts --target=bun --outdir=dist/cli
 
-# ---------- runtime stage ----------
-FROM oven/bun:${BUN_VERSION}-alpine AS runtime
+# ---------- production dependencies stage ----------
+FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION}-alpine AS dependencies
+ARG TARGETARCH
 
 WORKDIR /app
 
-# Only production dependencies of the app package
+# Only production dependencies of the app package, with the native ones (sharp) for the image's CPU
 COPY package.json bun.lock bunfig.toml ./
 COPY packages/aislist/package.json packages/aislist/package.json
 COPY packages/app/package.json packages/app/package.json
@@ -44,7 +47,15 @@ COPY packages/player/package.json packages/player/package.json
 COPY packages/shaka/package.json packages/shaka/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/website/package.json packages/website/package.json
-RUN bun install --frozen-lockfile --production --ignore-scripts --filter @sousvide/app
+RUN case "$TARGETARCH" in amd64) cpu=x64 ;; *) cpu="$TARGETARCH" ;; esac && \
+    bun install --frozen-lockfile --production --ignore-scripts --filter @sousvide/app --cpu="$cpu"
+
+# ---------- runtime stage ----------
+FROM oven/bun:${BUN_VERSION}-alpine AS runtime
+
+WORKDIR /app
+
+COPY --from=dependencies /app ./
 
 WORKDIR /app/packages/app
 
