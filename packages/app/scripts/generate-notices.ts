@@ -156,6 +156,13 @@ for (const dep of transitiveDeps) {
 	}
 }
 
+// A development dependency whose runtime is compiled into the server bundle with the messages.
+const paraglide = await collectEntry('@inlang/paraglide-js', webDir)
+
+invariant(paraglide !== null, '@inlang/paraglide-js is not installed')
+
+entries.push(paraglide)
+
 // Bundled data files: not npm packages, so they carry their own license file.
 const passwordLicense = await readFile(join(webDir, 'src/server/common-passwords.LICENSE'))
 

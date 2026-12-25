@@ -1,3 +1,4 @@
+import { file } from 'bun'
 import { beforeAll, describe, expect, it, mock, spyOn } from 'bun:test'
 
 import type { APIContext } from 'astro'
@@ -9,6 +10,8 @@ import { userRowFactory } from '#tests/factories/user'
 import { apiContextStub } from '#tests/setup/astro'
 
 import type * as middleware from './middleware'
+
+const SHORTCUT_URLS = ['/feed/subscriptions', '/feed/history', '/playlist?list=WL', '/search']
 
 function context(request = new Request('http://localhost/healthz')): APIContext {
 	return apiContextStub(request, { routePattern: '/healthz' })
@@ -172,6 +175,19 @@ describe('middleware', () => {
 			const response = await respond('/watch?v=x')
 			expect(response.status).toBe(302)
 			expect(response.headers.get('Location')).toBe('/signin?next=%2Fwatch%3Fv%3Dx')
+		})
+
+		it('has the app shortcuts in the manifest', async () => {
+			const manifest: unknown = await file(
+				new URL('../public/manifest.webmanifest', import.meta.url),
+			).json()
+
+			expect(manifest).toMatchObject({ shortcuts: SHORTCUT_URLS.map((url) => ({ url })) })
+		})
+
+		it.each(SHORTCUT_URLS)('sends the app shortcut %s through sign-in and back', async (url) => {
+			const response = await respond(url)
+			expect(response.headers.get('Location')).toBe(`/signin?next=${encodeURIComponent(url)}`)
 		})
 
 		it.each([

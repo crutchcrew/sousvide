@@ -1,0 +1,20 @@
+---
+import VideoListItem from '#/components/video-list-item.astro'
+
+import type { YoutubePlaylistPage } from './server/playlist-page'
+
+/* One page of a YouTube playlist's rows, for the playlist page and its partial. */
+interface Props {
+	page: YoutubePlaylistPage
+}
+
+const { page } = Astro.props
+---
+
+<ul class="space-y-3" data-load-more-list>
+	{page.videos.map((video) => (
+		<li>
+			<VideoListItem video={video} />
+		</li>
+	))}
+</ul>

@@ -7,9 +7,9 @@ export default defineConfig({
 			// The root type check can't read `.astro` or `.svelte` files: astro check covers the first, svelte-check the second
 			typecheck: {
 				command:
-					'bun --bun astro check && bun --bun svelte-check --tsconfig ./tsconfig.json --diagnostic-sources js,svelte --fail-on-warnings',
+					'bun run i18n:compile && bun run i18n:check && bun --bun astro check && bun --bun svelte-check --tsconfig ./tsconfig.json --diagnostic-sources js,svelte --fail-on-warnings',
 			},
-			test: { command: 'bun test' },
+			test: { command: 'bun run i18n:compile && bun test' },
 			build: { command: 'bun --bun astro build' },
 			'check-migrations': { command: 'bun scripts/check-migrations.ts', cache: false },
 		},

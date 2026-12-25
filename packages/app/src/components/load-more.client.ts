@@ -5,6 +5,9 @@ import { keepLists, LINK, LIST } from './kept-lists'
 /** Pages loaded by scrolling before the list waits for a click, so the footer stays reachable. */
 const SCROLL_PAGES = 5
 
+/** The line below the link that says a page is loading or failed; only some lists have one. */
+const RETRY = '[data-load-more-retry]'
+
 const GROUP = '[data-load-more-group]'
 
 type Watch = (link: Element, callback: () => void) => () => void
@@ -13,10 +16,12 @@ function watchLink(link: Element, callback: () => void): () => void {
 	return whenInView(link, callback, { rootMargin: '0px 0px 100% 0px' })
 }
 
-/** The rows of a list: its videos by id, or the cards directly in it. */
+/** The rows of a list: its videos by id, or the cards or items directly in it. */
 function rowsOf(list: Element): HTMLElement[] {
 	return [
-		...list.querySelectorAll<HTMLElement>('li[data-video-id], [data-load-more-list] > article'),
+		...list.querySelectorAll<HTMLElement>(
+			'li[data-video-id], [data-load-more-list] > :is(article, li)',
+		),
 	]
 }
 
@@ -94,6 +99,8 @@ class Pager {
 
 	readonly #list: HTMLElement
 
+	readonly #retryRow: HTMLElement | null
+
 	readonly #signal: AbortSignal
 
 	readonly #watch: Watch
@@ -112,6 +119,8 @@ class Pager {
 	) {
 		this.#link = link
 		this.#list = list
+		this.#retryRow = document.querySelector<HTMLElement>(RETRY)
+		this.#retryRow?.querySelector('button')?.addEventListener('click', this.#onRetry)
 		this.#signal = signal
 		this.#watch = watch
 		signal.addEventListener('abort', () => this.#stopWatching?.())
@@ -131,6 +140,8 @@ class Pager {
 
 		const status = statusLine(this.#list)
 
+		this.#showRow('Loading more…')
+
 		const page = await readPage(
 			pending ?? fetch(this.#link.dataset.partial ?? '', { signal: this.#signal }),
 		)
@@ -148,7 +159,7 @@ class Pager {
 		if (page && incoming) {
 			this.#land(incoming, page.querySelector<HTMLAnchorElement>(LINK), status)
 		} else {
-			this.#giveUp()
+			this.#giveUp(status)
 		}
 	}
 
@@ -166,6 +177,13 @@ class Pager {
 		}
 	}
 
+	readonly #onRetry = () => {
+		if (!this.#loading) {
+			this.takeClicks()
+			this.#loadNext()
+		}
+	}
+
 	readonly #loadNext = () => {
 		// Never rejects: a page that fails is given up on.
 		// oxlint-disable-next-line eslint/no-void -- see above
@@ -176,17 +194,23 @@ class Pager {
 	#land(incoming: Element, next: HTMLAnchorElement | null, status: HTMLElement): void {
 		const rows = appendRows(this.#list, incoming)
 		const link = this.#link
+
 		// The link is about to go: whoever was on it carries on at the rows that took its place.
-		const moveFocus = this.#asked || document.activeElement === link
+		const moveFocus =
+			this.#asked ||
+			document.activeElement === link ||
+			this.#retryRow?.contains(document.activeElement) === true
+
 		const pages = Number(this.#list.dataset.loadedPages ?? 0) + 1
 
 		this.#list.dataset.loadedPages = `${pages}`
 		this.#asked = false
+		this.#hideRow()
 
 		if (rows.length > 0) {
 			status.textContent = `${rows.length} more ${rows.length === 1 ? 'result' : 'results'}`
-		} else if (!next) {
-			status.textContent = 'No more results'
+		} else {
+			status.textContent = next ? '' : 'No more results'
 		}
 
 		if (next) {
@@ -214,11 +238,34 @@ class Pager {
 		}
 	}
 
-	/** Leaves the link as the server made it: a click navigates, starting with the one that is waiting. */
-	#giveUp(): void {
+	#showRow(message: string): void {
+		const text = this.#retryRow?.querySelector('span')
+
+		if (this.#retryRow && text) {
+			text.textContent = message
+			this.#retryRow.hidden = false
+		}
+	}
+
+	#hideRow(): void {
+		this.#retryRow?.setAttribute('hidden', '')
+		this.#retryRow?.querySelector('button')?.setAttribute('hidden', '')
+	}
+
+	/**
+	 * Leaves the link as the server made it: a click navigates, starting with the one that is waiting,
+	 * unless the list can offer to try again.
+	 */
+	#giveUp(status: HTMLElement): void {
 		this.#link.removeEventListener('click', this.#onClick)
 
-		if (this.#asked) {
+		if (this.#retryRow) {
+			this.#asked = false
+			// The button stays while it tries again, so whoever pressed it keeps their place.
+			this.#retryRow.querySelector('button')?.removeAttribute('hidden')
+			this.#showRow('Couldn’t load more.')
+			status.textContent = 'Couldn’t load more.'
+		} else if (this.#asked) {
 			this.#link.click()
 		}
 	}

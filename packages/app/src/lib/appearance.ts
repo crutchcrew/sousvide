@@ -8,6 +8,9 @@ export const COLOR_SCHEMES = ['light', 'dark', 'system'] as const
 
 export type ColorScheme = (typeof COLOR_SCHEMES)[number]
 
+/** The theme switcher's text: its label and the name of each scheme. */
+export type ThemeStrings = Record<ColorScheme | 'label', string>
+
 /** Literal background colors for the browser chrome; kept in sync with packages/ui/src/theme.css. */
 export const THEME_COLORS = { light: '#ffffff', dark: '#0b0b0b' } as const
 
