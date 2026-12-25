@@ -85,7 +85,6 @@ describe('aislist', () => {
 			const tooShort = respondWith(csvOf(listRows.slice(0, 999)))
 			const shortList = syncAislist({ db, fetch: tooShort })
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(shortList).rejects.toThrow('AiSList of 999 channels is too short')
 			expect(db.select().from(aislistChannelsTable).all()).toHaveLength(1000)
 		})
@@ -106,7 +105,6 @@ describe('aislist', () => {
 
 			const refused = syncAislist({ db, fetch: respondWith('', 503) })
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(refused).rejects.toThrow('AiSList 503')
 			expect(db.select().from(aislistChannelsTable).all()).toHaveLength(1000)
 		})
@@ -138,7 +136,6 @@ describe('aislist', () => {
 			await syncAislist({ db, fetch: respondWith(csvOf(listRows)) })
 			const failing = syncAislist({ db, fetch: respondWith('', 404) })
 
-			// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's rejection matcher returns a promise despite its void type
 			await expect(failing).rejects.toThrow('AiSList 404')
 			expect(db.select().from(aislistChannelsTable).all()).toHaveLength(1000)
 		})

@@ -41,7 +41,9 @@ describe('player engine direct media forbidden recovery', () => {
 		setSystemTime(START * 1000)
 	})
 
-	afterEach(() => setSystemTime())
+	afterEach(() => {
+		setSystemTime()
+	})
 
 	it.each([true, false])('switches to SABR immediately with paused=%s', async (paused) => {
 		const record = spyOn(PlaybackDiagnostics.prototype, 'record').mockImplementation(() => {

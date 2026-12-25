@@ -42,7 +42,6 @@ describe('fetchTranscript', () => {
 
 		const refused = fetchTranscript('abcdefghijk', englishTrack)
 
-		// oxlint-disable-next-line typescript/await-thenable, typescript/no-confusing-void-expression -- Bun's `rejects` matcher is a promise at run time.
 		await expect(refused).rejects.toThrow('503')
 	})
 })
