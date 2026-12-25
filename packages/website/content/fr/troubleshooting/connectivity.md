@@ -101,11 +101,12 @@ nouvelle adresse ne garantit pas que YouTube l'accepte.
 - Les requêtes qui échouent en même temps partagent une seule rotation.
 - Les rotations sont espacées d'au moins 60 secondes, avec au plus trois par période de 30 minutes.
   Les suivantes sont ignorées.
-- Les recherches ont droit à une seule de ces trois rotations, et seulement si personne n'a lu de
+- Les recherches ont droit à une seule de ces trois rotations, et seulement si personne n'a ouvert ni lu de
   vidéo via l'instance depuis 15 minutes, car une rotation peut arrêter les vidéos en cours de lecture.
   D'ici là, une recherche refusée affiche l'erreur habituelle. Les 15 minutes repartent aussi de zéro
   quand sousvide redémarre. Si quelqu'un regarde toujours une vidéo, la recherche reste refusée jusqu'à
   la fin de la lecture ou jusqu'à ce que vous changiez vous-même l'adresse du proxy.
+  Redémarrez ensuite sousvide, car il conserve des URL de flux de l'ancienne adresse.
 - Une rotation due à la vérification anti-bot n'attend pas : une vidéo déjà en cours de lecture peut
   s'arrêter, car ses URL de flux appartiennent à l'ancienne adresse. Après toute rotation, c'est aussi
   le cas d'une vidéo restée en pause plus de 15 minutes. Rechargez la page.

@@ -95,10 +95,11 @@ go zaakceptuje.
 - Rotacje dzieli co najmniej 60 sekund i jest ich najwyżej trzy w ciągu dowolnych 30 minut. Kolejne
   są pomijane.
 - Wyszukiwania dostają najwyżej jedną z tych trzech rotacji, i to tylko wtedy, gdy od 15 minut nikt
-  nie odtwarzał filmu przez instancję, bo rotacja może zatrzymać odtwarzane filmy. Do tego czasu
+  nie otwierał ani nie odtwarzał filmu przez instancję, bo rotacja może zatrzymać odtwarzane filmy. Do tego czasu
   odrzucone wyszukiwanie pokazuje zwykły błąd. Te 15 minut liczy się od nowa także po ponownym
   uruchomieniu sousvide. Jeśli ktoś ciągle coś ogląda, wyszukiwanie pozostaje odrzucane, dopóki
-  odtwarzanie się nie skończy albo samodzielnie nie zmienisz adresu proxy.
+  odtwarzanie się nie skończy albo samodzielnie nie zmienisz adresu proxy. Uruchom potem sousvide
+  ponownie, bo przechowuje adresy URL strumieni ze starego adresu.
 - Rotacja z powodu sprawdzenia pod kątem botów nie czeka: film, który już był odtwarzany, może się
   zatrzymać, bo adresy URL jego strumieni należą do starego adresu. Po każdej rotacji dotyczy to też
   filmu wstrzymanego na dłużej niż 15 minut. Odśwież stronę.

@@ -98,11 +98,12 @@ que o YouTube o aceite.
 - Requisições que falham ao mesmo tempo compartilham uma única rotação.
 - As rotações têm pelo menos 60 segundos de intervalo e são no máximo três a cada 30 minutos. As
   seguintes são ignoradas.
-- As buscas ficam com no máximo uma dessas três, e só quando ninguém reproduziu um vídeo pela
+- As buscas ficam com no máximo uma dessas três, e só quando ninguém abriu nem reproduziu um vídeo pela
   instância nos últimos 15 minutos, porque uma rotação pode parar os vídeos em reprodução. Até lá, uma
   busca recusada mostra o erro de sempre. Os 15 minutos também recomeçam quando o sousvide reinicia. Se
   sempre houver alguém assistindo, a busca continua recusada até a reprodução parar ou você
-  trocar o endereço do proxy manualmente.
+  trocar o endereço do proxy manualmente. Depois disso, reinicie o sousvide, porque ele guarda URLs de
+  stream do endereço antigo.
 - Uma rotação por causa da verificação anti-bot não espera: um vídeo que já estava tocando pode parar,
   porque as URLs de stream dele pertencem ao endereço antigo. Depois de qualquer rotação, isso também
   vale para um vídeo que ficou pausado por mais de 15 minutos. Recarregue a página.

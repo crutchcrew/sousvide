@@ -39,10 +39,10 @@ clients, PO token minter and cached stream URLs over and retries the request onc
 the bot check while another one's rotation ran is retried once without a POST of its own. Without a
 rotation URL there is no retry. A private or age-restricted video does not ask for a new address.
 Rotations are single-flight, at least 60 seconds apart and at most three per 30 minutes, of which
-searches get one. A search asks for one only when nobody played a video through the instance for 15
+searches get one. A search asks for one only when nobody opened or played a video through the instance for 15
 minutes (counted again from a restart), because a rotation can stop videos that are playing. Until then
 the search fails, and the log says `result=skipped reason="someone may be watching, ..."`. If someone is
 always watching, search stays refused until the operator changes the proxy's address by hand, which
-stops running videos. Read
+stops running videos, and restarts sousvide so it drops the old address's stream URLs. Read
 `[youtube-proxy] rotation` log lines and `sousvide_youtube_proxy_rotations_total` by `result`. A new
 address can still get the bot check, and a video that was playing may need a reload.
