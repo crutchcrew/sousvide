@@ -51,6 +51,13 @@ describe('popular', () => {
 			publishedAt: new Date(NOW - 1000),
 		})
 
+		await videoFactory.transient({ db }).create({
+			id: 'unlisted001',
+			channelId: chef.id,
+			unlisted: true,
+			publishedAt: new Date(NOW - 1000),
+		})
+
 		await videoFactory.transient({ db }).create({ id: 'stub0000001', channelId: chef.id })
 
 		const body = popularVideos(origin, db, { now: NOW })

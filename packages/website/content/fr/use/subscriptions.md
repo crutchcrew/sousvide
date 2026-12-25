@@ -46,6 +46,13 @@ Cochez **Hide watched** à côté des onglets pour exclure les vidéos que vous 
 choix s'applique aux deux onglets ainsi qu'aux directs passés de la page Live, et il est conservé
 sur votre compte.
 
+Pour suivre un sujet à la fois, sélectionnez **New group**, nommez le groupe et cochez ses chaînes. Une
+chaîne peut être dans plusieurs groupes. Les liens au-dessus des onglets affichent alors toutes les
+chaînes (**All**), celles sans groupe (**Ungrouped**) ou un seul groupe, sur les deux onglets.
+**Edit group** renomme le groupe affiché, modifie ses chaînes ou le supprime. Supprimer un groupe ne vous
+désabonne jamais, et se désabonner retire la chaîne de ses groupes. Les groupes sont conservés sur votre
+compte.
+
 La page **Live**, accessible depuis la barre latérale, regroupe les directs : **Live now** pour les
 chaînes en train de diffuser, dont le nombre s'affiche à côté du lien de la barre latérale, et
 **Past streams** pour celles dont le direct s'est terminé récemment.
@@ -71,7 +78,7 @@ n'est ajouté. Les exports à apporter :
 
 | Format         | Quoi exporter                                                                                                                                                                                                                                                                              | Ce que cela apporte                                                                          |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| sousvide       | Dans sousvide, ouvrez Settings → Data et choisissez **Download backup**. Envoyez le fichier `.json`. Voir [sauvegarder votre bibliothèque](library.md#sauvegarder-votre-bibliothèque).                                                                                                     | Toute votre bibliothèque                                                                     |
+| sousvide       | Dans sousvide, ouvrez Settings → Data et choisissez **Download backup**. Envoyez le fichier `.json`. Voir [sauvegarder votre bibliothèque](library.md#sauvegarder-votre-bibliothèque).                                                                                                     | Toute votre bibliothèque sauf les groupes d'abonnements                                      |
 | Google Takeout | Sur [Google Takeout](https://takeout.google.com), choisissez YouTube et YouTube Music, puis abonnements, playlists et historique, avec JSON comme format d'historique. Envoyez le `.zip` complet, ou `subscriptions.csv`, les fichiers de playlist `… videos.csv` ou `watch-history.json`. | Abonnements, playlists, historique de visionnage                                             |
 | TubeHaus       | Choisissez **TubeHaus backup** et envoyez le fichier `.json` de version 1. La sauvegarde conserve les dates de visionnage et les positions de reprise qui manquent dans l’export Invidious.                                                                                                | Abonnements, playlists, historique, Watch later, votes, chaînes masquées                     |
 | Invidious      | Sur votre instance Invidious, ouvrez Settings → Import/Export data → Export data as JSON. Envoyez le fichier `.json`.                                                                                                                                                                      | Abonnements, playlists, historique de visionnage                                             |

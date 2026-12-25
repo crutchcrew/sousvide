@@ -94,6 +94,36 @@ For a user-facing change, try the affected flow in a browser and say what you ch
   per file. Use the Fishery factories in `packages/app/tests/factories` and one test database per file.
 - **Comments** explain why, not what, and start with a capital letter.
 
+### Messages
+
+Interface text lives in `packages/app/messages`, one file per language. English (`en.json`) is the source.
+
+- **Keys** are `snake_case` and name the place, then the text's role: `not_found_title`, `theme_dark`.
+  Never put the English wording in a key.
+- **Whole sentences.** A message is a complete sentence or label with named parameters
+  (`{name}`), in ICU MessageFormat. Never join messages or add an "s" to one: other languages order
+  words differently.
+- **Plurals** are ICU plurals whose every form is a whole sentence:
+  `{count, plural, one {# video saved} other {# videos saved}}`. A translation has every form its
+  language needs.
+- **On the server**, call the message:
+  `import * as m from '#/server/i18n/paraglide/messages'`, then `m.not_found_title()`. It renders in the
+  language of the request, which `getLocale()` in `#/server/i18n/paraglide/runtime` returns.
+- **Islands get strings as props** from the `.astro` file that renders them, and never import messages: that
+  would ship every language to the browser, and lint refuses it. For a count that changes in the browser,
+  pass the sentence for each plural category and pick one with `Intl.PluralRules`.
+- **Server islands and `/partials/`** are separate requests, without the page's `?hl=`. They follow the
+  account, the cookie and the browser.
+- **A new language** is a file named by its BCP 47 tag, listed in `project.inlang/settings.json`. Chinese is
+  `zh-Hans` and `zh-Hant`; region tags such as `zh-CN` lead there. Nobody sees the language until it's also
+  in the allow-list, `src/server/i18n/offered-locales.ts`. A message it lacks falls back to the shorter tag
+  (`pt-BR` → `pt`), then English.
+
+`bun run check` fails on a call to an unknown message, a missing or misspelled parameter, a translation
+of a message English doesn't have, and a translation with other parameters or missing plural forms. The
+messages are compiled into `src/server/i18n/paraglide`, which git ignores: `dev`, `build`, `check` and
+`test` do it, and `bun run i18n:compile` in `packages/app` does it alone, for `bun test` or an editor.
+
 ## Vouching
 
 Pull requests are open to people a maintainer has vouched for, using

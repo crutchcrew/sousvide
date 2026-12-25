@@ -106,6 +106,25 @@ describe('subscription videos', () => {
 		expect(result.pastStreams.map(({ id }) => id)).toContain(ended.id)
 	})
 
+	it('leaves out the unlisted first copy of a video its channel uploaded again', async () => {
+		const user = await userRowFactory.transient({ db }).create()
+		const channel = await channelFactory.transient({ db }).create({ refreshedAt: new Date() })
+		await subscriptionFactory.transient({ db }).create({ userId: user.id, channelId: channel.id })
+
+		const copy = { channelId: channel.id, title: 'Same video', updatedAt: new Date() }
+		await videoFactory
+			.transient({ db })
+			.create({ ...copy, unlisted: true, publishedAt: new Date(Date.now() - 7_200_000) })
+
+		const reupload = await videoFactory
+			.transient({ db })
+			.create({ ...copy, publishedAt: new Date(Date.now() - 3_600_000) })
+
+		const result = await fetchSubscriptionVideos(user, db)
+
+		expect(result.latestVideos.map(({ id }) => id)).toEqual([reupload.id])
+	})
+
 	it('excludes scheduled and hidden streams before confirming channels', async () => {
 		const user = await userRowFactory.transient({ db }).create()
 		const channel = await channelFactory.transient({ db }).create({ refreshedAt: new Date() })

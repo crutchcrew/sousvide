@@ -66,7 +66,7 @@ Importa suscripciones, listas de reproducción e historial de reproducción desd
 TubeHaus, Invidious, NewPipe, FreeTube o un archivo OPML. Consulta
 [importa tus datos](subscriptions.md#importa-tus-datos).
 
-**Download backup** guarda toda tu biblioteca en un archivo que puedes volver a importar. Consulta
+**Download backup** guarda toda tu biblioteca, menos los grupos de suscripciones, en un archivo que puedes volver a importar. Consulta
 [haz una copia de tu biblioteca](library.md#haz-una-copia-de-tu-biblioteca).
 
 La misma sección crea un archivo para otra aplicación. Consulta [exporta a otra

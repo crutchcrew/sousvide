@@ -4,6 +4,7 @@ import { formatCompact } from '@sousvide/ui/format'
 import { Toolbar } from '@sousvide/ui/toolbar'
 
 import type { User } from '#/features/player/shared/user'
+import { aislistReportState } from '#/server/aislist-reports'
 import { signInUrl } from '#/server/auth/next-path'
 
 import SaveToPlaylist from '#/components/save-to-playlist.svelte'
@@ -29,6 +30,8 @@ const likes = counts?.likes ?? null
 const dislikes = counts?.dislikes ?? null
 
 const signIn = signInUrl(Astro.url)
+
+const report = user !== null && channel !== null ? aislistReportState(channel.id) : null
 ---
 
 {/* Phone: the channel row spans the width and the actions take their own row. Tablet: one row. */}
@@ -84,6 +87,8 @@ const signIn = signInUrl(Astro.url)
 			videoId={id}
 			title={video?.title ?? null}
 			channelId={channel?.id ?? null}
+			channelName={channel?.name ?? null}
+			{report}
 			shareUrl={shareUrl}
 			isAuthenticated={user !== null}
 		/>

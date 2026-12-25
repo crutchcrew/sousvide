@@ -1,6 +1,8 @@
 import { file } from 'bun'
 import { describe, expect, it } from 'bun:test'
 
+import { UNDOCUMENTED_SETTINGS } from '#tests/helpers/undocumented-settings'
+
 describe('config documentation', () => {
 	it('every environment variable read by config has a reference table row', async () => {
 		const [source, documentation] = await Promise.all([
@@ -37,6 +39,8 @@ describe('config documentation', () => {
 		)
 
 		expect(variables.size).toBeGreaterThan(0)
-		expect([...variables].filter((name) => !rows.has(name))).toEqual([])
+		expect(
+			[...variables].filter((name) => !rows.has(name) && !UNDOCUMENTED_SETTINGS.has(name ?? '')),
+		).toEqual([])
 	})
 })

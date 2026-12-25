@@ -19,6 +19,7 @@ From `packages/app/`:
 | `bun run db:generate --name <change>` | Generates a migration from `src/server/db/schema/`                                       |
 | `bun run e2e`                         | Builds, then runs the Playwright suite (`bun run e2e:nightly` for live YouTube playback) |
 | `bun run perf:js`, `perf:load`        | Checks the page JavaScript budgets in `perf/budgets.json` and measures load              |
+| `bun run i18n:compile`, `i18n:check`  | Compiles `messages/` for the type check and tests, and checks the translations           |
 | `bun run notices`                     | Regenerates `THIRD_PARTY_NOTICES.md` at the repository root                              |
 
 From the repository root, `bun run check` formats, lints and type-checks the app (`astro check`

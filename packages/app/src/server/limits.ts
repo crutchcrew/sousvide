@@ -422,6 +422,13 @@ export const LIMITS = {
 	progress: { capacity: 60, refillPerSec: 1 },
 	/** Per user: 10 Gravatar imports per hour; each one is a server-side fetch of a third party. */
 	gravatarImport: { capacity: 10, refillPerSec: 10 / 3600 },
+	/** Per user: a burst of 5 channel reports to AiSList, then 10 per hour. */
+	aislistReport: { capacity: 5, refillPerSec: 10 / 3600 },
+	/**
+	 * Every user together: 20 reports to AiSList per hour. AiSList limits and bans by address, and
+	 * everyone here shares this server's.
+	 */
+	aislistReportsGlobal: { capacity: 20, refillPerSec: 20 / 3600 },
 	/**
 	 * Per user (or IP when signed out): a burst of 20 player resolves, then 1 every 3 seconds. One
 	 * bucket for the gated parts of `GET /api/watch/<id>` (playback, ticket, segments, counts) and
@@ -480,6 +487,8 @@ export const BODY_LIMITS = {
 	/** An avatar upload, and the most a Gravatar import reads from gravatar.com. */
 	avatar: 2 * 1024 * 1024,
 	progress: 1024,
+	/** A subscription group with its channels: some 35,000 ids. */
+	subscriptionGroup: 1024 * 1024,
 	/** A SABR request through the player proxy. */
 	proxy: 1024 * 1024,
 } as const

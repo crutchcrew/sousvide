@@ -21,9 +21,8 @@ const ABORT_AFTER_CONSECUTIVE_UNAVAILABLE = 5
 
 /** Failed passes an id gets back to back, each on the next pass, before it waits out a retry delay.
  *  Each id is attempted at most once per pass, so "consecutive failures" and "failed passes" are the
- *  same count here. Private videos (LOGIN_REQUIRED) are the common repeat failure: they're a real
- *  failure, not `UnavailableVideoError` (see `isUnavailableInfo`'s doc comment), so without a delay
- *  they'd be refetched every pass. */
+ *  same count here. A video that fails every time, not with `UnavailableVideoError`, would be
+ *  refetched every pass without a delay. */
 const FAILURES_BEFORE_DELAY = 3
 
 const HOUR = 60 * 60_000

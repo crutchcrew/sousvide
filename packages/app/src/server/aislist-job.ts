@@ -3,6 +3,7 @@
 import { invariant } from '@crutchcrew/invariant'
 
 import { syncAislist } from './aislist'
+import { settleAislistReports } from './aislist-reports'
 import { config } from './config'
 import { registerJob } from './jobs/runner'
 
@@ -18,9 +19,10 @@ if (config.aislist) {
 		// A failed download throws, so the runner records it as a failed run and the next day retries.
 		run: async () => {
 			const { total, inserted, removed, source } = await syncAislist()
+			const settled = settleAislistReports()
 
 			invariant.log(
-				`[jobs] aislist-sync: source=${source} total=${total} inserted=${inserted} removed=${removed}`,
+				`[jobs] aislist-sync: source=${source} total=${total} inserted=${inserted} removed=${removed} reports_settled=${settled}`,
 			)
 		},
 	})

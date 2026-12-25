@@ -3,6 +3,8 @@ dist
 .cache
 .DS_Store
 .astro
+# Paraglide's cache; the messages it compiles into src/server/i18n/paraglide carry their own .gitignore
+packages/app/project.inlang/cache
 .env
 .env.*
 !.env.example
