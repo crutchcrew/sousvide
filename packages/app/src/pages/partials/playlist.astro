@@ -1,11 +1,12 @@
 ---
 import PlaylistRows from '#/features/library/playlist-rows.astro'
 import { loadPlaylistPage } from '#/features/library/server/playlist-page'
+import YoutubePlaylistRows from '#/features/library/youtube-playlist-rows.astro'
 import { listPartialDenial } from '#/server/partials'
 
 import LoadMore from '#/components/load-more.astro'
 
-/* The next page of a local playlist, for the `LoadMore` of /playlist. */
+/* The next page of a playlist, for the `LoadMore` of /playlist. */
 export const partial = true
 
 const { user } = Astro.locals
@@ -25,7 +26,7 @@ const page = await loadPlaylistPage(
 	searchParams.get('cursor'),
 )
 
-if (page.kind !== 'local') {
+if (page.kind !== 'local' && page.kind !== 'youtube') {
 	const refused = page.kind === 'signin' ? 401 : 404
 
 	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
@@ -33,7 +34,11 @@ if (page.kind !== 'local') {
 }
 ---
 
-<PlaylistRows page={page} moreAbove />
+{page.kind === 'youtube' ? (
+	<YoutubePlaylistRows page={page} />
+) : (
+	<PlaylistRows page={page} moreAbove />
+)}
 {page.olderSearch && (
 	<LoadMore href={`/playlist${page.olderSearch}`} partial={`/partials/playlist${page.olderSearch}`}>
 		Older &rarr;
