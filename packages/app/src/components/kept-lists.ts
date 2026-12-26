@@ -178,7 +178,7 @@ export function keepLists(
 	keeping = true
 	shown = historyIndex()
 
-	document.addEventListener(PLAYLIST_CHANGED, ({ detail: playlistId }) => {
+	document.addEventListener(PLAYLIST_CHANGED, ({ detail: { playlistId } }) => {
 		for (const [index, { list }] of kept) {
 			if (list.dataset.playlistId?.startsWith(playlistId) === true) {
 				kept.delete(index)

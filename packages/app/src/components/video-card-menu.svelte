@@ -180,7 +180,7 @@
 			const { skipped } = (await res.json()) as { skipped: string[] }
 
 			if (!skipped.includes('watched')) {
-				announcePlaylistChange('HL')
+				announcePlaylistChange('HL', videoId)
 			}
 
 			toast({

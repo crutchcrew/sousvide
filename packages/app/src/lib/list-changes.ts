@@ -9,6 +9,13 @@ export const PLAYLIST_CHANGED = 'sousvide:playlist-changed'
 /** Sent on `document` when the viewer subscribed to a channel or unsubscribed from it. */
 export const SUBSCRIPTION_CHANGED = 'sousvide:subscription-changed'
 
+export interface PlaylistChange {
+	/** Can be the bare prefix of the viewer's own system playlist (`WL`, `LL`, `HL`). */
+	playlistId: string
+	/** The one video that changed, where the page names it. */
+	videoId?: string | undefined
+}
+
 export interface SubscriptionChange {
 	channelId: string
 	subscribed: boolean
@@ -16,7 +23,7 @@ export interface SubscriptionChange {
 
 declare global {
 	interface DocumentEventMap {
-		[PLAYLIST_CHANGED]: CustomEvent<string>
+		[PLAYLIST_CHANGED]: CustomEvent<PlaylistChange>
 		[SUBSCRIPTION_CHANGED]: CustomEvent<SubscriptionChange>
 	}
 }
@@ -28,9 +35,16 @@ function announce(event: Event): void {
 	}
 }
 
-/** `playlistId` can be the bare prefix of the viewer's own system playlist (`WL`, `LL`, `HL`). */
-export function announcePlaylistChange(playlistId: string): void {
-	announce(new CustomEvent(PLAYLIST_CHANGED, { detail: playlistId }))
+export function announcePlaylistChange(playlistId: string, videoId?: string): void {
+	announce(new CustomEvent(PLAYLIST_CHANGED, { detail: { playlistId, videoId } }))
+}
+
+/** Calls `handler` with every playlist change, for as long as the page is open. The same one is added once. */
+export function onPlaylistChange(handler: (event: CustomEvent<PlaylistChange>) => void): void {
+	// Specs save positions without a page.
+	if ('document' in globalThis) {
+		document.addEventListener(PLAYLIST_CHANGED, handler)
+	}
 }
 
 export function announceSubscription(change: SubscriptionChange): void {

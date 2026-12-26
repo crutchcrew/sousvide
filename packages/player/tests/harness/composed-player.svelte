@@ -48,7 +48,9 @@
 	{#if shown.controls}
 		<Player.Controls>
 			<Player.PlayButton />
-			<Player.ProgressBar />
+			<Player.ProgressBar>
+				{#if shown.preview}<Player.ProgressBarPreview />{/if}
+			</Player.ProgressBar>
 		</Player.Controls>
 	{/if}
 	{#if shown.tapSeek}<Player.TapSeek />{/if}

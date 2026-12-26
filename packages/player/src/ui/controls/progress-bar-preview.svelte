@@ -20,14 +20,15 @@
 	const frameSheet = $derived(frame ? sheetPath(frame.sheet) : undefined)
 
 	/*
-	 * Object URLs of the sheets fetched so far, by path, so a new storyboard never shows the last one's
-	 * frames. Only the hovered position's sheet is ever asked for.
+	 * Object URLs of the storyboard's sheets fetched so far, by path. Only the hovered position's sheet
+	 * is ever asked for.
 	 */
 	let sheetUrls = $state.raw<Record<string, string>>({})
 
 	const requestedSheets = new Set<string>()
 
-	let destroyed = false
+	/** Aborted once the storyboard its sheets belong to is gone. */
+	let sheets = new AbortController()
 
 	const sheetUrl = $derived(frameSheet === undefined ? undefined : sheetUrls[frameSheet])
 
@@ -68,39 +69,51 @@
 
 	// `<img>` and CSS cannot send the ticket header, so the sheet is fetched and shown from an object URL.
 	async function loadSheet(sheet: string) {
+		const { signal } = sheets
 		requestedSheets.add(sheet)
 
 		try {
-			const response = await fetch(sheet, { headers: player.requestHeaders() })
+			const response = await fetch(sheet, { headers: player.requestHeaders(), signal })
 
 			if (!response.ok) {
 				throw new Error(`storyboard sheet ${sheet}: ${response.status}`)
 			}
 
-			const url = URL.createObjectURL(await response.blob())
+			const blob = await response.blob()
 
-			if (destroyed) {
-				URL.revokeObjectURL(url)
-			} else {
-				sheetUrls = { ...sheetUrls, [sheet]: url }
+			if (!signal.aborted) {
+				sheetUrls = { ...sheetUrls, [sheet]: URL.createObjectURL(blob) }
 			}
 		} catch {
-			// A later hover over this sheet asks again.
-			requestedSheets.delete(sheet)
+			// A later hover over this sheet asks again. Another storyboard has a set of its own.
+			if (!signal.aborted) {
+				requestedSheets.delete(sheet)
+			}
 		}
 	}
+
+	// Lets go of a storyboard's sheets when another one takes its place, and with the player. Before the
+	// effect below, which asks for the new one's.
+	$effect(() => {
+		// oxlint-disable-next-line eslint/no-unused-expressions -- Read to rerun the effect for a new storyboard.
+		storyboard
+
+		return () => {
+			sheets.abort()
+			sheets = new AbortController()
+			requestedSheets.clear()
+
+			for (const url of Object.values(sheetUrls)) {
+				URL.revokeObjectURL(url)
+			}
+
+			sheetUrls = {}
+		}
+	})
 
 	$effect(() => {
 		if (frameSheet !== undefined && !requestedSheets.has(frameSheet)) {
 			loadSheet(frameSheet).catch(() => null)
-		}
-	})
-
-	$effect(() => () => {
-		destroyed = true
-
-		for (const url of Object.values(sheetUrls)) {
-			URL.revokeObjectURL(url)
 		}
 	})
 </script>

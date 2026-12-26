@@ -32,8 +32,11 @@ class FakeEngine {
 		// The fake keeps no autoplay record.
 	})
 
-	public constructor(_video: HTMLVideoElement, _backend: PlayerBackend, events: PlayerEvents = {}) {
+	public readonly position: Mock<() => number | null>
+
+	public constructor(video: HTMLVideoElement, _backend: PlayerBackend, events: PlayerEvents = {}) {
 		this.events = events
+		this.position = mock(() => video.currentTime)
 		this.load = mock(async () => {
 			events.onStatus?.('ready')
 		})

@@ -166,7 +166,7 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 				<Button id="clear-cancel-btn" variant="secondary">
 					Keep history
 				</Button>
-				<form method="post" action="/feed/history" class="contents">
+				<form id="clear-history-form" method="post" action="/feed/history" class="contents">
 					<input type="hidden" name="intent" value="clear" />
 					<Button type="submit" variant="destructive">
 						Clear history
@@ -288,7 +288,7 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 
 					if (res.ok) {
 						form.closest('li[data-video-id]')?.remove()
-						announcePlaylistChange(playlistId)
+						announcePlaylistChange(playlistId, videoId)
 					}
 				} finally {
 					btn.removeAttribute('disabled')
@@ -309,6 +309,10 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 		if (clearBtn && !clearBtn.dataset.bound) {
 			clearBtn.dataset.bound = '1'
 			clearBtn.addEventListener('click', () => dialog?.showModal())
+			// The answer is another page, so this is the last moment to say it.
+			document.querySelector('#clear-history-form')?.addEventListener('submit', () => {
+				announcePlaylistChange('HL')
+			})
 		}
 	}
 

@@ -382,7 +382,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 
 						if (res.ok) {
 							form.closest('li[data-video-id]')?.remove()
-							announcePlaylistChange(playlistId)
+							announcePlaylistChange(playlistId, videoId)
 						}
 					} finally {
 						removeBtn.removeAttribute('disabled')
