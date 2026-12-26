@@ -59,6 +59,15 @@ cd packages/app
 bun run e2e
 ```
 
+A change to HLS playback also has specs for WebKit and Chromium, on synthetic streams. They need a
+Mac and Playwright's WebKit (`bun --bun playwright install webkit` once), no build, and don't run in
+CI:
+
+```sh
+cd packages/app
+bun run e2e:hls
+```
+
 A change to the database schema needs a migration from `bun run db:generate --name <change>` in
 `packages/app`. Migrations that shipped in a release never change. A dependency change regenerates
 `THIRD_PARTY_NOTICES.md` with `bun run notices` in `packages/app`.

@@ -152,7 +152,7 @@ async function resolveChosenSabr(
 	// Only real SABR playback is worth not waiting for; live and post-live DVR need the direct answer.
 	const known = sabr.mode === 'sabr' ? await Promise.race([direct, timeout]) : await direct
 
-	// A live HLS result doesn't play (see `liveFromManifests`), so it only wins over SABR, not over WEB's DASH.
+	// Live HLS is the fallback (see `liveFromManifests`), so it only wins over SABR, not over WEB's DASH.
 	if (
 		known &&
 		(known.mode === 'live' || known.mode === 'post-live') &&
@@ -161,9 +161,12 @@ async function resolveChosenSabr(
 		return known
 	}
 
-	// Live and post-live DVR streams are manifest-backed. Prefer the direct client's DASH when it has one.
+	// Live and post-live DVR streams are manifest-backed. Prefer the direct client's DASH when it has one,
+	// and its HLS to WEB's, whose segments googlevideo refuses with 403 (seen 2026-12-25).
 	if (sabr.mode !== 'sabr') {
-		return known && known.mode !== 'sabr' && known.protocol === 'dash' ? known : sabr
+		return known && known.mode !== 'sabr' && (known.protocol === 'dash' || sabr.protocol === 'hls')
+			? known
+			: sabr
 	}
 
 	return known ? { ...sabr, sources: known.sources, airplay: known.airplay } : sabr
@@ -397,9 +400,8 @@ async function liveFromManifests(
 ): Promise<ResolvedPlayback> {
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
 	const dashUrl = dashManifest && `${dashManifest}/mpd_version/7`
-	// A live HLS stream does not play: the segments download, but Shaka's transmuxer never produces
-	// media for them (TRANSMUXING_FAILED, 3018, on the main thread too). It stays the fallback when
-	// there is no DASH, but isn't offered as a choice next to it.
+	// Live HLS plays, but every segment has to be transmuxed. It stays the fallback when there is no
+	// DASH, but isn't offered as a choice next to it.
 	const sources: Protocol[] = []
 
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
