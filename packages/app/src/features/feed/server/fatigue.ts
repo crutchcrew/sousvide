@@ -20,10 +20,16 @@ const LIKELY_SEEN_POSITIONS = 24
 const DEEP_POSITION_WEIGHT = 0.5
 
 /**
- * Fatigue from which a video rests. One showing near the top rests it for about 6 hours, two for 18
- * and five for 34; one showing further down only lowers its odds.
+ * Fatigue from which a video rests. One showing near the top rests it for about 6 hours; one
+ * further down only lowers its odds.
  */
 const RESTING_FATIGUE = 0.7
+
+/**
+ * Showings near the top within the window that rest a video whatever their age. By fatigue alone, one
+ * shown once a day never rests, and a daily visitor would see the same videos all week.
+ */
+const RESTING_SHOWINGS = 2
 
 /**
  * What a channel the user keeps skipping adds to its videos. Weak on purpose: three cards nobody
@@ -66,9 +72,11 @@ export function videoFatigue(userId: string, db: Db, now = Date.now()): Map<stri
 		.all()
 
 	const shown = new Map<string, Shown>()
+	const showings = new Map<string, number>()
 
 	for (const { videoId, position, shownAt } of rows) {
-		const weight = position < LIKELY_SEEN_POSITIONS ? 1 : DEEP_POSITION_WEIGHT
+		const nearTop = position < LIKELY_SEEN_POSITIONS
+		const weight = nearTop ? 1 : DEEP_POSITION_WEIGHT
 		const age = Math.max(0, now - shownAt.getTime())
 		const added = weight * 0.5 ** (age / FATIGUE_HALF_LIFE)
 		const entry = shown.get(videoId)
@@ -78,6 +86,16 @@ export function videoFatigue(userId: string, db: Db, now = Date.now()): Map<stri
 			entry.fatigue += added
 		} else {
 			shown.set(videoId, { fatigue: added, lastShownAt: shownAt.getTime() })
+		}
+
+		if (nearTop) {
+			showings.set(videoId, (showings.get(videoId) ?? 0) + 1)
+		}
+	}
+
+	for (const [videoId, entry] of shown) {
+		if ((showings.get(videoId) ?? 0) >= RESTING_SHOWINGS) {
+			entry.fatigue = Math.max(entry.fatigue, RESTING_FATIGUE)
 		}
 	}
 

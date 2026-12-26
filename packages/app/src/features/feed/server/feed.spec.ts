@@ -1302,8 +1302,8 @@ describe('feed', () => {
 	describe('fetchFeedFull: refreshing', () => {
 		let testUser: Awaited<ReturnType<typeof userRowFactory.create>>
 
-		/** A user with `channelCount` channels of 2 videos, and as many recommended channels of one. */
-		async function seedFeed(channelCount: number): Promise<void> {
+		/** A user with `channelCount` channels of 2 videos, and recommendations from other channels. */
+		async function seedFeed(channelCount: number, recommended = channelCount): Promise<void> {
 			const now = Date.now()
 			testUser = await userRowFactory.transient({ db }).create()
 
@@ -1332,7 +1332,7 @@ describe('feed', () => {
 			publishRecommendationPool(
 				testUser.id,
 				signature,
-				Array.from({ length: channelCount }, () => ({
+				Array.from({ length: recommended }, () => ({
 					video: feedCardFactory.build({
 						id: randomUUIDv7().slice(-11),
 						publishedAt: now - DAY,
@@ -1400,6 +1400,14 @@ describe('feed', () => {
 			})
 
 			expect(repeats).toEqual([0, 0, 0, 0, 0])
+		})
+
+		it('keeps a fifth of the page for recommendations when only subscriptions are new', async () => {
+			await seedFeed(80, 12)
+			await load()
+			const second = await load()
+
+			expect(second.filter(({ source }) => source === 'recommendation')).toHaveLength(12)
 		})
 
 		it('still recommends new videos of channels the user keeps skipping', async () => {

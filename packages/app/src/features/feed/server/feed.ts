@@ -57,7 +57,7 @@ import { getRelatedVideos, type RelatedVideo } from '#/server/video'
 import { fromDbRow, fromLockupVideo } from '#/server/video-card'
 
 import { restTired, SKIPPED_CHANNEL_FATIGUE, videoFatigue, type Shown } from './fatigue'
-import { skippedChannels, sourceCtr } from './metrics'
+import { recommendationShare, skippedChannels, sourceCtr } from './metrics'
 import { loadRatingSignals, SEED_CANDIDATES, type RatingSignals } from './rating-signals'
 
 const DAY = 86_400_000
@@ -418,22 +418,12 @@ export async function fetchFeedFull(
 		ratings,
 	)
 
-	// Adaptive subscription:recommendation ratio (default 0.4 rec share = 3:2).
-	const { subImpressions, recImpressions, subCTR, recCTR } = await cached(
-		`feed:source-ctr:${user.id}`,
-		SIGNAL_TTL_MS,
-		async () => {
-			const ctr = await sourceCtr(user.id, signalsDb)
+	// Adaptive subscription:recommendation ratio.
+	const activity = await cached(`feed:source-ctr:${user.id}`, SIGNAL_TTL_MS, async () => {
+		const counts = await sourceCtr(user.id, signalsDb)
 
-			return ctr
-		},
-	)
-
-	let recShare = 0.4
-
-	if (subImpressions >= 50 && recImpressions >= 50 && subCTR > 0) {
-		recShare = Math.max(0.2, Math.min(0.6, 0.4 * (recCTR / subCTR)))
-	}
+		return counts
+	})
 
 	/*
 	 * The kind settings drop subscription VODs at sample time, like the recommendations above. The
@@ -466,7 +456,7 @@ export async function fetchFeedFull(
 					recommendation: longestUnseen(recs.resting, shown),
 				},
 			],
-			recShare,
+			recommendationShare(activity),
 		),
 	).map((item) =>
 		Object.assign(item, {
@@ -1632,6 +1622,9 @@ export async function channelMedianViews(
 	)
 }
 
+/** Most items one source fills while the other has any left, even resting ones: four fifths. */
+const SOURCE_LIMIT = 0.8 * FEED_SIZE
+
 /** Positions with the tighter channel cap: six rows of four cards. */
 const FEED_TOP = 2 * FEED_ROW_MULTIPLE
 
@@ -1762,48 +1755,69 @@ function longestUnseen(candidates: Candidate[], shown: Map<string, Shown>): Vide
 	)
 }
 
+/** The source to pick from next to keep to `recShare`; null when both are empty or at their limit. */
+function nextSource(
+	queues: Record<FeedSource, VideoCardData[]>,
+	picked: Record<FeedSource, number>,
+	{ limit, recShare }: { limit: number; recShare: number },
+): FeedSource | null {
+	const hasSubscription = queues.subscription.length > 0 && picked.subscription < limit
+	const hasRecommendation = queues.recommendation.length > 0 && picked.recommendation < limit
+
+	if (hasSubscription && hasRecommendation) {
+		return picked.subscription * recShare <= picked.recommendation * (1 - recShare)
+			? 'subscription'
+			: 'recommendation'
+	}
+
+	if (hasSubscription) {
+		return 'subscription'
+	}
+
+	return hasRecommendation ? 'recommendation' : null
+}
+
 /**
  * Mixes recommendations into subscriptions and keeps picking until `FEED_SIZE` items are chosen or
  * every tier runs out. A tier is used only once the one before it has nothing left, from either
  * source. Lists come in the order to use them. A duplicate video or a channel over its cap is
  * skipped and the next candidate of the same source takes its place, so dropped items never leave
  * the feed short; one skipped for the cap at the top gets another try below it. `recShare` is the fraction of picks that are recommendations (default 0.4 =
- * 3 sub : 2 rec); once one source runs out of a tier, the other fills the remaining places. Returns
+ * 3 sub : 2 rec); once one source runs out of a tier, the other fills in, up to `SOURCE_LIMIT`. Returns
  * tagged FeedItem[] so impressions can be recorded with source info.
  */
-function pickFeed(tiers: Record<FeedSource, VideoCardData[]>[], recShare = 0.4): FeedItem[] {
+function pickFeed(tiers: Record<FeedSource, VideoCardData[]>[], recShare: number): FeedItem[] {
 	const result: FeedItem[] = []
 	const seen = new Set<string>()
 	const counts = new Map<string, number>()
 	const picked: Record<FeedSource, number> = { subscription: 0, recommendation: 0 }
+	const queues: Record<FeedSource, VideoCardData[]> = { subscription: [], recommendation: [] }
 	/* Skipped at the top for their channel's cap, which loosens further down. */
 	const held: Record<FeedSource, VideoCardData[]> = { subscription: [], recommendation: [] }
 
-	for (const tier of tiers) {
-		const queues = {
-			subscription: [...tier.subscription],
-			recommendation: [...tier.recommendation],
-		}
+	for (const [index, tier] of tiers.entries()) {
+		/* What the limit below left of the last tier comes before this one. */
+		queues.subscription.push(...tier.subscription)
+		queues.recommendation.push(...tier.recommendation)
 
 		while (result.length < FEED_SIZE) {
-			const takeSubscription =
-				queues.recommendation.length === 0 ||
-				(queues.subscription.length > 0 &&
-					picked.subscription * recShare <= picked.recommendation * (1 - recShare))
+			const source = nextSource(queues, picked, {
+				limit: index === tiers.length - 1 ? FEED_SIZE : SOURCE_LIMIT,
+				recShare,
+			})
 
-			const source: FeedSource = takeSubscription ? 'subscription' : 'recommendation'
+			if (source === null) {
+				break
+			}
+
 			const video = queues[source].shift()
 
-			if (!video) {
-				break
+			if (!video || seen.has(video.id)) {
+				continue
 			}
 
 			const channel = video.channel.id ?? ''
 			const count = counts.get(channel) ?? 0
-
-			if (seen.has(video.id)) {
-				continue
-			}
 
 			if (!withinChannelCap(count, result.length)) {
 				if (result.length < FEED_TOP) {
