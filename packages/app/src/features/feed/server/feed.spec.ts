@@ -1,5 +1,6 @@
 // oxlint-disable eslint/max-lines
 
+import { randomUUIDv7 } from 'bun'
 import {
 	afterEach,
 	beforeAll,
@@ -50,6 +51,7 @@ import {
 	fetchFeed,
 	fetchFeedFull,
 	fillLastRow,
+	invalidateRecommendationPool,
 	isFeedEligible,
 	isSubscriptionsEligible,
 	listSubscriptionVideos,
@@ -58,6 +60,7 @@ import {
 	recommendationPoolSignature,
 	relativeScore,
 	resetFeedPoolsForTests,
+	rotateSeeds,
 	setCurrentSubscriptionSignature,
 	settleRecommendationBuilds,
 	subscriptionVideosQuery,
@@ -98,6 +101,47 @@ async function noRelated(): Promise<RelatedVideo[]> {
 
 async function failedLookup(): Promise<RelatedVideo[]> {
 	throw new Error('upstream outage')
+}
+
+/** Signs up a user with `videosEach` recent videos on each of `count` channels, and returns their ids. */
+async function subscribe(
+	count: number,
+	videosEach = 1,
+): Promise<{ user: Awaited<ReturnType<typeof userRowFactory.create>>; videoIds: string[] }> {
+	const now = Date.now()
+	const user = await userRowFactory.transient({ db }).create()
+	const channels = await channelFactory.transient({ db }).createList(count)
+
+	const videoIds = await Promise.all(
+		channels.map(async ({ id }) => {
+			await subscriptionFactory.transient({ db }).create({ userId: user.id, channelId: id })
+
+			const videos = await videoFactory.transient({ db }).createList(videosEach, {
+				channelId: id,
+				views: 1000,
+				publishedAt: new Date(now - DAY),
+				updatedAt: new Date(now),
+			})
+
+			return videos.map((video) => video.id)
+		}),
+	)
+
+	return { user, videoIds: videoIds.flat() }
+}
+
+/** The videos one pool build looked up. */
+async function lookedUp(user: Parameters<typeof fetchFeedFull>[0]): Promise<string[]> {
+	const seeds: string[] = []
+	invalidateRecommendationPool(user.id, db)
+	await fetchFeedFull(user, db, async (videoId) => {
+		seeds.push(videoId)
+
+		return []
+	})
+	await settleRecommendationBuilds(user.id)
+
+	return seeds
 }
 
 describe('feed', () => {
@@ -1068,6 +1112,7 @@ describe('feed', () => {
 
 		describe('with a pool that cannot fill the feed', () => {
 			it.each([
+				[12, 48],
 				[7, 12],
 				[3, 6],
 			])('turns %d channels of 4 videos into %d items', async (channelCount, expected) => {
@@ -1255,6 +1300,189 @@ describe('feed', () => {
 		})
 	})
 
+	describe('fetchFeedFull: refreshing', () => {
+		let testUser: Awaited<ReturnType<typeof userRowFactory.create>>
+
+		/** A user with `channelCount` channels of 2 videos, and recommendations from other channels. */
+		async function seedFeed(channelCount: number, recommended = channelCount): Promise<void> {
+			const now = Date.now()
+			testUser = await userRowFactory.transient({ db }).create()
+
+			const channels = await channelFactory
+				.transient({ db })
+				.createList(channelCount, { refreshedAt: new Date(now) })
+
+			await Promise.all(
+				channels.map(async ({ id }) => {
+					await subscriptionFactory.transient({ db }).create({ userId: testUser.id, channelId: id })
+					await videoFactory.transient({ db }).createList(2, {
+						channelId: id,
+						views: 1000,
+						publishedAt: new Date(now - DAY),
+						updatedAt: new Date(now),
+					})
+				}),
+			)
+
+			const signature = channels
+				.map(({ id }) => id)
+				.toSorted()
+				.join(',')
+
+			setCurrentSubscriptionSignature(testUser.id, signature)
+			publishRecommendationPool(
+				testUser.id,
+				signature,
+				Array.from({ length: recommended }, () => ({
+					video: feedCardFactory.build({
+						id: randomUUIDv7().slice(-11),
+						publishedAt: now - DAY,
+						channel: { id: `UC${randomUUIDv7().slice(-22)}` },
+					}),
+					score: 3,
+				})),
+				db,
+			)
+		}
+
+		async function load(): Promise<Awaited<ReturnType<typeof fetchFeedFull>>> {
+			const feed = await fetchFeedFull(testUser, db, noRelated)
+			await metrics.recordImpressions(testUser, feed, db)
+
+			return feed
+		}
+
+		beforeEach(() => {
+			resetFeedPoolsForTests()
+		})
+
+		afterEach(() => {
+			setSystemTime()
+		})
+
+		it('repeats no video while there are others', async () => {
+			await seedFeed(60)
+
+			const first = await load()
+			const second = await load()
+			const shown = new Set(first.map(({ video }) => video.id))
+
+			expect(second).toHaveLength(60)
+			expect(second.filter(({ video }) => shown.has(video.id))).toEqual([])
+		})
+
+		it('repeats videos rather than coming up short once everything was shown', async () => {
+			await seedFeed(8)
+
+			const first = await load()
+			const second = await load()
+
+			expect(first).toHaveLength(24)
+			expect(second).toHaveLength(24)
+		})
+
+		it('goes round everything instead of showing the best videos again', async () => {
+			await seedFeed(40)
+
+			const start = Date.now()
+			const tops: string[][] = []
+
+			for (let minute = 0; minute < 6; minute += 1) {
+				setSystemTime(start + minute * 60_000)
+				// oxlint-disable-next-line eslint/no-await-in-loop -- each load depends on the last
+				const feed = await load()
+				tops.push(feed.slice(0, 24).map(({ video }) => video.id))
+			}
+
+			const repeats = tops.slice(1).map((top, index) => {
+				const previous = new Set(tops[index])
+
+				return top.filter((id) => previous.has(id)).length
+			})
+
+			expect(repeats).toEqual([0, 0, 0, 0, 0])
+		})
+
+		it('keeps a fifth of the page for recommendations when only subscriptions are new', async () => {
+			await seedFeed(80, 12)
+			await load()
+			const second = await load()
+
+			expect(second.filter(({ source }) => source === 'recommendation')).toHaveLength(12)
+		})
+
+		it('still recommends new videos of channels the user keeps skipping', async () => {
+			await seedFeed(60)
+
+			const channelIds = db
+				.select({ id: videosTable.channelId })
+				.from(feedRecommendationsTable)
+				.innerJoin(videosTable, eq(videosTable.id, feedRecommendationsTable.videoId))
+				.where(eq(feedRecommendationsTable.userId, testUser.id))
+				.all()
+				.flatMap(({ id }) => id ?? [])
+
+			spyOn(metrics, 'skippedChannels').mockResolvedValueOnce(new Set(channelIds))
+			const feed = await load()
+
+			expect(feed.filter(({ source }) => source === 'recommendation')).toHaveLength(24)
+		})
+	})
+
+	describe('related-video seeds', () => {
+		beforeEach(() => {
+			resetFeedPoolsForTests()
+		})
+
+		it('draws other subscription videos on the next build', async () => {
+			const { user } = await subscribe(40)
+			const first = await lookedUp(user)
+			const second = await lookedUp(user)
+
+			expect(first).toHaveLength(15)
+			expect(second.toSorted()).not.toEqual(first.toSorted())
+		})
+
+		it('draws other videos of the same few channels on the next build', async () => {
+			const { user } = await subscribe(5, 12)
+			const first = await lookedUp(user)
+			const second = await lookedUp(user)
+
+			expect(first).toHaveLength(10)
+			expect(second.toSorted()).not.toEqual(first.toSorted())
+		})
+
+		it('looks a video up once when it is liked and from a subscription', async () => {
+			const { user, videoIds } = await subscribe(6)
+
+			db.insert(videoRatingsTable)
+				.values(videoIds.map((videoId) => ({ userId: user.id, videoId, value: 1 as const })))
+				.run()
+
+			const seeds = await lookedUp(user)
+
+			expect(seeds.toSorted()).toEqual(videoIds.toSorted())
+		})
+	})
+
+	describe('rotateSeeds', () => {
+		it('keeps the first seeds and draws the rest from the others', () => {
+			const draws = [0.1, 0.9, 0.5]
+
+			expect(
+				rotateSeeds(['a', 'b', 'c', 'd', 'e'], { total: 4, kept: 2 }, () => draws.shift() ?? 0),
+			).toEqual(['a', 'b', 'd', 'e'])
+		})
+
+		it('returns every seed when there are fewer than asked for', () => {
+			expect(rotateSeeds(['a', 'b', 'c'], { total: 8, kept: 2 }).toSorted()).toEqual([
+				'a',
+				'b',
+				'c',
+			])
+		})
+	})
+
 	// ---------------------------------------------------------------------------
 	// weightedSample: fixed RNG → deterministic, high-score wins
 	// ---------------------------------------------------------------------------
@@ -1303,6 +1531,22 @@ describe('feed', () => {
 
 			const result = weightedSample(candidates, 1, () => 0.5)
 			expect(result[0]?.id).toBe(smallChannelVideo.id)
+		})
+
+		it('still ranks scores too low for rng^(1/score) to tell apart', () => {
+			const lower = feedCardFactory.build()
+			const higher = feedCardFactory.build()
+
+			const result = weightedSample(
+				[
+					{ video: lower, score: 1e-5 },
+					{ video: higher, score: 1e-4 },
+				],
+				1,
+				() => 0.5,
+			)
+
+			expect(result[0]?.id).toBe(higher.id)
 		})
 	})
 
