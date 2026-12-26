@@ -197,8 +197,6 @@
 	--container-tablet: 37.5rem;
 	/* The desktop layout (push sidebar, one-row watch actions) starts at 1000 px; rem keeps media-query order right. */
 	--breakpoint-desktop: 62.5rem;
-	/* Below 426 px the header search folds into an icon. */
-	--breakpoint-xs: 26.625rem;
 }
 
 @theme inline {

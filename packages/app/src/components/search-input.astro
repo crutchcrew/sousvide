@@ -2,7 +2,7 @@
 import { ChevronRightIcon, SearchIcon, XIcon } from '@lucide/svelte'
 import type { HTMLAttributes } from 'astro/types'
 
-/* The header's search (`md`, folded below 426 px) or the search page's (`lg`). */
+/* The header's search (`md`, folded below desktop) or the search page's (`lg`). */
 type Props = Omit<HTMLAttributes<'form'>, 'action'> & {
 	size?: 'md' | 'lg'
 	/**
@@ -119,15 +119,11 @@ const query = pathname === action ? (searchParams.get('q') ?? '') : ''
 
 			&[data-size='md'] {
 				display: none;
-				width: calc(var(--spacing) * 60);
+				width: calc(var(--spacing) * 85);
 				height: calc(var(--spacing) * 10);
 
-				@variant xs {
+				@variant desktop {
 					display: flex;
-				}
-
-				@variant md {
-					width: calc(var(--spacing) * 85);
 				}
 
 				@variant lg {
