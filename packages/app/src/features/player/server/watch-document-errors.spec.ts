@@ -3,6 +3,7 @@ import { describe, expect, it, spyOn } from 'bun:test'
 import * as channels from '#/server/channel'
 import * as videos from '#/server/video'
 import * as documents from '#/server/video-document'
+import * as watchNext from '#/server/watch-next'
 import { YoutubeBlockedError } from '#/server/youtube'
 import { videoInfoFactory } from '#tests/factories/video'
 import { documentPlayerFactory } from '#tests/factories/video-document'
@@ -15,6 +16,23 @@ describe('loadWatchDocument errors', () => {
 	const { load, loaded, videoId: currentVideoId } = setupWatchDocumentTests()
 
 	describe('when a part fails', () => {
+		it('keeps video and playback when /next is missing without requesting it again', async () => {
+			const base = documents.parseVideoDocument(documentPlayerFactory.build(), {}, null)
+			spyOn(documents, 'getVideoDocument').mockResolvedValue({ ...base, nextMissing: true })
+			const next = spyOn(watchNext, 'getWatchNext')
+			spyOn(console, 'error').mockReturnValue()
+
+			const document = await loaded()
+
+			expect(document).toMatchObject({
+				video: { title: 'Transformers' },
+				playback: { mode: 'direct' },
+				related: null,
+				errors: { related: { code: 'UPSTREAM' } },
+			})
+			expect(next).not.toHaveBeenCalled()
+		})
+
 		it("nulls playback with YouTube's reason for an unplayable video", async () => {
 			spyOn(resolve, 'resolvePlayback').mockRejectedValue(
 				new resolve.UnplayableError('Private video'),

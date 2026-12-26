@@ -18,6 +18,8 @@ export type Upstream =
 	| 'innertube-browse'
 	| 'innertube-player'
 	| 'innertube-player-ios'
+	/** The video document's `/player` calls: apart from browse, whose `/next` YouTube refuses, and from playback. */
+	| 'innertube-document'
 	| 'botguard'
 	| 'timedtext'
 
@@ -44,6 +46,7 @@ const upstreams = [
 	'innertube-browse',
 	'innertube-player',
 	'innertube-player-ios',
+	'innertube-document',
 	'botguard',
 	'timedtext',
 ] as const satisfies Upstream[]
