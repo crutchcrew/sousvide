@@ -25,14 +25,26 @@ const DEEP_POSITION_WEIGHT = 0.5
  */
 const RESTING_FATIGUE = 0.7
 
+/**
+ * What a channel the user keeps skipping adds to its videos. Weak on purpose: three cards nobody
+ * opened, perhaps all from one page, halve a new video's odds but never rest it by themselves.
+ */
+export const SKIPPED_CHANNEL_FATIGUE = 0.25
+
 /** How steeply fatigue lowers a score: one new showing near the top divides it by 5. */
 const FATIGUE_PENALTY = 4
+
+export interface Shown {
+	fatigue: number
+	/** The latest showing, in epoch milliseconds. */
+	lastShownAt: number
+}
 
 /**
  * How recently and how often the home feed showed the user each video they didn't open. Read on
  * every request and never cached: a reload has to know what the load before it showed.
  */
-export function videoFatigue(userId: string, db: Db, now = Date.now()): Map<string, number> {
+export function videoFatigue(userId: string, db: Db, now = Date.now()): Map<string, Shown> {
 	const since = new Date(now - FATIGUE_WINDOW)
 
 	const rows = db
@@ -53,16 +65,23 @@ export function videoFatigue(userId: string, db: Db, now = Date.now()): Map<stri
 		.limit(IMPRESSIONS_READ)
 		.all()
 
-	const fatigue = new Map<string, number>()
+	const shown = new Map<string, Shown>()
 
 	for (const { videoId, position, shownAt } of rows) {
 		const weight = position < LIKELY_SEEN_POSITIONS ? 1 : DEEP_POSITION_WEIGHT
 		const age = Math.max(0, now - shownAt.getTime())
+		const added = weight * 0.5 ** (age / FATIGUE_HALF_LIFE)
+		const entry = shown.get(videoId)
 
-		fatigue.set(videoId, (fatigue.get(videoId) ?? 0) + weight * 0.5 ** (age / FATIGUE_HALF_LIFE))
+		// Rows come newest first, so the first one of a video is its latest showing.
+		if (entry) {
+			entry.fatigue += added
+		} else {
+			shown.set(videoId, { fatigue: added, lastShownAt: shownAt.getTime() })
+		}
 	}
 
-	return fatigue
+	return shown
 }
 
 /** Candidates in the order the feed uses them up: `resting` only once `fresh` has run out. */
@@ -72,9 +91,8 @@ export interface FatigueTiers<T> {
 }
 
 /**
- * Splits candidates into those to show first and those resting, with scores lowered by fatigue.
- * Resting ones are kept rather than dropped, so they can still fill a feed that runs out of others,
- * the least shown first.
+ * Splits candidates into those to show first, with scores lowered by fatigue, and those resting.
+ * Resting ones are kept rather than dropped, so they can still fill a feed that runs out of others.
  */
 export function restTired<T extends { score: number }>(
 	candidates: T[],
@@ -85,13 +103,12 @@ export function restTired<T extends { score: number }>(
 
 	for (const candidate of candidates) {
 		const fatigue = fatigueOf(candidate)
-		const tier = fatigue >= RESTING_FATIGUE ? resting : fresh
 
-		tier.push(
-			fatigue === 0
-				? candidate
-				: { ...candidate, score: candidate.score / (1 + FATIGUE_PENALTY * fatigue) },
-		)
+		if (fatigue >= RESTING_FATIGUE) {
+			resting.push(candidate)
+		} else {
+			fresh.push({ ...candidate, score: candidate.score / (1 + FATIGUE_PENALTY * fatigue) })
+		}
 	}
 
 	return { fresh, resting }

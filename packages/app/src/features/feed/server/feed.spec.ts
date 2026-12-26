@@ -51,6 +51,7 @@ import {
 	fetchFeed,
 	fetchFeedFull,
 	fillLastRow,
+	invalidateRecommendationPool,
 	isFeedEligible,
 	isSubscriptionsEligible,
 	listSubscriptionVideos,
@@ -100,6 +101,46 @@ async function noRelated(): Promise<RelatedVideo[]> {
 
 async function failedLookup(): Promise<RelatedVideo[]> {
 	throw new Error('upstream outage')
+}
+
+/** Signs up a user with one recent video on each of `count` channels, and returns their ids. */
+async function subscribe(
+	count: number,
+): Promise<{ user: Awaited<ReturnType<typeof userRowFactory.create>>; videoIds: string[] }> {
+	const now = Date.now()
+	const user = await userRowFactory.transient({ db }).create()
+	const channels = await channelFactory.transient({ db }).createList(count)
+
+	const videoIds = await Promise.all(
+		channels.map(async ({ id }) => {
+			await subscriptionFactory.transient({ db }).create({ userId: user.id, channelId: id })
+
+			const video = await videoFactory.transient({ db }).create({
+				channelId: id,
+				views: 1000,
+				publishedAt: new Date(now - DAY),
+				updatedAt: new Date(now),
+			})
+
+			return video.id
+		}),
+	)
+
+	return { user, videoIds }
+}
+
+/** The videos one pool build looked up. */
+async function lookedUp(user: Parameters<typeof fetchFeedFull>[0]): Promise<string[]> {
+	const seeds: string[] = []
+	invalidateRecommendationPool(user.id, db)
+	await fetchFeedFull(user, db, async (videoId) => {
+		seeds.push(videoId)
+
+		return []
+	})
+	await settleRecommendationBuilds(user.id)
+
+	return seeds
 }
 
 describe('feed', () => {
@@ -1070,6 +1111,7 @@ describe('feed', () => {
 
 		describe('with a pool that cannot fill the feed', () => {
 			it.each([
+				[12, 48],
 				[7, 12],
 				[3, 6],
 			])('turns %d channels of 4 videos into %d items', async (channelCount, expected) => {
@@ -1313,6 +1355,10 @@ describe('feed', () => {
 			resetFeedPoolsForTests()
 		})
 
+		afterEach(() => {
+			setSystemTime()
+		})
+
 		it('repeats none of the first 24 videos while there are others', async () => {
 			await seedFeed(60)
 
@@ -1334,36 +1380,84 @@ describe('feed', () => {
 			expect(second).toHaveLength(24)
 		})
 
-		it('shows a skipped channel only after everything else', async () => {
-			await seedFeed(8)
+		it('goes round everything instead of showing the best videos again', async () => {
+			await seedFeed(40)
 
-			const [skippedChannel] = db
+			const start = Date.now()
+			const tops: string[][] = []
+
+			for (let minute = 0; minute < 6; minute += 1) {
+				setSystemTime(start + minute * 60_000)
+				// oxlint-disable-next-line eslint/no-await-in-loop -- each load depends on the last
+				const feed = await load()
+				tops.push(feed.slice(0, 24).map(({ video }) => video.id))
+			}
+
+			const repeats = tops.slice(1).map((top, index) => {
+				const previous = new Set(tops[index])
+
+				return top.filter((id) => previous.has(id)).length
+			})
+
+			expect(repeats).toEqual([0, 0, 0, 0, 0])
+		})
+
+		it('still recommends new videos of channels the user keeps skipping', async () => {
+			await seedFeed(60)
+
+			const channelIds = db
 				.select({ id: videosTable.channelId })
 				.from(feedRecommendationsTable)
 				.innerJoin(videosTable, eq(videosTable.id, feedRecommendationsTable.videoId))
 				.where(eq(feedRecommendationsTable.userId, testUser.id))
 				.all()
-				.map(({ id }) => id)
+				.flatMap(({ id }) => id ?? [])
 
-			invariant(skippedChannel !== null, 'the pool has recommendations')
-			spyOn(metrics, 'skippedChannels').mockResolvedValueOnce(new Set([skippedChannel]))
+			spyOn(metrics, 'skippedChannels').mockResolvedValueOnce(new Set(channelIds))
 			const feed = await load()
 
-			expect(feed.at(-1)?.video.channel.id).toBe(skippedChannel)
+			expect(feed.filter(({ source }) => source === 'recommendation')).toHaveLength(24)
+		})
+	})
+
+	describe('related-video seeds', () => {
+		beforeEach(() => {
+			resetFeedPoolsForTests()
+		})
+
+		it('draws other subscription videos on the next build', async () => {
+			const { user } = await subscribe(40)
+			const first = await lookedUp(user)
+			const second = await lookedUp(user)
+
+			expect(first).toHaveLength(15)
+			expect(second.toSorted()).not.toEqual(first.toSorted())
+		})
+
+		it('looks a video up once when it is liked and from a subscription', async () => {
+			const { user, videoIds } = await subscribe(6)
+
+			db.insert(videoRatingsTable)
+				.values(videoIds.map((videoId) => ({ userId: user.id, videoId, value: 1 as const })))
+				.run()
+
+			const seeds = await lookedUp(user)
+
+			expect(seeds.toSorted()).toEqual(videoIds.toSorted())
 		})
 	})
 
 	describe('rotateSeeds', () => {
-		it('keeps the newest seeds and draws the rest from the others', () => {
+		it('keeps the first seeds and draws the rest from the others', () => {
 			const draws = [0.1, 0.9, 0.5]
 
 			expect(
-				rotateSeeds(['a', 'b', 'c', 'd', 'e'], { total: 4, newest: 2 }, () => draws.shift() ?? 0),
+				rotateSeeds(['a', 'b', 'c', 'd', 'e'], { total: 4, kept: 2 }, () => draws.shift() ?? 0),
 			).toEqual(['a', 'b', 'd', 'e'])
 		})
 
 		it('returns every seed when there are fewer than asked for', () => {
-			expect(rotateSeeds(['a', 'b', 'c'], { total: 8, newest: 2 }).toSorted()).toEqual([
+			expect(rotateSeeds(['a', 'b', 'c'], { total: 8, kept: 2 }).toSorted()).toEqual([
 				'a',
 				'b',
 				'c',

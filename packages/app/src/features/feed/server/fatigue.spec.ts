@@ -38,8 +38,12 @@ describe('fatigue', () => {
 	}
 
 	function isResting(videoId: string): boolean {
-		const fatigue = videoFatigue(userId, db, NOW)
-		const { resting } = restTired([{ videoId, score: 1 }], (row) => fatigue.get(row.videoId) ?? 0)
+		const shown = videoFatigue(userId, db, NOW)
+
+		const { resting } = restTired(
+			[{ videoId, score: 1 }],
+			(row) => shown.get(row.videoId)?.fatigue ?? 0,
+		)
 
 		return resting.length === 1
 	}
@@ -62,6 +66,13 @@ describe('fatigue', () => {
 			expect(isResting('video')).toBe(resting)
 		})
 
+		it('tells when a video was last shown', () => {
+			show('video', { hoursAgo: 9 })
+			show('video', { hoursAgo: 2 })
+
+			expect(videoFatigue(userId, db, NOW).get('video')?.lastShownAt).toBe(NOW - 2 * HOUR)
+		})
+
 		it("ignores another user's impressions and those older than three days", async () => {
 			const other = await userRowFactory.transient({ db }).create()
 			show('theirs', { viewer: other.id })
@@ -72,19 +83,19 @@ describe('fatigue', () => {
 	})
 
 	describe('restTired', () => {
-		it('keeps every candidate and lowers scores by fatigue', () => {
+		it('keeps every candidate and lowers the scores of those not resting', () => {
 			const { fresh, resting } = restTired(
 				[
 					{ fatigue: 0, score: 10 },
 					{ fatigue: 0.5, score: 10 },
 					{ fatigue: 1, score: 10 },
-					{ fatigue: 4, score: 17 },
+					{ fatigue: 4, score: 10 },
 				],
 				({ fatigue }) => fatigue,
 			)
 
 			expect(fresh.map(({ score }) => score)).toEqual([10, 10 / 3])
-			expect(resting.map(({ score }) => score)).toEqual([2, 1])
+			expect(resting.map(({ fatigue }) => fatigue)).toEqual([1, 4])
 		})
 	})
 })
