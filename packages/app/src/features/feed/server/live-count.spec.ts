@@ -1,6 +1,7 @@
 import { sleep } from 'bun'
-import { afterEach, describe, expect, it, mock, setSystemTime } from 'bun:test'
+import { afterEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test'
 
+import * as upstream from '#/server/upstream'
 import { channelFactory } from '#tests/factories/channel'
 import { subscriptionFactory } from '#tests/factories/subscription'
 import { userRowFactory } from '#tests/factories/user'
@@ -46,6 +47,27 @@ describe('countLiveChannels', () => {
 		const fetchStreams = mock().mockResolvedValue(streams)
 
 		expect(await countLiveChannels(user, db, fetchStreams)).toBe(2)
+	})
+
+	it('drops ended streams while only RSS is down, and never lists one that is gone', async () => {
+		const user = await userRowFactory.transient({ db }).create()
+		const channel = await channelFactory.transient({ db }).create({ refreshedAt: new Date() })
+		await subscriptionFactory.transient({ db }).create({ userId: user.id, channelId: channel.id })
+
+		const stored = { channelId: channel.id, type: 'livestream' as const }
+		const live = await videoFactory.transient({ db }).create(stored)
+		await videoFactory.transient({ db }).create(stored)
+		await videoFactory.transient({ db }).create({ ...stored, unavailable: true })
+		const fetchStreams = mock().mockResolvedValue([uploadFactory.build({ ...stored, id: live.id })])
+
+		const rssDown = spyOn(upstream, 'isYoutubeDegraded').mockReturnValue(true)
+		const confirmed = await listLiveSubscriptionVideos(user, db, fetchStreams)
+		expect(confirmed.map(({ id }) => id)).toEqual([live.id])
+
+		const browseDown = spyOn(upstream, 'isBrowseDegraded').mockReturnValue(true)
+		expect(await listLiveSubscriptionVideos(user, db, fetchStreams)).toHaveLength(2)
+		rssDown.mockRestore()
+		browseDown.mockRestore()
 	})
 
 	it('is zero without subscriptions and does not ask YouTube', async () => {
