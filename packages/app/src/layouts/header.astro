@@ -1,5 +1,5 @@
 ---
-import { SearchIcon } from '@lucide/svelte'
+import { ArrowLeftIcon, SearchIcon } from '@lucide/svelte'
 import { Avatar } from '@sousvide/ui/avatar'
 import { Button } from '@sousvide/ui/button'
 import { Logo } from '@sousvide/ui/logo'
@@ -27,19 +27,26 @@ const { open: sidebarOpen } = Sidebar.getServerState(Astro)
 // Invite-only instances lead with Sign in; the canvas swaps the two buttons' emphasis.
 const inviteOnly = !user && registrationState() === 'invite'
 
-/* Below xs the folded input starts just right of the menu button (or the padding edge for visitors, who have no menu). */
-const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
+/*
+ * Below desktop the folded input starts 8px right of the last button before the logo: Menu for a signed-in user,
+ * Back for a visitor on the watch page, and none, so the padding edge, for a visitor elsewhere.
+ */
+const foldedSearchLeft = user
+	? 'max-desktop:left-13 max-desktop:[body:has([data-header-tone=media])_&]:left-23'
+	: 'max-desktop:left-2 max-desktop:[body:has([data-header-tone=media])_&]:left-13'
 ---
 
 {/*
  * The drawer lives inside the header, so the header's glass sits on a pseudo layer instead of an ancestor
  * backdrop-filter. This lets the drawer's own blur see the page behind it.
+ *
+ * Below desktop, iPhone Duo's inner display included, the side padding is the 8px that the 36px buttons have above and below.
  */}
 <header
 	transition:persist="header"
 	data-slot="header"
 	data-transparent={Astro.url.pathname === '/watch' ? '' : undefined}
-	class="group/header sticky top-0 z-1 grid h-(--header-h) w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-1.5 transition-[visibility] duration-normal before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:glass before:transition-opacity before:duration-fast before:ease-out before:content-[''] has-[>[data-scheme=dark]]:scheme-dark motion-reduce:transition-none motion-reduce:before:transition-none max-xs:px-2 dark:data-transparent:before:opacity-0 [body:has([data-watch-focus=on])_&]:invisible"
+	class="group/header sticky top-0 z-1 grid h-(--header-h) w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-1.5 transition-[visibility] duration-normal before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:glass before:transition-opacity before:duration-fast before:ease-out before:content-[''] has-[>[data-scheme=dark]]:scheme-dark motion-reduce:transition-none motion-reduce:before:transition-none max-desktop:px-2 dark:data-transparent:before:opacity-0 [body:has([data-watch-focus=on])_&]:invisible"
 >
 	{/*
 	 * The watch page forces a dark scheme on the content only: the header itself keeps reflecting the page scheme for `dark:`,
@@ -50,8 +57,19 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 		data-scheme={Astro.url.pathname === '/watch' ? 'dark' : undefined}
 		class="contents text-foreground"
 	>
-		<div class="flex items-center justify-between justify-self-stretch max-xs:justify-start max-xs:gap-1">
-			{/* The sidebar is for signed-in users only. The logo sits at the end of this column, beside the search field, for everyone; below xs the search folds away, so it sits beside the menu button instead. */}
+		<div class="flex items-center justify-between justify-self-stretch max-desktop:justify-start max-desktop:gap-1">
+			{/* The header persists across pages, so Back is always rendered, and CSS shows it on the watch page. */}
+			<Button
+				variant="ghost"
+				icon
+				href="/"
+				data-back
+				aria-label="Back"
+				class="hidden max-desktop:[body:has([data-header-tone=media])_&]:inline-flex"
+			>
+				<ArrowLeftIcon aria-hidden="true" class="size-5" />
+			</Button>
+			{/* The sidebar is for signed-in users only. The logo sits at the end of this column, beside the search field, for everyone; below desktop the search folds away, so it sits beside the menu button instead. */}
 			{user && (
 				<SidebarPanel>
 					<SidebarLiveCount slot="live-count" server:defer counted={sidebarOpen} />
@@ -60,20 +78,28 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 			<a
 				href="/"
 				aria-label="Home"
-				class="flex shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring max-xs:group-data-search-open/header:hidden"
+				class="flex shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring max-desktop:group-data-search-open/header:hidden"
 			>
 				<Logo class="h-7 w-auto" />
 			</a>
 		</div>
 		<div class="flex items-center justify-center [body:has([data-search-hero])_&]:hidden">
-			{/* Below xs the form opens over the row, from just right of the menu button to the right padding edge. */}
+			{/* Below desktop the form opens over the row, from just right of the buttons before the logo to the right padding edge. */}
 			<SearchInput
 				id="header-search"
-				class={`group-data-search-open/header:flex max-xs:absolute max-xs:top-1/2 max-xs:right-2 max-xs:z-1 max-xs:h-9 max-xs:w-auto max-xs:-translate-y-1/2 ${foldedSearchLeft}`}
+				class={`group-data-search-open/header:flex max-desktop:absolute max-desktop:top-1/2 max-desktop:right-2 max-desktop:z-1 max-desktop:h-9 max-desktop:w-auto max-desktop:-translate-y-1/2 ${foldedSearchLeft}`}
 			/>
 		</div>
-		<div class="col-start-3 flex items-center gap-1.5 justify-self-end max-xs:group-data-search-open/header:hidden md:gap-2">
-			{/* Below xs the form folds into this toggle, placed beside the avatar; it stays hidden on hero-search pages with the form. */}
+		<div
+			class:list={[
+				'col-start-3 flex items-center gap-1.5 justify-self-end max-desktop:group-data-search-open/header:hidden md:gap-2',
+				// The 40px avatar has 6px above and below, so it sits 2px further out than the 36px buttons.
+				user && 'max-desktop:-mr-0.5',
+			]}
+		>
+			{/* From tablet to desktop the watch page moves its video actions here (watch-bar.client.ts); empty everywhere else. */}
+			<div data-watch-bar class="hidden items-center tablet:max-desktop:not-empty:flex"></div>
+			{/* Below desktop the form folds into this toggle, placed beside the avatar; it stays hidden on hero-search pages with the form. */}
 			<Button
 				variant="ghost"
 				icon
@@ -82,7 +108,7 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 				aria-label="Search"
 				aria-controls="header-search"
 				aria-expanded="false"
-				class="group-data-search-open/header:invisible xs:hidden [body:has([data-search-hero])_&]:hidden"
+				class="group-data-search-open/header:invisible desktop:hidden [body:has([data-search-hero])_&]:hidden"
 			>
 				<SearchIcon aria-hidden="true" class="size-5" />
 			</Button>
@@ -206,6 +232,42 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 			setSearchOpen(true)
 		}
 	})
+
+	/*
+	 * Whether the history entry behind this one belongs to the app. Browsers without the Navigation API
+	 * tell by the router's index, 0 on the entry a document load made, or by that load's referrer.
+	 */
+	function hasAppEntryBehind() {
+		if ('navigation' in globalThis) {
+			return globalThis.navigation.canGoBack
+		}
+
+		// SAFETY: the router writes every entry's state, always with its index; an entry it has not reached has none.
+		const state = history.state as { index: number } | null
+
+		return (
+			(state !== null && state.index > 0) ||
+			(history.length > 1 && document.referrer.startsWith(`${location.origin}/`))
+		)
+	}
+
+	/* Back is a link home that a plain click turns into history back. It captures, to run before the router's own click listener. */
+	document.addEventListener(
+		'click',
+		(event) => {
+			if (
+				event.button === 0 &&
+				!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) &&
+				event.target instanceof Element &&
+				event.target.closest('[data-back]') &&
+				hasAppEntryBehind()
+			) {
+				event.preventDefault()
+				history.back()
+			}
+		},
+		{ capture: true },
+	)
 
 	document.addEventListener('pointerdown', (event) => {
 		if (

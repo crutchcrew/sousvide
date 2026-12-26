@@ -94,13 +94,18 @@
 			{#if dislikeCount != null}<span>{dislikeCount}</span>{/if}
 		</Button>
 	{:else}
+		<!-- Below 640px the header has no room for the counts beside Sign In and Sign Up. -->
 		<Button variant="secondary" href={signInHref} aria-label="Like">
 			<ThumbsUpIcon aria-hidden="true" class="size-4.5" />
-			{#if likeCount != null}<span>{likeCount}</span>{/if}
+			{#if likeCount != null}
+				<span class="max-sm:[[data-watch-bar]_&]:hidden">{likeCount}</span>
+			{/if}
 		</Button>
 		<Button variant="secondary" href={signInHref} aria-label="Dislike">
 			<ThumbsDownIcon aria-hidden="true" class="size-4.5" />
-			{#if dislikeCount != null}<span>{dislikeCount}</span>{/if}
+			{#if dislikeCount != null}
+				<span class="max-sm:[[data-watch-bar]_&]:hidden">{dislikeCount}</span>
+			{/if}
 		</Button>
 	{/if}
 </ButtonGroup>

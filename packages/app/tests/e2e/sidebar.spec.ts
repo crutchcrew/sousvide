@@ -82,14 +82,14 @@ test.describe('sidebar', () => {
 				await expect(drawer.locator(':focus')).toHaveCount(1)
 			}
 
-			// On a phone the search is folded into a toggle beside the avatar.
+			// Below desktop the search is folded into a toggle beside the avatar.
 			await page.getByRole('button', { name: 'Search', exact: true }).click()
 			await expect(drawer).not.toHaveAttribute('data-sidebar-open')
 			await expect(field).toBeFocused()
 
-			// From xs up the field itself is in the header.
-			await page.keyboard.press('Escape')
-			await page.setViewportSize({ width: 768, height: 1024 })
+			// From desktop up the field itself is in the header, and only the watch page, here with a bad id, has the drawer.
+			await page.setViewportSize({ width: 1280, height: 800 })
+			await page.goto('/watch?v=bad')
 			await menu.click()
 			await expect(drawer).toHaveAttribute('data-sidebar-open', 'true')
 			await field.click()

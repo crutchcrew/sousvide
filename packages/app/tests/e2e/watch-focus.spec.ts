@@ -224,7 +224,7 @@ test.describe('Watch focus', () => {
 		await expect.poll(async () => touchMoveListeners(client)).toBe(1)
 		await enterFocus(page)
 
-		await page.locator(`${siteHeader} a[href="/"]`).evaluate((link: HTMLAnchorElement) => {
+		await page.locator(`${siteHeader} a[aria-label="Home"]`).evaluate((link: HTMLAnchorElement) => {
 			link.click()
 		})
 		await expect(page).toHaveURL('/')

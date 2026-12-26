@@ -5,7 +5,7 @@ const SIDEBAR_COOKIE = 'sousvide:sidebar'
 
 const TOGGLE = '[data-toggle]'
 
-/* The header's search, which stays usable beside the open drawer: its toggle (below xs) and its form. */
+/* The header's search, which stays usable beside the open drawer: its toggle (below desktop) and its form. */
 const SEARCH = '[data-search-toggle], #header-search'
 
 type SidebarMode = 'overlay' | 'push'
