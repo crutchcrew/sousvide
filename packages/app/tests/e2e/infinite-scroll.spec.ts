@@ -1,11 +1,8 @@
-import { env } from 'bun'
-import { Database } from 'bun:sqlite'
-
 import { expect, test, type Page } from '@playwright/test'
 import { generateNKeysBetween } from 'fractional-indexing'
 
 import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { openE2eDb, register } from './setup/helpers'
 import { failThenRetry, scrollToCount, stubWatchPage, watchAndReturn } from './setup/long-lists'
 
 const CHANNEL_ID = 'UCInfiniteScrollE2eTest0'
@@ -35,7 +32,7 @@ async function signUpWithVideos(page: Page, count: number): Promise<string> {
 	await page.getByRole('button', { name: 'Skip setup' }).click()
 	await expect(page).toHaveURL(/\/$/u)
 
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 	const now = Date.now()
 
 	const user = db

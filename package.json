@@ -6,12 +6,12 @@
 	],
 	"type": "module",
 	"scripts": {
-		"build": "vp run -r build",
+		"build": "vp run -r --concurrency-limit 8 build",
 		"build:app": "vp run @sousvide/app#build",
-		"check": "vp run -r typecheck && vp check",
+		"check": "vp run -r --concurrency-limit 8 typecheck && vp check",
 		"fix": "vp check --fix",
 		"start": "bun run --filter @sousvide/app start",
-		"test": "vp run -r test"
+		"test": "vp run -r --concurrency-limit 8 test"
 	},
 	"devDependencies": {
 		"@astrojs/compiler-rs": "^0.6.0",

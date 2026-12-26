@@ -59,10 +59,7 @@ async function listen(server: Server, sockets: Set<Socket>): Promise<number> {
 
 describe.skipIf(!(await canListen()))('YouTube proxy transports', () => {
 	const sockets = new Set<Socket>()
-	/** The `host:port` of every CONNECT the local proxy received. */
-	const tunnels: string[] = []
 	let originPort = 0
-	let proxyPort = 0
 
 	const origin = createHttpsServer(certificate, (request, response) => {
 		const path = request.url ?? ''
@@ -94,41 +91,61 @@ describe.skipIf(!(await canListen()))('YouTube proxy transports', () => {
 		}
 	})
 
-	// Only CONNECT is answered: that is all a client sends a proxy for an https URL.
-	const proxy = createHttpServer((_request, response) => {
-		response.writeHead(502)
-		response.end()
-	})
+	/** Starts a local CONNECT proxy whose recorded tunnels are isolated to one concurrent test. */
+	async function withProxy<T>(
+		run: (proxyPort: number, tunnels: string[]) => Promise<T>,
+	): Promise<T> {
+		const tunnels: string[] = []
+		const proxySockets = new Set<Socket>()
 
-	proxy.on('connect', (request, socket, head) => {
-		tunnels.push(request.url ?? '')
-
-		const target = connect(originPort, '127.0.0.1', () => {
-			socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
-			target.write(head)
-			socket.pipe(target)
-			target.pipe(socket)
+		// Only CONNECT is answered: that is all a client sends a proxy for an https URL.
+		const proxy = createHttpServer((_request, response) => {
+			response.writeHead(502)
+			response.end()
 		})
 
-		target.on('error', () => {
-			socket.destroy()
+		proxy.on('connect', (request, socket, head) => {
+			tunnels.push(request.url ?? '')
+
+			const target = connect(originPort, '127.0.0.1', () => {
+				socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+				target.write(head)
+				socket.pipe(target)
+				target.pipe(socket)
+			})
+
+			target.on('error', () => {
+				socket.destroy()
+			})
+			socket.on('error', () => {
+				target.destroy()
+			})
+			socket.on('close', () => {
+				target.destroy()
+			})
 		})
-		socket.on('error', () => {
-			target.destroy()
-		})
-		socket.on('close', () => {
-			target.destroy()
-		})
-	})
+
+		const port = await listen(proxy, proxySockets)
+
+		try {
+			return await run(port, tunnels)
+		} finally {
+			for (const socket of proxySockets) {
+				socket.destroy()
+			}
+
+			proxy.close()
+		}
+	}
 
 	/** Runs the fixture in a process of its own: see its header for why. */
-	async function worker(mode: string, configured: boolean): Promise<JsonValue> {
+	async function worker(mode: string, proxyPort: number | null): Promise<JsonValue> {
 		const child = spawn(
 			[process.execPath, new URL('worker.ts', FIXTURES).pathname, mode, `${originPort}`],
 			{
 				env: {
 					...process.env,
-					SOUSVIDE_YOUTUBE_PROXY: configured ? `http://127.0.0.1:${proxyPort}` : '',
+					SOUSVIDE_YOUTUBE_PROXY: proxyPort === null ? '' : `http://127.0.0.1:${proxyPort}`,
 					SOUSVIDE_YOUTUBE_PROXY_ROTATE_URL: '',
 					NODE_EXTRA_CA_CERTS: new URL('cert.pem', FIXTURES).pathname,
 				},
@@ -152,7 +169,6 @@ describe.skipIf(!(await canListen()))('YouTube proxy transports', () => {
 
 	beforeAll(async () => {
 		originPort = await listen(origin, sockets)
-		proxyPort = await listen(proxy, sockets)
 	})
 
 	afterAll(() => {
@@ -161,59 +177,57 @@ describe.skipIf(!(await canListen()))('YouTube proxy transports', () => {
 		}
 
 		origin.close()
-		proxy.close()
 	})
 
-	it('tunnels upstreamFetch to a Google host and keeps its raw, streaming contract', async () => {
-		expect(await worker('raw', true)).toEqual({
-			bytes: [...compressed],
-			encoding: 'gzip',
-			redirect: 302,
-			location: '/never-follow',
-			empty: [
-				[204, true],
-				[205, true],
-				[304, true],
-			],
-			head: true,
-			posted: 'payload',
-			// Nothing but what the caller named: no Bun user agent and no accept-encoding.
-			sent: { userAgent: '', accept: '', acceptEncoding: null },
-			first: 'first',
-			aborted: true,
+	it.concurrent('tunnels upstreamFetch to a Google host and keeps its raw, streaming contract', async () => {
+		await withProxy(async (proxyPort, tunnels) => {
+			expect(await worker('raw', proxyPort)).toEqual({
+				bytes: [...compressed],
+				encoding: 'gzip',
+				redirect: 302,
+				location: '/never-follow',
+				empty: [
+					[204, true],
+					[205, true],
+					[304, true],
+				],
+				head: true,
+				posted: 'payload',
+				// Nothing but what the caller named: no Bun user agent and no accept-encoding.
+				sent: { userAgent: '', accept: '', acceptEncoding: null },
+				first: 'first',
+				aborted: true,
+			})
+			expect(tunnels.length).toBeGreaterThan(0)
+			expect(tunnels.every((host) => host === `www.youtube.com:${originPort}`)).toBe(true)
 		})
-		expect(tunnels.length).toBeGreaterThan(0)
-		expect(tunnels.every((host) => host === `www.youtube.com:${originPort}`)).toBe(true)
 	})
 
-	it('routes the fetch InnerTube is given through the proxy', async () => {
-		const before = tunnels.length
-
-		expect(await worker('innertube', true)).toEqual({ text: 'local origin' })
-		expect(tunnels.slice(before)).toEqual([`www.youtube.com:${originPort}`])
+	it.concurrent('routes the fetch InnerTube is given through the proxy', async () => {
+		await withProxy(async (proxyPort, tunnels) => {
+			expect(await worker('innertube', proxyPort)).toEqual({ text: 'local origin' })
+			expect(tunnels).toEqual([`www.youtube.com:${originPort}`])
+		})
 	})
 
-	it('keeps both transports direct without the setting', async () => {
-		const before = tunnels.length
-
-		expect(await worker('direct', false)).toEqual({
+	it.concurrent('keeps both transports direct without the setting', async () => {
+		expect(await worker('direct', null)).toEqual({
 			upstream: 'local origin',
 			wrapper: 'local origin',
 			google: google.map(() => null),
 			thirdParty: [null, null, null, null],
 		})
-		expect(tunnels).toHaveLength(before)
 	})
 
-	it('selects the proxy for every Google host and never for a third party', async () => {
-		const before = tunnels.length
-
-		expect(await worker('thirdparty', true)).toEqual({
-			upstream: 'local origin',
-			wrapper: 'local origin',
-			google: google.map(() => `http://127.0.0.1:${proxyPort}`),
-			thirdParty: [null, null, null, null],
+	it.concurrent('selects the proxy for every Google host and never for a third party', async () => {
+		await withProxy(async (proxyPort, tunnels) => {
+			expect(await worker('thirdparty', proxyPort)).toEqual({
+				upstream: 'local origin',
+				wrapper: 'local origin',
+				google: google.map(() => `http://127.0.0.1:${proxyPort}`),
+				thirdParty: [null, null, null, null],
+			})
+			expect(tunnels).toHaveLength(0)
 		})
-		expect(tunnels).toHaveLength(before)
 	})
 })

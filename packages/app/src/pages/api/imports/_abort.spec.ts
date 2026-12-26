@@ -59,7 +59,7 @@ describe('file-first import cancellation', () => {
 				if (mine === 1) {
 					started.resolve()
 					await new Promise((resolve) => {
-						setTimeout(resolve, 250)
+						setTimeout(resolve, 25)
 					})
 				}
 
@@ -127,14 +127,10 @@ describe('file-first import cancellation', () => {
 			const user = await newUser()
 			const controller = new AbortController()
 
-			const entries = Array.from({ length: 300_000 }, (_, index) => ({
-				header: 'YouTube',
-				title: `t${index}`,
-				titleUrl: `https://www.youtube.com/watch?v=${`${index}`.padStart(10, '0')}A`,
-				time: '2026-10-01T10:00:00.000Z',
-			}))
+			const item =
+				'{"header":"YouTube","title":"t","titleUrl":"https://www.youtube.com/watch?v=0000000000A","time":"2026-10-01T10:00:00.000Z"}'
 
-			const history = strToU8(JSON.stringify(entries))
+			const history = strToU8(`[${`${item},`.repeat(299_999)}${item}]`)
 			const archive = zipSync({ [`${ROOT}/history/watch-history.json`]: history }, { level: 0 })
 
 			// The abort is a timer, which only runs if the read gives the event loop a turn.

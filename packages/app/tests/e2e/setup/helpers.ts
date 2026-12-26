@@ -116,10 +116,18 @@ export async function cacheControlOf(page: Page, path: string): Promise<string |
 	return headers['cache-control']
 }
 
+/** Opens the shared e2e SQLite database with a busy timeout so parallel workers never trip `SQLITE_BUSY`. */
+export function openE2eDb(): Database {
+	expect(env.E2E_DATABASE_PATH).toBeTruthy()
+	const db = new Database(env.E2E_DATABASE_PATH)
+	db.run('PRAGMA busy_timeout = 5000;')
+
+	return db
+}
+
 /** Gives a registered user one subscription, so the home page builds a feed instead of the start-up prompt. */
 export function subscribeTo(username: string, channelId: string): void {
-	expect(env.E2E_DATABASE_PATH).toBeTruthy()
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 
 	const user = db
 		.query<{ id: string }, [string]>('select id from users where username = ?')

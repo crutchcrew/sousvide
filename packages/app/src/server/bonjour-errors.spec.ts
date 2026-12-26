@@ -5,7 +5,13 @@ import { fakeSocket } from './bonjour-fakes'
 import { errorCode, limitedWarn } from './bonjour-log'
 import type { Answer, Transport } from './bonjour-transport'
 
-const settings = { name: 'Living Room', origin: 'https://sousvide.home.arpa', port: 7676 }
+const settings = {
+	name: 'Living Room',
+	origin: 'https://sousvide.home.arpa',
+	port: 7676,
+	probeIntervalMs: 5,
+	reannounceDelayMs: 20,
+}
 
 const announcing = '[bonjour] announcing "Living Room" on port 7676 for https://sousvide.home.arpa'
 
@@ -91,7 +97,7 @@ describe('Bonjour errors', () => {
 			expect(socket.respond).toHaveBeenCalledTimes(1)
 
 			await new Promise((resolve) => {
-				setTimeout(resolve, 1100)
+				setTimeout(resolve, 60)
 			})
 			expect(warn.mock.calls).toEqual([['[bonjour] announcement send failed: EPERM']])
 			expect(log).not.toHaveBeenCalledWith(announcing)

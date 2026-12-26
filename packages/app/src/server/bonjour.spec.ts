@@ -169,7 +169,7 @@ describe('Bonjour', () => {
 			bound.resolve(true)
 		})
 		browser.on('error', bound.reject)
-		const first = startBonjour({ ...settings, mdns })
+		const first = startBonjour({ ...settings, mdns, probeIntervalMs: 5 })
 		let second: ReturnType<typeof startBonjour> | undefined
 
 		try {
@@ -191,7 +191,7 @@ describe('Bonjour', () => {
 				{ name: target, type: 'A', ttl: 120, class: 'IN', flush: true, data: '127.0.0.1' },
 			])
 
-			second = startBonjour({ ...settings, mdns, port: port + 1 })
+			second = startBonjour({ ...settings, mdns, port: port + 1, probeIntervalMs: 5 })
 			expect(await second.ready).toBe(`${name} (2)`)
 
 			const goodbye = await receive(
