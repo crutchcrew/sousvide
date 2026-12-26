@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
 import { register, subscribeTo } from './setup/helpers'
+import { stubWatchPage } from './setup/long-lists'
 
 test.describe('home feed', () => {
 	// Registration is limited to three per address, so each test registers from its own one.
@@ -126,5 +127,61 @@ test.describe('home feed', () => {
 		failing = false
 		await page.getByRole('button', { name: 'Try again' }).click()
 		await expect(page.getByRole('heading', { name: 'Nothing new to recommend' })).toBeVisible()
+	})
+
+	test('Back shows the feed that was left, and the Home link shows other videos', async ({
+		page,
+	}) => {
+		const testUser = credentialsFactory.build()
+		await register(page, testUser)
+		await page.getByRole('button', { name: 'Skip setup' }).click()
+		await expect(page).toHaveURL(/\/$/u)
+
+		const channelIds = Array.from({ length: 30 }, (_, index) =>
+			`UCHomeFeedBackTest${index}`.padEnd(24, 'x'),
+		)
+
+		for (const channelId of channelIds) {
+			subscribeTo(testUser.username, channelId)
+		}
+
+		using db = new Database(env.E2E_DATABASE_PATH)
+		const now = Date.now()
+
+		// Two pages of videos, so a refresh has others to show.
+		for (const [index, channelId] of [
+			...channelIds,
+			...channelIds,
+			...channelIds,
+			...channelIds,
+		].entries()) {
+			db.query(
+				'insert into videos (id, channelId, title, duration, views, publishedAt, updatedAt) values (?, ?, ?, 600, 1000, ?, ?)',
+			).run(`back${index}`.padEnd(11, 'x'), channelId, `Back ${index}`, now - 3_600_000, now)
+		}
+
+		await stubWatchPage(page)
+		await page.goto('/')
+
+		const cards = page.locator('[data-feed-grid] h3 a')
+		await expect(cards).toHaveCount(60)
+
+		const left = await cards.allTextContents()
+		const opened = cards.nth(30)
+		await opened.scrollIntoViewIfNeeded()
+		await opened.click()
+		await expect(page).toHaveURL(/\/watch\?/u)
+		await page.goBack()
+
+		await expect(cards).toHaveText(left)
+		await expect(opened).toBeInViewport()
+
+		await page.getByRole('link', { name: 'Home', exact: true }).first().click()
+		await expect(cards).not.toHaveText(left)
+		await expect(cards).toHaveCount(60)
+
+		const refreshed = await cards.allTextContents()
+
+		expect(refreshed.filter((title) => left.slice(0, 24).includes(title))).toEqual([])
 	})
 })

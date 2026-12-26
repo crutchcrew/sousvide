@@ -4,6 +4,7 @@ import { PLAYLIST_CHANGED, SUBSCRIPTION_CHANGED } from '#/lib/list-changes'
  * The router puts the scroll position back right after it swaps a page in, when a list that had
  * grown is one page long again. So a grown list is copied when its page is left, and put into the
  * page the visitor returns to before the swap. Copies live in memory: a reload starts at page one.
+ * The home feed is kept too: it never grows, but loading it again would show other videos.
  */
 
 export const LIST = '[data-load-more-list]'
@@ -26,6 +27,10 @@ interface KeptList {
 const kept = new Map<number, KeptList>()
 
 let keeping = false
+
+type OnRestored = (link: HTMLAnchorElement, leaving: AbortSignal) => void
+
+let takeOver: OnRestored | null = null
 
 /** The history entry on screen. While going back or forward `history.state` is the next one's already. */
 let shown = -1
@@ -145,12 +150,20 @@ function isReordered(copy: HTMLElement, current: HTMLElement): boolean {
 	)
 }
 
-/** Puts the kept list into the page, unless the page has no list any more or it fits on one page now. */
+/**
+ * Puts the kept list into the page, unless the page has no list any more or it fits on one page now.
+ * The home feed always does, so it has no link to go by.
+ */
 function restore(page: Document, { url, list, link }: KeptList, to: URL): void {
 	const target = page.querySelector<HTMLElement>(LIST)
 	const next = page.querySelector(LINK)
 
-	if (url !== address(to) || !target || !next || isReordered(list, target)) {
+	if (
+		url !== address(to) ||
+		!target ||
+		(!next && target.dataset.homeFeed === undefined) ||
+		isReordered(list, target)
+	) {
 		return
 	}
 
@@ -158,19 +171,20 @@ function restore(page: Document, { url, list, link }: KeptList, to: URL): void {
 	target.dataset.loadedPages = list.dataset.loadedPages
 
 	if (link) {
-		next.replaceWith(page.importNode(link, true))
+		next?.replaceWith(page.importNode(link, true))
 	} else {
-		next.remove()
+		next?.remove()
 	}
 }
 
 /**
  * Starts keeping lists. `onRestored` gets the link below a restored list once its page is on
- * screen, and a signal that aborts when that page is left. Later calls change nothing.
+ * screen, and a signal that aborts when that page is left. Only the first one given is used, and
+ * other later calls change nothing.
  */
-export function keepLists(
-	onRestored: (link: HTMLAnchorElement, leaving: AbortSignal) => void,
-): void {
+export function keepLists(onRestored?: OnRestored): void {
+	takeOver ??= onRestored ?? null
+
 	if (keeping) {
 		return
 	}
@@ -244,7 +258,7 @@ export function keepLists(
 	document.addEventListener('astro:page-load', () => {
 		const link = document.querySelector<HTMLAnchorElement>(LINK)
 
-		if (link) {
+		if (link && takeOver) {
 			const leaving = new AbortController()
 
 			document.addEventListener(
@@ -254,7 +268,7 @@ export function keepLists(
 				},
 				{ once: true },
 			)
-			onRestored(link, leaving.signal)
+			takeOver(link, leaving.signal)
 		}
 	})
 }
