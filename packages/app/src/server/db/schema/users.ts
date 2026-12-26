@@ -65,6 +65,8 @@ export interface Preferences {
 	hideAiChannels: boolean
 	/** Leave watched videos out of the subscriptions feed (what counts as watched: `isWatched`). */
 	hideWatched: boolean
+	/** Suggest searches while typing, which sends the unfinished query to YouTube. */
+	searchSuggestions: boolean
 }
 
 /** How far the user got through the first-sign-in flow; the completion flag stays `Preferences.onboarded`. */
@@ -108,6 +110,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	recommendStations: true,
 	hideAiChannels: true,
 	hideWatched: false,
+	searchSuggestions: true,
 }
 
 export const usersTable = sqliteTable(

@@ -99,6 +99,13 @@ Lorsque l'instance utilise l'[AiSList](../reference/environment-variables.md#fil
 communautaire de contenus générés par IA. C'est activé par défaut ; désactivez-le pour les revoir.
 La case n'est pas affichée lorsque l'AiSList est désactivée sur l'instance.
 
+**Search suggestions** propose des recherches pendant que vous tapez dans les champs de recherche du
+site. C'est activé par défaut. Le serveur envoie alors la requête inachevée à YouTube, et votre
+navigateur ne contacte que le serveur ; un lien collé n'est pas envoyé. Désactivez l'option pour que
+rien ne soit envoyé avant que vous lanciez la recherche. Sur une instance publique, les visiteurs
+non connectés ont la même case en bas de chaque page, et leur choix est conservé dans leur
+navigateur.
+
 Cet onglet liste aussi les chaînes et les vidéos que vous avez demandé à sousvide de ne pas
 recommander, avec une action **Allow** pour chacune.
 

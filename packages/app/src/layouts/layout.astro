@@ -6,6 +6,7 @@ import { Toaster } from '@sousvide/ui/toast'
 import { ClientRouter } from 'astro:transitions'
 
 import { THEME_COLORS } from '#/lib/appearance'
+import { parseSuggestionsCookie, SUGGESTIONS_COOKIE } from '#/lib/search-suggestions'
 import type { ShareMeta } from '#/lib/share-meta'
 import { isAdmin } from '#/server/admin'
 import { resolveAppearance } from '#/server/appearance'
@@ -19,6 +20,7 @@ import { isBrowseDegraded } from '#/server/upstream'
 
 import '../main.css'
 
+import SearchSuggestionsSetting from '#/components/search-suggestions-setting.svelte'
 import SourceLink from '#/components/source-link.astro'
 import ThemeSwitcher from '#/components/theme-switcher.svelte'
 import VideoCardMenu from '#/components/video-card-menu.svelte'
@@ -58,6 +60,11 @@ const failingChecks = isAdmin(Astro.locals.user)
  */
 const { scheme } = resolveAppearance(Astro.locals.user, Astro.cookies)
 
+// The account wins when signed in; otherwise the choice this browser remembers.
+const searchSuggestions =
+	Astro.locals.user?.preferences.searchSuggestions ??
+	parseSuggestionsCookie(Astro.cookies.get(SUGGESTIONS_COOKIE)?.value)
+
 const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 ---
 
@@ -66,6 +73,7 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 	lang={getLocale()}
 	dir={getTextDirection()}
 	data-scheme={scheme}
+	data-search-suggestions={searchSuggestions ? '' : undefined}
 	data-viewer={viewerKey(Astro.locals.user)}
 	class="has-data-watch-focus:overscroll-y-contain has-data-[watch-focus=on]:overflow-hidden [@media(display-mode:standalone)]:overscroll-y-contain"
 >
@@ -136,8 +144,9 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 		</main>
 		{/* After `main`, so it paints over the page; the header (z-1) still covers it while it is hidden. In the installed app `overscroll-y-contain` on <html> stops the page rubber-banding under the indicator; a browser keeps its own overscroll and pull-to-refresh. */}
 		<PullToRefresh />
+		{/* The home page's search suggestions can reach down to the footer: it goes under them while they show. */}
 		{!isAuthenticated && (
-			<footer class="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-muted-foreground transition-[visibility] duration-normal motion-reduce:transition-none [body:has([data-watch-focus=on])_&]:invisible">
+			<footer class="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-muted-foreground transition-[visibility] duration-normal motion-reduce:transition-none [body:has([data-watch-focus=on])_&]:invisible [body:has(main_[role=listbox])_&]:-z-1">
 				<div class="flex min-w-0 flex-col items-start gap-2">
 					<SourceLink />
 					{showDocsLink && (
@@ -148,6 +157,9 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 							<BookOpenIcon aria-hidden="true" class="size-4 shrink-0" />
 							Documentation
 						</a>
+					)}
+					{!needsSignIn(null) && (
+						<SearchSuggestionsSetting client:idle enabled={searchSuggestions} />
 					)}
 				</div>
 				<ThemeSwitcher client:idle scheme={scheme} strings={themeStrings()} />

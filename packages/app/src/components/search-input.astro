@@ -2,12 +2,14 @@
 import { ChevronRightIcon, SearchIcon, XIcon } from '@lucide/svelte'
 import type { HTMLAttributes } from 'astro/types'
 
+import SearchSuggestions from './search-suggestions.astro'
+
 /* The header's search (`md`, folded below 426 px) or the search page's (`lg`). */
 type Props = Omit<HTMLAttributes<'form'>, 'action'> & {
 	size?: 'md' | 'lg'
 	/**
 	 * Where the form submits. The field shows the URL's `q` only on this path, and the default,
-	 * the site search, also takes the view-transition name and a required query.
+	 * the site search, also takes the view-transition name, a required query and suggestions.
 	 */
 	action?: string
 	/** The accessible name, and the placeholder unless `placeholder` is set. */
@@ -88,6 +90,7 @@ const query = pathname === action ? (searchParams.get('q') ?? '') : ''
 	>
 		<ChevronRightIcon aria-hidden="true" class="ml-0.5 size-5" />
 	</button>
+	{siteWide && <SearchSuggestions />}
 </form>
 
 <style>

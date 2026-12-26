@@ -65,8 +65,12 @@ test.describe('Keyboard shortcuts', () => {
 		test.setTimeout(180_000)
 
 		const video = await openPlaying(page)
-		const search = page.getByRole('banner').getByRole('searchbox', { name: 'Search' })
+		const search = page.getByRole('banner').getByRole('combobox', { name: 'Search' })
 
+		// An open list of suggestions would take the first Esc.
+		await page.route('**/api/search/suggestions?*', async (route) => {
+			await route.fulfill({ json: { query: 'k', suggestions: [] } })
+		})
 		await page.keyboard.press('/')
 		await expect(search).toBeFocused()
 		await page.keyboard.press('k')
