@@ -1359,12 +1359,12 @@ describe('feed', () => {
 			setSystemTime()
 		})
 
-		it('repeats none of the first 24 videos while there are others', async () => {
+		it('repeats no video while there are others', async () => {
 			await seedFeed(60)
 
 			const first = await load()
 			const second = await load()
-			const shown = new Set(first.slice(0, 24).map(({ video }) => video.id))
+			const shown = new Set(first.map(({ video }) => video.id))
 
 			expect(second).toHaveLength(60)
 			expect(second.filter(({ video }) => shown.has(video.id))).toEqual([])

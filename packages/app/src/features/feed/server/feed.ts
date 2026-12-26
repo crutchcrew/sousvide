@@ -56,9 +56,9 @@ import { getSubscriptions, type User } from '#/server/user'
 import { getRelatedVideos, type RelatedVideo } from '#/server/video'
 import { fromDbRow, fromLockupVideo } from '#/server/video-card'
 
-import { restTired, SKIPPED_CHANNEL_FATIGUE, videoFatigue, type Shown } from './fatigue'
 import { recommendationShare, skippedChannels, sourceCtr } from './metrics'
 import { loadRatingSignals, SEED_CANDIDATES, type RatingSignals } from './rating-signals'
+import { recentlyShown } from './recently-shown'
 
 const DAY = 86_400_000
 
@@ -148,6 +148,12 @@ interface Candidate {
 	score: number
 }
 
+/** One source's candidates in the order the feed uses them: `resting` only once `fresh` runs out. */
+interface FeedQueues {
+	fresh: VideoCardData[]
+	resting: VideoCardData[]
+}
+
 /** A home-feed item tagged with its source (subscription or recommendation). */
 export interface FeedItem {
 	video: VideoCardData
@@ -232,7 +238,7 @@ function fetchRelatedForFeed(db: Db): (videoId: string) => Promise<RelatedVideo[
 /**
  * Home feed for the current user: popular recent uploads from subscriptions mixed with
  * recommendations related to the most popular of them. Pools are cached; every call samples a fresh
- * random selection from them, starting with what recent loads didn't show (`videoFatigue`).
+ * random selection from them, starting with what recent loads didn't show (`recentlyShown`).
  *
  * Returns tagged `FeedItem[]` so callers can record impressions with source info.
  * `fetchFeed` is a backward-compatible wrapper returning only `VideoCardData[]`.
@@ -431,30 +437,17 @@ export async function fetchFeedFull(
 	 */
 	const subCandidates = scored.filter((c) => isRecommendable(c.video, user.preferences))
 
-	/*
-	 * What earlier loads showed rests, so a refresh brings other videos. A channel the user keeps
-	 * skipping only loses odds: dropping it would drain the pool a little on every load.
-	 */
-	const shown = videoFatigue(user.id, db)
-	const subs = restTired(subCandidates, ({ video }) => shown.get(video.id)?.fatigue ?? 0)
-
-	const recs = restTired(
-		recCandidates,
-		({ video }) =>
-			(shown.get(video.id)?.fatigue ?? 0) +
-			(skipped.has(video.channel.id ?? '') ? SKIPPED_CHANNEL_FATIGUE : 0),
-	)
+	const shown = recentlyShown(user, db)
+	const subs = splitByShown(subCandidates, shown)
+	const recs = splitByShown(lowerSkipped(recCandidates, skipped), shown)
 
 	// Pools are shared and cached: copy each video to attach this account's progress.
 	// `pickFeed` creates these wrappers; only the cached video needs a per-request copy.
 	return fillLastRow(
 		pickFeed(
 			[
-				{ subscription: sampleAll(subs.fresh), recommendation: sampleAll(recs.fresh) },
-				{
-					subscription: longestUnseen(subs.resting, shown),
-					recommendation: longestUnseen(recs.resting, shown),
-				},
+				{ subscription: subs.fresh, recommendation: recs.fresh },
+				{ subscription: subs.resting, recommendation: recs.resting },
 			],
 			recommendationShare(activity),
 		),
@@ -1622,6 +1615,12 @@ export async function channelMedianViews(
 	)
 }
 
+/**
+ * Lowers the odds of a channel whose recommendations the user keeps skipping. Weak on purpose: that
+ * takes only three cards nobody opened, perhaps all from one page.
+ */
+const SKIPPED_CHANNEL_WEIGHT = 0.5
+
 /** Most items one source fills while the other has any left, even resting ones: four fifths. */
 const SOURCE_LIMIT = 0.8 * FEED_SIZE
 
@@ -1746,13 +1745,27 @@ function sampleAll(candidates: Candidate[]): VideoCardData[] {
 }
 
 /**
- * Every candidate, the one shown longest ago first. By score, a feed that ran out of other videos
- * would show its best ones again on every load instead of going round.
+ * Splits candidates into those to show first and those lately shown, which only fill a feed that runs
+ * out of others. The latter start with the one shown longest ago: by score, the best ones would come
+ * again on every load.
  */
-function longestUnseen(candidates: Candidate[], shown: Map<string, Shown>): VideoCardData[] {
-	return sampleAll(candidates).toSorted(
-		(a, b) => (shown.get(a.id)?.lastShownAt ?? 0) - (shown.get(b.id)?.lastShownAt ?? 0),
-	)
+function splitByShown(candidates: Candidate[], shown: Map<string, number>): FeedQueues {
+	const videos = sampleAll(candidates)
+
+	return {
+		fresh: videos.filter(({ id }) => !shown.has(id)),
+		resting: videos
+			.filter(({ id }) => shown.has(id))
+			.toSorted((a, b) => (shown.get(a.id) ?? 0) - (shown.get(b.id) ?? 0)),
+	}
+}
+
+/** Lowers skipped channels rather than dropping them, which would drain the pool on every load. */
+function lowerSkipped(candidates: Candidate[], skipped: Set<string>): Candidate[] {
+	return candidates.map(({ video, score: value }) => ({
+		video,
+		score: skipped.has(video.channel.id ?? '') ? value * SKIPPED_CHANNEL_WEIGHT : value,
+	}))
 }
 
 /** The source to pick from next to keep to `recShare`; null when both are empty or at their limit. */
