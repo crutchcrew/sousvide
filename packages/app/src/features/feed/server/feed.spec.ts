@@ -1,5 +1,6 @@
 // oxlint-disable eslint/max-lines
 
+import { randomUUIDv7 } from 'bun'
 import {
 	afterEach,
 	beforeAll,
@@ -58,6 +59,7 @@ import {
 	recommendationPoolSignature,
 	relativeScore,
 	resetFeedPoolsForTests,
+	rotateSeeds,
 	setCurrentSubscriptionSignature,
 	settleRecommendationBuilds,
 	subscriptionVideosQuery,
@@ -1255,6 +1257,120 @@ describe('feed', () => {
 		})
 	})
 
+	describe('fetchFeedFull: refreshing', () => {
+		let testUser: Awaited<ReturnType<typeof userRowFactory.create>>
+
+		/** A user with `channelCount` channels of 2 videos, and as many recommended channels of one. */
+		async function seedFeed(channelCount: number): Promise<void> {
+			const now = Date.now()
+			testUser = await userRowFactory.transient({ db }).create()
+
+			const channels = await channelFactory
+				.transient({ db })
+				.createList(channelCount, { refreshedAt: new Date(now) })
+
+			await Promise.all(
+				channels.map(async ({ id }) => {
+					await subscriptionFactory.transient({ db }).create({ userId: testUser.id, channelId: id })
+					await videoFactory.transient({ db }).createList(2, {
+						channelId: id,
+						views: 1000,
+						publishedAt: new Date(now - DAY),
+						updatedAt: new Date(now),
+					})
+				}),
+			)
+
+			const signature = channels
+				.map(({ id }) => id)
+				.toSorted()
+				.join(',')
+
+			setCurrentSubscriptionSignature(testUser.id, signature)
+			publishRecommendationPool(
+				testUser.id,
+				signature,
+				Array.from({ length: channelCount }, () => ({
+					video: feedCardFactory.build({
+						id: randomUUIDv7().slice(-11),
+						publishedAt: now - DAY,
+						channel: { id: `UC${randomUUIDv7().slice(-22)}` },
+					}),
+					score: 3,
+				})),
+				db,
+			)
+		}
+
+		async function load(): Promise<Awaited<ReturnType<typeof fetchFeedFull>>> {
+			const feed = await fetchFeedFull(testUser, db, noRelated)
+			await metrics.recordImpressions(testUser, feed, db)
+
+			return feed
+		}
+
+		beforeEach(() => {
+			resetFeedPoolsForTests()
+		})
+
+		it('repeats none of the first 24 videos while there are others', async () => {
+			await seedFeed(60)
+
+			const first = await load()
+			const second = await load()
+			const shown = new Set(first.slice(0, 24).map(({ video }) => video.id))
+
+			expect(second).toHaveLength(60)
+			expect(second.filter(({ video }) => shown.has(video.id))).toEqual([])
+		})
+
+		it('repeats videos rather than coming up short once everything was shown', async () => {
+			await seedFeed(8)
+
+			const first = await load()
+			const second = await load()
+
+			expect(first).toHaveLength(24)
+			expect(second).toHaveLength(24)
+		})
+
+		it('shows a skipped channel only after everything else', async () => {
+			await seedFeed(8)
+
+			const [skippedChannel] = db
+				.select({ id: videosTable.channelId })
+				.from(feedRecommendationsTable)
+				.innerJoin(videosTable, eq(videosTable.id, feedRecommendationsTable.videoId))
+				.where(eq(feedRecommendationsTable.userId, testUser.id))
+				.all()
+				.map(({ id }) => id)
+
+			invariant(skippedChannel !== null, 'the pool has recommendations')
+			spyOn(metrics, 'skippedChannels').mockResolvedValueOnce(new Set([skippedChannel]))
+			const feed = await load()
+
+			expect(feed.at(-1)?.video.channel.id).toBe(skippedChannel)
+		})
+	})
+
+	describe('rotateSeeds', () => {
+		it('keeps the newest seeds and draws the rest from the others', () => {
+			const draws = [0.1, 0.9, 0.5]
+
+			expect(
+				rotateSeeds(['a', 'b', 'c', 'd', 'e'], { total: 4, newest: 2 }, () => draws.shift() ?? 0),
+			).toEqual(['a', 'b', 'd', 'e'])
+		})
+
+		it('returns every seed when there are fewer than asked for', () => {
+			expect(rotateSeeds(['a', 'b', 'c'], { total: 8, newest: 2 }).toSorted()).toEqual([
+				'a',
+				'b',
+				'c',
+			])
+		})
+	})
+
 	// ---------------------------------------------------------------------------
 	// weightedSample: fixed RNG → deterministic, high-score wins
 	// ---------------------------------------------------------------------------
@@ -1303,6 +1419,22 @@ describe('feed', () => {
 
 			const result = weightedSample(candidates, 1, () => 0.5)
 			expect(result[0]?.id).toBe(smallChannelVideo.id)
+		})
+
+		it('still ranks scores too low for rng^(1/score) to tell apart', () => {
+			const lower = feedCardFactory.build()
+			const higher = feedCardFactory.build()
+
+			const result = weightedSample(
+				[
+					{ video: lower, score: 1e-5 },
+					{ video: higher, score: 1e-4 },
+				],
+				1,
+				() => 0.5,
+			)
+
+			expect(result[0]?.id).toBe(higher.id)
 		})
 	})
 

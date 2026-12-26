@@ -22,8 +22,8 @@ const LIKE_STEP = 0.5
 /** Each unit of negative affinity halves the weight, down to ×0.125 at the cap. */
 const DISLIKE_BASE = 0.5
 
-/** Liked videos that seed related-video lookups, newest first. Disliked videos never seed. */
-export const LIKED_SEEDS = 8
+/** Newest liked, and newest watched, videos a build draws its related-video seeds from. */
+export const SEED_CANDIDATES = 40
 
 export interface LikedSeed {
 	videoId: string
@@ -34,7 +34,7 @@ export interface LikedSeed {
 export interface RatingSignals {
 	/** Never shown: a disliked video is gone from every pool. */
 	dislikedVideoIds: Set<string>
-	/** Latest liked videos, newest first. */
+	/** Latest liked videos, newest first, for seeds. Disliked videos never seed. */
 	likedSeeds: LikedSeed[]
 	/** Score multiplier per channel the user has an opinion about; any other channel counts ×1. */
 	channelMultipliers: Map<string, number>
@@ -99,7 +99,7 @@ export function loadRatingSignals(userId: string, db: Db, now = Date.now()): Rat
 
 	return {
 		dislikedVideoIds: new Set(dislikes.map((row) => row.videoId)),
-		likedSeeds: recent.filter((row) => row.value === 1).slice(0, LIKED_SEEDS),
+		likedSeeds: recent.filter((row) => row.value === 1).slice(0, SEED_CANDIDATES),
 		channelMultipliers: new Map(
 			[...affinities].map(([channelId, affinity]) => [channelId, affinityMultiplier(affinity)]),
 		),

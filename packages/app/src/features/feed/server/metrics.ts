@@ -204,7 +204,8 @@ export async function sourceCtr(
 
 /**
  * Channel ids from the recommendation half that have ≥3 impressions and 0 clicks
- * in the last 30 days for this user. These are "skipped channels" to drop.
+ * in the last 30 days for this user. These "skipped channels" rest: they only fill a feed that has
+ * nothing else left to show.
  */
 export async function skippedChannels(userId: string, db: Db = defaultDb): Promise<Set<string>> {
 	const cutoff = new Date(Date.now() - 30 * 86_400_000)

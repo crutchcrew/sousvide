@@ -56,8 +56,9 @@ import { getSubscriptions, type User } from '#/server/user'
 import { getRelatedVideos, type RelatedVideo } from '#/server/video'
 import { fromDbRow, fromLockupVideo } from '#/server/video-card'
 
+import { restTired, videoFatigue } from './fatigue'
 import { skippedChannels, sourceCtr } from './metrics'
-import { loadRatingSignals, type RatingSignals } from './rating-signals'
+import { loadRatingSignals, SEED_CANDIDATES, type RatingSignals } from './rating-signals'
 
 const DAY = 86_400_000
 
@@ -75,6 +76,18 @@ const SUBSCRIPTION_SEEDS_TOTAL = 15
  * watched seeds still leave room for the subscription picks that keep the pool varied.
  */
 const RELATED_LOOKUPS_MAX = 18
+
+/*
+ * Liked and watched seeds per build. The newest of each always seed, so the pool follows what the
+ * user does now; the rest are drawn again on every build from the newest `SEED_CANDIDATES`. Taking
+ * only the newest made every rebuild look up the same seeds and publish the same pool.
+ */
+const LIKED_SEEDS = { total: 8, newest: 4 }
+
+const WATCHED_SEEDS = { total: 5, newest: 2 }
+
+/** The least an old like or watch weighs, or what it finds would never outscore the newest seeds'. */
+const SEED_WEIGHT_MIN = 0.25
 
 const RECOMMENDATION_MAX_AGE = 60 * DAY
 
@@ -212,8 +225,8 @@ function fetchRelatedForFeed(db: Db): (videoId: string) => Promise<RelatedVideo[
 
 /**
  * Home feed for the current user: popular recent uploads from subscriptions mixed with
- * recommendations related to the most popular of them. Pools are cached; every call samples
- * a fresh random selection from them.
+ * recommendations related to the most popular of them. Pools are cached; every call samples a fresh
+ * random selection from them, starting with what recent loads didn't show (`videoFatigue`).
  *
  * Returns tagged `FeedItem[]` so callers can record impressions with source info.
  * `fetchFeed` is a backward-compatible wrapper returning only `VideoCardData[]`.
@@ -380,7 +393,6 @@ export async function fetchFeedFull(
 		}
 	}
 
-	// Apply feedback + skipped-channel exclusions to recommendations.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
 	const signalsDb = db as typeof defaultDb
 
@@ -395,7 +407,6 @@ export async function fetchFeedFull(
 			(c) =>
 				!excludedVideoIds.has(c.video.id) &&
 				!recommendationExcludedChannelIds.has(c.video.channel.id ?? '') &&
-				!skipped.has(c.video.channel.id ?? '') &&
 				isRecommendable(c.video, user.preferences),
 		),
 		ratings,
@@ -424,12 +435,26 @@ export async function fetchFeedFull(
 	 */
 	const subCandidates = scored.filter((c) => isRecommendable(c.video, user.preferences))
 
+	/*
+	 * What earlier loads showed rests, so a refresh brings other videos. A channel the user keeps
+	 * skipping rests as if just shown: dropping it would drain the pool a little on every load.
+	 */
+	const fatigue = videoFatigue(user.id, db)
+	const subs = restTired(subCandidates, ({ video }) => fatigue.get(video.id) ?? 0)
+
+	const recs = restTired(
+		recCandidates,
+		({ video }) => (fatigue.get(video.id) ?? 0) + (skipped.has(video.channel.id ?? '') ? 1 : 0),
+	)
+
 	// Pools are shared and cached: copy each video to attach this account's progress.
 	// `pickFeed` creates these wrappers; only the cached video needs a per-request copy.
 	return fillLastRow(
 		pickFeed(
-			weightedSample(subCandidates, subCandidates.length),
-			weightedSample(recCandidates, recCandidates.length),
+			[
+				{ subscription: sampleAll(subs.fresh), recommendation: sampleAll(recs.fresh) },
+				{ subscription: sampleAll(subs.resting), recommendation: sampleAll(recs.resting) },
+			],
 			recShare,
 		),
 	).map((item) =>
@@ -1355,6 +1380,49 @@ async function lookUpRelated<Seed extends { videoId: string }>(
 	)
 }
 
+/** Like and history seeds decay by 0.5^(ageDays/7) to a floor; subscription picks weigh 1. */
+function seedWeight(addedAt: Date | null): number {
+	if (!addedAt) {
+		return 0.5
+	}
+
+	const ageDays = (Date.now() - addedAt.getTime()) / DAY
+
+	return Math.max(SEED_WEIGHT_MIN, 0.5 ** (ageDays / 7))
+}
+
+/** The liked, watched and subscription videos one build looks up related videos for, weighted. */
+function pickRelatedSeeds(
+	candidates: Candidate[],
+	watches: { videoId: string; addedAt: Date | null }[],
+	ratings: RatingSignals,
+): { videoId: string; weight: number }[] {
+	const likes = ratings.likedSeeds.map(({ videoId, ratedAt }) => ({ videoId, addedAt: ratedAt }))
+	const likedIds = new Set(likes.map((row) => row.videoId))
+
+	// A disliked video never seeds, whichever way it got here (watched, or picked from a subscription).
+	const tasteSeeds = [
+		...rotateSeeds(
+			likes.filter(({ videoId }) => !ratings.dislikedVideoIds.has(videoId)),
+			LIKED_SEEDS,
+		),
+		// A watched video the user also liked is already a candidate above.
+		...rotateSeeds(
+			watches.filter(
+				({ videoId }) => !ratings.dislikedVideoIds.has(videoId) && !likedIds.has(videoId),
+			),
+			WATCHED_SEEDS,
+		),
+	].map(({ videoId, addedAt }) => ({ videoId, weight: seedWeight(addedAt) }))
+
+	const subscriptionSeeds = rotateSeeds(
+		pickSeeds(candidates).filter(({ id }) => !ratings.dislikedVideoIds.has(id)),
+		{ total: RELATED_LOOKUPS_MAX - tasteSeeds.length, newest: 0 },
+	).map(({ id }) => ({ videoId: id, weight: 1 }))
+
+	return [...tasteSeeds, ...subscriptionSeeds]
+}
+
 /**
  * Builds the recommendation pool from related lookups on the user's seeds. Returns `undefined`
  * when every lookup failed, so an outage doesn't pass for a build that found nothing. A build in
@@ -1379,40 +1447,11 @@ async function loadRecommendations(
 		.from(playlistVideosTable)
 		.where(eq(playlistVideosTable.playlistId, systemPlaylistId(user.id, 'history')))
 		.orderBy(desc(playlistVideosTable.addedAt))
-		.limit(5)
+		.limit(SEED_CANDIDATES)
 
-	const likes = ratings.likedSeeds.map(({ videoId, ratedAt }) => ({ videoId, addedAt: ratedAt }))
-
-	// Seed weights: like/history seeds decay by 0.5^(ageDays/7); subscription-pick seeds = 1.
-	function seedWeight(addedAt: Date | null): number {
-		if (!addedAt) {
-			return 0.5
-		}
-
-		const ageDays = (now - addedAt.getTime()) / DAY
-
-		return 0.5 ** (ageDays / 7)
-	}
-
-	interface SeedWithWeight {
-		videoId: string
-		weight: number
-	}
-
-	const topSeeds = pickSeeds(candidates)
-
-	const seedsWithWeights: SeedWithWeight[] = [
-		...likes.map((row) => ({ videoId: row.videoId, weight: seedWeight(row.addedAt) })),
-		...watches.map((row) => ({ videoId: row.videoId, weight: seedWeight(row.addedAt) })),
-		// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
-		...topSeeds.map((video) => ({ videoId: video.id, weight: 1 as number })),
-	]
-		// A disliked video never seeds, whichever way it got here (watched, or picked from a subscription).
-		.filter((seed) => !ratings.dislikedVideoIds.has(seed.videoId))
-		.slice(0, RELATED_LOOKUPS_MAX)
-
-	const likedIds = new Set(likes.map((row) => row.videoId))
-	const related = await lookUpRelated(seedsWithWeights, fetchRelated)
+	const likedIds = new Set(ratings.likedSeeds.map((row) => row.videoId))
+	const seeds = pickRelatedSeeds(candidates, watches, ratings)
+	const related = await lookUpRelated(seeds, fetchRelated)
 
 	if (!related) {
 		return undefined
@@ -1628,6 +1667,24 @@ export function pickSeeds(candidates: Candidate[]): VideoCardData[] {
 		.map(({ video }) => video)
 }
 
+/**
+ * `total` seeds out of `candidates`, which are newest first: the `newest` ones, then a random draw
+ * from the rest, so each build finds related videos the last one didn't.
+ */
+export function rotateSeeds<T>(
+	candidates: T[],
+	{ total, newest }: { total: number; newest: number },
+	rng = Math.random,
+): T[] {
+	const drawn = candidates
+		.slice(newest)
+		.map((candidate) => ({ candidate, key: rng() }))
+		.toSorted((a, b) => b.key - a.key)
+		.map(({ candidate }) => candidate)
+
+	return [...candidates.slice(0, newest), ...drawn].slice(0, total)
+}
+
 export function excludeWatched<T extends { video: VideoCardData }>(
 	items: T[],
 	watched: Set<string>,
@@ -1656,60 +1713,66 @@ export function weightedSample(
 	return candidates
 		.map((candidate) => ({
 			video: candidate.video,
-			key: rng() ** (1 / Math.max(candidate.score, 1e-9)),
+			// The log of rng^(1/score): the same order, but low scores don't all underflow to 0 and tie.
+			key: Math.log(rng()) / Math.max(candidate.score, 1e-9),
 		}))
 		.toSorted((a, b) => b.key - a.key)
 		.slice(0, count)
 		.map(({ video }) => video)
 }
 
+/** Every candidate, in weighted random order. */
+function sampleAll(candidates: Candidate[]): VideoCardData[] {
+	return weightedSample(candidates, candidates.length)
+}
+
 /**
- * Mixes recommendations into subscriptions and keeps picking until `FEED_SIZE` items are chosen or both
- * pools run out. Both lists are ordered by sampling key. A duplicate video or a channel over its cap
- * is skipped and the next candidate of the same source takes its place, so dropped items never
- * leave the feed short. `recShare` is the fraction of picks that are recommendations (default 0.4 =
- * 3 sub : 2 rec); once one source runs out, the other fills the remaining places. Returns tagged
- * FeedItem[] so impressions can be recorded with source info.
+ * Mixes recommendations into subscriptions and keeps picking until `FEED_SIZE` items are chosen or
+ * every tier runs out. A tier is used only once the one before it has nothing left, from either
+ * source. Each list is ordered by sampling key. A duplicate video or a channel over its cap is
+ * skipped and the next candidate of the same source takes its place, so dropped items never leave
+ * the feed short. `recShare` is the fraction of picks that are recommendations (default 0.4 =
+ * 3 sub : 2 rec); once one source runs out of a tier, the other fills the remaining places. Returns
+ * tagged FeedItem[] so impressions can be recorded with source info.
  */
-function pickFeed(
-	subscriptions: VideoCardData[],
-	recommendations: VideoCardData[],
-	recShare = 0.4,
-): FeedItem[] {
+function pickFeed(tiers: Record<FeedSource, VideoCardData[]>[], recShare = 0.4): FeedItem[] {
 	const result: FeedItem[] = []
 	const seen = new Set<string>()
 	const counts = new Map<string, number>()
+	const picked: Record<FeedSource, number> = { subscription: 0, recommendation: 0 }
 
-	const pools = {
-		subscription: { videos: subscriptions, next: 0, picked: 0 },
-		recommendation: { videos: recommendations, next: 0, picked: 0 },
-	}
-
-	while (
-		result.length < FEED_SIZE &&
-		(pools.subscription.next < subscriptions.length ||
-			pools.recommendation.next < recommendations.length)
-	) {
-		const takeSubscription =
-			pools.recommendation.next >= recommendations.length ||
-			(pools.subscription.next < subscriptions.length &&
-				pools.subscription.picked * recShare <= pools.recommendation.picked * (1 - recShare))
-
-		const source: FeedSource = takeSubscription ? 'subscription' : 'recommendation'
-		const pool = pools[source]
-		const video = pool.videos[pool.next]
-		pool.next += 1
-		const channel = video.channel.id ?? ''
-		const count = counts.get(channel) ?? 0
-
-		if (seen.has(video.id) || !withinChannelCap(count, result.length)) {
-			continue
+	for (const { subscription, recommendation } of tiers) {
+		const pools = {
+			subscription: { videos: subscription, next: 0 },
+			recommendation: { videos: recommendation, next: 0 },
 		}
 
-		seen.add(video.id)
-		counts.set(channel, count + 1)
-		pool.picked += 1
-		result.push({ video, source })
+		while (
+			result.length < FEED_SIZE &&
+			(pools.subscription.next < subscription.length ||
+				pools.recommendation.next < recommendation.length)
+		) {
+			const takeSubscription =
+				pools.recommendation.next >= recommendation.length ||
+				(pools.subscription.next < subscription.length &&
+					picked.subscription * recShare <= picked.recommendation * (1 - recShare))
+
+			const source: FeedSource = takeSubscription ? 'subscription' : 'recommendation'
+			const pool = pools[source]
+			const video = pool.videos[pool.next]
+			pool.next += 1
+			const channel = video.channel.id ?? ''
+			const count = counts.get(channel) ?? 0
+
+			if (seen.has(video.id) || !withinChannelCap(count, result.length)) {
+				continue
+			}
+
+			seen.add(video.id)
+			counts.set(channel, count + 1)
+			picked[source] += 1
+			result.push({ video, source })
+		}
 	}
 
 	return result
