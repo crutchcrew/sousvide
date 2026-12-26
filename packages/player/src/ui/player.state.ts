@@ -107,7 +107,11 @@ function unlockOrientation(): void {
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- unlock is missing from the TypeScript DOM lib and from many browsers.
 		typeof screen.orientation.unlock === 'function'
 	) {
-		screen.orientation.unlock()
+		try {
+			screen.orientation.unlock()
+		} catch {
+			// `unlock` throws while the page is hidden, which must not stop the caller's cleanup.
+		}
 	}
 }
 
@@ -136,7 +140,11 @@ function fullscreenChoice(video: HTMLVideoElement | null): FullscreenChoice {
 
 async function requestFullscreen(root: HTMLElement, video: HTMLVideoElement | null): Promise<void> {
 	await root.requestFullscreen()
-	lockOrientation(video)
+
+	// It can have ended by now, and nothing would unlock the screen after it.
+	if (document.fullscreenElement === root) {
+		lockOrientation(video)
+	}
 }
 
 async function exitFullscreen(video: HTMLVideoElement | null): Promise<void> {
@@ -861,6 +869,12 @@ export class PlayerState {
 		return () => {
 			this.#stop?.()
 			unwatch()
+
+			// The `fullscreenchange` of a root removed in fullscreen comes too late for the listener.
+			if (this.#s.fullscreen) {
+				unlockOrientation()
+			}
+
 			clearTimeout(this.#idleTimer)
 			clearTimeout(this.#volumeTimer)
 			this.#video = null
