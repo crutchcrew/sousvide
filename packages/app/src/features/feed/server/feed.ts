@@ -1663,7 +1663,8 @@ export function fillLastRow<T>(items: T[]): T[] {
 }
 
 /**
- * Most viewed recent candidates: up to SEEDS_PER_CHANNEL per channel, SUBSCRIPTION_SEED_CANDIDATES overall.
+ * Popular recent candidates, SUBSCRIPTION_SEED_CANDIDATES at most: each channel's best and a random
+ * other one, so a few channels that all fit in one build still give the next build other seeds.
  * `candidates` are already type-filtered by the DB query (`FEED_TYPES`); only recency is
  * re-checked here against the narrower `SEED_MAX_AGE` window.
  */
@@ -1677,7 +1678,10 @@ export function pickSeeds(candidates: Candidate[]): VideoCardData[] {
 
 	return [...byChannel.values()]
 		.flatMap((channelVideos) =>
-			channelVideos.toSorted((a, b) => b.score - a.score).slice(0, SEEDS_PER_CHANNEL),
+			rotateSeeds(
+				channelVideos.toSorted((a, b) => b.score - a.score),
+				{ total: SEEDS_PER_CHANNEL, kept: 1 },
+			),
 		)
 		.toSorted((a, b) => b.score - a.score)
 		.slice(0, SUBSCRIPTION_SEED_CANDIDATES)

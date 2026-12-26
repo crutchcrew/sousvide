@@ -103,9 +103,10 @@ async function failedLookup(): Promise<RelatedVideo[]> {
 	throw new Error('upstream outage')
 }
 
-/** Signs up a user with one recent video on each of `count` channels, and returns their ids. */
+/** Signs up a user with `videosEach` recent videos on each of `count` channels, and returns their ids. */
 async function subscribe(
 	count: number,
+	videosEach = 1,
 ): Promise<{ user: Awaited<ReturnType<typeof userRowFactory.create>>; videoIds: string[] }> {
 	const now = Date.now()
 	const user = await userRowFactory.transient({ db }).create()
@@ -115,18 +116,18 @@ async function subscribe(
 		channels.map(async ({ id }) => {
 			await subscriptionFactory.transient({ db }).create({ userId: user.id, channelId: id })
 
-			const video = await videoFactory.transient({ db }).create({
+			const videos = await videoFactory.transient({ db }).createList(videosEach, {
 				channelId: id,
 				views: 1000,
 				publishedAt: new Date(now - DAY),
 				updatedAt: new Date(now),
 			})
 
-			return video.id
+			return videos.map((video) => video.id)
 		}),
 	)
 
-	return { user, videoIds }
+	return { user, videoIds: videoIds.flat() }
 }
 
 /** The videos one pool build looked up. */
@@ -1439,6 +1440,15 @@ describe('feed', () => {
 			const second = await lookedUp(user)
 
 			expect(first).toHaveLength(15)
+			expect(second.toSorted()).not.toEqual(first.toSorted())
+		})
+
+		it('draws other videos of the same few channels on the next build', async () => {
+			const { user } = await subscribe(5, 12)
+			const first = await lookedUp(user)
+			const second = await lookedUp(user)
+
+			expect(first).toHaveLength(10)
 			expect(second.toSorted()).not.toEqual(first.toSorted())
 		})
 
