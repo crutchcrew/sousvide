@@ -1,14 +1,19 @@
 ---
+import { pick } from '@sousvide/website/i18n'
 import { docsMarkdownRoute, docsRoute } from '@sousvide/website/routes'
 import { neighbours } from '@sousvide/website/sidebar'
 import { repositoryUrl } from '@sousvide/website/site'
 import { render } from 'astro:content'
 
-import DocsMobileNav from '@sousvide/website/components/docs-mobile-nav.svelte'
-import DocsPageActions from '@sousvide/website/components/docs-page-actions.svelte'
+import DocsMobileNav, {
+	docsMobileNavKeys,
+} from '@sousvide/website/components/docs-mobile-nav.svelte'
+import DocsPageActions, {
+	docsPageActionsKeys,
+} from '@sousvide/website/components/docs-page-actions.svelte'
 import DocsPager from '@sousvide/website/components/docs-pager.astro'
 import DocsProse from '@sousvide/website/components/docs-prose.astro'
-import DocsSearch from '@sousvide/website/components/docs-search.svelte'
+import DocsSearch, { docsSearchKeys } from '@sousvide/website/components/docs-search.svelte'
 import DocsSidebar from '@sousvide/website/components/docs-sidebar.astro'
 import DocsToc from '@sousvide/website/components/docs-toc.astro'
 
@@ -54,11 +59,12 @@ function neighbour(target: string | undefined) {
 	<div class="min-w-0 pt-3 pb-8 desktop:px-12">
 		{/* The app's own <main> wraps this page, so the column is a plain div. */}
 		<div class="mb-3 flex items-center gap-2">
-			<DocsMobileNav client:load locale="en" class="desktop:hidden">
+			<DocsMobileNav client:load messages={pick('en', docsMobileNavKeys)} class="desktop:hidden">
 				<DocsSidebar locale="en" current={slug} labels={labels} />
 			</DocsMobileNav>
 			<DocsSearch
 				client:load
+				messages={pick('en', docsSearchKeys)}
 				locale="en"
 				indexUrl={`${docsRoute('index')}/search.json`}
 				popular={[
@@ -75,7 +81,11 @@ function neighbour(target: string | undefined) {
 				<h1>{entry.data.title}</h1>
 				<p class="mb-5 text-body-lg text-muted-foreground">{entry.data.description}</p>
 				<div class="mb-8 max-md:mb-5">
-					<DocsPageActions client:load locale="en" markdownUrl={docsMarkdownRoute(slug)} />
+					<DocsPageActions
+						client:load
+						messages={pick('en', docsPageActionsKeys)}
+						markdownUrl={docsMarkdownRoute(slug)}
+					/>
 				</div>
 				<DocsToc locale="en" headings={headings} variant="disclosure" class="mb-6 xl:hidden" />
 				<Content />

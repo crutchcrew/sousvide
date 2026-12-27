@@ -4,6 +4,26 @@
 	such as `/`: WCAG 2.1.4 needs one to be switchable off or remappable, and it would take focus
 	from whatever control the reader is on.
 -->
+<script module lang="ts">
+	export const docsSearchKeys = [
+		'docs.searchPopular',
+		'docs.searchNoResults',
+		'docs.searchCountOne',
+		'docs.searchCount',
+		'docs.search',
+		'docs.searchTitle',
+		'docs.searchClose',
+		'docs.searchResults',
+		'docs.searchLoading',
+		'docs.searchUnavailable',
+		'docs.searchRetry',
+		'docs.searchNoResultsHelp',
+		'docs.searchAsk',
+		'docs.searchNavigate',
+		'docs.searchOpenResult',
+	] as const
+</script>
+
 <script lang="ts">
 	import {
 		ArrowDownIcon,
@@ -18,18 +38,21 @@
 	import { Dialog, DialogContent, DialogTitle } from '@sousvide/ui/dialog'
 	import { tick } from 'svelte'
 
-	import { t, type Locale } from '../i18n'
+	import { format } from '../i18n/format'
+	import type { Locale } from '../i18n/locales'
 	import { docsRoute } from '../routes'
 	import type { SearchEntry } from '../search'
 	import { groupBySection, searchIndex, type SearchResult } from './docs-search-results'
 
 	let {
+		messages,
 		locale,
 		indexUrl,
 		popular = [],
 		discussionsUrl,
 		class: className,
 	}: {
+		messages: Record<(typeof docsSearchKeys)[number], string>
 		locale: Locale
 		/** Where the JSON index is served. */
 		indexUrl: string
@@ -76,7 +99,7 @@
 						{
 							id: slug,
 							slug,
-							section: t(locale, 'docs.searchPopular'),
+							section: messages['docs.searchPopular'],
 							title: [{ text: entry.label ?? entry.title, marked: false }],
 							detail: [{ text: entry.description, marked: false }],
 							kind: 'page' as const,
@@ -91,7 +114,7 @@
 
 	const groups = $derived(
 		query.trim() === ''
-			? [{ section: t(locale, 'docs.searchPopular'), results }]
+			? [{ section: messages['docs.searchPopular'], results }]
 			: groupBySection(results),
 	)
 
@@ -105,12 +128,12 @@
 		}
 
 		if (flat.length === 0) {
-			return t(locale, 'docs.searchNoResults', { query: query.trim() })
+			return format(messages['docs.searchNoResults'], { query: query.trim() })
 		}
 
 		return flat.length === 1
-			? t(locale, 'docs.searchCountOne')
-			: t(locale, 'docs.searchCount', { count: `${flat.length}` })
+			? messages['docs.searchCountOne']
+			: format(messages['docs.searchCount'], { count: `${flat.length}` })
 	})
 
 	function hrefOf(result: SearchResult): string {
@@ -218,7 +241,7 @@
 	onclick={open}
 >
 	<SearchIcon aria-hidden="true" class="size-4.5 shrink-0" />
-	<span class="min-w-0 flex-1 truncate">{t(locale, 'docs.search')}</span>
+	<span class="min-w-0 flex-1 truncate">{messages['docs.search']}</span>
 	<kbd
 		aria-hidden="true"
 		class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-search-go px-1.5 font-sans text-caption font-medium text-muted-foreground"
@@ -230,7 +253,7 @@
 	variant="ghost"
 	icon
 	class="max-md:size-11 max-md:min-h-11 md:hidden"
-	aria-label={t(locale, 'docs.searchTitle')}
+	aria-label={messages['docs.searchTitle']}
 	aria-keyshortcuts="Control+K Meta+K"
 	onclick={open}
 >
@@ -248,7 +271,7 @@
 >
 	<DialogContent class="max-h-[inherit] gap-0 overflow-hidden rounded-[1.25rem] p-0">
 		<DialogTitle id="docs-search-title" class="sr-only">
-			{t(locale, 'docs.searchTitle')}
+			{messages['docs.searchTitle']}
 		</DialogTitle>
 		<div class="flex h-15 shrink-0 items-center gap-3 border-b pr-3 pl-5">
 			<SearchIcon aria-hidden="true" class="size-5.5 shrink-0 text-muted-foreground" />
@@ -265,15 +288,15 @@
 					: undefined}
 				aria-activedescendant={flat.length > 0 ? `docs-search-option-${active}` : undefined}
 				aria-autocomplete="list"
-				aria-label={t(locale, 'docs.searchTitle')}
+				aria-label={messages['docs.searchTitle']}
 				autocomplete="off"
 				spellcheck="false"
-				placeholder={t(locale, 'docs.search')}
+				placeholder={messages['docs.search']}
 				class="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-[1.0625rem] font-medium text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
 			/>
 			<!-- The name comes from the content, so it keeps the visible "Esc" a speech-control user would say (WCAG 2.5.3) -->
 			<Button variant="ghost" onclick={() => dialog?.close()}>
-				<span class="sr-only">{t(locale, 'docs.searchClose')}</span>
+				<span class="sr-only">{messages['docs.searchClose']}</span>
 				<kbd class="font-sans text-caption font-medium text-muted-foreground">Esc</kbd>
 			</Button>
 		</div>
@@ -283,13 +306,13 @@
 			class="min-h-0 flex-1 overflow-y-auto p-1.5"
 			tabindex="0"
 			role="region"
-			aria-label={t(locale, 'docs.searchResults')}
+			aria-label={messages['docs.searchResults']}
 		>
 			{#if index.state === 'loading' || index.state === 'idle'}
 				<div
 					class="flex flex-col gap-2 p-2"
 					role="status"
-					aria-label={t(locale, 'docs.searchLoading')}
+					aria-label={messages['docs.searchLoading']}
 				>
 					{#each [0, 1, 2] as row (row)}
 						<div class="h-13 animate-pulse rounded-lg bg-skeleton motion-reduce:animate-none"></div>
@@ -300,7 +323,7 @@
 					<span class="mb-2 inline-flex size-10 items-center justify-center rounded-xl bg-muted">
 						<TriangleAlertIcon aria-hidden="true" class="size-5" />
 					</span>
-					<p class="m-0 text-heading">{t(locale, 'docs.searchUnavailable')}</p>
+					<p class="m-0 text-heading">{messages['docs.searchUnavailable']}</p>
 					<Button
 						variant="outline"
 						class="mt-3"
@@ -309,7 +332,7 @@
 							load().catch(() => 0)
 						}}
 					>
-						{t(locale, 'docs.searchRetry')}
+						{messages['docs.searchRetry']}
 					</Button>
 				</div>
 			{:else if flat.length === 0}
@@ -318,23 +341,23 @@
 						<SearchIcon aria-hidden="true" class="size-5" />
 					</span>
 					<p class="m-0 text-heading">
-						{t(locale, 'docs.searchNoResults', { query: query.trim() })}
+						{format(messages['docs.searchNoResults'], { query: query.trim() })}
 					</p>
 					<p class="m-0 max-w-[36ch] text-body leading-normal text-muted-foreground">
-						{t(locale, 'docs.searchNoResultsHelp')}
+						{messages['docs.searchNoResultsHelp']}
 						{#if discussionsUrl}
 							<a
 								href={discussionsUrl}
 								rel="noopener noreferrer"
 								class="font-medium text-foreground hover:text-muted-foreground"
 							>
-								{t(locale, 'docs.searchAsk')}
+								{messages['docs.searchAsk']}
 							</a>
 						{/if}
 					</p>
 				</div>
 			{:else}
-				<div id="docs-search-results" role="listbox" aria-label={t(locale, 'docs.searchTitle')}>
+				<div id="docs-search-results" role="listbox" aria-label={messages['docs.searchTitle']}>
 					{#each groups as group (group.section)}
 						<div role="group" aria-label={group.section} class="[&+&]:mt-1">
 							<div
@@ -404,19 +427,19 @@
 				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5">
 					<ArrowDownIcon class="size-3" />
 				</kbd>
-				{t(locale, 'docs.searchNavigate')}
+				{messages['docs.searchNavigate']}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
 				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5">
 					<CornerDownLeftIcon class="size-3" />
 				</kbd>
-				{t(locale, 'docs.searchOpenResult')}
+				{messages['docs.searchOpenResult']}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
 				<kbd class="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-muted px-1.5">
 					Esc
 				</kbd>
-				{t(locale, 'docs.searchClose')}
+				{messages['docs.searchClose']}
 			</span>
 		</div>
 	</DialogContent>

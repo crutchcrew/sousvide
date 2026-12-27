@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 
-import { isLocale, LOCALES, t } from '.'
+import { pick, t } from '.'
 import { be } from './be'
 import { de } from './de'
 import { en } from './en'
 import { es } from './es'
 import { fr } from './fr'
 import { ja } from './ja'
+import { isLocale, LOCALES } from './locales'
 import { pl } from './pl'
 import { pt } from './pt'
 import { ru } from './ru'
@@ -50,6 +51,28 @@ describe('i18n', () => {
 
 		it('every English string is non-empty', () => {
 			expect(Object.entries(en).filter(([, message]) => message.trim() === '')).toEqual([])
+		})
+	})
+
+	describe('pick', () => {
+		it('returns only the requested localized strings without formatting placeholders', () => {
+			expect(pick('de', ['docs.next', 'docs.versionBanner'])).toEqual({
+				'docs.next': t('de', 'docs.next'),
+				'docs.versionBanner': t('de', 'docs.versionBanner'),
+			})
+			expect(pick('en', [])).toEqual({})
+		})
+
+		it('falls back to English for a missing translation', () => {
+			const key = 'docs.next'
+			const translated = de[key]
+
+			try {
+				Object.defineProperty(de, key, { value: undefined, configurable: true })
+				expect(pick('de', [key])).toEqual({ [key]: en[key] })
+			} finally {
+				Object.defineProperty(de, key, { value: translated, configurable: true })
+			}
 		})
 	})
 
