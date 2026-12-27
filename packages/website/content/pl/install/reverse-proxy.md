@@ -79,28 +79,14 @@ może celowo nadpisać limit odziedziczony z bloku server, jak w przykładzie po
 
 ## Kompresja odpowiedzi
 
-sousvide kompresuje gzipem własne odpowiedzi HTML, JSON i tekstowe, gdy przeglądarka akceptuje gzip, i nie rusza
-wideo, obrazów ani odpowiedzi już zakodowanych. Za proxy niech kompresuje tylko jedna strona. Jeśli twoje
-proxy kompresuje odpowiedzi, usuń nagłówek `Accept-Encoding` przeglądarki z żądania, które przekazuje
-do sousvide. sousvide wysyła wtedy nieskompresowane treści, a proxy kompresuje je raz, za pomocą
-brotli lub zstd, jeśli je oferuje. Jeśli o tym zapomnisz, strony nie przestaną działać, bo proxy pomijają
-odpowiedzi, które już mają `Content-Encoding`, ale praca odbywa się wtedy w jedynej pętli zdarzeń sousvide,
-a lepsze kodeki proxy pozostają nieużywane.
+sousvide kompresuje swoje skrypty, style, strony i JSON za pomocą brotli lub gzip, gdy przeglądarka je
+akceptuje. Skrypty i style są kompresowane raz, podczas budowania sousvide. Wideo, obrazy i odpowiedzi
+już zakodowane pozostają bez zmian. Pozwól kompresować sousvide: niczego nie zmieniaj w proxy, a jeśli
+zgodnie z wcześniejszą poradą usunąłeś nagłówek `Accept-Encoding`, przekazuj go ponownie.
 
-Ogranicz kompresję w proxy do typów tekstowych i JSON, aby wideo z `/player/proxy` i miniatury z `/_image`
-przechodziły nietknięte.
-
-- nginx: dodaj `proxy_set_header Accept-Encoding "";` obok pozostałych linii `proxy_set_header` w
-  serwerze HTTPS i włącz `gzip on;`, `gzip_vary on;` oraz listę `gzip_types` z typami tekstowymi i JSON.
-  Domyślne `gzip_types` już wyklucza wideo i obrazy.
-- Caddy: dodaj `header_up -Accept-Encoding` wewnątrz `reverse_proxy` i dyrektywę `encode zstd gzip`
-  w bloku witryny. `encode` domyślnie kompresuje tylko typy tekstopodobne.
-- Traefik: podłącz middleware `compress` z `includedcontenttypes` zawierającym `text/html`,
-  `text/css`, `application/javascript` i `application/json` oraz middleware `headers` z
-  `customrequestheaders.Accept-Encoding=` (pusta wartość usuwa nagłówek).
-
-Jeśli proxy nie kompresuje, niczego nie zmieniaj: sousvide kompresuje, a proxy przekazuje treść w gzipie
-dalej.
+Aby zamiast tego kompresować w proxy, usuń `Accept-Encoding` z żądań przekazywanych do sousvide i
+ogranicz kompresję proxy do typów tekstowych i JSON, aby wideo z `/player/proxy` i miniatury z `/_image`
+przechodziły nietknięte. Skrypty i style stracą wtedy lepszą, gotową kompresję.
 
 ## Caddy
 

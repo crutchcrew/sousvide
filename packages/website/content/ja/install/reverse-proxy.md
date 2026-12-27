@@ -46,15 +46,9 @@ Google Takeout のインポートのため、`/api/imports/` では **256 MB**�
 
 ## レスポンスの圧縮
 
-sousvide は、ブラウザーが gzip を受け付ける場合、自身の HTML、JSON、テキストのレスポンスを gzip で圧縮し、動画、画像、すでにエンコード済みのレスポンスはそのままにします。プロキシの背後では、どちらか一方だけに圧縮させてください。プロキシでレスポンスを圧縮する場合は、sousvide に転送するリクエストからブラウザーの `Accept-Encoding` ヘッダーを削除します。すると sousvide は圧縮していないボディを送り、プロキシがそれを 1 回だけ圧縮します。プロキシが対応していれば、brotli や zstd が使われます。この設定を忘れてもページが壊れることはありません。プロキシはすでに `Content-Encoding` が付いたレスポンスを圧縮しないためです。ただしその場合、圧縮処理は sousvide の単一のイベントループ内で行われ、プロキシのより優れたコーデックは使われません。
+sousvide は、ブラウザーが受け付ける場合、スクリプト、スタイル、ページ、JSON を brotli または gzip で圧縮します。スクリプトとスタイルは sousvide のビルド時に一度だけ圧縮されます。動画、画像、すでにエンコード済みのレスポンスはそのままにします。sousvide に圧縮させてください。プロキシの設定は変更せず、以前の案内に従ってブラウザーの `Accept-Encoding` ヘッダーを削除した場合は、再び転送します。
 
-`/player/proxy` の動画と `/_image` のサムネイルがそのまま通過するよう、プロキシの圧縮対象はテキストと JSON のタイプに限定してください。
-
-- nginx：HTTPS の server で、ほかの `proxy_set_header` 行の隣に `proxy_set_header Accept-Encoding "";` を追加し、`gzip on;`、`gzip_vary on;`、およびテキストと JSON のタイプを列挙した `gzip_types` を有効にします。デフォルトの `gzip_types` は、もともと動画と画像を除外しています。
-- Caddy：`reverse_proxy` の中に `header_up -Accept-Encoding` を、サイトブロックに `encode zstd gzip` ディレクティブを追加します。`encode` はデフォルトでテキスト系のタイプだけを圧縮します。
-- Traefik：`text/html`、`text/css`、`application/javascript`、`application/json` を列挙した `includedcontenttypes` を持つ `compress` ミドルウェアと、`customrequestheaders.Accept-Encoding=`（空の値でヘッダーが削除されます）を持つ `headers` ミドルウェアを適用します。
-
-プロキシで圧縮しない場合は、何も変更する必要はありません。sousvide が圧縮し、プロキシは gzip のボディをそのまま通過させます。
+代わりにプロキシで圧縮するには、sousvide に転送するリクエストから `Accept-Encoding` を削除し、プロキシの圧縮対象をテキストと JSON のタイプに限定します。これにより `/player/proxy` の動画と `/_image` のサムネイルがそのまま通過します。この場合、スクリプトとスタイルには、あらかじめ用意されたより優れた圧縮が適用されません。
 
 ## Caddy
 

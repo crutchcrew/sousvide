@@ -1,3 +1,8 @@
+import { Readable } from 'node:stream'
+import { constants, createBrotliCompress } from 'node:zlib'
+
+import { acceptEncoding } from './accept-encoding'
+
 /*
  * Response compression for dynamic routes. Pages and JSON compress roughly tenfold, while the
  * byte-relay routes below carry media that is already compressed, so gzip would only cost CPU.
@@ -36,36 +41,6 @@ function isCompressibleType(contentType: string | null): boolean {
 	)
 }
 
-const QUALITY = /^\s*q\s*=\s*(?<value>[\d.]+)\s*$/iu
-
-function codingQuality(parameters: string[]): number {
-	for (const parameter of parameters) {
-		const value = QUALITY.exec(parameter)?.groups?.value
-
-		if (value !== undefined) {
-			return Number(value)
-		}
-	}
-
-	return 1
-}
-
-/** `gzip;q=0` refuses gzip, and `*` accepts it unless gzip is listed on its own. */
-function acceptsGzip(acceptEncoding: string | null): boolean {
-	if (acceptEncoding === null) {
-		return false
-	}
-
-	const qualities = new Map<string, number>()
-
-	for (const part of acceptEncoding.split(',')) {
-		const [coding = '', ...parameters] = part.split(';')
-		qualities.set(coding.trim().toLowerCase(), codingQuality(parameters))
-	}
-
-	return (qualities.get('gzip') ?? qualities.get('x-gzip') ?? qualities.get('*') ?? 0) > 0
-}
-
 function varyWithAcceptEncoding(headers: Headers): void {
 	const vary = headers.get('Vary')
 
@@ -101,23 +76,87 @@ function shouldCompress(request: Request, response: Response, pathname: string):
 		return false
 	}
 
-	return acceptsGzip(request.headers.get('Accept-Encoding'))
+	return true
 }
 
-/** Gzips the body as a stream, so a streamed page still reaches the client chunk by chunk. */
+/** Compress as a stream, preserving chunk delivery and cancellation. */
 export function compressResponse(request: Request, response: Response, pathname: string): Response {
-	if (!shouldCompress(request, response, pathname) || response.body === null) {
+	const coding = acceptEncoding(request.headers.get('Accept-Encoding'))
+
+	if (
+		coding === undefined ||
+		!shouldCompress(request, response, pathname) ||
+		response.body === null
+	) {
 		return response
 	}
 
 	const headers = new Headers(response.headers)
 	headers.delete('Content-Length')
-	headers.set('Content-Encoding', 'gzip')
+	headers.set('Content-Encoding', coding)
 	varyWithAcceptEncoding(headers)
 
-	return new Response(response.body.pipeThrough(new CompressionStream('gzip')), {
+	const body =
+		coding === 'gzip'
+			? response.body.pipeThrough(new CompressionStream('gzip'))
+			: brotliBody(response.body)
+
+	return new Response(body, {
 		status: response.status,
 		statusText: response.statusText,
 		headers,
+	})
+}
+
+/* `CompressionStream('brotli')` neither takes a quality nor flushes, so a streamed page would arrive all at once. */
+function brotliBody(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+	const reader = body.getReader()
+
+	const source = Readable.from(
+		{
+			[Symbol.asyncIterator]() {
+				return {
+					async next() {
+						const chunk = await reader.read()
+
+						return { done: chunk.done, value: chunk.value }
+					},
+				}
+			},
+		},
+		{ objectMode: false },
+	)
+
+	const compressor = createBrotliCompress({
+		params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+		flush: constants.BROTLI_OPERATION_FLUSH,
+	})
+
+	source.on('error', (error) => {
+		compressor.destroy(error)
+	})
+	const iterator = source.pipe(compressor)[Symbol.asyncIterator]()
+
+	return new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			try {
+				const chunk = await iterator.next()
+
+				if (chunk.done === true) {
+					controller.close()
+				} else if (chunk.value instanceof Uint8Array) {
+					controller.enqueue(chunk.value)
+				} else {
+					controller.error(new TypeError('Expected compressed bytes'))
+				}
+			} catch (error) {
+				controller.error(error)
+			}
+		},
+		async cancel(reason) {
+			compressor.destroy()
+			source.destroy()
+			await reader.cancel(reason)
+		},
 	})
 }
