@@ -1,9 +1,12 @@
 ---
 import { Button } from '@sousvide/ui/button'
 
-import { t } from '#/i18n/index'
+import { pick, t } from '#/i18n/index'
 import { LANGUAGE_TAGS, LOCALES } from '#/i18n/locales'
 
+import { docsMobileNavKeys } from '../components/docs-mobile-nav.svelte'
+
+import { localeMenuKeys } from '../layouts/locale-menu.svelte'
 import SiteLayout from '../layouts/site-layout.astro'
 import { localizedPath } from '../lib/locale-paths'
 import { siteHeader } from '../lib/site-header'
@@ -36,6 +39,8 @@ const messages = Object.fromEntries(
 				// What the header and the skip link show
 				links: header.links,
 				labels: { ...header.labels, skipToContent: t(locale, 'site.skipToContent') },
+				// The strings the header's islands get as props
+				islands: pick(locale, [...docsMobileNavKeys, ...localeMenuKeys]),
 			},
 		]
 	}),
@@ -108,7 +113,15 @@ const messages = Object.fromEntries(
 					if (node instanceof Element && node.matches('.site-header astro-island')) {
 						const props = JSON.parse(node.getAttribute('props') ?? '{}')
 
-						props.locale = [0, prefix]
+						if (props.locale) {
+							props.locale = [0, prefix]
+						}
+
+						for (const key of Object.keys(props.messages?.[1] ?? {})) {
+							if (Object.hasOwn(message.islands, key)) {
+								props.messages[1][key] = [0, message.islands[key]]
+							}
+						}
 
 						if (props.title) {
 							props.title = [0, labels.get(props.title[1]) ?? props.title[1]]
