@@ -189,8 +189,8 @@ export function parseVideoRenderer(
 		// oxlint-disable-next-line typescript/no-unsafe-argument, typescript/no-unsafe-call, typescript/no-unsafe-member-access
 		durationSeconds: parseDuration(node.length_text?.text ?? node.length_text?.toString?.() ?? ''),
 		scheduledAt,
-		// oxlint-disable-next-line typescript/no-unsafe-argument, typescript/no-unsafe-call, typescript/no-unsafe-member-access
-		views: parseViewCount(node.short_view_count?.text ?? node.short_view_count?.toString?.() ?? ''),
+		// oxlint-disable-next-line typescript/no-unsafe-argument, typescript/no-unsafe-member-access
+		views: parseViewCount(node.view_count?.text ?? node.short_view_count?.text ?? ''),
 		// oxlint-disable-next-line typescript/no-unsafe-argument, typescript/no-unsafe-call, typescript/no-unsafe-member-access
 		uploadedAt: parseRelativeDate(node.published?.text ?? node.published?.toString?.() ?? '', now),
 		channelId: main?.id ?? authorId ?? null,
