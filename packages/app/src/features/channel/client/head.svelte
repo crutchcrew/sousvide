@@ -67,7 +67,9 @@
 		[
 			profile.subscribers === null ? null : `${formatCompact(profile.subscribers)} subscribers`,
 			profile.videos === null ? null : `${formatCompact(profile.videos)} videos`,
-			totalViews === null ? null : `${formatCompact(totalViews)} views`,
+			totalViews === null
+				? null
+				: `${formatCompact(totalViews)} ${totalViews === 1 ? 'view' : 'views'}`,
 			profile.about?.joined ? `Joined ${profile.about.joined.replace(/^Joined\s+/u, '')}` : null,
 		]
 			.filter((value) => value !== null)
