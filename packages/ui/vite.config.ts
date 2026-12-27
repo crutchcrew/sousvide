@@ -4,7 +4,8 @@ import { defineConfig } from 'vite-plus'
 export default defineConfig({
 	run: {
 		tasks: {
-			// The root `vp check` (tsrs) checks `.ts` files; these scoped checks cover `.astro` and `.svelte` in parallel
+			// The root `vp check` (tsrs) checks `.ts` files; these scoped checks cover `.astro` and `.svelte` in parallel.
+			// `astro check` also takes the stories: only it sees the real props of the `.astro` components they import
 			'typecheck:astro': {
 				command: 'bun --bun astro check --tsconfig ./tsconfig.astro.json',
 			},

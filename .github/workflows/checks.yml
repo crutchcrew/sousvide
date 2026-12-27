@@ -194,11 +194,12 @@ jobs:
           path: node_modules/.vite/task-cache
           key: ${{ steps.task-cache.outputs.cache-primary-key }}
 
-  # Aggregator keeping the exact required check name for branch protection and release.yml
+  # Aggregator keeping the exact required check name for branch protection and release.yml. `always()`,
+  # because GitHub passes a required check that is skipped, as this would be when a job is canceled
   checks:
     name: Check, test and build
     needs: [check, test, build]
-    if: ${{ success() || failure() }}
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Verify all checks passed
@@ -288,11 +289,12 @@ jobs:
           path: packages/app/playwright-report/
           retention-days: 7
 
-  # Aggregator keeping the exact required check name for branch protection and release.yml
+  # Aggregator keeping the exact required check name for branch protection and release.yml. `always()`,
+  # because GitHub passes a required check that is skipped, as this would be when a job is canceled
   e2e:
     name: End-to-end tests
     needs: [e2e-shard]
-    if: ${{ (success() || failure()) && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]') }}
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]')
     runs-on: ubuntu-latest
     steps:
       - name: Verify all shards passed

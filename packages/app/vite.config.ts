@@ -4,19 +4,17 @@ import { defineConfig } from 'vite-plus'
 export default defineConfig({
 	run: {
 		tasks: {
-			'compile-i18n': {
-				command: 'bun run i18n:compile',
-				cache: { input: ['project.inlang/**', 'messages/**'] },
-			},
+			// Not cached: a compile writes only the files that changed, so a cache hit would restore part of the folder
+			'compile-i18n': { command: 'bun run i18n:compile', cache: false },
 			'i18n:check:en': {
 				command:
 					'bun --bun inlang check --project ./project.inlang --missing-translations --locales en',
-				cache: { input: ['project.inlang/**', 'messages/**'] },
+				cache: { input: [{ auto: true }, 'project.inlang/**', 'messages/**'] },
 			},
 			'i18n:check:rules': {
 				command:
 					'bun --bun inlang check --project ./project.inlang --empty-translations --empty-variants --missing-variables --unknown-variables --missing-markup --missing-variants --missing-selectors',
-				cache: { input: ['project.inlang/**', 'messages/**'] },
+				cache: { input: [{ auto: true }, 'project.inlang/**', 'messages/**'] },
 			},
 			// The root `vp check` (tsrs) checks `.ts` files; these scoped checks cover `.astro` and `.svelte` in parallel
 			'typecheck:astro': {

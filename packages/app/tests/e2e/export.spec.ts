@@ -6,7 +6,7 @@ import { unzipSync } from 'fflate'
 
 import { credentialsFactory } from './setup/factories'
 import { register } from './setup/helpers'
-import { importing } from './setup/import-section'
+import { chooseImportFile, importing } from './setup/import-section'
 
 test.describe('export', () => {
 	// Registration is limited to three per address, so each test registers from its own one.
@@ -20,7 +20,7 @@ test.describe('export', () => {
 		await page.getByRole('button', { name: 'Skip setup' }).click()
 		await expect(page).toHaveURL(/\/$/u)
 		await page.goto('/account/data')
-		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-server.json')
+		await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
 		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
 		await importing(page)
 			.getByRole('checkbox', { name: /Subscriptions/u })
@@ -46,7 +46,7 @@ test.describe('export', () => {
 		await page.getByRole('button', { name: 'Skip setup' }).click()
 		await expect(page).toHaveURL(/\/$/u)
 		await page.goto('/account/data')
-		await page.locator('input[type="file"]').setInputFiles(saved)
+		await chooseImportFile(page, saved)
 		await expect(page.getByText(/^sousvide export · /u)).toBeVisible()
 		await page.getByRole('button', { name: 'Import selected' }).click()
 		await expect(page.getByText('Import finished.')).toBeVisible()
@@ -66,7 +66,7 @@ test.describe('export', () => {
 		await page.getByRole('button', { name: 'Skip setup' }).click()
 		await expect(page).toHaveURL(/\/$/u)
 		await page.goto('/account/data')
-		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-server.json')
+		await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
 		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
 		await importing(page)
 			.getByRole('checkbox', { name: /Subscriptions/u })
@@ -156,7 +156,7 @@ test.describe('export', () => {
 		await page.getByRole('button', { name: 'Skip setup' }).click()
 		await expect(page).toHaveURL(/\/$/u)
 		await page.goto('/account/data')
-		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-server.json')
+		await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
 		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
 		await importing(page)
 			.getByRole('checkbox', { name: /Subscriptions/u })

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { openSidebar, register } from './setup/helpers'
 
 /** `HTMLMediaElement.HAVE_CURRENT_DATA`, which the test process has no DOM for. */
 const HAVE_CURRENT_DATA = 2
@@ -27,7 +27,7 @@ test.describe('live page', () => {
 		await register(page, credentialsFactory.build())
 		await page.getByRole('button', { name: 'Skip setup' }).click()
 		await expect(page).toHaveURL(/\/$/u)
-		await page.getByRole('button', { name: 'Menu', exact: true }).click()
+		await openSidebar(page)
 
 		const liveLink = page.getByRole('navigation', { name: 'Library' }).getByRole('link', {
 			name: 'Live',
@@ -80,7 +80,7 @@ test.describe('live page', () => {
 		await page.clock.fastForward('06:00')
 		expect(calls).toBe(0)
 
-		await page.getByRole('button', { name: 'Menu', exact: true }).click()
+		await openSidebar(page)
 		await expect(page.getByRole('img', { name: '2 channels live' })).toBeVisible()
 
 		await page.clock.fastForward('06:00')

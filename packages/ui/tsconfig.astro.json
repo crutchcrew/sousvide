@@ -1,5 +1,5 @@
 {
 	"extends": "./tsconfig.json",
-	"include": [".astro/types.d.ts", "src/**/*.d.ts", "src/**/*.astro"],
+	"include": [".astro/types.d.ts", "src/**/*.d.ts", "src/**/*.astro", "src/**/*.stories.ts"],
 	"exclude": ["dist"]
 }
