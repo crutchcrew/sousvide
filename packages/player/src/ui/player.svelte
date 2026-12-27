@@ -1,5 +1,5 @@
 <!--
-  `Player`: the root of a player. It holds the context every `Player.*` part reads, plays `videoId`
+  `Player`: the root of a player. It holds the context every `Player.*` part reads, plays `spec`
   on the `<video>` that `Player.Video` renders, and is whatever its children declare.
 -->
 <script lang="ts">
@@ -7,29 +7,17 @@
 
 	import type { PlayerBackend } from '../backend'
 	import type { DiagnosticsListener } from '../engine/diagnostics'
-	import type { ResumePosition } from '../engine/engine'
 	import type { TranscriptCue, TranscriptTrack } from '../transcript'
 	import { isCaptionTarget } from './caption-drag'
-	import { PlayerState, setPlayerContext } from './player.state'
+	import { PlayerState, setPlayerContext, type PlayerSpec } from './player.state'
 
 	interface Props {
-		videoId: string
-		title: string
-		poster: string
+		/** The video to play; one with another `videoId` takes its place on the same `<video>`. */
+		spec: PlayerSpec
 		/** Everything the engine asks the server. */
 		backend: PlayerBackend
-		/** Expected before the engine knows, so a live stream never flashes a timer. */
-		live?: boolean
-		/** A 24/7 stream: nothing to seek, so no progress bar. */
-		station?: boolean
 		/** Keep the viewer's positions in this browser and resume from them. */
 		localPosition?: boolean
-		/** Where to resume the video, unless the viewer had all but finished it. */
-		resumePosition?: ResumePosition | null
-		/** Where to start, in seconds; a live stream takes a negative offset from the edge. */
-		startTime?: number | undefined
-		/** Nobody chose this start: a queue or Autoplay advance. */
-		autoplayed?: boolean
 		/** Seconds the arrow keys, media keys and side taps skip. */
 		seekStep?: number
 		quality?: string
@@ -37,32 +25,22 @@
 		minimumQuality?: string
 		/** Loads what the engine reports playback diagnostics to. */
 		diagnostics?: (() => Promise<DiagnosticsListener>) | undefined
-		/** The video's caption tracks; none without `loadCues`. */
-		captions?: readonly TranscriptTrack[]
-		/** The cues of one of `captions`. */
-		loadCues?: ((track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
+		/** The cues of one of a video's caption tracks. */
+		loadCues?: ((videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
 		class?: string
 		/** The player's parts, and features that read its context. */
 		children?: Snippet
 	}
 
 	let {
-		videoId,
-		title,
-		poster,
+		spec,
 		backend,
-		live = false,
-		station = false,
 		localPosition = true,
-		resumePosition = null,
-		startTime,
-		autoplayed = false,
 		seekStep = 10,
 		quality = 'auto',
 		cellularQuality = 'auto',
 		minimumQuality = '144p',
 		diagnostics,
-		captions = [],
 		loadCues,
 		class: className,
 		children,
@@ -73,26 +51,37 @@
 	const player = setPlayerContext(
 		new PlayerState({
 			backend,
-			poster: () => poster,
 			seekStep,
-			station,
-			live,
 			quality,
 			cellularQuality,
 			minimumQuality,
 			diagnostics,
 			localPosition,
-			resumePosition,
-			captions,
 			loadCues,
 		}),
 	)
+
+	// Before the parts render, which read the video; it plays once there is a `<video>`.
+	// svelte-ignore state_referenced_locally
+	player.load(spec)
+
+	const videoId = $derived(spec.videoId)
+
+	// Only another id loads, whether `spec` is replaced or a `$state` one changes in place.
+	$effect(() => {
+		// oxlint-disable-next-line eslint/no-unused-expressions -- Read to rerun the effect for a new video.
+		videoId
+
+		untrack(() => {
+			player.load(spec)
+		})
+	})
 </script>
 
 <div class={['relative h-full w-full', className]}>
 	<div
 		role="region"
-		aria-label={title}
+		aria-label={player.title}
 		tabindex="-1"
 		data-fullscreen={player.fullscreen}
 		data-inpage={player.inPageFullscreen}
@@ -134,16 +123,14 @@
 			 */
 			'[--strip:3px]',
 			// The lift and rest make room for the seek strip's hit area, which a station doesn't have.
-			!station &&
+			!player.station &&
 				'pointer-coarse:[--lift:8px] pointer-coarse:data-[fullscreen=true]:[--rest:max(17px,env(safe-area-inset-bottom))]',
 		]}
 		{@attach (element) => {
-			// Remount only for a new element or video: `mount` reads state (the seek range moves on every
-			// tick while live), which must not tear the engine down.
-			const [el, id] = [player.videoElement, videoId]
-			return el
-				? untrack(() => player.mount(el, element, id, { startTime, autoplayed }))
-				: undefined
+			// Remount only for a new element: `mount` reads state (the seek range moves on every tick while
+			// live), which must not tear the engine down.
+			const el = player.videoElement
+			return el ? untrack(() => player.mount(el, element)) : undefined
 		}}
 	>
 		{@render children?.()}

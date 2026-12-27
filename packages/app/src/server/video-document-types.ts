@@ -133,6 +133,8 @@ export interface RecommendedVideo {
 }
 
 export interface VideoDocument {
+	/** True when /next failed, so empty extras mean "unknown", not "none". */
+	nextMissing: boolean
 	videoId: string
 	title: string
 	description: string

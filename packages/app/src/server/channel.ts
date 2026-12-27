@@ -3,7 +3,7 @@
 import { invariant } from '@crutchcrew/invariant'
 // The module has its own `type` locals, so arktype's builder takes another name.
 import { type as arkType } from 'arktype'
-import { and, desc, eq, gt, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
 import { XMLParser } from 'fast-xml-parser'
 import { Utils, YTNodes, type Helpers, type Misc } from 'youtubei.js'
 
@@ -629,6 +629,9 @@ async function confirmUnlistedTypes(
  * reaches back far enough to hold them, and `fillVideo` stores whether each is unlisted or gone. It skips the cached
  * `getVideoInfo`, whose answer may date from when the copy was still public.
  *
+ * A live stream that ends and is unlisted, deleted or made members-only at once is never listed as a
+ * past stream, so it would stay stored as live. It is asked about too, however old it is.
+ *
  * An upload marked gone that is listed again, such as one that was private for a while, is asked
  * about too: a listing can lag behind a deletion, so only the player clears `unavailable`.
  */
@@ -648,12 +651,19 @@ async function checkDelistedUploads(
 	const { fetchedAt } = videoDetailsTable
 	const dueForCheck = or(isNull(fetchedAt), lt(fetchedAt, new Date(now - DELISTED_RECHECK_MS)))
 
-	const delisted = and(
+	const upload = and(
 		gt(videosTable.publishedAt, since),
 		inArray(videosTable.type, ['video', 'vod', 'short']),
 		eq(videosTable.unlisted, false),
-		eq(videosTable.unavailable, false),
 		eq(videosTable.membersOnly, false),
+	)
+
+	/* Of any age: a stream that ended unseen stays stored as live until the player is asked. */
+	const live = and(eq(videosTable.type, 'livestream'), isNull(videosTable.scheduledAt))
+
+	const delisted = and(
+		or(upload, live),
+		eq(videosTable.unavailable, false),
 		notInArray(videosTable.id, listedIds),
 		dueForCheck,
 	)
@@ -665,7 +675,8 @@ async function checkDelistedUploads(
 		.from(videosTable)
 		.leftJoin(videoDetailsTable, eq(videoDetailsTable.videoId, videosTable.id))
 		.where(and(eq(videosTable.channelId, channelId), or(delisted, listedAgain)))
-		.orderBy(desc(videosTable.publishedAt))
+		/* Never asked first (SQLite sorts null lowest), so rows due again can't crowd the rest out. */
+		.orderBy(asc(fetchedAt), desc(videosTable.publishedAt))
 		.limit(DELISTED_CHECKS_MAX)
 
 	await mapLimit(rows, 4, async ({ id }) => {

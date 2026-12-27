@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
+
+import type { Innertube } from 'youtubei.js'
 
 import { videoInfoFactory } from '#tests/factories/video'
 import { documentPlayerFactory } from '#tests/factories/video-document'
 
+import { guard } from './upstream'
 import { fetchVideoDocument } from './video-document'
+import * as youtubeModule from './youtube'
 
 /* The VISIONOS player response the document is built from carries no microformat. */
 const visionosPlayer = documentPlayerFactory.build({ microformat: undefined })
@@ -30,7 +34,73 @@ async function probeUnknown() {
 	return health
 }
 
+function missingNext(failure: string) {
+	return async function request(path: string) {
+		if (path === '/next') {
+			if (failure === 'rejects') {
+				throw new Error('status code 403')
+			}
+
+			return Promise.withResolvers<never>().promise
+		}
+
+		return { player: visionosPlayer }
+	}
+}
+
 describe('fetchVideoDocument video info', () => {
+	afterEach(() => {
+		mock.restore()
+
+		for (const circuit of Object.values(globalThis.sousvideUpstreamCircuits ?? {})) {
+			Object.assign(circuit, { state: 'closed', failures: 0, openedAt: 0 })
+		}
+	})
+
+	it('still asks for the player and the progressive format while the browse and playback circuits are open', async () => {
+		const timeout = new DOMException('The operation timed out.', 'TimeoutError')
+
+		async function fail(): Promise<never> {
+			throw timeout
+		}
+
+		for (let attempt = 0; attempt < 5; attempt += 1) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- Each round advances both circuits.
+			await Promise.allSettled([guard('innertube-browse', fail), guard('innertube-player', fail)])
+		}
+
+		const execute = mock(async () => ({ data: visionosPlayer }))
+
+		// SAFETY: requestVideo only calls actions.execute; the client's private fields prevent structural typing.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- A stub cannot implement the unused private client surface.
+		const client = { actions: { execute } } as unknown as Innertube
+
+		spyOn(youtubeModule, 'youtube').mockResolvedValue(client)
+
+		const document = await fetchVideoDocument('dQw4w9WgXcQ', undefined, {
+			probe: probeUnknown,
+			loadInfo: loading(null),
+		})
+
+		expect(document).toMatchObject({ title: 'Transformers', nextMissing: true })
+		expect(execute).toHaveBeenCalledTimes(2)
+	})
+
+	for (const failure of ['rejects', 'hangs']) {
+		it(`keeps the playable document when /next ${failure}`, async () => {
+			const document = await fetchVideoDocument('dQw4w9WgXcQ', missingNext(failure), {
+				probe: probeUnknown,
+				loadInfo: loading(null),
+			})
+
+			expect(document).toMatchObject({
+				title: 'Transformers',
+				nextMissing: true,
+				recommended: [],
+			})
+		})
+	}
+
 	it('fills the publish date and genre from the video info when the player has no microformat', async () => {
 		const info = videoInfoFactory.build({ publishedAt: Date.UTC(2009, 9, 25), genre: 'Music' })
 

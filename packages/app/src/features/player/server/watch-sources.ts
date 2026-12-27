@@ -5,7 +5,7 @@ import { HttpError } from '#/server/http'
 import type { User } from '#/server/user'
 import { getVideoInfo, UnavailableVideoError, type VideoInfo } from '#/server/video'
 import { getVideoDocument, type VideoDocument } from '#/server/video-document'
-import { getWatchNext, type WatchNext } from '#/server/watch-next'
+import { NO_WATCH_NEXT, getWatchNext, type WatchNext } from '#/server/watch-next'
 import { YoutubeBlockedError } from '#/server/youtube'
 
 /** Why there is no watch document: YouTube's bot check, a YouTube failure, or (null) no such video. */
@@ -100,7 +100,11 @@ export function watchSources(
 		document,
 		next: once(async () => {
 			if (withDocument) {
-				await document().catch(() => null)
+				const loaded = await document().catch(() => null)
+
+				if (loaded?.nextMissing === true) {
+					return NO_WATCH_NEXT
+				}
 			}
 
 			const next = await getWatchNext(videoId)

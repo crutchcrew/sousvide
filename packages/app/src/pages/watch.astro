@@ -137,6 +137,11 @@ if (
 	error = 'time'
 }
 
+/* Account users persist to the server; guests keep browser positions. */
+const savesPosition = user
+	? user.preferences.watchHistory && user.preferences.savePlayerPosition
+	: true
+
 /* What stands in for the player when there is nothing to play yet. */
 const scheduledAt =
 	video?.type === 'livestream' && video.live?.upcoming === true && video.live.scheduledAt !== null
@@ -214,20 +219,22 @@ const ticket = plays
 							{/* The client-only player renders nothing on the server, so this wrapper reserves its box. */}
 							<WatchPlayer
 								client:only="svelte"
-								videoId={watch.id}
-								type={video.type}
-								title={video.title}
-								poster={video.thumbnails.maxresdefault}
+								spec={{
+									videoId: watch.id,
+									type: video.type,
+									title: video.title,
+									poster: video.thumbnails.maxresdefault,
+									storyboard: video.storyboard,
+									captions: video.captions,
+									/* Left out rather than undefined, which an island's props turn into null. */
+									...(startTime !== null && { startTime: Number(startTime) }),
+									resumePosition: savesPosition ? (watch.viewer?.progress ?? null) : null,
+								}}
 								recordHistory={user?.preferences.watchHistory ?? false}
 								isAuthenticated={user !== null}
 								ticket={ticket}
-								savePosition={
-									user ? user.preferences.watchHistory && user.preferences.savePlayerPosition : true
-								}
-								progress={watch.viewer?.progress ?? null}
+								savePosition={savesPosition}
 								chapters={video.chapters}
-								storyboard={video.storyboard}
-								captions={video.captions}
 								seekStep={preferences.seekStep}
 								keyboardShortcuts={preferences.keyboardShortcuts}
 								autoplay={preferences.autoplay}

@@ -175,7 +175,7 @@ SOFTWARE.
 
 ## @crutchcrew/shaka
 
-**Version:** 5.3.8  
+**Version:** 5.3.8-r1  
 **License:** Apache-2.0
 
 ### License text

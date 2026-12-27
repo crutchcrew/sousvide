@@ -4,20 +4,18 @@
 -->
 <script lang="ts">
 	import { KeyboardIcon } from '@lucide/svelte'
-	import { Player, PLAYER_SHORTCUTS, type Shortcut } from '@sousvide/player'
+	import { Player, PLAYER_SHORTCUTS, type PlayerSpec, type Shortcut } from '@sousvide/player'
 	import type { Chapter } from '@sousvide/player/chapters'
 	import type { DiagnosticsListener } from '@sousvide/player/engine/diagnostics'
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
-	import { tick } from 'svelte'
+	import { tick, untrack } from 'svelte'
 
 	import type { SponsorBlockPreferences, SponsorBlockSegment } from '#/lib/sponsorblock'
 	import { fetchTranscript } from '#/lib/transcript'
-	import type { VideoType } from '#/lib/video-type'
 
-	import type { WatchVideo } from '../api'
 	import { takeAdvance } from './advance'
 	import AutoplayButton from './autoplay-button.svelte'
-	import { AppPlayerBackend } from './backend'
+	import { AppPlayerBackend, type AppPlayerBackendOptions } from './backend'
 	import RouterSwap from './router-swap.svelte'
 	import SavedPosition from './saved-position.svelte'
 	import SeekRequests from './seek-requests.svelte'
@@ -26,10 +24,8 @@
 	import WatchHistory from './watch-history.svelte'
 
 	interface Props {
-		videoId: string
-		type: VideoType
-		title: string
-		poster: string
+		/** The video to play; another one loads in place. */
+		spec: PlayerSpec
 		/** Light the page around the player with color sampled from the video. */
 		ambient?: boolean
 		/**
@@ -40,7 +36,6 @@
 		/** Account users persist to the server; guests keep browser positions. */
 		isAuthenticated?: boolean
 		savePosition?: boolean
-		progress?: number | null
 		/** Seconds the left/right arrow keys skip. */
 		seekStep?: number
 		/** Whether letter, digit and punctuation keys control the player. */
@@ -58,23 +53,15 @@
 		/** Public mode, anonymous: the signed ticket `/player/*` requires. */
 		ticket?: string | null
 		chapters?: readonly Chapter[]
-		/** The frames the seek bar previews, from the watch document. */
-		storyboard?: WatchVideo['storyboard']
-		/** The video's caption tracks, from the watch document. */
-		captions?: WatchVideo['captions']
 		class?: string
 	}
 
 	let {
-		videoId,
-		type,
-		title,
-		poster,
+		spec,
 		ambient = true,
 		recordHistory = false,
 		isAuthenticated = false,
 		savePosition = true,
-		progress = null,
 		seekStep = 10,
 		keyboardShortcuts = true,
 		autoplay = false,
@@ -86,51 +73,59 @@
 		segmentsOnHover = false,
 		ticket = null,
 		chapters = [],
-		storyboard = null,
-		captions = [],
 		class: className,
 	}: Props = $props()
 
-	const live = $derived(type === 'livestream' || type === 'station')
+	const videoId = $derived(spec.videoId)
+
+	const live = $derived(spec.type === 'livestream' || spec.type === 'station')
+
+	// Taking the mark clears it, so this reruns for another video only, not for another spec of the same one.
+	const autoplayed = $derived(takeAdvance(videoId))
+
+	const playing = $derived<PlayerSpec>({
+		...spec,
+		captions: live ? [] : (spec.captions ?? []),
+		autoplayed,
+	})
 
 	// Never for live: its segments would be for another time.
 	const sponsorblockChoices = $derived(live ? null : sponsorblock)
 
 	// The segments arrive with the video's first playback; `late` when the lookup missed the server's time budget.
-	let sponsorblockSegments = $state.raw<{ segments: SponsorBlockSegment[]; late: boolean }>({
-		segments: [],
-		late: false,
-	})
+	const NO_SEGMENTS = { segments: [], late: false }
 
-	// The backend is fixed for the player's lifetime.
-	// svelte-ignore state_referenced_locally
-	const backend = new AppPlayerBackend({
-		ticket,
-		...(sponsorblockChoices !== null && {
-			onSegments: (segments, late) => {
-				sponsorblockSegments = { segments, late }
-			},
-		}),
-	})
+	let sponsorblockSegments = $state.raw<{ segments: SponsorBlockSegment[]; late: boolean }>(
+		NO_SEGMENTS,
+	)
 
-	// svelte-ignore state_referenced_locally
-	const autoplayed = takeAdvance(videoId)
-
-	/* The `t` query parameter: seconds, or nothing when it is missing or not a number. */
-	function startTime(): number | undefined {
-		const value = new URLSearchParams(location.search).get('t')
-
-		if (value === null || value.trim() === '') {
-			return
+	function backendOptions(): AppPlayerBackendOptions {
+		return {
+			ticket,
+			...(sponsorblockChoices !== null && {
+				onSegments: (segments, late) => {
+					sponsorblockSegments = { segments, late }
+				},
+			}),
 		}
-
-		const seconds = Number(value)
-
-		return Number.isFinite(seconds) ? seconds : undefined
 	}
 
-	async function loadCues(track: TranscriptTrack): Promise<TranscriptCue[]> {
-		const { cues } = await fetchTranscript(videoId, track)
+	// One backend for the player's lifetime.
+	const backend = new AppPlayerBackend(backendOptions())
+
+	// Before the player's own effect, which loads the new video with this ticket.
+	$effect.pre(() => {
+		// oxlint-disable-next-line eslint/no-unused-expressions -- Read to rerun the effect for a new video.
+		videoId
+
+		untrack(() => {
+			sponsorblockSegments = NO_SEGMENTS
+			backend.follow(backendOptions())
+		})
+	})
+
+	async function loadCues(id: string, track: TranscriptTrack): Promise<TranscriptCue[]> {
+		const { cues } = await fetchTranscript(id, track)
 
 		return cues
 	}
@@ -195,22 +190,14 @@
 </script>
 
 <Player
-	{videoId}
-	{title}
-	{poster}
+	spec={playing}
 	{backend}
-	live={type === 'livestream'}
-	station={type === 'station'}
 	localPosition={!isAuthenticated && savePosition}
-	resumePosition={savePosition && progress !== null ? { videoId, seconds: progress } : null}
-	startTime={startTime()}
-	{autoplayed}
 	{seekStep}
 	{quality}
 	{cellularQuality}
 	{minimumQuality}
 	diagnostics={playbackDiagnostics ? loadDiagnostics : undefined}
-	captions={live ? [] : captions}
 	{loadCues}
 	class={className}
 >
@@ -243,7 +230,7 @@
 
 	{#if recordHistory}<WatchHistory />{/if}
 
-	{#if isAuthenticated && savePosition && !live}<SavedPosition {videoId} />{/if}
+	{#if isAuthenticated && savePosition && !live}<SavedPosition />{/if}
 
 	<SeekRequests />
 	<RouterSwap />
@@ -277,7 +264,7 @@
 		<Player.FullscreenButton />
 		<!-- Last, so the seek slider comes after the buttons in the tab order. -->
 		<Player.ProgressBar {segmentsOnHover}>
-			<Player.ProgressBarPreview {storyboard} />
+			<Player.ProgressBarPreview />
 		</Player.ProgressBar>
 	</Player.Controls>
 

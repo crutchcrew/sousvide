@@ -8,6 +8,7 @@ import * as v from 'valibot'
 import { fetchShaka, upstreamVersion } from './lib/fetch.ts'
 import { BundleMembers, BundleModule, type Members } from './lib/shaka-api.ts'
 import { checkManifests } from './smoke-manifests.ts'
+import { checkPackedTransmux } from './smoke-packed.ts'
 import { checkTransmux } from './smoke-transmux.ts'
 
 // The package to check: this build's dist/ by default, or a directory such as the app's installed copy
@@ -193,7 +194,7 @@ try {
 
 	try {
 		const worker = join(packageDir, 'transmuxer-worker.js')
-		failures.push(...(await checkTransmux(shaka, worker)))
+		failures.push(...(await checkTransmux(shaka, worker)), ...(await checkPackedTransmux(shaka)))
 	} catch (error) {
 		failures.push(`transmux check threw: ${error instanceof Error ? error : inspect(error)}`)
 	}
