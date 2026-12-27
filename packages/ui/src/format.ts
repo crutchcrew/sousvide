@@ -1,14 +1,16 @@
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 
+const compactWhole = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 0 })
+
 const exact = new Intl.NumberFormat('en')
 
 export function formatWatchers(n: number): string {
-	return `${compact.format(n)} watching`
+	return `${formatCompact(n)} watching`
 }
 
-/** Compact number without a unit suffix (e.g. "1.2K", "4.5M"). */
+/** Compact number with one decimal, dropped from 100K up to a million (e.g. "12.3K", "123K", "4.5M"). */
 export function formatCompact(n: number): string {
-	return compact.format(n)
+	return (n >= 100_000 && n < 1_000_000 ? compactWhole : compact).format(n)
 }
 
 /** Exact integer with locale grouping (e.g. "1,234,567"). */

@@ -1,8 +1,10 @@
 ---
 import { Avatar } from '@sousvide/ui/avatar'
+import { formatCompact } from '@sousvide/ui/format'
 
 import { channelPath } from '#/lib/channel-path'
 import { signInUrl } from '#/server/auth/next-path'
+import { parseViewCount } from '#/server/youtube'
 
 import SubscribeButton from '#/components/subscribe-button.svelte'
 import VideoListItem from '#/components/video-list-item.astro'
@@ -41,7 +43,10 @@ const { user } = Astro.locals
 				</a>
 				<p class="text-body text-muted-foreground">
 					{channel.handle ? `@${channel.handle} · ` : ''}
-					{channel.subscriberCountText}
+					{/* YouTube writes "1.23M subscribers"; only the number is rounded, the wording stays. */}
+					{channel.subscriberCountText.replace(/^[\d.,]+[KMB]?(?=\s+subscriber)/u, (count) =>
+						formatCompact(parseViewCount(count)),
+					)}
 				</p>
 				{channel.descriptionSnippet && (
 					<p class="mt-1 line-clamp-2 text-body text-muted-foreground">
