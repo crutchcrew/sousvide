@@ -49,6 +49,7 @@
 		<Player.Controls>
 			<Player.PlayButton />
 			<Player.ProgressBar>
+				<Player.ProgressBarHeatmap />
 				{#if shown.preview}<Player.ProgressBarPreview />{/if}
 			</Player.ProgressBar>
 		</Player.Controls>

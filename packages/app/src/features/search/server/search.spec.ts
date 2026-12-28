@@ -60,6 +60,14 @@ describe('search server', () => {
 	// ---------------------------------------------------------------------------
 
 	describe('parseVideoRenderer', () => {
+		it('reads the exact view count over the rounded one', () => {
+			const raw = youtubeSearchVideoFactory
+				.transient({ views: '20K views', exactViews: '20,731 views' })
+				.build()
+
+			expect(parseVideoRenderer(Parser.parseItem(raw))?.views).toBe(20_731)
+		})
+
 		it('parses the generated video id', async () => {
 			const node = await loadVideoRenderer()
 			const result = parseVideoRenderer(node, { now: NOW })

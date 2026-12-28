@@ -289,6 +289,7 @@
 		<Player.FullscreenButton />
 		<!-- Last, so the seek slider comes after the buttons in the tab order. -->
 		<Player.ProgressBar {segmentsOnHover}>
+			<Player.ProgressBarHeatmap />
 			<Player.ProgressBarPreview />
 		</Player.ProgressBar>
 	</Player.Controls>

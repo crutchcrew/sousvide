@@ -15,6 +15,8 @@ collect('circuits', () => {
 
 export type Upstream =
 	| 'rss'
+	/** The feeds of one kind of upload: undocumented, so their failures never pause subscription refreshes. */
+	| 'rss-uploads'
 	| 'innertube-browse'
 	| 'innertube-player'
 	| 'innertube-player-ios'
@@ -43,6 +45,7 @@ const DEFAULT_COOLDOWN_MS = 60_000
 
 const upstreams = [
 	'rss',
+	'rss-uploads',
 	'innertube-browse',
 	'innertube-player',
 	'innertube-player-ios',

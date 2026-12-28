@@ -18,6 +18,7 @@
 		"./engine/sabr-diagnostics": "./src/engine/sabr-diagnostics.ts",
 		"./engine/storage": "./src/engine/storage.ts",
 		"./errors": "./src/errors.ts",
+		"./heatmap": "./src/heatmap.ts",
 		"./playback": "./src/playback.ts",
 		"./storyboard": "./src/storyboard.ts",
 		"./testing/engine": "./src/engine/engine-test-harness.ts",

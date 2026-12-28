@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { formatDate, formatShortAge, formatWatchers } from './format'
+import { formatCompact, formatDate, formatShortAge, formatWatchers } from './format'
 
 describe('format', () => {
 	describe('formatShortAge', () => {
@@ -52,6 +52,23 @@ describe('format', () => {
 		it('adds hours and minutes on request', () => {
 			// ICU versions differ in the separator between the date and the time
 			expect(formatDate(timestamp, { time: true })).toMatch(/^Mar 5, 2026\D+6:30\sPM$/u)
+		})
+	})
+
+	describe('formatCompact', () => {
+		it.each([
+			[999, '999'],
+			[1234, '1.2K'],
+			[12_345, '12.3K'],
+			[99_900, '99.9K'],
+			[99_999, '100K'],
+			[123_456, '123K'],
+			[999_499, '999K'],
+			[999_999, '1M'],
+			[1_234_567, '1.2M'],
+			[123_456_789, '123.5M'],
+		])('formats %d as %s', (count, expected) => {
+			expect(formatCompact(count)).toBe(expected)
 		})
 	})
 

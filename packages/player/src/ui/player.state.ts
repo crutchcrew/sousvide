@@ -29,6 +29,7 @@ import {
 	writeVolume,
 	type PlaybackKind,
 } from '../engine/storage'
+import type { PlayerHeatmap } from '../heatmap'
 import type { Protocol } from '../playback'
 import type { PlayerStoryboard } from '../storyboard'
 import type { TranscriptCue, TranscriptTrack } from '../transcript'
@@ -186,6 +187,8 @@ export interface PlayerSpec {
 	poster: string
 	/** The frames the seek bar previews; null or missing shows none. */
 	storyboard?: StoryboardSource | null
+	/** How often each moment is replayed, drawn over the seek bar; null or missing shows no graph. */
+	heatmap?: PlayerHeatmap | null
 	/** The video's caption tracks; none without the player's `loadCues`. */
 	captions?: readonly TranscriptTrack[]
 	/** Where to start, in seconds; a live stream takes a negative offset from the edge. */
@@ -735,6 +738,10 @@ export class PlayerState {
 	/** The frames the seek bar previews. */
 	public get storyboard(): StoryboardSource | null {
 		return this.#s.spec?.storyboard ?? null
+	}
+	/** The "Most replayed" graph over the seek bar. */
+	public get heatmap(): PlayerHeatmap | null {
+		return this.#s.spec?.heatmap ?? null
 	}
 	/** A 24/7 stream. */
 	public get station(): boolean {

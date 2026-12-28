@@ -226,7 +226,7 @@ export async function fetchVideoDocument(
 
 	document.nextMissing = next === null
 
-	/* The chapters, the like count and the AI label are in the same response: nobody asks `/next` for them again. */
+	/* The chapters, the like count, the AI label and the heatmap are in the same response: nobody asks `/next` for them again. */
 	if (next?.next !== undefined) {
 		primeWatchNext(videoId, next.next)
 	}
