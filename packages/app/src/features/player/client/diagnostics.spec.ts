@@ -7,6 +7,8 @@ import { PlaybackDiagnostics } from '@sousvide/player/engine/diagnostics'
 import { SabrDiagnostics } from '@sousvide/player/engine/sabr-diagnostics'
 import { Window } from 'happy-dom'
 
+import { uploaded } from '#tests/helpers/diagnostics'
+
 import { diagnosticBatch } from '../diagnostics'
 import { DiagnosticsUpload } from './diagnostics-upload'
 
@@ -98,16 +100,6 @@ describe('player diagnostics client', () => {
 		await page.happyDOM.close()
 	})
 
-	async function uploaded() {
-		const body = fetchSpy.mock.calls.at(-1)?.[1]?.body
-
-		if (!(body instanceof Blob)) {
-			throw new TypeError('Expected JSON Blob')
-		}
-
-		return diagnosticBatch.assert(JSON.parse(await body.text()))
-	}
-
 	it('retains only the newest 500 events and uses keepalive JSON batches', async () => {
 		const diagnostics = collector()
 
@@ -116,7 +108,7 @@ describe('player diagnostics client', () => {
 		}
 
 		diagnostics.flush()
-		const payload = await uploaded()
+		const payload = await uploaded(fetchSpy)
 
 		expect(payload).toMatchObject({
 			videoId: 'abcdefghijk',
@@ -138,7 +130,7 @@ describe('player diagnostics client', () => {
 
 		diagnostics.flush()
 		const body = fetchSpy.mock.calls[0]?.[1]?.body
-		const payload = await uploaded()
+		const payload = await uploaded(fetchSpy)
 
 		expect(body).toBeInstanceOf(Blob)
 		expect(body instanceof Blob ? body.size : Infinity).toBeLessThanOrEqual(64 * 1024)
@@ -165,7 +157,7 @@ describe('player diagnostics client', () => {
 		diagnostics.record('retry')
 		diagnostics.flush(true)
 
-		const payload = await uploaded()
+		const payload = await uploaded(fetchSpy)
 
 		expect(payload.events).toMatchObject([{ type: 'retry' }])
 	})
@@ -178,7 +170,7 @@ describe('player diagnostics client', () => {
 			const diagnostics = collector()
 			diagnostics.record('retry')
 			diagnostics.flush()
-			const payload = await uploaded()
+			const payload = await uploaded(fetchSpy)
 			expect(payload.sessionId).toMatch(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/u)
 		} finally {
 			if (descriptor) {
@@ -208,7 +200,7 @@ describe('player diagnostics client', () => {
 
 		player.dispatchEvent(new shaka.util.FakeEvent('error', new Map([['detail', error]])))
 
-		const payload = await uploaded()
+		const payload = await uploaded(fetchSpy)
 
 		expect(payload.events).toMatchObject([
 			{ type: 'shaka-error', code: 1002, category: 1, severity: 1, data: [503] },
@@ -224,7 +216,7 @@ describe('player diagnostics client', () => {
 		diagnostics.stall(true)
 		vi.advanceTimersByTime(5)
 
-		const startBatch = await uploaded()
+		const startBatch = await uploaded(fetchSpy)
 
 		expect(startBatch.events.map(({ type }) => type)).toEqual(['stall-start', 'stall-timeout'])
 		diagnostics.stall(false)
@@ -270,7 +262,7 @@ describe('player diagnostics client', () => {
 		sabr.report(summary)
 		diagnostics.flush()
 
-		const payload = await uploaded()
+		const payload = await uploaded(fetchSpy)
 
 		expect(payload.events).toMatchObject([
 			{
@@ -324,7 +316,7 @@ describe('player diagnostics client', () => {
 		})
 		diagnostics.flush()
 
-		const payload = await uploaded()
+		const payload = await uploaded(fetchSpy)
 
 		expect(payload.events).toMatchObject([
 			{
@@ -343,7 +335,7 @@ describe('player diagnostics client', () => {
 		interval.mockRestore()
 		diagnostics.record('retry')
 		callback()
-		const payload = await uploaded()
+		const payload = await uploaded(fetchSpy)
 
 		expect(delay).toBe(60_000)
 		expect(payload.events).toMatchObject([{ type: 'retry' }])
