@@ -135,9 +135,12 @@ if (video.type !== 'station') {
 		const rendered = heading.textContent?.trim() ?? ''
 		let original = toggle?.dataset.originalTitle ?? rendered
 
-		// The tab title is the title plus the layout's suffix, which every change keeps.
+		// The tab title is the title plus the layout's suffix, which every change keeps. Read from the
+		// element: `document.title` collapses the spaces that `rendered` still has.
+		const tabTitle = document.querySelector('title')?.textContent ?? ''
+
 		const suffix =
-			rendered && document.title.startsWith(rendered) ? document.title.slice(rendered.length) : null
+			rendered && tabTitle.startsWith(rendered) ? tabTitle.slice(rendered.length) : null
 
 		function show() {
 			const title = toggle?.ariaPressed === 'false' ? rendered : original
