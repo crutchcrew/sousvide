@@ -102,6 +102,8 @@ export default defineConfig({
 		baseURL,
 		trace: 'retain-on-failure',
 		...devices['Desktop Chrome'],
+		// The specs find elements by their English text, whatever language the machine is set to
+		locale: 'en-US',
 		launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
 	},
 	webServer: [
@@ -123,8 +125,8 @@ export default defineConfig({
 				SOUSVIDE_DEARROW_URL: `http://127.0.0.1:${env.E2E_DEARROW_PORT}`,
 				// Registration is limited to three per address; a spec that needs one more sends its own address.
 				SOUSVIDE_TRUST_PROXY: '127.0.0.1',
-				// Offers the unfinished Arabic catalog, for i18n.spec.ts
-				E2E_LOCALES: 'ar',
+				// Offers the unfinished Arabic catalog, for i18n.spec.ts, and the generated test languages, for pseudo-locale.spec.ts
+				E2E_LOCALES: 'ar,en-XA,en-XB',
 			},
 		},
 		...(nightly ? [] : [docsServer, websiteServer]),
