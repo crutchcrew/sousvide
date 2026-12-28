@@ -2,7 +2,7 @@ import { expect, type CDPSession, type Locator, type Page } from '@playwright/te
 import { generateNKeysBetween } from 'fractional-indexing'
 
 import { credentialsFactory } from './factories'
-import { openE2eDb, register } from './helpers'
+import { openE2eDb, register, userIdOf } from './helpers'
 
 const CHANNEL_ID = 'UCPlaylistReorderE2eTst'
 
@@ -30,11 +30,9 @@ export async function openPlaylist(page: Page): Promise<string> {
 	using db = openE2eDb()
 	const now = Date.now()
 
-	const user = db
-		.query<{ id: string }, [string]>('select id from users where username = ?')
-		.get(testUser.username)
+	const userId = userIdOf(testUser.username)
 
-	const playlistId = `r${user?.id.slice(1) ?? ''}`
+	const playlistId = `r${userId.slice(1)}`
 
 	db.transaction(() => {
 		db.query(
@@ -42,7 +40,7 @@ export async function openPlaylist(page: Page): Promise<string> {
 		).run(CHANNEL_ID, 'Playlist reorder', now, now)
 		db.query(
 			"insert into playlists (id, userId, title, createdAt, updatedAt) values (?, ?, 'Order', ?, ?)",
-		).run(playlistId, user?.id ?? '', now, now)
+		).run(playlistId, userId, now, now)
 
 		for (const [index, rank] of generateNKeysBetween(null, null, COUNT).entries()) {
 			const id = videoIdAt(index)
