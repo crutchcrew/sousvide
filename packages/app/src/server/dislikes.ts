@@ -1,14 +1,16 @@
 import { invariant } from '@crutchcrew/invariant'
+import { type } from 'arktype'
 
 import { cached } from './cache'
 import { config } from './config'
+import { readBounded } from './guard-body'
 
 /** 1.5 s — brief spec max. The fetch runs in parallel so this is the worst-case add to the page. */
 const RYD_TIMEOUT_MS = 1500
 
 /**
- * Hard cap on the RYD response body. A few hundred bytes in practice; 4 kB is generous.
- * Checked against Content-Length before buffering, and enforced byte-by-byte while reading.
+ * Hard cap on the RYD response body, enforced while reading. A few hundred bytes in practice; 4 kB
+ * is generous.
  */
 const RYD_MAX_BYTES = 4096
 
@@ -26,87 +28,27 @@ const DISLIKE_FAILURE_TTL = 5 * 60_000 // 5 min — retry window after failure
  */
 let rydDownUntil = 0
 
-// oxlint-disable-next-line eslint/max-statements
+const responseSchema = type({ dislikes: 'number' })
+
 async function fetchDislikeCount(baseUrl: string, videoId: string): Promise<number> {
-	const controller = new AbortController()
+	const response = await fetch(`${baseUrl}/votes?videoId=${encodeURIComponent(videoId)}`, {
+		signal: AbortSignal.timeout(RYD_TIMEOUT_MS),
+	})
 
-	const timer = setTimeout(() => {
-		controller.abort()
-	}, RYD_TIMEOUT_MS)
-
-	try {
-		const url = `${baseUrl}/votes?videoId=${encodeURIComponent(videoId)}`
-		const res = await fetch(url, { signal: controller.signal })
-		invariant(res.ok, () => `RYD ${res.status}`)
-
-		// Reject early if Content-Length already exceeds the cap.
-		const contentLength = res.headers.get('content-length')
-		const tooLarge = contentLength !== null && Number(contentLength) > RYD_MAX_BYTES
-
-		if (tooLarge) {
-			await res.body?.cancel()
-		}
-
-		invariant(!tooLarge, 'RYD response too large')
-
-		// Stream the body and abort once the cap is exceeded so we never buffer
-		// more than RYD_MAX_BYTES. The AbortController signal keeps the 1.5 s
-		// timeout active for the entire body read.
-		const reader = res.body?.getReader()
-		invariant(reader, 'RYD no body')
-		const chunks: Uint8Array[] = []
-		let total = 0
-
-		for (;;) {
-			// oxlint-disable-next-line eslint/no-await-in-loop
-			const { done, value } = await reader.read()
-
-			if (done) {
-				break
-			}
-
-			total += value.length
-
-			if (total > RYD_MAX_BYTES) {
-				// oxlint-disable-next-line eslint/no-await-in-loop
-				await reader.cancel()
-			}
-
-			invariant(total <= RYD_MAX_BYTES, 'RYD response too large')
-			chunks.push(value)
-		}
-
-		let text: string
-
-		if (chunks.length === 1) {
-			text = new TextDecoder().decode(chunks[0])
-		} else {
-			const merged = new Uint8Array(total)
-			let offset = 0
-
-			for (const chunk of chunks) {
-				merged.set(chunk, offset)
-				offset += chunk.length
-			}
-
-			text = new TextDecoder().decode(merged)
-		}
-
-		const data: unknown = JSON.parse(text)
-		invariant(
-			// oxlint-disable-next-line anti-slop/no-runtime-typeof
-			typeof data === 'object' &&
-				data !== null &&
-				// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-runtime-typeof, anti-slop/no-unsafe-dictionary-type, anti-slop/require-safety-comment-for-type-assertion
-				typeof (data as Record<string, unknown>).dislikes === 'number',
-			'RYD unexpected shape',
-		)
-
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-		return (data as { dislikes: number }).dislikes
-	} finally {
-		clearTimeout(timer)
+	if (!response.ok) {
+		await response.body?.cancel()
 	}
+
+	invariant(response.ok, () => `RYD ${response.status}`)
+
+	const body: unknown = JSON.parse(
+		new TextDecoder().decode(await readBounded(response, RYD_MAX_BYTES)),
+	)
+
+	const parsed = responseSchema(body)
+	invariant(!(parsed instanceof type.errors), 'RYD unexpected shape')
+
+	return parsed.dislikes
 }
 
 /**
