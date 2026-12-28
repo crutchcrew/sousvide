@@ -496,9 +496,16 @@ export class PlayerState {
 
 	/** Where the video is, to save: null before it first plays, while live, or without a time. */
 	public position(): number | null {
-		const time = this.#video?.currentTime ?? this.#s.currentTime
+		if (!this.#played || this.live) {
+			return null
+		}
 
-		return this.#played && !this.live && Number.isFinite(time) ? Math.max(0, time) : null
+		const time =
+			this.#engine === null
+				? (this.#video?.currentTime ?? this.#s.currentTime)
+				: this.#engine.position()
+
+		return time !== null && Number.isFinite(time) ? Math.max(0, time) : null
 	}
 
 	// <video> bindings
@@ -822,9 +829,7 @@ export class PlayerState {
 		}
 
 		// Also without a `<video>`: the old video's position outlives it, and must not pass for the new one's.
-		if (videoId !== null) {
-			this.#offerPosition(videoId, true)
-		}
+		const seconds = this.position()
 
 		this.#stop?.()
 		this.#played = false
@@ -832,7 +837,16 @@ export class PlayerState {
 		// A copy, so a caller changing its object can't rename the video that plays.
 		this.#s.spec = { ...spec }
 		this.#s.live = this.#liveHint
-		this.#start()
+
+		// Once the new video is the loaded one: a listener may load yet another.
+		if (videoId !== null && seconds !== null) {
+			this.#emit('position', { videoId, seconds, leaving: true })
+		}
+
+		// Such a listener's video has started already.
+		if (this.#stop === null) {
+			this.#start()
+		}
 	}
 
 	/** Gives the player its `<video>` and root element, which outlive the videos; returns the teardown. */
@@ -933,6 +947,11 @@ export class PlayerState {
 			leavepictureinpicture: () => (this.#s.pip = false),
 			loadedmetadata: () => {
 				this.#readFullscreenChoice(video)
+
+				// Another video can have another shape.
+				if (document.fullscreenElement === root) {
+					lockOrientation(video)
+				}
 			},
 			webkitbeginfullscreen: onWebkitBeginFullscreen,
 			webkitendfullscreen: onWebkitEndFullscreen,
@@ -1205,6 +1224,8 @@ export class PlayerState {
 		return () => {
 			cancelled = true
 			this.#stop = null
+			// It outlives the engine, which alone knows it during a reload.
+			this.#s.currentTime = this.position() ?? this.#s.currentTime
 			unlisten?.()
 			clearTimeout(this.#skipTimer)
 

@@ -10,6 +10,8 @@ export interface Parts {
 	/** The video; another one loads in place. */
 	spec: PlayerSpec
 	controls: boolean
+	/** The frame preview over the seek bar, which `controls` shows. */
+	preview?: boolean
 	keyboard: boolean
 	segments: ProgressSegment[]
 }

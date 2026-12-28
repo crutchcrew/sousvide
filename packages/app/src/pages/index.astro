@@ -46,7 +46,7 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 			</>
 		) : subscriptions.length > 0 ? (
 			<>
-				<div data-home-feed class="contents">
+				<div data-home-feed data-load-more-list class="contents">
 					<FeedGrid aria-hidden="true">
 						{Array.from({ length: 8 }, () => (
 							<VideoCardSkeleton />
@@ -102,6 +102,8 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 </Layout>
 
 <script>
+	import { keepLists } from '#/components/kept-lists'
+
 	/*
 	 * Click beacon: when the user navigates to a watch page from the home feed, send the video id to
 	 * /api/feed/click so clickedAt is recorded in feed_events. The feed is a partial that arrives
@@ -109,7 +111,6 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 	 */
 	let bound = false
 
-	// oxlint-disable-next-line eslint/no-implicit-globals
 	function bind() {
 		if (bound) {
 			return
@@ -159,8 +160,7 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 	 * Swaps the feed in. When it cannot be loaded (offline, a server error, a signed-out session) the
 	 * skeleton gives way to an error with a retry: left alone it would look like a feed still loading.
 	 */
-	// oxlint-disable-next-line eslint/no-implicit-globals
-	async function loadFeed(container: Element) {
+	async function loadFeed(container: HTMLElement) {
 		try {
 			const response = await fetch('/partials/home-feed')
 
@@ -172,6 +172,11 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 
 			if (container.isConnected) {
 				container.replaceChildren(document.createRange().createContextualFragment(html))
+
+				// Marks it as worth keeping; an empty feed is asked for again.
+				if (container.querySelector('[data-feed-grid]')) {
+					container.dataset.loadedPages = '1'
+				}
 			}
 		} catch {
 			const failed = document.querySelector<HTMLTemplateElement>('template[data-home-feed-error]')
@@ -185,19 +190,22 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 	document.addEventListener('astro:page-load', async () => {
 		bind()
 
-		const container = document.querySelector('[data-home-feed]')
+		const container = document.querySelector<HTMLElement>('[data-home-feed]')
 
-		if (!container) {
+		// With pages loaded the visitor came back to it: the feed they left was put in before the swap.
+		if (!container || container.dataset.loadedPages !== undefined) {
 			return
 		}
 
+		// Going back shows the same feed, so a video seen next to the one opened is still there.
+		keepLists()
 		placeholder = [...container.childNodes].map((node) => node.cloneNode(true))
 		await loadFeed(container)
 	})
 
 	document.addEventListener('click', async (event) => {
 		const retry = event.target instanceof Element && event.target.closest('[data-home-feed-retry]')
-		const container = document.querySelector('[data-home-feed]')
+		const container = document.querySelector<HTMLElement>('[data-home-feed]')
 
 		if (!retry || !container) {
 			return

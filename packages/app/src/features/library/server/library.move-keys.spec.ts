@@ -3,9 +3,7 @@
 import { beforeAll, describe, expect, it } from 'bun:test'
 
 import { invariant } from '@crutchcrew/invariant'
-import { asc, eq } from 'drizzle-orm'
 
-import { playlistVideosTable } from '#/server/db/schema/library'
 import { rankSequence } from '#/server/playlist-rank'
 import { playlistFactory } from '#tests/factories/playlist'
 import { userFactory, userRowFactory } from '#tests/factories/user'
@@ -25,20 +23,19 @@ const MOVES = 10_000
 
 const VIDEO_IDS = Array.from({ length: SIZE }, (_, index) => `move${`${index}`.padStart(7, '0')}`)
 
-function ranks(playlistId: string): Map<string, string> {
-	const rows = db
-		.select({ videoId: playlistVideosTable.videoId, rank: playlistVideosTable.rank })
-		.from(playlistVideosTable)
-		.where(eq(playlistVideosTable.playlistId, playlistId))
-		.orderBy(asc(playlistVideosTable.rank))
-		.all()
+const selectRanks = sqlite.query<{ videoId: string; rank: string }, [string]>(
+	'SELECT videoId, rank FROM playlist_videos WHERE playlistId = ? ORDER BY rank ASC',
+)
 
-	return new Map(rows.map((row) => [row.videoId, row.rank]))
+const selectTotalChanges = sqlite.query<{ n: number }, []>('SELECT total_changes() AS n')
+
+function ranks(playlistId: string): Map<string, string> {
+	return new Map(selectRanks.all(playlistId).map((row) => [row.videoId, row.rank]))
 }
 
 /** Rows written on this connection so far: every insert, update and delete, triggers included. */
 function totalChanges(): number {
-	return sqlite.query<{ n: number }, []>('SELECT total_changes() AS n').get()?.n ?? 0
+	return selectTotalChanges.get()?.n ?? 0
 }
 
 /** A small deterministic generator, so a failure names the same moves every run. */
@@ -75,40 +72,43 @@ describe('moveVideo keys', () => {
 	it(`writes one row for each of ${MOVES} random moves, and never renumbers another`, () => {
 		const next = sequence(42)
 		const order = [...VIDEO_IDS]
-		const written: number[] = []
+		const written = new Set<number>()
 		let renumbered = 0
+		let before = ranks('random')
 
 		for (let move = 0; move < MOVES; move += 1) {
 			const videoId = order.splice(next() % order.length, 1)[0] ?? ''
 			const index = next() % (order.length + 1)
 			const after = index === 0 ? null : (order[index - 1] ?? null)
-			const before = ranks('random')
 			const changes = totalChanges()
 
 			moveVideo(alice, { playlistId: 'random', videoId, after }, db)
-			written.push(totalChanges() - changes)
+			written.add(totalChanges() - changes)
 			order.splice(index, 0, videoId)
 
-			const now = ranks('random')
+			const rows = selectRanks.all('random')
+			const now = new Map<string, string>()
 
-			renumbered += [...now].filter(
-				([id, rank]) => id !== videoId && before.get(id) !== rank,
-			).length
+			for (const [position, row] of rows.entries()) {
+				if (row.videoId !== order[position]) {
+					throw new Error(`move ${move} left the playlist out of order`)
+				}
 
-			if ([...now.keys()].join(',') !== order.join(',')) {
-				throw new Error(`move ${move} left the playlist out of order`)
+				if (row.videoId !== videoId && before.get(row.videoId) !== row.rank) {
+					renumbered += 1
+				}
+
+				now.set(row.videoId, row.rank)
 			}
+
+			before = now
 		}
 
-		const longest = Math.max(...[...ranks('random').values()].map((rank) => rank.length))
+		const longest = Math.max(...[...before.values()].map((rank) => rank.length))
 
 		invariant.log(`[keys] longest key after ${MOVES} random moves in ${SIZE} videos: ${longest}`)
 
-		expect([new Set(written), renumbered, new Set(ranks('random').values()).size]).toEqual([
-			new Set([1]),
-			0,
-			SIZE,
-		])
+		expect([written, renumbered, new Set(before.values()).size]).toEqual([new Set([1]), 0, SIZE])
 	})
 
 	it(`still writes one row a move when ${MOVES} moves all land in the same gap`, () => {

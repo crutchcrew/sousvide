@@ -1,11 +1,8 @@
-import { env } from 'bun'
-import { Database } from 'bun:sqlite'
-
 import { expect, type CDPSession, type Locator, type Page } from '@playwright/test'
 import { generateNKeysBetween } from 'fractional-indexing'
 
 import { credentialsFactory } from './factories'
-import { register } from './helpers'
+import { openE2eDb, register } from './helpers'
 
 const CHANNEL_ID = 'UCPlaylistReorderE2eTst'
 
@@ -30,7 +27,7 @@ export async function openPlaylist(page: Page): Promise<string> {
 
 	await register(page, testUser)
 
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 	const now = Date.now()
 
 	const user = db
@@ -71,7 +68,7 @@ export async function openPlaylist(page: Page): Promise<string> {
 
 /** The order the server saved. */
 export function savedOrder(playlistId: string): string[] {
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 
 	return db
 		.query<{ videoId: string }, [string]>(

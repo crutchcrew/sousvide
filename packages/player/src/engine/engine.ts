@@ -1226,6 +1226,16 @@ export class Player {
 		this.#events.onTracks?.({ audioLanguages: this.audioLanguages() })
 	}
 
+	/**
+	 * Where the viewer is, in seconds. A reload empties the element, which reads 0 until the new
+	 * stream has started, so until then it is where that stream will start: null when not known.
+	 */
+	public position(): number | null {
+		const unreached = this.#unreached()
+
+		return unreached === null ? this.#video.currentTime : (unreached.start ?? null)
+	}
+
 	/** The range playback can seek to; live streams move it. Empty before a load. */
 	public seekRange(): TimeRange {
 		if (this.#airplay) {
@@ -3068,7 +3078,9 @@ export class Player {
 					return
 				}
 
-				if (!this.#isLive && time > 0) {
+				if (this.#isLive) {
+					this.#startBehindEdge(time, loadId)
+				} else if (time > 0) {
 					video.currentTime = time
 				}
 
@@ -3082,6 +3094,39 @@ export class Player {
 		this.#setStatus('ready')
 		this.#refreshQualityLevels('remote')
 		this.#publishTracks()
+	}
+
+	/** Seeks the receiver to `offset` (negative) from the live edge, once it knows the window. */
+	#startBehindEdge(offset: number, loadId: number) {
+		if (offset >= 0) {
+			return
+		}
+
+		const video = this.#video
+		const events = ['durationchange', 'progress', 'canplay']
+
+		const seek = () => {
+			const { start, end } = this.seekRange()
+			const current = this.#airplay && loadId === this.#loadId
+
+			if (current && end <= start) {
+				return
+			}
+
+			for (const event of events) {
+				video.removeEventListener(event, seek)
+			}
+
+			if (current) {
+				video.currentTime = Math.max(start, end + offset)
+			}
+		}
+
+		for (const event of events) {
+			video.addEventListener(event, seek, { signal: this.#listeners.signal })
+		}
+
+		seek()
 	}
 
 	async #exitAirplay() {

@@ -5,7 +5,7 @@ import { strToU8, zipSync } from 'fflate'
 
 import { credentialsFactory } from './setup/factories'
 import { register } from './setup/helpers'
-import { importing } from './setup/import-section'
+import { chooseImportFile, importing } from './setup/import-section'
 
 const CHANNEL = `UC${'a'.repeat(22)}`
 
@@ -43,7 +43,7 @@ test.describe('file-first import', () => {
 
 		const exported = test.info().outputPath('export.json')
 		await write(exported, EXPORT)
-		await page.locator('input[type="file"]').setInputFiles(exported)
+		await chooseImportFile(page, exported)
 		await expect(page.getByText(/^Invidious export · /u)).toBeVisible()
 		await expect(page.getByText('Choose what to import')).toBeVisible()
 		await expect(page.getByText('1 channel', { exact: true })).toBeVisible()
@@ -73,7 +73,7 @@ test.describe('file-first import', () => {
 		await page.getByRole('button', { name: 'Skip setup' }).click()
 		await expect(page).toHaveURL(/\/$/u)
 		await page.goto('/account/data')
-		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-server.json')
+		await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
 		await expect(page.getByText(/^TubeHaus export · /u)).toBeVisible()
 		await expect(page.getByText(/1 saved position/u)).toContainText(
 			'Subscription groups, Shorts recommendations and YouTube Music',
@@ -126,7 +126,7 @@ test.describe('file-first import', () => {
 		await page.getByRole('button', { name: 'Skip setup' }).click()
 		await expect(page).toHaveURL(/\/$/u)
 		await page.goto('/account/data')
-		await page.locator('input[type="file"]').setInputFiles('tests/fixtures/tubehaus-browser.json')
+		await chooseImportFile(page, 'tests/fixtures/tubehaus-browser.json')
 		await page.getByRole('button', { name: 'Import watch history' }).click()
 		await expect(page.getByText('Import finished.')).toBeVisible()
 
@@ -146,7 +146,7 @@ test.describe('file-first import', () => {
 
 		const unknown = test.info().outputPath('notes.txt')
 		await write(unknown, 'not an export')
-		await page.locator('input[type="file"]').setInputFiles(unknown)
+		await chooseImportFile(page, unknown)
 
 		await expect(page.getByText('Data format is not recognized')).toBeVisible()
 		await expect(page.getByRole('link', { name: 'Report it on GitHub' })).toHaveAttribute(
@@ -167,7 +167,7 @@ test.describe('file-first import', () => {
 
 		const archive = test.info().outputPath('takeout.zip')
 		await write(archive, zipSync({ 'Takeout/Drive/notes.txt': strToU8('not YouTube') }))
-		await page.locator('input[type="file"]').setInputFiles(archive)
+		await chooseImportFile(page, archive)
 
 		await expect(page.getByRole('alert')).toContainText('We couldn’t read takeout.zip.')
 		await expect(page.getByRole('alert')).toContainText(

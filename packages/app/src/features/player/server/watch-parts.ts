@@ -163,7 +163,12 @@ export async function relatedPart({
 	now,
 	sources,
 }: WatchContext): Promise<NonNullable<WatchDocument['related']>> {
-	const { recommended } = await sources.document()
+	const { recommended, nextMissing } = await sources.document()
+
+	if (nextMissing) {
+		throw new Error('YouTube recommendations could not be loaded')
+	}
+
 	const cards = recommended.map((video) => relatedCard(video))
 
 	return cards.map((card) => nativeVideoCard(card, { origin, now }))

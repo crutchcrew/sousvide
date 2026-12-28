@@ -36,6 +36,10 @@ export interface Transport {
 
 export interface BonjourOptions extends BonjourService {
 	mdns?: MdnsOptions
+	/** Override the RFC 6762 probe interval (250 ms) in tests. */
+	probeIntervalMs?: number
+	/** Override the RFC 6762 second-announcement delay (1000 ms) in tests. */
+	reannounceDelayMs?: number
 }
 
 export interface BonjourInstance {

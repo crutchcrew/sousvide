@@ -29,6 +29,19 @@ export async function openAccountMenu(page: Page): Promise<void> {
 	await button.click()
 }
 
+/** Opens the sidebar. Right after a redirect its script may not have run yet, and a press on Menu is lost: press again. */
+export async function openSidebar(page: Page): Promise<void> {
+	const menu = page.getByRole('button', { name: 'Menu', exact: true })
+
+	await expect(async () => {
+		if ((await menu.getAttribute('aria-expanded')) !== 'true') {
+			await menu.click()
+		}
+
+		await expect(menu).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 })
+	}).toPass({ timeout: 15_000 })
+}
+
 /**
  * Puts a row of a long list in the middle of the screen and waits for it to stay there. Rows that
  * loaded on scroll have an estimated height until they are near the screen, so after a jump the
@@ -116,10 +129,18 @@ export async function cacheControlOf(page: Page, path: string): Promise<string |
 	return headers['cache-control']
 }
 
+/** Opens the shared e2e SQLite database with a busy timeout so parallel workers never trip `SQLITE_BUSY`. */
+export function openE2eDb(): Database {
+	expect(env.E2E_DATABASE_PATH).toBeTruthy()
+	const db = new Database(env.E2E_DATABASE_PATH)
+	db.run('PRAGMA busy_timeout = 5000;')
+
+	return db
+}
+
 /** Gives a registered user one subscription, so the home page builds a feed instead of the start-up prompt. */
 export function subscribeTo(username: string, channelId: string): void {
-	expect(env.E2E_DATABASE_PATH).toBeTruthy()
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 
 	const user = db
 		.query<{ id: string }, [string]>('select id from users where username = ?')
