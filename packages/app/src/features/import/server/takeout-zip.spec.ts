@@ -4,6 +4,8 @@ import { memoryUsage } from 'node:process'
 
 import { strToU8, zipSync } from 'fflate'
 
+import { singleDeflatedZip } from '#tests/helpers/zip'
+
 import { readTakeoutZip, type TakeoutArchive } from './takeout-zip'
 
 const ROOT = 'Takeout/YouTube and YouTube Music'
@@ -220,7 +222,11 @@ describe('Takeout ZIP', () => {
 	it('streams a decompression bomb of a history without holding it in memory', async () => {
 		const SIZE = 150 * 1024 * 1024
 		const GC_EVERY = 16 * 1024 * 1024
-		const archiveBlob = new Blob([zipSync({ 'history/watch-history.json': new Uint8Array(SIZE) })])
+
+		const archiveBlob = new Blob([
+			singleDeflatedZip('history/watch-history.json', new Uint8Array(SIZE)),
+		])
+
 		const compressed = archiveBlob.size
 
 		gc(true)

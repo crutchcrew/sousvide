@@ -1,0 +1,5 @@
+{
+	"extends": "./tsconfig.json",
+	"include": [".astro/types.d.ts", "src/**/*.d.ts", "src/**/*.svelte", "src/**/*.svelte.ts"],
+	"exclude": ["dist"]
+}

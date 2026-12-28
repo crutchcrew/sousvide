@@ -1,10 +1,7 @@
-import { env } from 'bun'
-import { Database } from 'bun:sqlite'
-
 import { expect, test } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
-import { register, subscribeTo } from './setup/helpers'
+import { openE2eDb, register, subscribeTo } from './setup/helpers'
 import { stubWatchPage } from './setup/long-lists'
 
 test.describe('home feed', () => {
@@ -28,8 +25,7 @@ test.describe('home feed', () => {
 		// Skipping sets the marker first and then leaves, so wait for the feed before navigating on.
 		await expect(page).toHaveURL(/\/$/u)
 
-		expect(env.E2E_DATABASE_PATH).toBeTruthy()
-		using db = new Database(env.E2E_DATABASE_PATH)
+		using db = openE2eDb()
 
 		const user = db
 			.query<{ id: string }, [string]>('select id from users where username = ?')
@@ -64,8 +60,7 @@ test.describe('home feed', () => {
 		await page.getByRole('button', { name: 'Skip setup' }).click()
 		await expect(page).toHaveURL(/\/$/u)
 
-		expect(env.E2E_DATABASE_PATH).toBeTruthy()
-		using db = new Database(env.E2E_DATABASE_PATH)
+		using db = openE2eDb()
 
 		const user = db
 			.query<{ id: string }, [string]>('select id from users where username = ?')
@@ -145,7 +140,7 @@ test.describe('home feed', () => {
 			subscribeTo(testUser.username, channelId)
 		}
 
-		using db = new Database(env.E2E_DATABASE_PATH)
+		using db = openE2eDb()
 		const now = Date.now()
 
 		// Two pages of videos, so a refresh has others to show.

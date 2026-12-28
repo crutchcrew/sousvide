@@ -1,0 +1,9 @@
+{
+	"extends": "./tsconfig.json",
+	"include": [
+		"src/**/*.d.ts",
+		"src/ui",
+		"tests/harness/composed-player.svelte",
+		"tests/harness/compose.ts"
+	]
+}

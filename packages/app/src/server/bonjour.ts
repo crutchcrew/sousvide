@@ -34,6 +34,8 @@ const MDNS_PORT = 5353
 
 const PROBE_INTERVAL_MS = 250
 
+const REANNOUNCE_DELAY_MS = 1000
+
 const MAX_ATTEMPTS = 10
 
 class BonjourResponder {
@@ -131,14 +133,15 @@ class BonjourResponder {
 	private scheduleProbe(): void {
 		clearTimeout(this.timer)
 		this.probes = 0
-		this.schedule(this.probe.bind(this), randomInt(PROBE_INTERVAL_MS + 1))
+		const interval = this.options.probeIntervalMs ?? PROBE_INTERVAL_MS
+		this.schedule(this.probe.bind(this), randomInt(interval + 1))
 	}
 
 	private probe(): void {
 		if (this.probes === 3) {
 			this.probed = true
 			this.announce()
-			this.schedule(this.announce.bind(this), 1000)
+			this.schedule(this.announce.bind(this), this.options.reannounceDelayMs ?? REANNOUNCE_DELAY_MS)
 			this.ready.resolve(this.label)
 
 			return
@@ -151,7 +154,7 @@ class BonjourResponder {
 			],
 		})
 		this.probes += 1
-		this.schedule(this.probe.bind(this), PROBE_INTERVAL_MS)
+		this.schedule(this.probe.bind(this), this.options.probeIntervalMs ?? PROBE_INTERVAL_MS)
 	}
 
 	private records(ttl?: number) {
