@@ -45,11 +45,16 @@ export function countText(section: ImportSection, count: number, messages: Impor
 	return exactText(messages[NOUNS[section]], count)
 }
 
-/** "12 KB", "3 MB". */
-export function formatSize(bytes: number): string {
+/** "12 kB", "3 MB", in units of 1024. */
+export function formatSize(bytes: number, locale: string): string {
 	const MB = 1024 * 1024
 
-	return bytes < MB ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${Math.round(bytes / MB)} MB`
+	const [size, unit] =
+		bytes < MB ? [Math.max(1, bytes / 1024), 'kilobyte'] : [bytes / MB, 'megabyte']
+
+	return new Intl.NumberFormat(locale, { style: 'unit', unit, maximumFractionDigits: 0 }).format(
+		size,
+	)
 }
 
 /** Only the kinds of data the file holds, with a count above zero, in the order they are shown. */

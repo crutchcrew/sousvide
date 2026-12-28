@@ -66,7 +66,7 @@
 		/** `preview` is null when reading failed, and set when the import did, so Try again repeats the right request. */
 		| { name: 'failed'; picked: Picked; message: string; preview: ImportPreview | null }
 
-	const { messages }: { messages: ImportMessages } = $props()
+	const { messages, locale }: { messages: ImportMessages; locale: string } = $props()
 
 	const id = $props.id()
 
@@ -134,7 +134,7 @@
 		const size = files.reduce((total, file) => total + file.size, 0)
 
 		if (size > MAX_UPLOAD_BYTES) {
-			pickProblem = `${uploadName(files, messages)} is over ${formatSize(MAX_UPLOAD_BYTES)}, the most one import takes.`
+			pickProblem = `${uploadName(files, messages)} is over ${formatSize(MAX_UPLOAD_BYTES, locale)}, the most one import takes.`
 
 			return
 		}
@@ -344,7 +344,7 @@
 			<TonalNotice tone="error" role="alert">{pickProblem}</TonalNotice>
 		{/if}
 	{:else if stage.name === 'reading'}
-		{@render fileBox(stage.picked, formatSize(stage.picked.size))}
+		{@render fileBox(stage.picked, formatSize(stage.picked.size, locale))}
 		<div role="status" class="flex flex-col gap-2">
 			<Progress value={null} label="Reading {stage.picked.name}…" />
 			<div>
@@ -373,7 +373,7 @@
 	{:else if stage.name === 'preview'}
 		{@const preview = stage.preview}
 		{@const picked = stage.picked}
-		{@render fileBox(picked, `${preview.format} export · ${formatSize(picked.size)}`)}
+		{@render fileBox(picked, `${preview.format} export · ${formatSize(picked.size, locale)}`)}
 		{#if preview.format === 'TubeHaus'}
 			<p class="m-0 text-field-note text-muted-foreground">
 				{#if preview.positions}
@@ -460,7 +460,7 @@
 			</TonalNotice>
 		{/if}
 	{:else if stage.name === 'importing' || stage.name === 'warming'}
-		{@render fileBox(stage.picked, formatSize(stage.picked.size))}
+		{@render fileBox(stage.picked, formatSize(stage.picked.size, locale))}
 		<div role="status" aria-label="Import progress" class="flex flex-col gap-2">
 			{#if stage.name === 'warming'}
 				<WarmingProgress class="max-w-none" progress={stage.progress} />
@@ -481,7 +481,7 @@
 		{@const result = stage.result}
 		{@render fileBox(
 			stage.picked,
-			`${result.format ?? ''} export · ${formatSize(stage.picked.size)}`,
+			`${result.format ?? ''} export · ${formatSize(stage.picked.size, locale)}`,
 		)}
 		<TonalNotice tone="ok" role="status">
 			<strong>Import finished.</strong> These were added to your library on this instance.
@@ -515,7 +515,7 @@
 	{:else}
 		{@const picked = stage.picked}
 		{@const failedPreview = stage.preview}
-		{@render fileBox(picked, formatSize(picked.size))}
+		{@render fileBox(picked, formatSize(picked.size, locale))}
 		<TonalNotice tone="error" role="alert">
 			<strong>We couldn’t {failedPreview === null ? 'read' : 'import'} {picked.name}.</strong>
 			Nothing was added.

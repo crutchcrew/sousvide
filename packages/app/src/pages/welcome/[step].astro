@@ -103,7 +103,7 @@ const { preferences } = user
 			)}
 			{step === 'import' && (
 				<WelcomeImportStep>
-					<ImportFile client:load messages={importMessages()} />
+					<ImportFile client:load messages={importMessages()} locale={getLocale()} />
 				</WelcomeImportStep>
 			)}
 			{step === 'player' && (

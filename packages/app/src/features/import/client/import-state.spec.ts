@@ -80,9 +80,10 @@ describe('import state', () => {
 		})
 
 		it('formats sizes', () => {
-			expect(formatSize(100)).toBe('1 KB')
-			expect(formatSize(12 * 1024)).toBe('12 KB')
-			expect(formatSize(3 * 1024 * 1024)).toBe('3 MB')
+			expect(formatSize(100, 'en')).toBe('1 kB')
+			expect(formatSize(12 * 1024, 'en')).toBe('12 kB')
+			expect(formatSize(3 * 1024 * 1024, 'en')).toBe('3 MB')
+			expect(formatSize(3 * 1024 * 1024, 'ru')).toMatch(/^3\sМБ$/u)
 		})
 	})
 })

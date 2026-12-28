@@ -89,7 +89,7 @@ const { preferences } = user
 									one-time copy. Nothing is synced back.
 								</p>
 							</div>
-							<ImportFile client:load messages={importMessages()} />
+							<ImportFile client:load messages={importMessages()} locale={getLocale()} />
 						</section>
 						<section aria-labelledby="export-heading" class="flex max-w-xl flex-col gap-4">
 							<div class="flex flex-col gap-1">
