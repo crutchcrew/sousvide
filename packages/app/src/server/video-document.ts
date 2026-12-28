@@ -1,12 +1,19 @@
+import { invariant } from '@crutchcrew/invariant'
+
 import { withoutAislistChannels, type AislistOptions } from './aislist'
-import { cached, evictCached, recordYoutubeRequest } from './cache'
+import { cachedFor, evictCached, recordYoutubeRequest } from './cache'
 import { db as defaultDb } from './db'
 import type { LibraryDb as Db } from './db/types'
 import { probeHlsMaster } from './hls-probe'
 import { HttpError } from './http'
 import { guard } from './upstream'
 import { getVideoInfo, type VideoInfo } from './video'
-import { basicMetadata, liveMetadata, publishMetadata } from './video-document-metadata'
+import {
+	basicMetadata,
+	liveMetadata,
+	publishMetadata,
+	withVideoInfo,
+} from './video-document-metadata'
 import { parseNext, rawText } from './video-document-next'
 import type {
 	DocumentFormat,
@@ -109,6 +116,7 @@ export function parseVideoDocument(
 		hlsManifestUrl: playable || playability.status === 'drm' ? media.hlsManifestUrl : '',
 		playability,
 		...extra,
+		nextMissing: false,
 		player,
 	}
 }
@@ -127,7 +135,7 @@ async function requestVideo(
 ): Promise<DocumentResponse> {
 	const innertube = await youtube()
 
-	return guard('innertube-browse', async () => {
+	return guard(path === '/player' ? 'innertube-document' : 'innertube-browse', async () => {
 		recordYoutubeRequest()
 
 		const response = await withTimeout(
@@ -149,35 +157,12 @@ async function requestVideo(
 	})
 }
 
-/*
- * The VISIONOS player response carries no microformat, so the publish date, category and live start
- * come from the video info the web watch page reads. A microformat value, when present, wins.
- */
-function isoOrNull(ms: number | null): string | null {
-	return ms !== null && Number.isFinite(ms) ? new Date(ms).toISOString() : null
-}
-
-function withVideoInfo(document: VideoDocument, info: VideoInfo | null): VideoDocument {
-	if (info === null) {
-		return document
-	}
-
-	const published = isoOrNull(info.publishedAt)
-
-	return {
-		...document,
-		publishDate:
-			document.publishDate === '' && published !== null ? published : document.publishDate,
-		genre: document.genre === '' ? (info.genre ?? '') : document.genre,
-		startedAt: info.isLive ? isoOrNull(info.startedAt) : null,
-	}
-}
-
 const HLS_UNAVAILABLE_REASON = 'HLS playlists are not available for this video yet'
 
 interface DocumentLoaders {
 	probe?: typeof probeHlsMaster
 	loadInfo?: (videoId: string) => Promise<VideoInfo | null>
+	progressiveTimeoutMs?: number
 }
 
 /* An unavailable video has no info; the document keeps its empty values then. */
@@ -190,21 +175,25 @@ async function loadVideoInfo(videoId: string): Promise<VideoInfo | null> {
 /*
  * The client asked for the progressive itag 18 MP4, the one format the video document adds to the
  * VISIONOS response (which lists none). Measured 2026-11-14 on `7JOW7TTOGfI`, `aqz-KE-bpKQ` and
- * `dQw4w9WgXcQ`: googlevideo serves the ANDROID URL in full, an open-ended `Range: bytes=0-`
- * included, which is what AVPlayer sends. The ANDROID_VR URL asked for before answered 403 to any
- * range ending past the first 3.67 MiB of 40.6 (about a minute), or to every request, and a WEB PO
- * token in `pot` did not change that.
+ * `dQw4w9WgXcQ`: googlevideo serves the ANDROID URL in full (open-ended `Range: bytes=0-`), whereas
+ * ANDROID_VR answered 403 past 3.67 MiB even with a WEB PO token.
  */
 const PROGRESSIVE_CLIENT = 'ANDROID'
 
+/*
+ * A normal /next takes 0.2 to 1 s; a refused one hung 9 s before its 403 on 2026-12-24.
+ * These extras must not hold up a playable video.
+ */
+const NEXT_TIMEOUT_MS = 3000
+
 export async function fetchVideoDocument(
 	videoId: string,
-	request: DocumentRequest = async (path, client) => {
-		const response = await requestVideo(videoId, path, client)
-
-		return response
-	},
-	{ probe = probeHlsMaster, loadInfo = loadVideoInfo }: DocumentLoaders = {},
+	request: DocumentRequest = async (path, client) => requestVideo(videoId, path, client),
+	{
+		probe = probeHlsMaster,
+		loadInfo = loadVideoInfo,
+		progressiveTimeoutMs = 800,
+	}: DocumentLoaders = {},
 ): Promise<VideoDocument> {
 	const visionos = request('/player', 'VISIONOS')
 
@@ -219,19 +208,26 @@ export async function fetchVideoDocument(
 
 	const [player, next, android, health, info] = await Promise.all([
 		visionos,
-		request('/next', 'WEB'),
-		withTimeout(request('/player', PROGRESSIVE_CLIENT), 800).catch(() => null),
+		withTimeout(request('/next', 'WEB'), NEXT_TIMEOUT_MS).catch((error) => {
+			const reason = error instanceof Error ? error.message : 'Unknown error'
+			invariant.warn('[video-document] /next', videoId, reason)
+
+			return null
+		}),
+		withTimeout(request('/player', PROGRESSIVE_CLIENT), progressiveTimeoutMs).catch(() => null),
 		probed,
 		loadInfo(videoId),
 	])
 
 	const document = withVideoInfo(
-		parseVideoDocument(player.player ?? {}, next.next ?? {}, android?.player ?? null),
+		parseVideoDocument(player.player ?? {}, next?.next ?? {}, android?.player ?? null),
 		info,
 	)
 
+	document.nextMissing = next === null
+
 	/* The chapters, the like count and the AI label are in the same response: nobody asks `/next` for them again. */
-	if (next.next !== undefined) {
+	if (next?.next !== undefined) {
 		primeWatchNext(videoId, next.next)
 	}
 
@@ -288,8 +284,10 @@ export async function getVideoDocument(
 
 	await beginPlayback()
 
-	const document = await cached(`video:document:${videoId}`, 10 * 60_000, async () =>
-		loadVideoDocument(videoId),
+	const document = await cachedFor(
+		`video:document:${videoId}`,
+		(value) => (value.nextMissing ? 60_000 : 10 * 60_000),
+		async () => loadVideoDocument(videoId),
 	)
 
 	const recommended = hideAiChannels

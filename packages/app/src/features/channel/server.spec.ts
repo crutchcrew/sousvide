@@ -23,7 +23,7 @@ import {
 	type ChannelInfo,
 	type Upload,
 } from '#/server/channel'
-import { channelsTable, videosTable } from '#/server/db/schema/youtube'
+import { channelsTable, videoDetailsTable, videosTable } from '#/server/db/schema/youtube'
 import { upsertVideo } from '#/server/library'
 import { circuitStates } from '#/server/upstream'
 import { UnavailableVideoError, type VideoInfo } from '#/server/video'
@@ -1457,6 +1457,77 @@ describe('channel server', () => {
 
 				expect(availability(privateId)).toEqual({ unlisted: false, unavailable: true })
 				expect(getBasicInfo.mock.calls).toEqual([[privateId]])
+			})
+
+			it('stops storing an ended stream as live once the channel no longer lists it', async () => {
+				const streamChannelId = 'UCendedstream00000000k00'
+				const endedId = 'endedStream'
+				const scheduledId = 'nextStream1'
+
+				for (const [id, scheduledAt] of [
+					[endedId, null],
+					[scheduledId, new Date(Date.now() + 3_600_000)],
+				] as const) {
+					upsertVideo(
+						{
+							id,
+							channelId: streamChannelId,
+							title: 'Stored while live',
+							type: 'livestream',
+							scheduledAt,
+							publishedAt: new Date(Date.now() - 80 * 24 * 3_600_000),
+						},
+						tabDb,
+					)
+				}
+
+				/* As many newer uploads as one refresh asks about, all due again: they must not push it out. */
+				const dueAgain = Array.from({ length: 5 }, (_, index) => `dueAgain${index}00`)
+
+				for (const id of dueAgain) {
+					upsertVideo(
+						{
+							id,
+							channelId: streamChannelId,
+							title: 'Still public',
+							type: 'video',
+							publishedAt: new Date(Date.now() - 3_600_000),
+						},
+						tabDb,
+					)
+					tabDb
+						.insert(videoDetailsTable)
+						.values({ videoId: id, fetchedAt: new Date(Date.now() - 2 * 3_600_000) })
+						.run()
+				}
+
+				const endedPlayer = mock(async (id: string) =>
+					videoInfoFactory.build({
+						id,
+						channelId: streamChannelId,
+						type: id === endedId ? 'vod' : 'video',
+						unlisted: id === endedId,
+					}),
+				)
+
+				mockRssEntries(['listedVid01'])
+				const spy = mockTab(async () => ({ videos: [tabNode('listedVid01')] }))
+				await refreshChannel(streamChannelId, {
+					streams: false,
+					db: tabDb,
+					fetchFromYoutube: endedPlayer,
+				})
+				spy.mockRestore()
+
+				const types = tabDb
+					.select({ id: videosTable.id, type: videosTable.type, unlisted: videosTable.unlisted })
+					.from(videosTable)
+					.where(eq(videosTable.channelId, streamChannelId))
+					.all()
+
+				expect(types).toContainEqual({ id: endedId, type: 'vod', unlisted: true })
+				expect(endedPlayer.mock.calls).toHaveLength(5)
+				expect(endedPlayer.mock.calls.flat()).not.toContain(scheduledId)
 			})
 
 			it('marks the first copy of a channel whose only listed video is its reupload', async () => {

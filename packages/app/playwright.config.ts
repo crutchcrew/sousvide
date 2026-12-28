@@ -1,5 +1,5 @@
 import { argv, env, spawnSync } from 'bun'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test'
@@ -70,10 +70,17 @@ const websiteServer: WebServer = {
 	timeout: 30_000,
 }
 
+const halfCores = Math.floor(availableParallelism() / 2)
+
+const workers = env.CI === undefined ? Math.min(4, Math.max(2, halfCores)) : 2
+
 export default defineConfig({
 	testDir: './tests/e2e',
 	fullyParallel: false,
-	workers: 1,
+	// Specs are isolated per user/IP and share SQLite in WAL mode; two workers per CI shard avoid
+	// saturating a 4-vCPU runner alongside the three webServers while keeping local runs fast.
+	// The nightly playback run measures the time to the first frame, so its specs run one at a time.
+	workers: nightly ? 1 : workers,
 	timeout: 90_000,
 	expect: { timeout: 15_000 },
 	reporter: [['list'], ['html', { open: 'never' }]],

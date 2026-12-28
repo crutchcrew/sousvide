@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
+import { playBlack } from './setup/black-stream'
 import { openAccountMenu } from './setup/helpers'
 import {
 	FEED_VIDEO,
@@ -27,15 +28,21 @@ async function endPrivate(page: Page): Promise<void> {
 	await expect(indicator(page)).toHaveCount(0)
 }
 
-/** The offline videos have no streams, so the element is told it plays, and then paused at `seconds`. */
+/** Has the video, once it plays its black stream, say it plays and then pauses at exactly `seconds`. */
 async function playTo(page: Page, seconds: number): Promise<void> {
-	await page.locator('video').evaluate((video: HTMLVideoElement, at) => {
-		video.currentTime = at
+	const video = page.locator('video')
+
+	await expect
+		.poll(async () => video.evaluate((element: HTMLVideoElement) => element.played.length))
+		.toBeGreaterThan(0)
+	await video.evaluate((element: HTMLVideoElement, at) => {
+		element.pause()
+		element.currentTime = at
 		// The element itself stays paused, and one that says so hasn't played.
-		Object.defineProperty(video, 'paused', { configurable: true, value: false })
-		video.dispatchEvent(new Event('playing'))
-		Reflect.deleteProperty(video, 'paused')
-		video.dispatchEvent(new Event('pause'))
+		Object.defineProperty(element, 'paused', { configurable: true, value: false })
+		element.dispatchEvent(new Event('playing'))
+		Reflect.deleteProperty(element, 'paused')
+		element.dispatchEvent(new Event('pause'))
 	}, seconds)
 }
 
@@ -76,6 +83,7 @@ test.describe('private session', () => {
 		// The server would ask YouTube for these itself, past the preload.
 		await context.route(/\/(?:img|vi|ggpht)\//u, async (route) => route.abort())
 		await context.route(/^(?!http:\/\/127\.0\.0\.1:)/u, async (route) => route.abort())
+		await playBlack(context, instance.baseURL)
 		page = await context.newPage()
 	})
 
@@ -170,7 +178,7 @@ test.describe('private session', () => {
 				await release.promise
 			}
 
-			await route.continue()
+			await route.fallback()
 		})
 		await playTo(page, 70)
 		await held

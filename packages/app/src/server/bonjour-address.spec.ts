@@ -12,6 +12,8 @@ const settings = { name: 'Living Room', origin: 'https://sousvide.home.arpa', po
 
 const { name } = settings
 
+const responderSettings = { ...settings, probeIntervalMs: 5 }
+
 describe('Bonjour address record', () => {
 	it('answers an address query with the single outgoing address only', () => {
 		const address = { type: 'A' as const, name: host, ttl: 120, flush: true, data: '192.168.1.4' }
@@ -67,7 +69,7 @@ describe('Bonjour address record', () => {
 			const socket = fakeSocket()
 
 			const responder = startBonjour(
-				settings,
+				responderSettings,
 				() => socket,
 				async () => outgoing,
 			)

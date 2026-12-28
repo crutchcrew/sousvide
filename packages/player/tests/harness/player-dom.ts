@@ -18,7 +18,7 @@ class FakeEngine {
 	public readonly load: Mock<(videoId: string, startTime?: number) => Promise<void>>
 	public readonly events: PlayerEvents
 	/** What the player says about keeping and resuming the video's position. */
-	public readonly position: EngineArguments[4]
+	public readonly positions: EngineArguments[4]
 	public readonly dispose = mock(async () => {
 		// Nothing loaded, so nothing to release.
 	})
@@ -35,11 +35,14 @@ class FakeEngine {
 		// The fake keeps no autoplay record.
 	})
 
+	public readonly position: Mock<() => number | null>
+
 	public constructor(...args: EngineArguments) {
-		const { 2: events = {}, 4: position } = args
+		const { 0: video, 2: events = {}, 4: positions } = args
 
 		this.events = events
-		this.position = position
+		this.positions = positions
+		this.position = mock(() => video.currentTime)
 		this.load = mock(async () => {
 			events.onStatus?.('ready')
 		})
