@@ -3,6 +3,11 @@ import { expect, test } from '@playwright/test'
 import { signUpWithLibrary, startFormattingInstance } from './setup/formatting'
 import { FORMATTING_CHANNEL, FORMATTING_VIDEOS } from './setup/formatting-ids'
 
+/* Written by the Bun that also runs the server: whether Arabic puts a comma in it depends on the platform's ICU. */
+const date = new Intl.DateTimeFormat('ar', { dateStyle: 'long', timeZone: 'UTC' }).format(
+	Date.UTC(2026, 2, 6),
+)
+
 /** Intl puts no-break spaces between the parts of a number. */
 function plainSpaces(html: string): string {
 	return html.replaceAll(/&nbsp;|\s/gu, ' ')
@@ -57,15 +62,11 @@ test.describe('numbers, dates and plurals', () => {
 		}
 
 		await expectOn('/feed/subscriptions', ['1 قناة', '1.2 ألف مشاهدة', 'قبل 3 ساعات'])
-		await expectOn('/feed/history', ['6 مارس، 2026'])
+		await expectOn('/feed/history', [date])
 		await expectOn('/feed/playlists', ['3 فيديوهات'])
-		await expectOn(`/playlist?list=${list}`, ['3 فيديوهات', 'آخر تحديث: 6 مارس، 2026'])
+		await expectOn(`/playlist?list=${list}`, ['3 فيديوهات', `آخر تحديث: ${date}`])
 		await expectOn(`/channel/${FORMATTING_CHANNEL}`, ['1.2 مليون مشترك', '3 فيديوهات'])
-		await expectOn(`/watch?v=${FORMATTING_VIDEOS[0]}`, [
-			'1,234 مشاهدة',
-			'6 مارس، 2026',
-			'3 تعليقات',
-		])
+		await expectOn(`/watch?v=${FORMATTING_VIDEOS[0]}`, ['1,234 مشاهدة', date, '3 تعليقات'])
 
 		// The comments load in the browser, which picks the plural forms itself
 		await page.getByRole('heading', { name: 'Comments' }).scrollIntoViewIfNeeded()
