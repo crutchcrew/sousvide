@@ -156,17 +156,17 @@ One document carries everything the watch screen and the player need. The app lo
 ```
 
 - **Parts.** `video`, `channel`, `counts`, `viewer`, `preferences`, `playback`, `ticket`,
-  `segments`, `related` and `comments`. A part that was not asked for is left out of the answer;
+  `segments`, `dearrow`, `related` and `comments`. A part that was not asked for is left out of the answer;
   `id`, `pending` and `errors` are always there.
 - **Null.** A part is null when it failed (its error is in `errors`), when it is listed in
   `pending`, or when the part itself says so: `viewer` and `ticket` for a caller who has none,
-  `segments` with SponsorBlock off, `comments` while nothing is stored for the video.
+  `segments` with SponsorBlock off, `dearrow` without a voted title, `comments` while nothing is stored for the video.
 - **`errors`** maps a part to `{ code, message }`. The codes are `UNPLAYABLE`, `UPCOMING`,
   `TICKET_REQUIRED`, `RATE_LIMITED`, `BLOCKED` and `UPSTREAM`. The answer stays 200.
 - **`pending`** names the parts whose slow lookups were not in when the rest of the document was.
-  SponsorBlock, the dislike count and the channel page get 600 ms once everything else is ready; a live count is
+  SponsorBlock, DeArrow, the dislike count and the channel page get 600 ms once everything else is ready; a live count is
   taken only if it is already there. The lookups keep running into the cache, so asking again is
-  cheap, and a request for nothing but `channel`, `counts` and `segments` waits for them. A pending
+  cheap, and a request for nothing but `channel`, `counts`, `segments` and `dearrow` waits for them. A pending
   `counts` or `channel` is still answered: its late fields (`dislikes`, `liveViewers`; `handle`)
   are null and say nothing yet.
 
@@ -180,6 +180,7 @@ One document carries everything the watch screen and the player need. The app lo
 | `playback`    | The `Playback` document ([its type](https://github.com/crutchcrew/sousvide/blob/main/packages/player/src/playback.ts)) with `progressive`, below. Null with `errors.playback` when it cannot be resolved.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `ticket`      | A string for an anonymous caller on a public instance, else null. See the gate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `segments`    | Every SponsorBlock segment of the video, unfiltered: `{ id, category, action, start, end }`, seconds. The client applies `preferences.sponsorblockCategories`. Null when `preferences.sponsorblock` is false. A SponsorBlock outage answers `[]`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `dearrow`     | `{ title }`, the title DeArrow users voted for, to show in place of `video.title`. Null when there is none, when the caller turned DeArrow titles off, and when the instance has DeArrow off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `related`     | Video cards, the shape every list uses, from YouTube's recommendations. `/next` gives no type for them, so `type` is `video`. Null with `errors.related` when YouTube refuses the request for them; the video still plays.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `comments`    | The teaser `{ count, disabled, preview }` from the stored comments, `preview` being the top comment or null. The part reads the store and never asks YouTube, so it is null while nothing is stored. The first fetch of a video starts the import of its top comments in the background, and the part is read last: a first request for the whole document usually has the teaser already, but a client must take null for "not yet" and may ask again. A request for `?parts=comments` alone fetches nothing, so it stays null for a video the server has never seen. A stream that is live is not imported: its teaser is null until someone reads `GET /api/watch/:id/comments`, and then `{ count: null, disabled: true, preview: null }`, because a live stream has a chat and no comments. |
 
@@ -227,7 +228,7 @@ failed load as "this video has no progressive stream".
   else it is null with `TICKET_REQUIRED`. `ticket` renews the one in the header for up to 15 minutes,
   even if it has expired, until 6 hours after it was first issued. If it cannot be renewed, `ticket`
   is null with `TICKET_REQUIRED`.
-- A request that asks for `playback`, `ticket`, `segments` or `counts` takes one token of the player
+- A request that asks for `playback`, `ticket`, `segments`, `dearrow` or `counts` takes one token of the player
   limit (a burst of 20, then 1 every 3 seconds), however many of them it names and whoever calls.
   With the limit spent, those parts are null with `RATE_LIMITED` and the response carries
   `Retry-After`; the other parts are answered.
@@ -237,7 +238,7 @@ failed load as "this video has no progressive stream".
 **How clients use it.** The app makes one request without `parts`, plays `playback`
 (`airplay.url` for AVPlayer, the manifest or the SABR session for an engine, `progressive` as the
 last resort) and polls `?parts=counts` for a live count. The web page renders `video`, `channel`,
-`counts`, `viewer` and `preferences`; its player then makes one request,
+`counts`, `viewer`, `preferences`, `dearrow` and `related`; its player then makes one request,
 `?parts=playback,segments`, switches protocol with `?parts=playback&protocol=sabr` and renews its
 ticket with `?parts=ticket`.
 

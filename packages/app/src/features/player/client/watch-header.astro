@@ -1,6 +1,9 @@
 ---
-import { AudioLinesIcon, BotIcon, Clock4Icon, RadioIcon } from '@lucide/svelte'
+import { ArrowLeftRightIcon, AudioLinesIcon, BotIcon, Clock4Icon, RadioIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
 import { formatDate, formatExact, formatShortAge } from '@sousvide/ui/format'
+
+import * as m from '#/server/i18n/paraglide/messages'
 
 import ViewCount from '#/components/view-count.astro'
 
@@ -9,11 +12,13 @@ import type { WatchDocument } from '../api'
 interface Props {
 	/** The watch document's parts the header reads. `counts` is null when it failed. */
 	watch: Pick<WatchDocument, 'id' | 'counts'> & { video: NonNullable<WatchDocument['video']> }
+	/** The title DeArrow users voted for, shown until the viewer asks for the original; null without one. */
+	dearrowTitle?: string | null
 	/** Public mode, anonymous: the page's playback ticket, which the live poll sends until the player renews it. */
 	ticket?: string | null
 }
 
-const { watch, ticket = null } = Astro.props
+const { watch, dearrowTitle = null, ticket = null } = Astro.props
 
 const { id, video, counts = null } = watch
 
@@ -38,9 +43,25 @@ if (video.type !== 'station') {
 ---
 
 <header class="mt-3 flex min-w-0 flex-col gap-1 text-foreground" data-video-title>
-	<h1 class="text-[1.0625rem] leading-[1.2] font-semibold tracking-[-0.01em] wrap-break-word tablet:text-[1.25rem]">
-		{video.title}
-	</h1>
+	<div class="flex items-start gap-1">
+		<h1 class="min-w-0 text-[1.0625rem] leading-[1.2] font-semibold tracking-[-0.01em] wrap-break-word tablet:text-[1.25rem]">
+			{dearrowTitle ?? video.title}
+		</h1>
+		{dearrowTitle !== null && (
+			<Button
+				variant="ghost"
+				size="sm"
+				icon
+				aria-label={m.watch_show_original_title()}
+				title={m.watch_show_original_title()}
+				aria-pressed="false"
+				data-original-title={video.title}
+				class="-my-1 aria-pressed:bg-ghost-hover aria-pressed:text-accent"
+			>
+				<ArrowLeftRightIcon aria-hidden="true" class="size-4" />
+			</Button>
+		)}
+	</div>
 	<div class="flex flex-wrap items-center gap-1.5 text-label-sm font-normal text-muted-foreground">
 		{video.type === 'station' ? (
 			<span class="badge badge-pill badge-red font-semibold uppercase">
@@ -105,32 +126,84 @@ if (video.type !== 'station') {
 		return rendered === undefined || TICKET_HEADER in held ? held : { [TICKET_HEADER]: rendered }
 	}
 
+	/**
+	 * Keeps the heading, the tab title and the OS media controls on one title: DeArrow's, or the
+	 * original when there is no other or the viewer asked for it. Returns what a rename calls.
+	 */
+	function followTitle(heading: Element): (original: string) => void {
+		const toggle = document.querySelector<HTMLElement>('[data-original-title]')
+		const rendered = heading.textContent?.trim() ?? ''
+		let original = toggle?.dataset.originalTitle ?? rendered
+
+		// The tab title is the title plus the layout's suffix, which every change keeps. Read from the
+		// element: `document.title` collapses the spaces that `rendered` still has.
+		const tabTitle = document.querySelector('title')?.textContent ?? ''
+
+		const suffix =
+			rendered && tabTitle.startsWith(rendered) ? tabTitle.slice(rendered.length) : null
+
+		function show() {
+			const title = toggle?.ariaPressed === 'false' ? rendered : original
+
+			heading.textContent = title
+
+			if (suffix !== null) {
+				document.title = title + suffix
+			}
+
+			if ('mediaSession' in navigator) {
+				navigator.mediaSession.metadata = new MediaMetadata({ title })
+			}
+		}
+
+		toggle?.addEventListener('click', () => {
+			toggle.ariaPressed = toggle.ariaPressed === 'true' ? 'false' : 'true'
+			show()
+		})
+
+		show()
+
+		return (latest) => {
+			if (latest !== original) {
+				original = latest
+				show()
+			}
+		}
+	}
+
 	/** Aborted when the page is left, which stops that page's poll. */
 	let page = new AbortController()
 
-	document.addEventListener('astro:before-swap', () => page.abort())
+	document.addEventListener('astro:before-swap', () => {
+		page.abort()
+
+		if ('mediaSession' in navigator) {
+			navigator.mediaSession.metadata = null
+		}
+	})
 
 	document.addEventListener('astro:page-load', async () => {
 		const el = document.querySelector('[data-live-viewers]')
 		const heading = document.querySelector('[data-video-title] h1')
 
-		if (!(el instanceof HTMLElement) || heading === null) {
+		if (heading === null) {
+			return
+		}
+
+		const rename = followTitle(heading)
+
+		if (!(el instanceof HTMLElement)) {
 			return
 		}
 
 		page = new AbortController()
 		const { signal } = page
-		// The tab title is the title plus the layout's suffix, which a rename keeps.
-		let title = heading.textContent?.trim() ?? ''
-
-		const suffix =
-			title && document.title.startsWith(title) ? document.title.slice(title.length) : null
 
 		/**
-		 * False once the stream has ended (no count) or the page was left, so polling stops. The elements
-		 * come as parameters: TypeScript drops a narrowing inside a function declaration.
+		 * False once the stream has ended (no count) or the page was left, so polling stops. The element
+		 * comes as a parameter: TypeScript drops a narrowing inside a function declaration.
 		 */
-		async function refresh(counter: HTMLElement, titleHeading: Element): Promise<boolean> {
+		async function refresh(counter: HTMLElement): Promise<boolean> {
 			try {
 				const { counts } = await fetchWatchParts(counter.dataset.liveViewers ?? '', ['counts'], {
 					headers: pollHeaders(counter),
@@ -146,15 +219,8 @@ if (video.type !== 'station') {
 					return true
 				}
 
-				const latest = counts.liveTitle
-
-				if (latest && latest !== title) {
-					title = latest
-					titleHeading.textContent = latest
-
-					if (suffix !== null) {
-						document.title = latest + suffix
-					}
+				if (counts.liveTitle) {
+					rename(counts.liveTitle)
 				}
 
 				if (counts.liveViewers === null) {
@@ -186,13 +252,13 @@ if (video.type !== 'station') {
 			signal.addEventListener('abort', start, { once: true })
 		})
 
-		if (signal.aborted || !(await refresh(el, heading))) {
+		if (signal.aborted || !(await refresh(el))) {
 			return
 		}
 
 		// A hidden tab skips the tick. Ticks never overlap: the fetch times out well within one.
 		const timer = setInterval(async () => {
-			if (!document.hidden && !(await refresh(el, heading))) {
+			if (!document.hidden && !(await refresh(el))) {
 				clearInterval(timer)
 			}
 		}, POLL_MS)

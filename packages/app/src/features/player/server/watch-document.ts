@@ -15,7 +15,13 @@ import {
 	type WatchImages,
 } from './watch-parts'
 import { partError, playbackError, playbackPart } from './watch-playback'
-import { channelPart, countsPart, segmentsPart, startSlowLookups } from './watch-slow-parts'
+import {
+	channelPart,
+	countsPart,
+	dearrowPart,
+	segmentsPart,
+	startSlowLookups,
+} from './watch-slow-parts'
 import { NoVideoError, watchSources, type WatchFailure } from './watch-sources'
 
 /** The parts that load the video document whatever else was asked for. */
@@ -111,7 +117,7 @@ function partRunner(context: WatchContext, asked: readonly WatchPart[], gate: Wa
  *   `/next`) run once, when the first part asks: a refresh of one part pays for nothing else.
  * - A part that fails is null with its error in `errors`. Only the video itself failing fails the
  *   document: that is the return value (`WatchFailure`), not a part error.
- * - SponsorBlock, the dislike count and the channel page get `budgetMs`, and a live count is taken
+ * - SponsorBlock, DeArrow, the dislike count and the channel page get `budgetMs`, and a live count is taken
  *   only if it is in when the rest is. A part left behind is listed in `pending` and keeps loading
  *   into the cache. A request for nothing but those parts waits for them (`watch-budget.ts`).
  * - The gate is the caller's: `gate.refused` names the parts this caller may not have.
@@ -146,6 +152,7 @@ export async function loadWatchDocument<Teaser>(
 		channel: wants('channel'),
 		counts: wants('counts'),
 		segments: wants('segments'),
+		dearrow: wants('dearrow'),
 	})
 
 	if (wants('video')) {
@@ -165,10 +172,11 @@ export async function loadWatchDocument<Teaser>(
 			wants('channel') ? context.sources.document().catch(() => null) : null,
 		])
 
-		const [channel, counts, segments, comments] = await Promise.all([
+		const [channel, counts, segments, dearrow, comments] = await Promise.all([
 			run('channel', channelPart, context, slow, deadlines),
 			run('counts', countsPart, context, slow, deadlines),
 			run('segments', segmentsPart, slow, deadlines),
+			run('dearrow', dearrowPart, slow, deadlines),
 			run('comments', lookups.comments, videoId, { origin, now }),
 		])
 
@@ -183,6 +191,7 @@ export async function loadWatchDocument<Teaser>(
 			playback,
 			ticket: asked.includes('ticket') ? gate.ticket : undefined,
 			segments,
+			dearrow,
 			related,
 			comments,
 			pending: deadlines.missed(),

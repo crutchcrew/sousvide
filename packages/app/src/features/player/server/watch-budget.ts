@@ -1,7 +1,7 @@
 import { WATCH_PARTS, type WatchPart } from '../api'
 
 /**
- * How long the watch document waits for SponsorBlock, Return YouTube Dislike and the channel page
+ * How long the watch document waits for SponsorBlock, DeArrow, Return YouTube Dislike and the channel page
  * once everything else is in. Measured on 2026-11-14 over 30 uncached lookups each: SponsorBlock
  * p50 272 ms, p95 395 ms, max 451 ms; RYD p50 18 ms, p95 142 ms, max 295 ms. 600 ms is the slowest
  * answer seen plus a third, and well under the 1.5 s each lookup allows itself before giving up.
@@ -16,7 +16,7 @@ export const MISSED = Symbol('missed')
 export type Missed = typeof MISSED
 
 /** The parts whose lookups a document may leave behind. A request for nothing else waits for them. */
-const SLOW_PARTS = new Set<WatchPart>(['channel', 'counts', 'segments'])
+const SLOW_PARTS = new Set<WatchPart>(['channel', 'counts', 'segments', 'dearrow'])
 
 /** A promise that never settles: the deadline of a request that has nothing to hurry for. */
 // oxlint-disable-next-line eslint/no-empty-function -- Never resolved on purpose.
