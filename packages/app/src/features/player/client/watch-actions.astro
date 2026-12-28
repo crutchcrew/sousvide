@@ -4,6 +4,7 @@ import { formatCompact } from '@sousvide/ui/format'
 import { Toolbar } from '@sousvide/ui/toolbar'
 
 import type { User } from '#/features/player/shared/user'
+import { channelPath } from '#/lib/channel-path'
 import { aislistReportState } from '#/server/aislist-reports'
 import { signInUrl } from '#/server/auth/next-path'
 
@@ -41,7 +42,7 @@ const report = user !== null && channel !== null ? aislistReportState(channel.id
 		<div class="flex min-w-0 flex-col max-tablet:flex-auto">
 			{channel && (
 				<a
-					href={channel.handle ? `/@${channel.handle}` : `/channel/${channel.id}`}
+					href={channelPath(channel)}
 					class="truncate text-body-lg font-semibold hover:text-muted-foreground"
 				>
 					{channel.name}

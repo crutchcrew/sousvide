@@ -343,8 +343,8 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 </Layout>
 
 <script>
+	import { bindRemove } from '#/features/library/client/playlist-remove'
 	import { bindReorder } from '#/features/library/client/playlist-reorder'
-	import { announcePlaylistChange } from '#/lib/list-changes'
 
 	function bind() {
 		// ---- Remove video ----
@@ -353,43 +353,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 		if (list && !list.dataset.bound) {
 			list.dataset.bound = '1'
 
-			list.addEventListener('click', async (e) => {
-				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
-				const target = e.target as Element
-
-				// Remove button
-				const removeBtn = target.closest('[data-remove-btn]')
-
-				if (removeBtn) {
-					// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
-					const form = removeBtn.closest('[data-remove-form]') as HTMLElement | null
-
-					if (!form) {
-						return
-					}
-
-					const { playlistId, videoId } = form.dataset
-
-					if (!playlistId || !videoId) {
-						return
-					}
-
-					removeBtn.setAttribute('disabled', '')
-
-					try {
-						const res = await fetch(`/api/playlists/${playlistId}/videos/${videoId}`, {
-							method: 'DELETE',
-						})
-
-						if (res.ok) {
-							form.closest('li[data-video-id]')?.remove()
-							announcePlaylistChange(playlistId, videoId)
-						}
-					} finally {
-						removeBtn.removeAttribute('disabled')
-					}
-				}
-			})
+			bindRemove(list)
 
 			bindReorder(list)
 		}
