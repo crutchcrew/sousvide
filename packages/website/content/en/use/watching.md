@@ -82,8 +82,10 @@ too. Captions are drawn over the bottom of the picture, at most two lines at a t
 while the controls show. Live streams have no captions.
 
 **Caption style**, above the tracks, sets the text size (50% to 200%), the text color (white, yellow
-or cyan) and the background opacity. At 0% the text gets a dark outline instead. The browser remembers
-the style for every video. The native fullscreen on iPhone follows the caption settings in iOS.
+or cyan) and the background opacity. At 0% the text gets a dark outline instead. On a small or
+portrait picture the larger sizes stop growing where the lines would no longer fit. The browser
+remembers the style for every video. The native fullscreen on iPhone follows the caption settings in
+iOS.
 
 **Show transcript** in the more-actions menu below the player lists a caption track as text with
 timestamps, and a language menu appears when the video has more than one track. Click a timestamp to

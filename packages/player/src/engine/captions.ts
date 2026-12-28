@@ -140,8 +140,8 @@ export function captionPlacement({ column, row, x, y }: CaptionAnchor): CaptionP
 		bottom: bottom ? `max(${y}%, var(--caption-floor))` : undefined,
 		translate: `${centered ? '-50%' : '0'} ${row === 'middle' ? '-50%' : '0'}`,
 		maxWidth: centered
-			? `min(calc(100% - 2 * var(--gutter)), ${2 * Math.min(x, 100 - x)}%)`
-			: `calc(${100 - x}% - var(--gutter))`,
+			? `min(calc(100% - 2 * var(--caption-gutter)), ${2 * Math.min(x, 100 - x)}%)`
+			: `calc(${100 - x}% - var(--caption-gutter))`,
 		alignItems: alignItems[column],
 	}
 }

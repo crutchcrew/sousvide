@@ -51,11 +51,14 @@
 			style:max-width={placement.maxWidth}
 			style:align-items={placement.alignItems}
 			class={[
-				'absolute flex w-max flex-col gap-0.5 text-[calc(var(--caption-size)*max(0.9375rem,4cqh))] leading-snug font-medium text-(color:--caption-color)',
+				// Larger sizes stop growing where two usual lines, wrapped, would no longer fit a small or portrait picture.
+				'absolute flex w-max flex-col gap-0.5 text-[min(var(--caption-size)*max(0.9375rem,4cqh),max(0.9375rem,4.5cqw+4.5cqh))] leading-snug font-medium text-(color:--caption-color)',
 				// Without a background only an outline keeps the text readable on bright frames.
 				'data-[outline=true]:[-webkit-text-stroke:0.2em_var(--scrim)] data-[outline=true]:[paint-order:stroke_fill]',
 				'cursor-grab touch-none select-none [-webkit-touch-callout:none] data-[controls=false]:data-[dragging=false]:cursor-none data-[dragging=true]:cursor-grabbing',
 				'transition-[bottom] duration-fast ease-in-out data-[dragging=true]:transition-none motion-reduce:transition-none',
+				// The page's gutter, or less on a narrow picture, whose width the words need.
+				'[--caption-gutter:min(var(--gutter),5cqw)]',
 				'[--caption-floor:max(var(--spacing-stack-sm),calc(var(--rest,0px)+var(--spacing-stack)-var(--bar)))]',
 				'data-[controls=true]:[--caption-floor:calc(var(--lift,0px)+var(--rest,0px)+42px+var(--spacing-stack-sm)-var(--bar))]',
 				lines.length > 0 && 'pointer-events-auto',
