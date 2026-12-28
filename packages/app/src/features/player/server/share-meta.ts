@@ -1,11 +1,11 @@
 import { SHARE_THUMBNAIL, summarize, type ShareMeta } from '#/lib/share-meta'
 import { watchUrl } from '#/lib/video-query'
+import { exactCount } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import { thumbnailUrl } from '#/server/proxy-url'
 import { publicUrl } from '#/server/public-url'
 
 import type { WatchDocument } from '../api'
-
-const viewCount = new Intl.NumberFormat('en-US')
 
 /** The parts of the watch document a share preview is built from. */
 interface Shared {
@@ -28,7 +28,7 @@ export function watchShareMeta(
 	const description = summarize(video.description)
 	const published = video.published === null ? null : new Date(video.published)
 	const views = counts?.views ?? 0
-	const viewsText = `${viewCount.format(views)} ${views === 1 ? 'view' : 'views'}`
+	const viewsText = m.views_count(exactCount(views))
 	const channelName = channel?.name ?? ''
 
 	return {

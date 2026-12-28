@@ -20,6 +20,7 @@
 
 	import TonalNotice from '#/components/tonal-notice.svelte'
 
+	import type { ImportMessages } from '../shared/messages'
 	import {
 		cancelWarming,
 		readEvents,
@@ -64,6 +65,8 @@
 		| { name: 'finished'; picked: Picked; result: ImportResult }
 		/** `preview` is null when reading failed, and set when the import did, so Try again repeats the right request. */
 		| { name: 'failed'; picked: Picked; message: string; preview: ImportPreview | null }
+
+	const { messages }: { messages: ImportMessages } = $props()
 
 	const id = $props.id()
 
@@ -131,7 +134,7 @@
 		const size = files.reduce((total, file) => total + file.size, 0)
 
 		if (size > MAX_UPLOAD_BYTES) {
-			pickProblem = `${uploadName(files)} is over ${formatSize(MAX_UPLOAD_BYTES)}, the most one import takes.`
+			pickProblem = `${uploadName(files, messages)} is over ${formatSize(MAX_UPLOAD_BYTES)}, the most one import takes.`
 
 			return
 		}
@@ -140,7 +143,7 @@
 			const loose = needsPacking(files) || (await isLooseTakeout(files[0]))
 			const body = loose ? await takeoutBody(files) : files[0]
 
-			await read({ body, name: uploadName(files), size })
+			await read({ body, name: uploadName(files, messages), size })
 		} catch (error) {
 			pickProblem = error instanceof Error ? error.message : 'Could not read that file'
 		}
@@ -255,7 +258,7 @@
 		}
 
 		const { preview } = stage
-		const holds = found.map((section) => countText(section, preview.counts[section] ?? 0))
+		const holds = found.map((section) => countText(section, preview.counts[section] ?? 0, messages))
 
 		return holds.length === 0
 			? `${preview.format} export recognized. Nothing to import.`
@@ -400,7 +403,7 @@
 					>
 						<span>{SECTION_LABELS[found[0]]}</span>
 						<span class="text-field-note font-normal text-muted-foreground tabular-nums">
-							{countText(found[0], preview.counts[found[0]] ?? 0)}
+							{countText(found[0], preview.counts[found[0]] ?? 0, messages)}
 						</span>
 					</div>
 				</div>
@@ -424,7 +427,7 @@
 									<span class="flex flex-1 items-center justify-between gap-3">
 										<span>{SECTION_LABELS[section]}</span>
 										<span class="text-field-note font-normal text-muted-foreground tabular-nums">
-											{countText(section, preview.counts[section] ?? 0)}
+											{countText(section, preview.counts[section] ?? 0, messages)}
 										</span>
 									</span>
 								</Checkbox>
@@ -489,7 +492,7 @@
 				{#if counts}
 					<li class="flex items-center justify-between gap-3 border-b py-2 last:border-b-0">
 						<span>{SECTION_LABELS[section]}</span>
-						<span class="text-muted-foreground">{reportLine(counts)}</span>
+						<span class="text-muted-foreground">{reportLine(counts, messages)}</span>
 					</li>
 				{/if}
 			{/each}

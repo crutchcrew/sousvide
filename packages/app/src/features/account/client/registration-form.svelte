@@ -28,6 +28,8 @@
 		/** The wait the server asked for, in seconds, when `error` is `RATE_LIMITED`. */
 		retryAfter: number | null
 		signInHref: string
+		/** The page's language, for the wait. */
+		locale: string
 	}
 
 	let {
@@ -39,6 +41,7 @@
 		error,
 		retryAfter,
 		signInHref,
+		locale,
 	}: Props = $props()
 
 	const id = $props.id()
@@ -170,7 +173,7 @@
 		}
 
 		return error === 'RATE_LIMITED' && retryAfter !== null
-			? `Too many attempts. Wait ${waitText(retryAfter)} and try again.`
+			? `Too many attempts. Wait ${waitText(retryAfter, locale)} and try again.`
 			: signupErrorMessage(error)
 	}
 

@@ -8,7 +8,7 @@
 
 	const player = getPlayerContext()
 
-	const languageNames = new Intl.DisplayNames(undefined, { type: 'language' })
+	const languageNames = new Intl.DisplayNames(player.locale, { type: 'language' })
 
 	function languageLabel(l: string) {
 		try {

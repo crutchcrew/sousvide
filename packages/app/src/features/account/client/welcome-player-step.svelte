@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { Checkbox } from '@sousvide/ui/checkbox'
+	import { formatUnit } from '@sousvide/ui/format'
 	import { Select } from '@sousvide/ui/select'
 	import { Slider } from '@sousvide/ui/slider'
 
@@ -16,9 +17,17 @@
 		sponsorblock: boolean
 		/** The instance has SponsorBlock turned on; without it the choice is not offered. */
 		sponsorblockAvailable: boolean
+		/** The page's language, for the length of a skip. */
+		locale: string
 	}
 
-	let { quality, seekStep: initialSeekStep, sponsorblock, sponsorblockAvailable }: Props = $props()
+	let {
+		quality,
+		seekStep: initialSeekStep,
+		sponsorblock,
+		sponsorblockAvailable,
+		locale,
+	}: Props = $props()
 
 	// svelte-ignore state_referenced_locally
 	let seekStep = $state(initialSeekStep)
@@ -57,7 +66,7 @@
 		min={0}
 		max={seekStops.length - 1}
 		value={seekStep / 5 - 1}
-		valueText="{seekStep} seconds"
+		valueText={formatUnit(seekStep, 'second', locale)}
 		onValueChange={(index) => (seekStep = (index + 1) * 5)}
 	/>
 	<input type="hidden" name="seekStep" value={seekStep} />

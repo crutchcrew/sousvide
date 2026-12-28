@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { ImportPreview } from '#/lib/imports'
+import { importMessages } from '#tests/helpers/messages'
 
 import {
 	countText,
@@ -38,7 +39,7 @@ describe('import state', () => {
 			['history', 2310, '2,310 videos'],
 			['history', 1, '1 video'],
 		] as const)('writes %s × %i as %s', (section, count, text) => {
-			expect(countText(section, count)).toBe(text)
+			expect(countText(section, count, importMessages())).toBe(text)
 		})
 	})
 
@@ -51,7 +52,7 @@ describe('import state', () => {
 		})
 
 		it('reports each kind as added, already there and skipped', () => {
-			expect(reportLine({ added: 133, existing: 6, skipped: 3 })).toBe(
+			expect(reportLine({ added: 133, existing: 6, skipped: 3 }, importMessages())).toBe(
 				'133 added · 6 already there · 3 skipped',
 			)
 		})
@@ -72,8 +73,10 @@ describe('import state', () => {
 		})
 
 		it('names one file by its name and several by how many', () => {
-			expect(uploadName([{ name: 'takeout.zip' }])).toBe('takeout.zip')
-			expect(uploadName([{ name: 'a.csv' }, { name: 'b.csv' }, { name: 'c.csv' }])).toBe('3 files')
+			expect(uploadName([{ name: 'takeout.zip' }], importMessages())).toBe('takeout.zip')
+			expect(
+				uploadName([{ name: 'a.csv' }, { name: 'b.csv' }, { name: 'c.csv' }], importMessages()),
+			).toBe('3 files')
 		})
 
 		it('formats sizes', () => {

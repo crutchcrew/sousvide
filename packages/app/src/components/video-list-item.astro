@@ -1,12 +1,13 @@
 ---
 import { EllipsisVerticalIcon, GripVerticalIcon } from '@lucide/svelte'
 import { Button } from '@sousvide/ui/button'
-import { formatDuration, formatShortAge } from '@sousvide/ui/format'
+import { formatDuration } from '@sousvide/ui/format'
 import { Skeleton } from '@sousvide/ui/skeleton'
 import { TrashIcon } from '@sousvide/ui/trash-icon'
 
 import { hasViewCount, thumbnailBadge, type VideoCardData } from '#/lib/video-card'
 import { watchUrl } from '#/lib/video-query'
+import { formatShortAge } from '#/server/i18n/format'
 import { getThumbnailUrl } from '#/server/image'
 
 import Thumbnail from './thumbnail.astro'

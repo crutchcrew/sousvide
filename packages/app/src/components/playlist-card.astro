@@ -5,6 +5,9 @@ import { getImage } from 'astro:assets'
 
 import { PLAYLIST_THUMBNAIL_WIDTHS } from '#/lib/image-widths'
 import { seedHash } from '#/lib/seed-hash'
+import { exactCount } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
+import { localizeYoutubeText } from '#/server/i18n/youtube-text'
 
 const card =
 	'group relative isolate flex min-w-0 flex-col gap-3 text-foreground transition-transform duration-slow ease-layout motion-reduce:transform-none motion-reduce:transition-none [&:active:not(:has([data-slot=playlist-card-list]:active,[data-slot=playlist-card-actions]:active))]:scale-[.99] [&:active:not(:has([data-slot=playlist-card-list]:active,[data-slot=playlist-card-actions]:active))]:duration-press'
@@ -50,11 +53,16 @@ const {
 	...rest
 } = Astro.props
 
-const countValue = `${count ?? 0}`.trim()
+/* YouTube's own count is a text such as "12 videos", or the number alone. */
+const youtubeCount = `${count ?? 0}`.trim()
 
-const countText = /^\d[\d,.]*[KkMm]?$/u.test(countValue)
-	? `${countValue} ${countValue === '1' ? 'video' : 'videos'}`
-	: countValue
+const countText = Number.isInteger(count)
+	? m.videos_count(exactCount(Number(count)))
+	: localizeYoutubeText(
+			/^\d[\d,.]*[KkMm]?$/u.test(youtubeCount)
+				? `${youtubeCount.toUpperCase()} videos`
+				: youtubeCount,
+		)
 
 const meta = [visibility, updated].filter(Boolean).join(' · ')
 

@@ -1,4 +1,6 @@
 import { SHARE_THUMBNAIL, summarize, type ShareMeta } from '#/lib/share-meta'
+import { exactCount } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import { thumbnailUrl } from '#/server/proxy-url'
 import { publicUrl } from '#/server/public-url'
 
@@ -35,7 +37,7 @@ export function playlistShareMeta(
 		? page.videos[0]?.id
 		: page.videos.find((row) => !row.unavailable)?.videoId
 
-	const parts = ['Playlist', `${videoCount} ${videoCount === 1 ? 'video' : 'videos'}`]
+	const parts = ['Playlist', m.videos_count(exactCount(videoCount))]
 
 	if (author !== '') {
 		parts.push(`by ${author}`)

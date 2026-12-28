@@ -9,6 +9,9 @@ import {
 	type ImportPreview,
 	type ImportSection,
 } from '#/lib/imports'
+import { exactText } from '#/lib/plural'
+
+import type { ImportMessages } from '../shared/messages'
 
 /** The apps, this one included, whose exports the server really recognizes; the idle copy lists exactly these. */
 export const PROVIDERS = 'sousvide, Google Takeout, TubeHaus, Invidious, NewPipe, FreeTube and OPML'
@@ -26,22 +29,20 @@ export const ISSUES_URL = 'https://github.com/crutchcrew/sousvide/issues/new'
 /** The server's cap for one upload (`BODY_LIMITS.history`), for feedback before a file is sent. */
 export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 
-const NOUNS: Record<ImportSection, [one: string, many: string]> = {
-	subscriptions: ['channel', 'channels'],
-	playlists: ['playlist', 'playlists'],
-	history: ['video', 'videos'],
-	watchLater: ['video', 'videos'],
-	liked: ['video', 'videos'],
-	dislikes: ['video', 'videos'],
-	hiddenChannels: ['channel', 'channels'],
-	hiddenVideos: ['video', 'videos'],
-}
+const NOUNS = {
+	subscriptions: 'channels',
+	playlists: 'playlists',
+	history: 'videos',
+	watchLater: 'videos',
+	liked: 'videos',
+	dislikes: 'videos',
+	hiddenChannels: 'channels',
+	hiddenVideos: 'videos',
+} as const satisfies Record<ImportSection, keyof ImportMessages>
 
 /** "142 channels", "1 playlist", "2,310 videos". */
-export function countText(section: ImportSection, count: number): string {
-	const [one, many] = NOUNS[section]
-
-	return `${new Intl.NumberFormat('en').format(count)} ${count === 1 ? one : many}`
+export function countText(section: ImportSection, count: number, messages: ImportMessages): string {
+	return exactText(messages[NOUNS[section]], count)
 }
 
 /** "12 KB", "3 MB". */
@@ -69,8 +70,13 @@ export function importLabel(found: readonly ImportSection[]): string {
 }
 
 /** "133 added · 6 already there · 3 skipped". */
-export function reportLine(counts: { added: number; existing: number; skipped: number }): string {
-	return `${counts.added} added · ${counts.existing} already there · ${counts.skipped} skipped`
+export function reportLine(
+	counts: { added: number; existing: number; skipped: number },
+	messages: ImportMessages,
+): string {
+	return (['added', 'existing', 'skipped'] as const)
+		.map((outcome) => exactText(messages[outcome], counts[outcome]))
+		.join(' · ')
 }
 
 /**
@@ -89,6 +95,6 @@ export function needsPacking(files: readonly { name: string }[]): boolean {
 }
 
 /** What the file box calls the upload: the file's name, or how many files were packed. */
-export function uploadName(files: readonly { name: string }[]): string {
-	return files.length === 1 ? (files[0]?.name ?? '') : `${files.length} files`
+export function uploadName(files: readonly { name: string }[], messages: ImportMessages): string {
+	return files.length === 1 ? (files[0]?.name ?? '') : exactText(messages.files, files.length)
 }

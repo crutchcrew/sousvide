@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { ChevronUpIcon } from '@lucide/svelte'
 	import { Button } from '@sousvide/ui/button'
-	import { formatCompact, formatExact } from '@sousvide/ui/format'
+	import { formatCompact } from '@sousvide/ui/format'
 	import { Tab, Tabs } from '@sousvide/ui/tabs'
 
+	import { exactText } from '#/lib/plural'
+
 	import type { CommentSort } from './comments-api'
+	import { getCommentsMessages } from './comments-messages'
 
 	interface Props {
 		/** The section heading, which takes focus when the card expands. */
@@ -31,6 +34,8 @@
 		onhide,
 	}: Props = $props()
 
+	const { comments } = getCommentsMessages()
+
 	const SORTS = [
 		{ value: 'top', label: 'Top' },
 		{ value: 'new', label: 'Newest' },
@@ -49,9 +54,9 @@
 		{#if count !== null}
 			<span
 				class="font-normal text-muted-foreground tabular-nums"
-				title={count === 1 ? '1 comment' : `${formatExact(count)} comments`}
+				title={exactText(comments, count)}
 			>
-				{formatCompact(count)}
+				{formatCompact(count, comments.locale)}
 			</span>
 		{/if}
 	</h2>

@@ -9,7 +9,7 @@
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 	import { Button } from '@sousvide/ui/button'
 	import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@sousvide/ui/dialog'
-	import { formatDuration } from '@sousvide/ui/format'
+	import { formatDuration, formatExact } from '@sousvide/ui/format'
 	import { Input } from '@sousvide/ui/input'
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@sousvide/ui/menu'
 	import { Select } from '@sousvide/ui/select'
@@ -18,6 +18,7 @@
 
 	import { ticketHeaders } from '#/lib/playback-ticket'
 	import { seekOnPlainClick } from '#/lib/player-seek'
+	import { exactText, type PluralMessage } from '#/lib/plural'
 	import { transcriptFile, transcriptFileName, type TranscriptFormat } from '#/lib/transcript-files'
 
 	const track = v.object({ languageCode: v.string(), name: v.string(), kind: v.string() })
@@ -31,11 +32,14 @@
 	let {
 		videoId,
 		title = null,
+		matchesMessage,
 		onclose,
 	}: {
 		videoId: string
 		/** The video's title, for the names of saved files. */
 		title?: string | null
+		/** How many lines a search found, with `{matches}` and the number of lines as `{number}`. */
+		matchesMessage: PluralMessage
 		/** Called when the dialog closes, so the opener can take focus back. */
 		onclose?: () => void
 	} = $props()
@@ -256,7 +260,9 @@
 					<p role="status" class="text-caption text-muted-foreground">
 						{matches.length === 0
 							? 'No lines match'
-							: `${matches.length} of ${cues.length} ${cues.length === 1 ? 'line' : 'lines'}`}
+							: exactText(matchesMessage, cues.length).replace('{matches}', () =>
+									formatExact(matches.length, matchesMessage.locale),
+								)}
 					</p>
 				{/if}
 			</div>

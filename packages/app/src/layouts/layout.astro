@@ -11,7 +11,10 @@ import { isAdmin } from '#/server/admin'
 import { resolveAppearance } from '#/server/appearance'
 import { canaryStatus } from '#/server/canary'
 import { docsAccess } from '#/server/docs-access'
+import { exactCount } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import { getLocale, getTextDirection } from '#/server/i18n/paraglide/runtime'
+import { saveMessages } from '#/server/i18n/save-messages'
 import { viewerKey } from '#/server/partials'
 import { needsSignIn } from '#/server/policy'
 import { shareMeta } from '#/server/share-meta'
@@ -127,7 +130,15 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 				YouTube is unreachable right now. Showing saved data.
 			</p>
 		)}
-		{failingChecks.length > 0 && <template data-parser-alert={failingChecks.join(', ')}></template>}
+		{failingChecks.length > 0 && (
+			<template
+				data-parser-alert={failingChecks.join(', ')}
+				data-message={m.parsers_failing({
+					...exactCount(failingChecks.length),
+					checks: failingChecks.join(', '),
+				})}
+			></template>
+		)}
 		{/* A column, not a centred row: a row shrinks `Page` to its content and stretches it to the full height. */}
 		{/* The player's in-page fullscreen and focus view are `fixed` and must cover the header: while either is on, `main` stops being a 3D-transformed, isolated containing block. */}
 		{/* `body` clips sideways overflow; `main` clips only while the pushed sidebar narrows it. Inside a clipping `main` Safari draws the layers a hover transition creates a pixel too high, and the seek bar jumped. The watch page never pushes the sidebar. */}
@@ -153,7 +164,12 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 				<ThemeSwitcher client:idle scheme={scheme} strings={themeStrings()} />
 			</footer>
 		)}
-		<VideoCardMenu client:idle transition:persist isAuthenticated={isAuthenticated} />
+		<VideoCardMenu
+			client:idle
+			transition:persist
+			isAuthenticated={isAuthenticated}
+			saveMessages={saveMessages()}
+		/>
 		<Toaster client:idle transition:persist />
 		<script>
 			/*
@@ -175,6 +191,11 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 					}
 				}
 			})
+		</script>
+		<script>
+			import { rememberTimeZone } from '#/lib/time-zone'
+
+			rememberTimeZone()
 		</script>
 		<script>
 			import { toast } from '@sousvide/ui/toast'
@@ -200,7 +221,7 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 
 				sessionStorage.setItem(key, '1')
 				toast({
-					message: `YouTube changed: ${checks} parser(s) failing — see server log.`,
+					message: carrier?.dataset.message ?? '',
 					duration: 10_000,
 				})
 			})

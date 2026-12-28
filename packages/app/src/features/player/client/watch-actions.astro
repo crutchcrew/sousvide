@@ -1,11 +1,12 @@
 ---
 import { Avatar } from '@sousvide/ui/avatar'
-import { formatCompact } from '@sousvide/ui/format'
 import { Toolbar } from '@sousvide/ui/toolbar'
 
 import type { User } from '#/features/player/shared/user'
 import { aislistReportState } from '#/server/aislist-reports'
 import { signInUrl } from '#/server/auth/next-path'
+import { compactCount, formatCompact, pluralMessage } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 
 import SaveToPlaylist from '#/components/save-to-playlist.svelte'
 import SubscribeButton from '#/components/subscribe-button.svelte'
@@ -49,7 +50,7 @@ const report = user !== null && channel !== null ? aislistReportState(channel.id
 			)}
 			{channel !== null && channel.subscribers !== null && (
 				<span class="truncate text-label-sm font-normal text-muted-foreground">
-					{formatCompact(channel.subscribers)} subscribers
+					{m.subscribers_count(compactCount(channel.subscribers))}
 				</span>
 			)}
 		</div>
@@ -86,6 +87,9 @@ const report = user !== null && channel !== null ? aislistReportState(channel.id
 			client:load
 			videoId={id}
 			title={video?.title ?? null}
+			transcriptMatches={pluralMessage((inputs) =>
+				m.transcript_matches({ ...inputs, matches: '{matches}' }),
+			)}
 			channelId={channel?.id ?? null}
 			channelName={channel?.name ?? null}
 			{report}

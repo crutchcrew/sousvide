@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Volume1Icon, Volume2Icon, VolumeXIcon } from '@lucide/svelte'
+	import { formatPercent } from '@sousvide/ui/format'
 	import type { Attachment } from 'svelte/attachments'
 
 	import { getPlayerContext } from '../player.state'
@@ -56,7 +57,7 @@
 			<input
 				type="range"
 				aria-label="Volume"
-				aria-valuetext={`${Math.round(level * 100)}%`}
+				aria-valuetext={formatPercent(level, player.locale)}
 				min="0"
 				max="1"
 				step="0.05"

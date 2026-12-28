@@ -5,6 +5,7 @@ import type { APIContext } from 'astro'
 
 import { OFFERED_LOCALES } from './offered-locales'
 import { baseLocale, isLocale, overwriteGetLocale, type Locale } from './paraglide/runtime'
+import { withRequestTimeZone } from './time-zone'
 
 export const LOCALE_COOKIE = 'sousvide:locale'
 
@@ -103,7 +104,7 @@ const requestLocale = new AsyncLocalStorage<Locale>()
 /* Every message call and `getLocale()` reads the language of the request it runs in. */
 overwriteGetLocale(() => requestLocale.getStore() ?? baseLocale)
 
-/** Runs `render` in the request's language, including what it streams after this returns. */
+/** Runs `render` in the request's language and time zone, including what it streams after this returns. */
 export function withRequestLocale<Result>(
 	{ request, url, cookies, locals }: Pick<APIContext, 'request' | 'url' | 'cookies' | 'locals'>,
 	render: () => Result,
@@ -116,5 +117,7 @@ export function withRequestLocale<Result>(
 		acceptLanguage: request.headers.get('Accept-Language'),
 	})
 
-	return requestLocale.run(isLocale(locals.locale) ? locals.locale : baseLocale, render)
+	return requestLocale.run(isLocale(locals.locale) ? locals.locale : baseLocale, () =>
+		withRequestTimeZone(cookies, render),
+	)
 }

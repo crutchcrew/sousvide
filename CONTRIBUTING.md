@@ -95,14 +95,19 @@ Interface text lives in `packages/app/messages`, one file per language. English 
   (`{name}`), in ICU MessageFormat. Never join messages or add an "s" to one: other languages order
   words differently.
 - **Plurals** are ICU plurals whose every form is a whole sentence:
-  `{count, plural, one {# video saved} other {# videos saved}}`. A translation has every form its
-  language needs.
+  `{count, plural, one {{number} video saved} other {{number} videos saved}}`. A translation has every form its
+  language needs. `count` picks the form and `number` is what the reader sees; `exactCount(1234)` ("1,234") and
+  `compactCount(1234)` ("1.2K") in `#/server/i18n/format` give both.
+- **Numbers, dates and ages** come from `#/server/i18n/format`, which knows the request's language and the
+  viewer's time zone. The browser reports its zone in the `sousvide:timezone` cookie; until then it is UTC. Never
+  call `toLocaleDateString()` or an `Intl` formatter with a fixed or missing language.
 - **On the server**, call the message:
   `import * as m from '#/server/i18n/paraglide/messages'`, then `m.not_found_title()`. It renders in the
   language of the request, which `getLocale()` in `#/server/i18n/paraglide/runtime` returns.
 - **Islands get strings as props** from the `.astro` file that renders them, and never import messages: that
-  would ship every language to the browser, and lint refuses it. For a count that changes in the browser,
-  pass the sentence for each plural category and pick one with `Intl.PluralRules`.
+  would ship every language to the browser, and lint refuses it. Format numbers and dates on the server too, so
+  that hydration can't change them. For a count that changes in the browser, pass
+  `pluralMessage(m.videos_count)` and write it with `exactText` from `#/lib/plural`, which has the language.
 - **Server islands and `/partials/`** are separate requests, without the page's `?hl=`. They follow the
   account, the cookie and the browser.
 - **A new language** is a file named by its BCP 47 tag, listed in `project.inlang/settings.json`. Chinese is

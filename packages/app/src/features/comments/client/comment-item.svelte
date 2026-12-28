@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { BadgeCheckIcon, HeartIcon, PinIcon, ThumbsUpIcon } from '@lucide/svelte'
 	import { AvatarPreview } from '@sousvide/ui/avatar'
-	import { formatCompact, formatExact } from '@sousvide/ui/format'
+	import { formatCompact, formatDate } from '@sousvide/ui/format'
 	import type { Snippet } from 'svelte'
+
+	import { exactText } from '#/lib/plural'
+	import { localizeAge } from '#/lib/youtube-age'
 
 	import type { NativeComment } from '../shared/comments'
 	import CommentBody from './comment-body.svelte'
+	import { getCommentsMessages } from './comments-messages'
 
 	interface Props {
 		comment: NativeComment
@@ -28,10 +32,15 @@
 
 	const authorLabel = $derived(author.handle ? `@${author.handle}` : author.name)
 
-	const published = $derived(comment.published ? new Date(comment.published) : null)
+	const { likes } = getCommentsMessages()
 
-	const likes = $derived(
-		comment.likeCount === 1 ? '1 like' : `${formatExact(comment.likeCount)} likes`,
+	const { locale } = likes
+
+	/* The date is an estimate made from "2 years ago", so it stays in UTC: no time zone makes it more exact. */
+	const published = $derived(
+		comment.published
+			? formatDate(Date.parse(comment.published), locale, { dateStyle: 'long', timeZone: 'UTC' })
+			: undefined,
 	)
 </script>
 
@@ -74,11 +83,8 @@
 			{/if}
 			<span aria-hidden="true">·</span>
 			<span>
-				<time
-					datetime={comment.published ?? undefined}
-					title={published?.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}
-				>
-					{comment.publishedText}
+				<time datetime={comment.published ?? undefined} title={published}>
+					{localizeAge(comment.publishedText, locale)}
 				</time>{comment.isEdited ? ' (edited)' : ''}
 			</span>
 		</div>
@@ -90,8 +96,15 @@
 				class="mt-1 flex min-h-6 items-center gap-3 text-caption text-muted-foreground tabular-nums"
 			>
 				{#if comment.likeCount > 0}
-					<span role="img" aria-label={likes} class="inline-flex items-center gap-1">
-						<ThumbsUpIcon class="size-3.5" aria-hidden="true" />{formatCompact(comment.likeCount)}
+					<span
+						role="img"
+						aria-label={exactText(likes, comment.likeCount)}
+						class="inline-flex items-center gap-1"
+					>
+						<ThumbsUpIcon class="size-3.5" aria-hidden="true" />{formatCompact(
+							comment.likeCount,
+							locale,
+						)}
 					</span>
 				{/if}
 				{#if comment.isHearted}

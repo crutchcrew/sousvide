@@ -6,6 +6,11 @@ import { loadMore } from './load-more.client'
 
 const GLOBALS = ['document', 'history', 'HTMLElement', 'fetch'] as const
 
+const LOADED = JSON.stringify({
+	locale: 'en',
+	forms: { one: '{number} more result', other: '{number} more results' },
+})
+
 interface Section {
 	day: string
 	ids: string[]
@@ -27,7 +32,7 @@ function historyPage(days: Section[], next: string | null): string {
 	const link =
 		next === null
 			? ''
-			: `<a href="/feed/history?cursor=${next}" rel="next" data-load-more data-partial="/partials/history?cursor=${next}">Older</a>`
+			: `<a href="/feed/history?cursor=${next}" rel="next" data-load-more data-partial="/partials/history?cursor=${next}" data-loaded-message='${LOADED}'>Older</a>`
 
 	return `<div data-load-more-list>${sections(days)}</div>${link}`
 }

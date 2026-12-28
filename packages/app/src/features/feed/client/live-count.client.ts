@@ -1,6 +1,8 @@
 import * as v from 'valibot'
 
-import { isLiveCountDue, liveCountLabel, pageLiveCount } from '#/lib/live-count'
+import { isLiveCountDue, pageLiveCount } from '#/lib/live-count'
+import { exactCount, pluralText } from '#/lib/plural'
+import { readPluralMessage } from '#/lib/plural-attribute'
 
 const liveCountResponse = v.object({ count: v.pipe(v.number(), v.integer(), v.minValue(0)) })
 
@@ -11,8 +13,11 @@ const REFRESH_GAP_MS = 5 * 60_000
 const TICK_MS = 60_000
 
 function applyCount(badge: HTMLElement, count: number) {
-	badge.textContent = `${count}`
-	badge.setAttribute('aria-label', liveCountLabel(count))
+	const message = readPluralMessage(badge.dataset.liveCountMessage)
+	const inputs = exactCount(count, message.locale)
+
+	badge.textContent = inputs.number
+	badge.setAttribute('aria-label', pluralText(message, inputs))
 	badge.hidden = count === 0
 }
 

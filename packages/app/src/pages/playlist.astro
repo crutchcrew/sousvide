@@ -26,6 +26,8 @@ import Layout from '#/layouts/layout.astro'
 import { queueWatchUrl } from '#/lib/queue'
 import { signInUrl } from '#/server/auth/next-path'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
+import { exactCount, formatDate } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 
 import LoadMore from '#/components/load-more.astro'
 import TonalNotice from '#/components/tonal-notice.svelte'
@@ -128,7 +130,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						<div class="text-body leading-[1.4] text-muted-foreground">
 							<p>
 								{page.header.author && <span>{page.header.author} &middot; </span>}
-								{page.header.videoCount} video{page.header.videoCount !== 1 ? 's' : ''}
+								{m.videos_count(exactCount(page.header.videoCount))}
 							</p>
 						</div>
 					</header>
@@ -176,18 +178,9 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						<h1 class="text-page-title wrap-break-word">{page.title}</h1>
 						<div class="text-body leading-[1.4] text-muted-foreground">
 							<p>
-								{page.videoCount} video{page.videoCount !== 1 ? 's' : ''}
+								{m.videos_count(exactCount(page.videoCount))}
 								{page.updatedAt && (
-									<>
-										{' '}
-										&middot; Updated{' '}
-										{page.updatedAt.toLocaleDateString('en-US', {
-											month: 'short',
-											day: 'numeric',
-											year: 'numeric',
-											timeZone: 'UTC',
-										})}
-									</>
+									<> &middot; {m.playlist_updated({ when: formatDate(page.updatedAt) })}</>
 								)}
 								{page.canEdit && !isSystem && (
 									<>

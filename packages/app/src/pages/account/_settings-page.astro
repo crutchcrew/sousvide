@@ -11,9 +11,11 @@ import type { SettingsRender } from '#/features/account/settings-form'
 import type { SettingsTab } from '#/features/account/tabs'
 import ExportLibrary from '#/features/export/client/export-library.svelte'
 import ImportFile from '#/features/import/client/import-file.svelte'
+import { importMessages } from '#/features/import/server/messages'
 import PlayerSettings from '#/features/player/client/player-settings.svelte'
 import Layout from '#/layouts/layout.astro'
 import { config } from '#/server/config'
+import { getLocale } from '#/server/i18n/paraglide/runtime'
 import type { User } from '#/server/user'
 
 interface Props {
@@ -86,7 +88,7 @@ const { preferences } = user
 									one-time copy. Nothing is synced back.
 								</p>
 							</div>
-							<ImportFile client:load />
+							<ImportFile client:load messages={importMessages()} />
 						</section>
 						<section aria-labelledby="export-heading" class="flex max-w-xl flex-col gap-4">
 							<div class="flex flex-col gap-1">
@@ -99,7 +101,7 @@ const { preferences } = user
 									not.
 								</p>
 							</div>
-							<ExportLibrary client:load />
+							<ExportLibrary client:load locale={getLocale()} />
 						</section>
 					</div>
 				)}

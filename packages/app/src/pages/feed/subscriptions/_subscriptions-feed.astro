@@ -16,6 +16,8 @@ import { subscriptionsHref, UNGROUPED, type SubscriptionsTab } from '#/features/
 import ImportInProgress from '#/features/import/client/import-in-progress.svelte'
 import Layout from '#/layouts/layout.astro'
 import { hiddenIds } from '#/server/hidden'
+import { exactCount } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import { warmingProgress } from '#/server/import-warming'
 import { getSubscriptions, type User } from '#/server/user'
 
@@ -86,7 +88,7 @@ const selectedTitle = { latest: 'Latest videos', hidden: 'Hidden' }[tab]
 			<h1 class="text-page-title wrap-break-word">Subscriptions</h1>
 			{subscriptionCount ? (
 				<div class="text-body leading-[1.4] text-muted-foreground">
-					{shownCount} {shownCount === 1 ? 'channel' : 'channels'}
+					{m.channels_count(exactCount(shownCount))}
 				</div>
 			) : null}
 		</header>

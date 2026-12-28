@@ -4,6 +4,7 @@ import { Button } from '@sousvide/ui/button'
 import { ListRow } from '@sousvide/ui/list-row'
 
 import type { ListedChannel } from '#/server/hidden'
+import { formatDate } from '#/server/i18n/format'
 import { userPictureUrl } from '#/server/proxy-url'
 
 /*
@@ -27,7 +28,7 @@ const name = channel.name ?? channel.id
 
 const href = channel.handle ? `/@${channel.handle}` : `/channel/${channel.id}`
 
-const date = channel.addedAt.toLocaleDateString('en', { month: 'short', day: 'numeric' })
+const date = formatDate(channel.addedAt, { month: 'short', day: 'numeric' })
 ---
 
 <ListRow data-row class="items-center rounded-xl p-1.5">
