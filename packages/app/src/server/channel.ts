@@ -905,7 +905,7 @@ export async function fetchRss(id: string, kind?: UploadKind): Promise<Upload[]>
 			: `playlist_id=${UPLOAD_PLAYLISTS[kind]}${id.slice('UC'.length)}`
 
 	return guard(
-		'rss',
+		kind === undefined ? 'rss' : 'rss-uploads',
 		async () => {
 			recordYoutubeRequest()
 

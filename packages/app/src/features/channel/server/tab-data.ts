@@ -98,7 +98,10 @@ export async function getChannelTabData(id: string, tab: ChannelTab): Promise<Ch
 
 	// `nativeData` copied the items out of the tab cache, so updating them in place is safe
 	for (const video of data.videos) {
-		video.views = exact.get(video.id) ?? video.views
+		// A card on air can show `views` as its viewers, which the feed doesn't have
+		if (video.type !== 'livestream') {
+			video.views = exact.get(video.id) ?? video.views
+		}
 	}
 
 	return data
