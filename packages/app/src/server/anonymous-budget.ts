@@ -4,7 +4,7 @@ import { checkLimits, clientKey, LIMITS, subjectGroup, tooManyRequests } from '.
 import { isPublicMode } from './policy'
 import type { User } from './user'
 
-/** The watch document and its comments and transcript: `/api/watch/<videoId>[/…]`. */
+/** The watch document and its comments, chat and transcript: `/api/watch/<videoId>[/…]`. */
 const WATCH_API = '/api/watch/'
 
 /*

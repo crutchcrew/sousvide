@@ -1,0 +1,241 @@
+{
+	"continuationContents": {
+		"liveChatContinuation": {
+			"continuations": [
+				{
+					"invalidationContinuationData": {
+						"invalidationId": {
+							"topic": "chat~videoAAAAAA"
+						},
+						"timeoutMs": 10000,
+						"continuation": "0ofMyAObAhpeQ2lr%3D"
+					}
+				}
+			],
+			"actions": [
+				{
+					"addChatItemAction": {
+						"item": {
+							"liveChatViewerEngagementMessageRenderer": {
+								"id": "notice",
+								"message": {
+									"runs": [
+										{
+											"text": "Welcome to live chat!"
+										}
+									]
+								}
+							}
+						},
+						"clientId": "client"
+					}
+				},
+				{
+					"addChatItemAction": {
+						"item": {
+							"liveChatTextMessageRenderer": {
+								"message": {
+									"runs": [
+										{
+											"text": "Hello "
+										},
+										{
+											"emoji": {
+												"emojiId": "UCchannel000000000000000/wave",
+												"shortcuts": [":_wave:", ":wave:"],
+												"searchTerms": ["_wave", "wave"],
+												"image": {
+													"thumbnails": [
+														{
+															"url": "https://yt3.ggpht.com/wave-emoji=w24-h24-c-k-nd",
+															"width": 24,
+															"height": 24
+														},
+														{
+															"url": "https://yt3.ggpht.com/wave-emoji=w48-h48-c-k-nd",
+															"width": 48,
+															"height": 48
+														}
+													],
+													"accessibility": {
+														"accessibilityData": {
+															"label": "wave"
+														}
+													}
+												},
+												"isCustomEmoji": true
+											}
+										},
+										{
+											"text": " everyone "
+										},
+										{
+											"emoji": {
+												"emojiId": "😄",
+												"shortcuts": [":smile:"],
+												"image": {
+													"thumbnails": [
+														{
+															"url": "https://fonts.gstatic.com/s/e/notoemoji/15.1/1f604/72.png"
+														}
+													]
+												}
+											}
+										}
+									]
+								},
+								"authorName": {
+									"simpleText": "@viewer-1"
+								},
+								"authorPhoto": {
+									"thumbnails": [
+										{
+											"url": "https://yt4.ggpht.com/viewer-1=s32-c-k-c0x00ffffff-no-rj",
+											"width": 32,
+											"height": 32
+										},
+										{
+											"url": "https://yt4.ggpht.com/viewer-1=s64-c-k-c0x00ffffff-no-rj",
+											"width": 64,
+											"height": 64
+										}
+									]
+								},
+								"authorExternalChannelId": "UCviewer0000000000000001",
+								"id": "text-1",
+								"timestampUsec": "1798464622740654"
+							}
+						},
+						"clientId": "client"
+					}
+				},
+				{
+					"addChatItemAction": {
+						"item": {
+							"liveChatMembershipItemRenderer": {
+								"id": "member-1",
+								"authorName": {
+									"simpleText": "@viewer-3"
+								},
+								"authorPhoto": {
+									"thumbnails": [
+										{
+											"url": "https://yt4.ggpht.com/viewer-3=s32-c-k-c0x00ffffff-no-rj",
+											"width": 32,
+											"height": 32
+										},
+										{
+											"url": "https://yt4.ggpht.com/viewer-3=s64-c-k-c0x00ffffff-no-rj",
+											"width": 64,
+											"height": 64
+										}
+									]
+								},
+								"authorExternalChannelId": "UCviewer0000000000000003",
+								"headerSubtext": {
+									"simpleText": "Welcome!"
+								}
+							}
+						},
+						"clientId": "client"
+					}
+				},
+				{
+					"addChatItemAction": {
+						"item": {
+							"liveChatPaidMessageRenderer": {
+								"id": "paid-1",
+								"timestampUsec": "1797873032769597",
+								"authorName": {
+									"simpleText": "@viewer-2"
+								},
+								"authorPhoto": {
+									"thumbnails": [
+										{
+											"url": "https://yt4.ggpht.com/viewer-2=s32-c-k-c0x00ffffff-no-rj",
+											"width": 32,
+											"height": 32
+										},
+										{
+											"url": "https://yt4.ggpht.com/viewer-2=s64-c-k-c0x00ffffff-no-rj",
+											"width": 64,
+											"height": 64
+										}
+									]
+								},
+								"authorExternalChannelId": "UCviewer0000000000000002",
+								"purchaseAmountText": {
+									"simpleText": "$10.00"
+								},
+								"message": {
+									"runs": [
+										{
+											"text": "Great stream"
+										}
+									]
+								},
+								"headerBackgroundColor": 4294947584
+							}
+						},
+						"clientId": "client"
+					}
+				},
+				{
+					"addLiveChatTickerItemAction": {
+						"item": {
+							"liveChatTickerPaidMessageItemRenderer": {
+								"id": "paid-1"
+							}
+						}
+					}
+				},
+				{
+					"removeChatItemAction": {
+						"targetItemId": "text-0"
+					}
+				},
+				{
+					"removeChatItemByAuthorAction": {
+						"externalChannelId": "UCviewer0000000000000009"
+					}
+				},
+				{
+					"replaceChatItemAction": {
+						"targetItemId": "held-1",
+						"replacementItem": {
+							"liveChatTextMessageRenderer": {
+								"message": {
+									"runs": [
+										{
+											"text": "Approved"
+										}
+									]
+								},
+								"authorName": {
+									"simpleText": "@viewer-4"
+								},
+								"authorPhoto": {
+									"thumbnails": [
+										{
+											"url": "https://yt4.ggpht.com/viewer-4=s32-c-k-c0x00ffffff-no-rj",
+											"width": 32,
+											"height": 32
+										},
+										{
+											"url": "https://yt4.ggpht.com/viewer-4=s64-c-k-c0x00ffffff-no-rj",
+											"width": 64,
+											"height": 64
+										}
+									]
+								},
+								"authorExternalChannelId": "UCviewer0000000000000004",
+								"id": "held-1",
+								"timestampUsec": "1798464622740654"
+							}
+						}
+					}
+				}
+			]
+		}
+	}
+}

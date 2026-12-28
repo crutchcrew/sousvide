@@ -1,0 +1,210 @@
+{
+	"continuationContents": {
+		"liveChatContinuation": {
+			"continuations": [
+				{
+					"liveChatReplayContinuationData": {
+						"timeUntilLastMessageMsec": 5000,
+						"continuation": "op2w0wR9Gl5DaWtx%3D"
+					}
+				},
+				{
+					"playerSeekContinuationData": {
+						"continuation": "seekToken"
+					}
+				}
+			],
+			"actions": [
+				{
+					"replayChatItemAction": {
+						"actions": [
+							{
+								"addChatItemAction": {
+									"item": {
+										"liveChatViewerEngagementMessageRenderer": {
+											"id": "notice",
+											"message": {
+												"runs": [
+													{
+														"text": "Welcome to live chat!"
+													}
+												]
+											}
+										}
+									},
+									"clientId": "client"
+								}
+							}
+						],
+						"videoOffsetTimeMsec": "0"
+					}
+				},
+				{
+					"replayChatItemAction": {
+						"actions": [
+							{
+								"addChatItemAction": {
+									"item": {
+										"liveChatTextMessageRenderer": {
+											"message": {
+												"runs": [
+													{
+														"text": "Liftoff "
+													},
+													{
+														"emoji": {
+															"emojiId": "UCchannel000000000000000/wave",
+															"shortcuts": [":_wave:", ":wave:"],
+															"searchTerms": ["_wave", "wave"],
+															"image": {
+																"thumbnails": [
+																	{
+																		"url": "https://yt3.ggpht.com/wave-emoji=w24-h24-c-k-nd",
+																		"width": 24,
+																		"height": 24
+																	},
+																	{
+																		"url": "https://yt3.ggpht.com/wave-emoji=w48-h48-c-k-nd",
+																		"width": 48,
+																		"height": 48
+																	}
+																],
+																"accessibility": {
+																	"accessibilityData": {
+																		"label": "wave"
+																	}
+																}
+															},
+															"isCustomEmoji": true
+														}
+													}
+												]
+											},
+											"authorName": {
+												"simpleText": "@viewer-1"
+											},
+											"authorPhoto": {
+												"thumbnails": [
+													{
+														"url": "https://yt4.ggpht.com/viewer-1=s32-c-k-c0x00ffffff-no-rj",
+														"width": 32,
+														"height": 32
+													},
+													{
+														"url": "https://yt4.ggpht.com/viewer-1=s64-c-k-c0x00ffffff-no-rj",
+														"width": 64,
+														"height": 64
+													}
+												]
+											},
+											"authorExternalChannelId": "UCviewer0000000000000001",
+											"id": "text-1",
+											"timestampUsec": "1798464622740654"
+										}
+									},
+									"clientId": "client"
+								}
+							}
+						],
+						"videoOffsetTimeMsec": "77411"
+					}
+				},
+				{
+					"replayChatItemAction": {
+						"actions": [
+							{
+								"addChatItemAction": {
+									"item": {
+										"liveChatPlaceholderItemRenderer": {
+											"id": "held-1"
+										}
+									},
+									"clientId": "client"
+								}
+							}
+						],
+						"videoOffsetTimeMsec": "80000"
+					}
+				},
+				{
+					"replayChatItemAction": {
+						"actions": [
+							{
+								"addChatItemAction": {
+									"item": {
+										"liveChatPaidMessageRenderer": {
+											"id": "paid-1",
+											"timestampUsec": "1797873032769597",
+											"authorName": {
+												"simpleText": "@viewer-2"
+											},
+											"authorPhoto": {
+												"thumbnails": [
+													{
+														"url": "https://yt4.ggpht.com/viewer-2=s32-c-k-c0x00ffffff-no-rj",
+														"width": 32,
+														"height": 32
+													},
+													{
+														"url": "https://yt4.ggpht.com/viewer-2=s64-c-k-c0x00ffffff-no-rj",
+														"width": 64,
+														"height": 64
+													}
+												]
+											},
+											"authorExternalChannelId": "UCviewer0000000000000002",
+											"purchaseAmountText": {
+												"simpleText": "$10.00"
+											},
+											"message": {
+												"runs": [
+													{
+														"text": "Great stream"
+													}
+												]
+											},
+											"headerBackgroundColor": 4294947584
+										}
+									},
+									"clientId": "client"
+								}
+							}
+						],
+						"videoOffsetTimeMsec": "81012"
+					}
+				},
+				{
+					"replayChatItemAction": {
+						"actions": [
+							{
+								"markChatItemAsDeletedAction": {
+									"targetItemId": "text-1",
+									"deletedStateMessage": {
+										"runs": [
+											{
+												"text": "[message deleted]"
+											}
+										]
+									}
+								}
+							}
+						],
+						"videoOffsetTimeMsec": "83000"
+					}
+				},
+				{
+					"replayChatItemAction": {
+						"actions": [
+							{
+								"markChatItemsByAuthorAsDeletedAction": {
+									"externalChannelId": "UCviewer0000000000000002"
+								}
+							}
+						],
+						"videoOffsetTimeMsec": "84000"
+					}
+				}
+			]
+		}
+	}
+}

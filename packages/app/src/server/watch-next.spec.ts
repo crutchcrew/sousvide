@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
+import nextLive from '#tests/fixtures/live-chat/next-live.json'
+import nextReplay from '#tests/fixtures/live-chat/next-replay.json'
+
+import * as cache from './cache'
 import type { JsonObject } from './video-document-types'
 import {
 	getWatchNext,
@@ -218,9 +222,25 @@ describe('watch-next', () => {
 				likeCount: null,
 				aiLabel: true,
 				heatmap: null,
+				chat: null,
 			})
 
 			expect(client).not.toHaveBeenCalled()
+		})
+
+		it.each([
+			['20 minutes with a live chat, whose token dies with the stream', nextLive, 20],
+			['6 hours with a replay', nextReplay, 6 * 60],
+		])('keeps it for %s', (_, next, minutes) => {
+			const prime = spyOn(cache, 'primeCached')
+
+			primeWatchNext('primewatchB', next)
+
+			expect(prime).toHaveBeenCalledWith(
+				'video:watch-next:primewatchB',
+				minutes * 60_000,
+				expect.anything(),
+			)
 		})
 	})
 })

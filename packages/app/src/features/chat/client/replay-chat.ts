@@ -1,0 +1,111 @@
+import type { Playhead } from '#/lib/playhead'
+
+import type { ChatItem, ChatPage } from '../shared/chat'
+import { ChatFeed } from './chat-feed'
+import { addItems } from './chat-lines'
+
+/** How far ahead of the playhead the messages are fetched. */
+const AHEAD_MS = 15_000
+
+/** A jump forward past this starts over; a shorter one shows what it skipped. */
+const JUMP_MS = 60_000
+
+/** An engine may correct its clock by a fraction of a second. Only more than this is a seek back. */
+const JITTER_MS = 1000
+
+function offsetOf(item: ChatItem): number {
+	return item.offsetMs ?? 0
+}
+
+/**
+ * The chat of a past stream. It has no clock of its own: every `follow` shows the messages the player
+ * has reached and asks for the next page when they run short, so a paused player asks for nothing.
+ */
+export class ReplayChat extends ChatFeed {
+	/** Fetched, and not reached yet; oldest first. */
+	#ahead: ChatItem[] = []
+
+	/** The offset the pages reach to; null before the first one. */
+	#fetchedTo: number | null = null
+
+	/** The time the messages on screen belong to. */
+	#timeMs: number | null = null
+
+	/** The player's time, which moves on while nobody can see the chat. */
+	#playerMs: number | null = null
+
+	#paused = true
+
+	public follow({ seconds, paused }: Pick<Playhead, 'seconds' | 'paused'>): void {
+		this.#paused = paused
+		this.#playerMs = seconds * 1000
+
+		/* Out of sight `#timeMs` stays, so coming back is a seek like any other. */
+		if (this.active) {
+			this.#moveTo(this.#playerMs)
+		}
+	}
+
+	protected resumed(): void {
+		if (this.#playerMs !== null) {
+			this.#moveTo(this.#playerMs)
+		}
+	}
+
+	protected received({ items }: ChatPage): void {
+		this.#ahead = [...this.#ahead, ...items].toSorted((a, b) => offsetOf(a) - offsetOf(b))
+
+		const last = this.#ahead.at(-1)
+
+		/* A page that got further may be followed at once; one that didn't waits as long as it was told to. */
+		if (last !== undefined && offsetOf(last) > (this.#fetchedTo ?? -1)) {
+			this.#fetchedTo = offsetOf(last)
+			this.nextAt = 0
+		}
+	}
+
+	protected settled(): void {
+		if (this.#timeMs !== null) {
+			this.#moveTo(this.#timeMs)
+		}
+	}
+
+	#moveTo(timeMs: number): void {
+		const last = this.#timeMs
+
+		if (last !== null && (timeMs < last - JITTER_MS || timeMs > last + JUMP_MS)) {
+			this.#restart()
+		}
+
+		this.#timeMs = timeMs
+
+		if (this.#paused) {
+			return
+		}
+
+		const next = this.#ahead.findIndex((item) => offsetOf(item) > timeMs)
+		const count = next === -1 ? this.#ahead.length : next
+
+		if (count > 0) {
+			this.setLines(addItems(this.lines, this.#ahead.slice(0, count)))
+			this.#ahead = this.#ahead.slice(count)
+		}
+
+		if (
+			(this.#fetchedTo === null || this.#fetchedTo < timeMs + AHEAD_MS) &&
+			Date.now() >= this.nextAt
+		) {
+			// oxlint-disable-next-line eslint/no-void -- `load` never rejects.
+			void this.load(timeMs)
+		}
+	}
+
+	/** From the first token again: the only one that opens at any time of the video. */
+	#restart(): void {
+		this.cancel()
+		this.cursor = this.firstCursor
+		this.#fetchedTo = null
+		this.#ahead = []
+		this.setLines([])
+	}
+}

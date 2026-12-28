@@ -1,4 +1,13 @@
 {
+	"chat_busy": "YouTube is limiting requests. The chat will be back shortly.",
+	"chat_ended": "The chat has ended.",
+	"chat_error": "The chat couldn’t load. Trying again shortly.",
+	"chat_live_loading": "Loading the chat…",
+	"chat_live_title": "Live chat",
+	"chat_no_messages": "No messages yet.",
+	"chat_replay_title": "Chat replay",
+	"chat_replay_waiting": "Messages appear as the video plays.",
+	"chat_show_latest": "Show the latest messages",
 	"not_found_description": "The page you're looking for doesn't exist or has been removed.",
 	"not_found_home": "Go home",
 	"not_found_title": "Page not found",

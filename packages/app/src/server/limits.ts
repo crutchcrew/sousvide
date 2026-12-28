@@ -418,6 +418,11 @@ export const LIMITS = {
 	pairingCode: { capacity: 10, refillPerSec: 1 / 10 },
 	/** Per user (or IP when signed out): a burst of 30 searches, then 1 every 2 seconds. */
 	search: { capacity: 30, refillPerSec: 0.5 },
+	/**
+	 * Per user (or IP when signed out): a burst of 30 chat requests, then 1 per second. One open live chat
+	 * asks every 5 to 10 seconds; a replay asks for a few pages at once after a seek.
+	 */
+	chat: { capacity: 30, refillPerSec: 1 },
 	/** Per user: watch-progress writes, a burst of 60 then 1 per second. */
 	progress: { capacity: 60, refillPerSec: 1 },
 	/** Per user: 10 Gravatar imports per hour; each one is a server-side fetch of a third party. */
