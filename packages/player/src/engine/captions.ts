@@ -43,6 +43,23 @@ export const DEFAULT_CAPTION_ANCHOR: CaptionAnchor = {
 	y: 0,
 }
 
+/** The text sizes offered, in percent of the default one. */
+export const CAPTION_SIZES = [50, 75, 100, 125, 150, 175, 200] as const
+
+export const CAPTION_COLORS = ['white', 'yellow', 'cyan'] as const
+
+/** The background opacities offered, in percent. */
+export const CAPTION_BACKGROUNDS = [0, 25, 50, 75, 100] as const
+
+/** How the viewer wants captions drawn. */
+export interface CaptionStyle {
+	size: (typeof CAPTION_SIZES)[number]
+	color: (typeof CAPTION_COLORS)[number]
+	background: (typeof CAPTION_BACKGROUNDS)[number]
+}
+
+export const DEFAULT_CAPTION_STYLE: CaptionStyle = { size: 100, color: 'white', background: 75 }
+
 /** The distance in CSS px a press must travel to start dragging. */
 export const CAPTION_DRAG_THRESHOLD = 4
 
@@ -123,8 +140,8 @@ export function captionPlacement({ column, row, x, y }: CaptionAnchor): CaptionP
 		bottom: bottom ? `max(${y}%, var(--caption-floor))` : undefined,
 		translate: `${centered ? '-50%' : '0'} ${row === 'middle' ? '-50%' : '0'}`,
 		maxWidth: centered
-			? `min(calc(100% - 2 * var(--spacing-gutter)), ${2 * Math.min(x, 100 - x)}%)`
-			: `calc(${100 - x}% - var(--spacing-gutter))`,
+			? `min(calc(100% - 2 * var(--gutter)), ${2 * Math.min(x, 100 - x)}%)`
+			: `calc(${100 - x}% - var(--gutter))`,
 		alignItems: alignItems[column],
 	}
 }

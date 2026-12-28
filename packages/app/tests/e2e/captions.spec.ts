@@ -263,4 +263,38 @@ test.describe('Captions', () => {
 			await expect(page.locator(':fullscreen')).toHaveCount(0)
 		})
 	})
+
+	test('the caption style survives a reload and leaves the captions draggable @youtube', async ({
+		page,
+	}) => {
+		test.setTimeout(240_000)
+		// Narrow enough for a line at 200% to need wrapping.
+		await page.setViewportSize({ width: 390, height: 844 })
+
+		const { player, video } = await playerWithCaptions(page)
+		const stack = player.locator('[data-player-captions]')
+		const line = stack.locator('span').first()
+		const fontSize = await line.evaluate((element) => getComputedStyle(element).fontSize)
+		const doubled = `${Number(fontSize.replace('px', '')) * 2}px`
+
+		await player.getByRole('button', { name: 'Settings' }).click()
+		await page.getByRole('menuitem', { name: /^Captions/u }).click()
+		await page.getByRole('menuitem', { name: 'Caption style' }).click()
+		await page.getByRole('slider', { name: 'Text size' }).press('End')
+		await page.getByRole('slider', { name: 'Background opacity' }).press('Home')
+		await expect(line).toHaveCSS('font-size', doubled)
+		await expect(line).toHaveCSS('background-color', /[,/] 0\)$/u)
+
+		// Loads the page again.
+		await playerWithCaptions(page)
+		await expect(line).toHaveCSS('font-size', doubled)
+		await expect(line).toHaveCSS('background-color', /[,/] 0\)$/u)
+
+		const picture = await visibleBox(video)
+		await dragFromBox(page, await visibleBox(stack), { x: picture.x - 100, y: picture.y - 100 })
+
+		const dragged = await visibleBox(stack)
+		expect(Math.hypot(dragged.x - picture.x, dragged.y - picture.y)).toBeLessThanOrEqual(1)
+		expect(dragged.width).toBeLessThanOrEqual(picture.width)
+	})
 })
