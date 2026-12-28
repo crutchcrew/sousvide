@@ -120,6 +120,7 @@
 		})
 	})
 
+	/* Asked as the player offers a watch or a position. One offered before the session still goes out. */
 	function records(id: string): boolean {
 		return !watchedPrivately.has(id)
 	}

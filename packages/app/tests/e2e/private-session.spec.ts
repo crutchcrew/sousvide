@@ -169,7 +169,7 @@ test.describe('private session', () => {
 		expect(progressOf(instance.database, userId, OTHER_VIDEO)).toBeUndefined()
 	})
 
-	test('a session started during a video keeps the position saved before it', async () => {
+	test('a session started during a video saves what was offered before it, and nothing after', async () => {
 		const userId = await signUp(page, instance.database)
 
 		await page.goto(`/watch?v=${SEEN_VIDEO}`)
@@ -197,13 +197,13 @@ test.describe('private session', () => {
 		await startPrivate(page)
 		await playTo(page, 120)
 		release.resolve(true)
-		await expect.poll(() => progressOf(instance.database, userId, SEEN_VIDEO)).toBe(70)
+		await expect.poll(() => progressOf(instance.database, userId, SEEN_VIDEO)).toBe(90)
 		await goHome(page)
 		await endPrivate(page)
 		await openFromFeed(page)
 		await playTo(page, 12)
 		await expect.poll(() => progressOf(instance.database, userId, FEED_VIDEO)).toBe(12)
-		expect(progressOf(instance.database, userId, SEEN_VIDEO)).toBe(70)
+		expect(progressOf(instance.database, userId, SEEN_VIDEO)).toBe(90)
 	})
 
 	test('another tab of the account is in normal mode and keeps recording', async () => {
