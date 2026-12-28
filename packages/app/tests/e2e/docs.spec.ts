@@ -50,7 +50,7 @@ test.describe('documentation at /docs', () => {
 			// No cookie or header names German, so the search index and the Markdown have to be told
 			await page.goto('/docs/install/docker?hl=de')
 
-			await expect(page).toHaveTitle('Docker und Compose · Dokumentation')
+			await expect(page).toHaveTitle('Docker und Compose · Dokumentation · sousvide')
 			await expect(page.locator('html')).toHaveAttribute('lang', 'de')
 			await expect(
 				page.getByRole('heading', { level: 1, name: 'Docker und Compose' }),
