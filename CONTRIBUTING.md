@@ -110,7 +110,8 @@ Interface text lives in `packages/app/messages`, one file per language. English 
   in the allow-list, `src/server/i18n/offered-locales.ts`. A message it lacks falls back to the shorter tag
   (`pt-BR` → `pt`), then English.
 - **Test-only languages:** every compile generates `en-XA` (accented and longer) and `en-XB` (mirrored, right
-  to left) from `en.json`. They are never offered to readers. `tests/e2e/pseudo-locale.spec.ts` opens pages in
+  to left) from `en.json`. They are never offered to readers, and `bun run dev` refreshes them
+  only when it starts. `tests/e2e/pseudo-locale.spec.ts` opens pages in
   `en-XA`, on every pull request, and fails on text that isn't from the catalog and on sideways overflow. When
   you move a page's text to the catalog, add the page to the spec's list, or delete the part you
   translated from its `untranslated` list.

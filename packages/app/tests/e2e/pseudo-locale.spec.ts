@@ -40,7 +40,7 @@ async function hardCodedTexts(page: Page, untranslated: string[] = []): Promise<
 			const found =
 				document.querySelector('title')?.matches(ignored) === true ? [] : [document.title]
 
-			for (const element of document.body.querySelectorAll('*')) {
+			for (const element of document.querySelectorAll('body, body *')) {
 				// An option has no box of its own
 				let box = element.closest('select') ?? element
 
@@ -81,7 +81,7 @@ async function hardCodedTexts(page: Page, untranslated: string[] = []): Promise<
 	)
 }
 
-/** How many pixels the page is wider than the screen, counting what the layout clips. */
+/** How many pixels the page runs past the end of the screen, counting what `body` and `main` clip. */
 async function horizontalOverflow(page: Page): Promise<number> {
 	return page.evaluate(() => {
 		const style = document.createElement('style')

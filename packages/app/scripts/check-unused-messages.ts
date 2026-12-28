@@ -10,7 +10,7 @@ import { invariant } from '@crutchcrew/invariant'
 
 import english from '../messages/en.json'
 
-const cwd = new URL('../', import.meta.url).pathname
+const cwd = `${import.meta.dirname}/../`
 
 const sources = [...new Glob('src/**/*.{astro,svelte,ts}').scanSync({ cwd })].filter(
 	(path) => !path.endsWith('.spec.ts') && !path.startsWith('src/server/i18n/paraglide/'),
