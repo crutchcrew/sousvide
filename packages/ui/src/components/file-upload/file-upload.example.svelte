@@ -3,9 +3,12 @@
 
 	import FileUpload from './file-upload.svelte'
 
-	type Props = Pick<ComponentProps<typeof FileUpload>, 'multiple' | 'disabled'>
+	type Props = Pick<
+		ComponentProps<typeof FileUpload>,
+		'multiple' | 'disabled' | 'title' | 'meta' | 'strings' | 'locale'
+	>
 
-	let { multiple = true, disabled = false }: Props = $props()
+	let { multiple = true, disabled = false, ...rest }: Props = $props()
 
 	let count = $state(0)
 </script>
@@ -14,6 +17,7 @@
 	<FileUpload
 		{multiple}
 		{disabled}
+		{...rest}
 		accept=".json"
 		maxSize={1_048_576}
 		onselect={(files) => (count = files.length)}
