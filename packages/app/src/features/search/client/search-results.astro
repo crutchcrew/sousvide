@@ -4,6 +4,7 @@ import { formatCompact } from '@sousvide/ui/format'
 
 import { channelPath } from '#/lib/channel-path'
 import { signInUrl } from '#/server/auth/next-path'
+import * as m from '#/server/i18n/paraglide/messages'
 import { parseViewCount } from '#/server/youtube'
 
 import SubscribeButton from '#/components/subscribe-button.svelte'
@@ -33,6 +34,7 @@ const { user } = Astro.locals
 				size="md"
 				src={channel.avatarUrl ?? undefined}
 				name={channel.displayName}
+				fallbackLabel={m.avatar_profile()}
 			/>
 			<div class="min-w-0 flex-1">
 				<a

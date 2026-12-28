@@ -6,6 +6,8 @@ import { Input } from '@sousvide/ui/input'
 
 import { EMAIL_HELPER } from '#/lib/email'
 import { getAvatarSource } from '#/server/avatar'
+import * as m from '#/server/i18n/paraglide/messages'
+import { getLocale } from '#/server/i18n/paraglide/runtime'
 import type { User } from '#/server/user'
 
 import type { SettingsRender } from '../settings-form'
@@ -29,9 +31,29 @@ const refused = render?.intent === 'profile' ? render : null
 
 const avatarProblem =
 	render?.intent === 'avatar' || render?.intent === 'avatar-remove' ? render.error : null
+
+/* The drop zone fills in the size and the file's name in the browser, so those stay placeholders here. */
+const upload = {
+	locale: getLocale(),
+	title: m.file_upload_title(),
+	strings: {
+		dropzone: m.file_upload_dropzone(),
+		drop: m.file_upload_drop(),
+		maxSize: m.file_upload_max_size({ size: '{size}' }),
+		tooLarge: m.file_upload_too_large({ size: '{size}' }),
+		replace: m.file_upload_replace({ name: '{name}' }),
+		remove: m.file_upload_remove({ name: '{name}' }),
+	},
+}
 ---
 
-<AvatarSettings client:load source={source} hasStoredEmail={email !== null} error={avatarProblem}>
+<AvatarSettings
+	client:load
+	source={source}
+	hasStoredEmail={email !== null}
+	error={avatarProblem}
+	upload={upload}
+>
 	<Avatar size="lg" src={avatarUrl ?? undefined} name={displayName || username} stored />
 </AvatarSettings>
 <section aria-label="Profile" class="flex max-w-xl flex-col gap-4">

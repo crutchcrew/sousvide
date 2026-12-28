@@ -26,6 +26,7 @@ import Layout from '#/layouts/layout.astro'
 import { queueWatchUrl } from '#/lib/queue'
 import { signInUrl } from '#/server/auth/next-path'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
+import * as m from '#/server/i18n/paraglide/messages'
 
 import LoadMore from '#/components/load-more.astro'
 import TonalNotice from '#/components/tonal-notice.svelte'
@@ -246,7 +247,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						<input type="hidden" name="intent" value="edit" />
 						<FieldGroup>
 							<Field>
-								<FieldLabel for="pl-title" required>
+								<FieldLabel for="pl-title" required requiredLabel={m.field_required()}>
 									Title
 								</FieldLabel>
 								<Input

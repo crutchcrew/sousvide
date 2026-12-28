@@ -22,7 +22,7 @@ export const States = story({
 export const Password = story({
 	title: 'Password',
 	description:
-		'A password input gets its own show / hide button inside the right edge. Each field toggles on its own, and `revealName` renames the button ("Show repeat password"). The button is disabled with a disabled field and follows the invalid state.',
+		'A password input gets its own show / hide button inside the right edge. Each field toggles on its own, and `showLabel` and `hideLabel` rename the button ("Show repeat password"). The button is disabled with a disabled field and follows the invalid state.',
 	args: {
 		inputs: [
 			{ id: 'input-password', label: 'Password', type: 'password', value: 'correct horse' },
@@ -30,7 +30,8 @@ export const Password = story({
 				id: 'input-password-empty',
 				label: 'Repeat password',
 				type: 'password',
-				revealName: 'repeat password',
+				showLabel: 'Show repeat password',
+				hideLabel: 'Hide repeat password',
 				placeholder: 'Repeat password',
 			},
 			{
