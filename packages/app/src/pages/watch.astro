@@ -91,7 +91,7 @@ if (list !== null && !isListId(list)) {
 const result = error
 	? null
 	: await loadWatchDocument(videoId, user, {
-			parts: ['video', 'channel', 'counts', 'viewer', 'preferences', 'related'],
+			parts: ['video', 'channel', 'counts', 'viewer', 'preferences', 'dearrow', 'related'],
 			origin: siteOrigin(Astro.request),
 			/* Server-rendered HTML keeps the session-gated `/img/` paths. */
 			images: {
@@ -111,6 +111,11 @@ const watch = result === 'blocked' || result === 'upstream' ? null : result
 const video = watch?.video
 
 const preferences = watch?.preferences
+
+/* DeArrow's title, when it says something else than YouTube's. Link previews keep YouTube's. */
+const votedTitle = watch?.dearrow?.title ?? null
+
+const dearrowTitle = votedTitle === video?.title ? null : votedTitle
 
 if (!error && !video) {
 	error = 'unavailable'
@@ -159,7 +164,7 @@ const ticket = plays
 ---
 
 <Layout
-	title={video?.title}
+	title={dearrowTitle ?? video?.title}
 	share={!error && watch && video ? watchShareMeta({ ...watch, video }, Astro.url) : null}
 >
 	{error ? (
@@ -252,7 +257,7 @@ const ticket = plays
 
 				{/* Visibility takes the content out of the tab order when the backdrop finishes fading in. */}
 				<div class="relative z-1 mx-auto w-full max-w-5xl px-gutter pb-6 transition-[visibility] duration-normal group-data-[watch-focus=on]/watch:invisible group-data-[watch-focus=on]/watch:[opacity:calc(1-var(--watch-focus-progress,0)*0.5)] group-data-[watch-focus=pulling]/watch:[opacity:calc(1-var(--watch-focus-progress,0)*0.5)] motion-safe:group-data-[watch-focus=on]/watch:[translate:0_calc(var(--watch-focus-progress,0)*3rem)] motion-safe:group-data-[watch-focus=pulling]/watch:[translate:0_calc(var(--watch-focus-progress,0)*3rem)] motion-reduce:transition-none">
-					<WatchHeader watch={{ ...watch, video }} ticket={ticket} />
+					<WatchHeader watch={{ ...watch, video }} dearrowTitle={dearrowTitle} ticket={ticket} />
 					<WatchActions watch={watch} shareUrl={watchUrl({ id: watch.id })} user={user} />
 					<QueuePanel
 						client:load

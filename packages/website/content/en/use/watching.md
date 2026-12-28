@@ -117,6 +117,13 @@ server at another SponsorBlock server or turn the feature off with
 SponsorBlock section disappears from player settings. Choose categories in
 [player settings](settings.md#player).
 
+## DeArrow titles
+
+When DeArrow users voted for a better title than YouTube's, the watch page shows theirs. Select **Show
+original title** next to it to see YouTube's, and again to go back. The server looks titles up, and your
+browser never contacts DeArrow. Turn them off with **Use DeArrow titles** in
+[player settings](settings.md#player).
+
 ## Comments
 
 The video's comments are below the description. Sort them by **Top** or **Newest**, and open a
