@@ -162,6 +162,8 @@ interface YoutubeSearchVideoParams {
 	published?: string
 	duration?: string
 	views?: string
+	/** YouTube's unrounded count, sent next to the rounded one. */
+	exactViews?: string
 	/** Makes a collaboration video: the byline reads "<first channel> and N more" and opens a dialog. */
 	collaborators?: YoutubeCollaborator[]
 }
@@ -302,6 +304,9 @@ export const youtubeSearchVideoFactory = Factory.define<
 					},
 				},
 			],
+			...(transientParams.exactViews !== undefined && {
+				viewCountText: { simpleText: transientParams.exactViews },
+			}),
 			shortViewCountText: { simpleText: transientParams.views ?? '1.2M views' },
 		},
 	}
