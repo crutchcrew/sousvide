@@ -46,14 +46,15 @@
 
 	let {
 		messages,
-		locale,
+		linkLocale,
 		indexUrl,
 		popular = [],
 		discussionsUrl,
 		class: className,
 	}: {
 		messages: Record<(typeof docsSearchKeys)[number], string>
-		locale: Locale
+		/** The locale whose routes the results lead to. */
+		linkLocale: Locale
 		/** Where the JSON index is served. */
 		indexUrl: string
 		/** Slugs listed before anything is typed. */
@@ -137,7 +138,7 @@
 	})
 
 	function hrefOf(result: SearchResult): string {
-		const route = docsRoute(result.slug, { locale })
+		const route = docsRoute(result.slug, { locale: linkLocale })
 
 		return result.hash === undefined ? route : `${route}#${result.hash}`
 	}

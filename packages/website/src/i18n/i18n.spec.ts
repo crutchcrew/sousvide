@@ -82,9 +82,7 @@ describe('i18n', () => {
 		})
 
 		it('fills placeholders and leaves unknown ones', () => {
-			expect(t('en', 'docs.versionBanner', { version: '0.1.0' })).toBe(
-				'You are reading the documentation for version 0.1.0.',
-			)
+			expect(t('en', 'docs.versionBanner', { version: '0.1.0' })).toBe('Documentation for v0.1.0.')
 
 			expect(t('en', 'docs.versionBanner')).toContain('{version}')
 		})

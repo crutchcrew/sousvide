@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import { credentialsFactory } from './setup/factories'
 import { openE2eDb, register, signInAsAdmin } from './setup/helpers'
 
-/* The not-found page is translated; the servers run with E2E_LOCALES=ar (playwright.config.ts). */
+/* The not-found page is translated; the servers run with E2E_LOCALES=ar,de (playwright.config.ts). */
 const PAGE = '/no-such-page'
 
 const text = {
