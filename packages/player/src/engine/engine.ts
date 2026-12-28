@@ -1236,6 +1236,14 @@ export class Player {
 		return unreached === null ? this.#video.currentTime : (unreached.start ?? null)
 	}
 
+	/**
+	 * A load is under way, or a live stream's next attempt is, which can still start the video. The
+	 * status doesn't tell: it may say `ready` during a load, as Shaka lets go of the last stream.
+	 */
+	public get loading(): boolean {
+		return this.#loadingId !== null || this.#liveRecoveryTimer !== undefined
+	}
+
 	/** The range playback can seek to; live streams move it. Empty before a load. */
 	public seekRange(): TimeRange {
 		if (this.#airplay) {
@@ -1357,6 +1365,7 @@ export class Player {
 		this.#airplayRequested = false
 		clearTimeout(this.#airplayReturnTimer)
 		clearTimeout(this.#liveRecoveryTimer)
+		this.#liveRecoveryTimer = undefined
 		clearTimeout(this.#liveRefreshTimer)
 		clearTimeout(this.#sabrStallTimer)
 
@@ -3053,6 +3062,7 @@ export class Player {
 		this.#airplay = true
 		this.#protocolBeforeAirplay = playback.protocol
 		clearTimeout(this.#liveRecoveryTimer)
+		this.#liveRecoveryTimer = undefined
 		clearTimeout(this.#liveRefreshTimer)
 		const video = this.#video
 		const time = startTime ?? video.currentTime

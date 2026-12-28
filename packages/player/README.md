@@ -24,6 +24,7 @@ step; the consuming app compiles them.
 | `@sousvide/player/heatmap`                 | The `PlayerHeatmap` type: how often each moment of a video is replayed                             |
 | `@sousvide/player/transcript`              | The caption cue and track types                                                                    |
 | `@sousvide/player/ump`                     | Readers for UMP varints, the framing of a SABR response                                            |
+| `@sousvide/player/ui/sleep-timer`          | `sleepTimer`: the timer itself, for what must stop with the player, such as a queue                |
 | `@sousvide/player/ui/swipe-down`           | How far a touch moves before it counts as a drag, for gestures the page adds around the player     |
 
 ## Composing a player
@@ -167,6 +168,7 @@ A part takes no props unless the table names them. All of them must sit inside `
 | `Player.SettingsAudio`      |                                    | The audio language, when the video has more than one                |
 | `Player.SettingsAmbient`    |                                    | Turns the glow of `Player.Ambient` on and off, in dark mode         |
 | `Player.SettingsLoop`       |                                    | Loops a video; nothing for a live stream or a station               |
+| `Player.SettingsSleepTimer` |                                    | When `Player.SleepTimer` stops the video, and what's left           |
 | `Player.SettingsFullscreen` |                                    | The other fullscreen the device offers, where there is one (iPhone) |
 | `Player.SettingsSeparator`  |                                    | A line between groups                                               |
 | `Player.SettingsItem`       | `onselect: () => void`, `children` | A row of the page's own                                             |
@@ -182,12 +184,13 @@ A part takes no props unless the table names them. All of them must sit inside `
 | `Player.Loading`            | A spinner while the video loads or buffers                 |
 | `Player.Error`              | What went wrong, across the top                            |
 
-**Behavior.** These render nothing; each works for as long as it is there.
+**Behavior.** These render nothing, but for the sleep timer's notice; each works for as long as it is there.
 
 | Part                  | Props                                       | What it does                                                                                                                                                                                                          |
 | --------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Player.Keyboard`     |                                             | Anywhere on the page, left and right seek, up and down change the volume and space plays or pauses. `f` toggles fullscreen only where the Fullscreen API is missing, and Esc leaves the in-page fullscreen used there |
 | `Player.MediaSession` |                                             | Hardware and OS media keys seek                                                                                                                                                                                       |
+| `Player.SleepTimer`   |                                             | Stops the video when the time picked in `Player.SettingsSleepTimer` is up, fading the volume before it, and says so. The timer outlives the player, for the next one on the page                                      |
 | `Player.TapSeek`      |                                             | A click plays or pauses, a tap shows or hides the controls, a double tap on a side seeks, a double-click in the middle toggles fullscreen                                                                             |
 | `Player.HoldSpeed`    |                                             | Pressing and holding the picture plays at 2x; on touch, sliding sideways changes the rate                                                                                                                             |
 | `Player.SwipeDown`    |                                             | A swipe down on the picture leaves fullscreen                                                                                                                                                                         |

@@ -723,6 +723,10 @@ export class PlayerState {
 			this.currentTime >= this.seekRange.end - this.#s.liveEdgeSlack
 		)
 	}
+	/** Whether a load could still start the video by itself; before there is an engine, unless it failed to come. */
+	public get settling(): boolean {
+		return this.#engine?.loading ?? this.status !== 'error'
+	}
 	/** The loaded video's id; null before the first `load`. */
 	public get videoId(): string | null {
 		return this.#s.spec?.videoId ?? null
@@ -1538,9 +1542,10 @@ export class PlayerState {
 			return
 		}
 
-		// Only the flag changes, so unmuting brings back the level that was set before muting.
+		// Only the flag changes, so unmuting brings back the level that was set before muting. The saved
+		// level stays too: the element's may be on its way down before a sleep timer's stop.
 		video.muted = !video.muted
-		writeVolume({ level: video.volume, muted: video.muted })
+		writeVolume({ level: readVolume().level, muted: video.muted })
 	}
 
 	/** Switches protocol where the viewer is, and remembers the choice for videos of this kind. */

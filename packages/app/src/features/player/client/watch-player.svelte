@@ -254,6 +254,7 @@
 			<Player.SettingsAudio />
 			{#if ambient}<Player.SettingsAmbient />{/if}
 			<Player.SettingsLoop />
+			<Player.SettingsSleepTimer />
 			<Player.SettingsFullscreen />
 			<Player.SettingsItem onselect={() => void showShortcuts()}>
 				<KeyboardIcon class="size-[18px] text-muted-foreground" />Keyboard shortcuts
@@ -271,6 +272,7 @@
 
 	<Player.Keyboard {shortcuts} characterKeys={keyboardShortcuts} />
 	<Player.MediaSession />
+	<Player.SleepTimer />
 	<Player.HoldSpeed />
 	<Player.SwipeDown />
 	<Player.TapSeek />
