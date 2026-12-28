@@ -47,7 +47,8 @@ budowania, więc zawsze pasują do uruchomionej wersji.
   administratorami, dostają 404. Dotyczy to także publicznego trybu dostępu.
 
 Dodaj `.md` do ścieżki strony, żeby dostać jej źródło w Markdown, na przykład
-`/docs/install/docker.md`. Dokumentacja na instancji jest dostępna tylko po angielsku.
+`/docs/install/docker.md`. Instancja pokazuje dokumentację w języku
+interfejsu, a strony bez tłumaczenia po angielsku.
 
 ## /llms.txt i /llms-full.txt
 
