@@ -5,7 +5,8 @@ import type { ShikiTransformer, ThemeRegistration } from 'shiki'
 import { visit } from 'unist-util-visit'
 import type { VFile } from 'vfile'
 
-import { DEFAULT_LOCALE, isLocale, t, type Locale } from './i18n'
+import { t } from './i18n'
+import { DEFAULT_LOCALE, isLocale, type Locale } from './i18n/locales'
 import { docsRoute, parseMarkdownLink, resolvePageSlug } from './routes'
 
 /*

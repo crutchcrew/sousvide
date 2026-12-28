@@ -1,4 +1,5 @@
-import { t, type Locale } from './i18n'
+import { t } from './i18n'
+import type { Locale } from './i18n/locales'
 import { mapOutsideFences } from './page-text'
 import { docsMarkdownRoute, docsRoute, parseMarkdownLink, resolvePageSlug } from './routes'
 import { PAGE_SLUGS, SIDEBAR } from './sidebar'
