@@ -9,9 +9,14 @@
 	$effect(() => {
 		const { videoId, currentTime, paused } = player
 
-		// Until it plays the video is at 0:00, whatever position it is about to start from.
-		if (videoId !== null && player.position() !== null) {
-			reportPlayhead({ videoId, seconds: currentTime, paused })
+		// Read for its changes only: it is 0 before the video starts from its position, and again while the stream reloads.
+		// oxlint-disable-next-line eslint/no-unused-expressions -- See above.
+		currentTime
+
+		const seconds = player.position()
+
+		if (videoId !== null && seconds !== null) {
+			reportPlayhead({ videoId, seconds, paused })
 		}
 	})
 

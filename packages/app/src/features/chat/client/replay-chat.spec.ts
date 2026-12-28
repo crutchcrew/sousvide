@@ -168,7 +168,7 @@ describe('ReplayChat', () => {
 		expect(chat.status).toBe('ready')
 	})
 
-	it('waits after a page that got no further', async () => {
+	it('waits after a page that got no further, and only the least gap after a seek', async () => {
 		fetchPage.mockImplementation(async () => ({
 			kind: 'ok',
 			page: { items: [], nextCursor: 'more', waitMs: 5000 },
@@ -182,5 +182,10 @@ describe('ReplayChat', () => {
 		jest.advanceTimersByTime(5000)
 		await follow(chat, 5)
 		expect(fetchPage).toHaveBeenCalledTimes(2)
+		await follow(chat, 300)
+		expect(fetchPage).toHaveBeenCalledTimes(2)
+		jest.advanceTimersByTime(1000)
+		await follow(chat, 301)
+		expect(requests().at(-1)).toEqual(['first', 301_000])
 	})
 })

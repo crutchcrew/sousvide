@@ -120,7 +120,6 @@ export abstract class ChatFeed {
 		if (result.kind === 'ok') {
 			this.#failures = 0
 			this.cursor = result.page.nextCursor
-			this.nextAt = Date.now() + result.page.waitMs
 			this.#s.status = 'ready'
 			this.received(result.page)
 		} else {
@@ -146,7 +145,7 @@ export abstract class ChatFeed {
 	/** Back on screen. */
 	protected abstract resumed(): void
 
-	/** A page is in; `cursor` and `nextAt` are already the next one's. */
+	/** A page is in; `cursor` is already the next one's. `nextAt` is still the least gap after this one: how long to wait is up to the chat. */
 	protected abstract received(page: ChatPage): void
 
 	/** A request is over, whichever way, and another may follow. */

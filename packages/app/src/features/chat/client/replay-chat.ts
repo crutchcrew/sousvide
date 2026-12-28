@@ -28,6 +28,9 @@ export class ReplayChat extends ChatFeed {
 	/** The offset the pages reach to; null before the first one. */
 	#fetchedTo: number | null = null
 
+	/** Unix milliseconds until which a page that got no further holds up the next one. */
+	#idleUntil = 0
+
 	/** The time the messages on screen belong to. */
 	#timeMs: number | null = null
 
@@ -52,7 +55,7 @@ export class ReplayChat extends ChatFeed {
 		}
 	}
 
-	protected received({ items }: ChatPage): void {
+	protected received({ items, waitMs }: ChatPage): void {
 		this.#ahead = [...this.#ahead, ...items].toSorted((a, b) => offsetOf(a) - offsetOf(b))
 
 		const last = this.#ahead.at(-1)
@@ -61,6 +64,8 @@ export class ReplayChat extends ChatFeed {
 		if (last !== undefined && offsetOf(last) > (this.#fetchedTo ?? -1)) {
 			this.#fetchedTo = offsetOf(last)
 			this.nextAt = 0
+		} else {
+			this.#idleUntil = Date.now() + waitMs
 		}
 	}
 
@@ -93,7 +98,7 @@ export class ReplayChat extends ChatFeed {
 
 		if (
 			(this.#fetchedTo === null || this.#fetchedTo < timeMs + AHEAD_MS) &&
-			Date.now() >= this.nextAt
+			Date.now() >= Math.max(this.nextAt, this.#idleUntil)
 		) {
 			// oxlint-disable-next-line eslint/no-void -- `load` never rejects.
 			void this.load(timeMs)
@@ -105,6 +110,7 @@ export class ReplayChat extends ChatFeed {
 		this.cancel()
 		this.cursor = this.firstCursor
 		this.#fetchedTo = null
+		this.#idleUntil = 0
 		this.#ahead = []
 		this.setLines([])
 	}
