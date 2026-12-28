@@ -56,6 +56,7 @@ const { preferences } = user
 					<PlayerSettings
 						client:load
 						playbackDiagnostics={preferences.playbackDiagnostics}
+						locale={getLocale()}
 						seekStep={preferences.seekStep}
 						keyboardShortcuts={preferences.keyboardShortcuts}
 						quality={preferences.quality}

@@ -27,6 +27,9 @@ describe('request time zone', () => {
 		const zone = 'America/Los_Angeles'
 
 		expect(inLocale('en', () => formatPublished('2026-03-05'), zone)).toBe('Mar 5, 2026')
+		expect(inLocale('en', () => formatPublished('2026-03-05T00:00:00.000Z'), zone)).toBe(
+			'Mar 5, 2026',
+		)
 		expect(inLocale('en', () => formatPublished('2026-03-05T02:00:00Z'), zone)).toBe('Mar 4, 2026')
 	})
 

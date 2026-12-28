@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import { Checkbox } from '@sousvide/ui/checkbox'
-	import { formatUnit } from '@sousvide/ui/format'
+	import { formatSeconds, formatUnit } from '@sousvide/ui/format'
 	import { Select } from '@sousvide/ui/select'
 	import { Slider } from '@sousvide/ui/slider'
 
@@ -35,7 +35,8 @@
 	const id = $props.id()
 
 	/* 5 to 60 seconds in steps of 5, as the stops of one slider. */
-	const seekStops = Array.from({ length: 12 }, (_, index) => `${(index + 1) * 5} sec`)
+	// svelte-ignore state_referenced_locally
+	const seekStops = Array.from({ length: 12 }, (_, index) => formatSeconds((index + 1) * 5, locale))
 
 	const BADGES = { '1080p': 'HD', '1440p': '2K', '2160p': '4K' }
 

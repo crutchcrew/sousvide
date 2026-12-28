@@ -40,14 +40,17 @@ export function formatDate(
 	return format.formatDate(timestamp, getLocale(), { timeZone: getTimeZone(), ...options })
 }
 
+const DAY_MS = 86_400_000
+
 /**
  * The date YouTube published a video, which is an instant or a calendar day alone. A day has no time zone:
- * moving it to the viewer's could show the day before.
+ * moving it to the viewer's could show the day before. The video cache keeps a day as its midnight in UTC, so
+ * an instant of exactly midnight counts as a day too.
  */
 export function formatPublished(published: string): string {
-	const dayOnly = /^\d{4}-\d{2}-\d{2}$/u.test(published)
+	const timestamp = Date.parse(published)
 
-	return formatDate(Date.parse(published), dayOnly ? { timeZone: 'UTC' } : {})
+	return formatDate(timestamp, timestamp % DAY_MS === 0 ? { timeZone: 'UTC' } : {})
 }
 
 /** The inputs of a count message that shows the count in full: `m.videos_count(exactCount(12))`. */

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { FastForwardIcon, RewindIcon } from '@lucide/svelte'
+	import { formatSeconds } from '@sousvide/ui/format'
 
 	import { getPlayerContext } from '../player.state'
 	import { shownSkipSeconds } from '../skip-run'
@@ -34,7 +35,7 @@
 				/>
 			{/key}
 			<span class="text-[clamp(0.75rem,3cqh,1.125rem)] font-semibold tabular-nums">
-				{sign}{shownSkipSeconds(skip)} sec
+				{sign}{formatSeconds(shownSkipSeconds(skip), player.locale)}
 			</span>
 		</div>
 	</div>
