@@ -3,47 +3,21 @@ import { afterAll, describe, expect, it, spyOn } from 'bun:test'
 import type Shaka from '@crutchcrew/shaka'
 import { MediaHeader, NextRequestPolicy, UMPPartId } from 'googlevideo/protos'
 import { CompositeBuffer, UmpWriter } from 'googlevideo/ump'
-import { Window } from 'happy-dom'
 
 import { CacheManager, RequestMetadataManager } from 'googlevideo/utils'
 
 import { sabrFormatFactory } from '../../tests/factories/sabr-format'
+import { installBrowserGlobals } from '../../tests/harness/browser-globals'
 
 // Shaka reads browser globals when its bundle loads; requests below use a mocked fetch.
-const page = new Window({ url: 'http://localhost' })
-
-const browserGlobals = {
-	window: page,
-	self: page,
-	document: page.document,
-	navigator: page.navigator,
-	location: page.location,
-}
-
-const originalGlobals = Object.keys(browserGlobals).map(
-	(name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-)
-
-for (const [name, value] of Object.entries(browserGlobals)) {
-	Object.defineProperty(globalThis, name, { configurable: true, value })
-}
+const { restore } = installBrowserGlobals()
 
 const { default: shaka } = await import('@crutchcrew/shaka')
 
 const { ShakaPlayerAdapter } = await import('./shaka-adapter')
 
 describe('Shaka adapter segments', () => {
-	afterAll(async () => {
-		for (const [name, descriptor] of originalGlobals) {
-			if (descriptor) {
-				Object.defineProperty(globalThis, name, descriptor)
-			} else {
-				Reflect.deleteProperty(globalThis, name)
-			}
-		}
-
-		await page.happyDOM.close()
-	})
+	afterAll(restore)
 
 	describe('with a reply carrying several segments of the requested format', () => {
 		// Each segment is long enough to need a two-byte size varint, so headers split across chunks.

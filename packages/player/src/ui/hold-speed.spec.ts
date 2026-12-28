@@ -1,28 +1,15 @@
-// oxlint-disable eslint/max-lines -- The describe wrapper pushed this file past the limit.
-
 import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn, vi } from 'bun:test'
 
-import { Window } from 'happy-dom'
-
+import { installBrowserGlobals } from '../../tests/harness/browser-globals'
 import { heldRate, HOLD_MS, holdSpeed, type HoldPlayer } from './hold-speed'
 
-const page = new Window({ url: 'http://localhost' })
-
-const browserGlobals = {
+const { restore } = installBrowserGlobals((page) => ({
 	window: page,
 	document: page.document,
 	Event: page.Event,
 	MouseEvent: page.MouseEvent,
 	PointerEvent: page.PointerEvent,
-}
-
-const originalGlobals = Object.keys(browserGlobals).map(
-	(name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-)
-
-for (const [name, value] of Object.entries(browserGlobals)) {
-	Object.defineProperty(globalThis, name, { configurable: true, value })
-}
+}))
 
 /** Each test's teardown, run before real timers return so pending hold timers are cleared. */
 const teardowns: (() => void)[] = []
@@ -115,17 +102,7 @@ function tap(surface: HTMLElement, detail = 1) {
 }
 
 describe('hold speed', () => {
-	afterAll(async () => {
-		for (const [name, descriptor] of originalGlobals) {
-			if (descriptor) {
-				Object.defineProperty(globalThis, name, descriptor)
-			} else {
-				Reflect.deleteProperty(globalThis, name)
-			}
-		}
-
-		await page.happyDOM.close()
-	})
+	afterAll(restore)
 
 	beforeEach(() => vi.useFakeTimers())
 
