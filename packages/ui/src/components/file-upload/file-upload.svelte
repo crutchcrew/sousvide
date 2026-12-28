@@ -44,8 +44,10 @@
 		onselect,
 	}: Props = $props()
 
+	const heading = $derived(title ?? 'Drag & drop or click to upload')
+
 	const text = $derived<FileUploadStrings>({
-		dropzone: `${title ?? 'File upload area'}. Drag and drop ${multiple ? 'files' : 'a file'} or press to browse`,
+		dropzone: `${heading}. Press to choose ${multiple ? 'files' : 'a file'}`,
 		drop: multiple ? 'Drop files here' : 'Drop file here',
 		maxSize: 'Max {size}',
 		tooLarge: 'Files over the {size} limit were not added',
@@ -258,7 +260,7 @@
 				class="mb-3 size-10 text-muted-foreground transition-[color,translate,scale] duration-slow group-data-drag-over/zone:-translate-y-1 group-data-drag-over/zone:scale-115 group-data-drag-over/zone:text-foreground motion-reduce:transition-none"
 			/>
 			<p class="text-label text-foreground">
-				{dragOver ? text.drop : (title ?? 'Drag & drop or click to upload')}
+				{dragOver ? text.drop : heading}
 			</p>
 			{#if helper}
 				<p class="mt-1 max-w-100 text-center text-field-note text-muted-foreground">{helper}</p>
