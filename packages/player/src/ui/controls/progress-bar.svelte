@@ -95,7 +95,11 @@
 		'transition-opacity duration-hover group-has-focus-visible/seek:opacity-0 group-data-dragging/seek:opacity-0 group-data-hover/seek:opacity-0 pointer-coarse:opacity-0 motion-reduce:transition-none'
 
 	// The title under the pointer; VODs only, so live never shows one.
-	const hoverTitle = $derived(player.live ? undefined : pieceTitle(layout, chapters, labelTime))
+	const hoverTitle = $derived(
+		player.live
+			? undefined
+			: pieceTitle({ ...layout, peak: player.heatmap?.peak ?? null }, chapters, labelTime),
+	)
 
 	// Live shows how far behind the edge the pointer is; a video shows the time itself.
 	function offsetLabel(time: number) {

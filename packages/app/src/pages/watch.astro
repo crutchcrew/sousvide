@@ -225,6 +225,7 @@ const ticket = plays
 									title: video.title,
 									poster: video.thumbnails.maxresdefault,
 									storyboard: video.storyboard,
+									heatmap: video.heatmap,
 									captions: video.captions,
 									/* Left out rather than undefined, which an island's props turn into null. */
 									...(startTime !== null && { startTime: Number(startTime) }),

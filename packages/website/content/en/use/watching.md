@@ -75,6 +75,11 @@ chapters are also listed under the description. Chapters come from the creator's
 YouTube's automatic chapters. Hovering the seek bar also shows a preview picture of that moment,
 when the video has them.
 
+When YouTube has replay data for the video, a graph over the seek bar shows which parts people go back
+to. It appears while you hover the seek bar, focus it with the keyboard or drag it, and with the
+player's controls on a touch screen. At its peak the tooltip says **Most replayed**. Live streams have
+no graph.
+
 ## Captions and transcript
 
 Choose a caption track under **Captions** in the settings menu; auto-generated tracks are listed

@@ -49,6 +49,13 @@ export const progressiveFormat = {
 	url: 'https://rr1.googlevideo.com/videoplayback?itag=18&id=abc&sig=xyz&expire=2000000000',
 }
 
+export const heatmap = {
+	start: 0,
+	end: 60,
+	peak: { start: 30, end: 36 },
+	markers: Array.from({ length: 10 }, (_, index) => ({ start: index * 6, intensity: index / 9 })),
+}
+
 export const segment = { id: 'a', category: 'sponsor', action: 'skip', start: 1, end: 2 } as const
 
 interface Teaser {
@@ -107,6 +114,7 @@ function spyOnVideo(videoId: string): void {
 		],
 		likeCount: 99,
 		aiLabel: true,
+		heatmap,
 	})
 }
 
