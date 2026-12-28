@@ -159,6 +159,8 @@ test.describe('documentation at /docs', () => {
 			}
 
 			expect(await cacheControlOf(page, '/docs')).not.toBe('private')
+			// Its language depends on the request, so a shared cache must not hand it to someone else.
+			expect(await cacheControlOf(page, '/docs/index.md')).toBe('no-store')
 
 			// An unknown page is a 404 here, not a redirect to sign in.
 			const missing = await page.goto('/docs/no-such-page')
