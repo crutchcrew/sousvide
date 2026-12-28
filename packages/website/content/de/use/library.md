@@ -27,10 +27,11 @@ session** wählst. Deine Einstellungen ändern sich nicht, und deine anderen Tab
 
 Während der Sitzung kommen angesehene Videos nicht in den Verlauf, gespeicherte Positionen bleiben,
 wie sie waren, und nichts, was du auf der Startseite siehst oder öffnest, beeinflusst deine
-Empfehlungen. Ein in der Sitzung angesehenes Video wird auch nach ihrem Ende nicht aufgezeichnet, bis
-du es erneut öffnest. Ein Link, den du in einem neuen Tab öffnest, ist nicht privat und wird wie
-üblich aufgezeichnet. Ein duplizierter Tab kann ebenfalls privat starten: Achte auf **Private** in der
-Kopfzeile.
+Empfehlungen. Was beim Start der Sitzung schon lief, etwa das Speichern einer Position oder das
+Laden der Startseite, wird trotzdem aufgezeichnet. Ein in der Sitzung angesehenes Video wird auch
+nach ihrem Ende nicht aufgezeichnet, bis du es erneut öffnest. Ein Link, den du in einem neuen Tab
+öffnest, ist nicht privat und wird wie üblich aufgezeichnet. Ein duplizierter Tab kann ebenfalls
+privat starten: Achte auf **Private** in der Kopfzeile.
 
 Eine private Sitzung macht dich nicht anonym. Sie umfasst nicht:
 

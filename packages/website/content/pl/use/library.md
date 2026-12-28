@@ -23,11 +23,13 @@ dotyczy tylko tej karty, także po przejściu na inną stronę i po odświeżeni
 **Private** (na wąskim ekranie ikona maski) w nagłówku i nie wybierzesz **End private session**.
 Twoje ustawienia się nie zmieniają, a pozostałe karty nadal zapisują.
 
-Podczas sesji oglądane filmy nie trafiają do historii, zapisane pozycje pozostają bez zmian, a nic, co
-widzisz lub otwierasz na stronie głównej, nie wpływa na twoje rekomendacje. Film oglądany w trakcie
-sesji pozostaje niezapisany także po jej zakończeniu, dopóki nie otworzysz go ponownie. Link otwarty w
-nowej karcie nie jest prywatny i jest zapisywany jak zwykle. Zduplikowana karta też może zacząć jako
-prywatna: sprawdź, czy w nagłówku jest **Private**.
+Podczas sesji oglądane filmy nie trafiają do historii, zapisane pozycje pozostają bez zmian, a nic,
+co widzisz lub otwierasz na stronie głównej, nie wpływa na twoje rekomendacje. To, co trwało już w
+chwili rozpoczęcia sesji, na przykład zapisywanie pozycji lub wczytywanie strony głównej, i tak
+zostaje zapisane. Film oglądany w trakcie sesji pozostaje niezapisany także po jej zakończeniu,
+dopóki nie otworzysz go ponownie. Link otwarty w nowej karcie nie jest prywatny i jest zapisywany
+jak zwykle. Zduplikowana karta też może zacząć jako prywatna: sprawdź, czy w nagłówku jest
+**Private**.
 
 Sesja prywatna nie zapewnia anonimowości. Nie obejmuje:
 

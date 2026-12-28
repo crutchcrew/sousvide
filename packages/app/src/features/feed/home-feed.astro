@@ -33,7 +33,7 @@ if (user && feedItems.length > 0 && !privateSession) {
 
 <FeedFreshnessNotice />
 {feedItems.length > 0 ? (
-	<FeedGrid data-feed-grid>
+	<FeedGrid data-feed-grid data-private={privateSession || undefined}>
 		{feedItems.map((item, i) => (
 			<VideoCard video={item.video} eager={i < 6} />
 		))}

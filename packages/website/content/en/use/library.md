@@ -24,10 +24,11 @@ narrow screen) in the header and choose **End private session**. Your settings d
 your other tabs keep recording.
 
 During the session, the videos you watch are not added to your history, your saved positions stay as
-they were, and nothing you see or open on the home feed affects your recommendations. A video you
-watched in the session stays unrecorded after you end it, until you open it again. A link you open
-in a new tab is not private and is recorded as usual. A duplicate of the tab may start private too:
-check for **Private** in the header.
+they were, and nothing you see or open on the home feed affects your recommendations. What was
+already under way when you started the session, such as a position being saved or the home feed
+loading, is still recorded. A video you watched in the session stays unrecorded after you end it,
+until you open it again. A link you open in a new tab is not private and is recorded as usual. A
+duplicate of the tab may start private too: check for **Private** in the header.
 
 A private session does not make you anonymous. It doesn't cover:
 

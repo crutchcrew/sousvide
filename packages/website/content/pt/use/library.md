@@ -24,10 +24,11 @@ session**. Ela vale só para aquela aba, mesmo ao mudar de página ou recarregar
 session**. Suas configurações não mudam e suas outras abas continuam registrando.
 
 Durante a sessão, os vídeos que você assiste não entram no histórico, as posições salvas ficam como
-estavam e nada do que você vê ou abre no feed inicial afeta suas recomendações. Um vídeo assistido na
-sessão continua sem registro depois que ela termina, até você abri-lo de novo. Um link aberto em uma
-nova aba não é privado e é registrado como de costume. Uma aba duplicada também pode começar privada:
-veja se **Private** aparece no cabeçalho.
+estavam e nada do que você vê ou abre no feed inicial afeta suas recomendações. O que já estava em
+andamento quando você iniciou a sessão, como uma posição sendo salva ou o feed inicial carregando,
+ainda é registrado. Um vídeo assistido na sessão continua sem registro depois que ela termina, até
+você abri-lo de novo. Um link aberto em uma nova aba não é privado e é registrado como de costume.
+Uma aba duplicada também pode começar privada: veja se **Private** aparece no cabeçalho.
 
 Uma sessão privada não torna você anônimo. Ela não cobre:
 

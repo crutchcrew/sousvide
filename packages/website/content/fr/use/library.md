@@ -28,10 +28,11 @@ onglets continuent d'enregistrer.
 
 Pendant la session, les vidéos regardées ne sont pas ajoutées à l'historique, les positions
 enregistrées restent telles quelles, et rien de ce que vous voyez ou ouvrez dans le fil d'accueil
-n'influence vos recommandations. Une vidéo regardée pendant la session reste non enregistrée après sa
-fin, jusqu'à ce que vous l'ouvriez de nouveau. Un lien ouvert dans un nouvel onglet n'est pas privé et
-est enregistré comme d'habitude. Un onglet dupliqué peut aussi démarrer en privé : vérifiez si
-**Private** apparaît dans l'en-tête.
+n'influence vos recommandations. Ce qui était déjà en cours au début de la session, comme
+l'enregistrement d'une position ou le chargement du fil d'accueil, est tout de même enregistré. Une
+vidéo regardée pendant la session reste non enregistrée après sa fin, jusqu'à ce que vous l'ouvriez
+de nouveau. Un lien ouvert dans un nouvel onglet n'est pas privé et est enregistré comme d'habitude.
+Un onglet dupliqué peut aussi démarrer en privé : vérifiez si **Private** apparaît dans l'en-tête.
 
 Une session privée ne vous rend pas anonyme. Elle ne couvre pas :
 

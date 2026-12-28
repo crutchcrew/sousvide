@@ -24,7 +24,12 @@ async function startPrivate(page: Page): Promise<void> {
 
 async function endPrivate(page: Page): Promise<void> {
 	await indicator(page).click()
-	await page.getByRole('menuitem', { name: 'End private session' }).click()
+
+	const end = page.getByRole('menuitem', { name: 'End private session' })
+
+	// A screen reader opens the menu on this item, and has to read what the session covers too.
+	await expect(end).toHaveAccessibleDescription(/This tab is private.+You are not anonymous/u)
+	await end.click()
 	await expect(indicator(page)).toHaveCount(0)
 }
 
@@ -109,12 +114,14 @@ test.describe('private session', () => {
 		await page.goto(`/watch?v=${SEEN_VIDEO}`)
 		await playTo(page, 60)
 		await page.goto('/results?search_query=offline')
+		await expect(page.getByRole('link', { name: 'Offline search result' }).first()).toBeVisible()
 		await expect(indicator(page)).toBeVisible()
 		await goHome(page)
 		await endPrivate(page)
 		expect(records(instance.database, userId)).toEqual(before)
 
-		await page.goto(`/watch?v=${FEED_VIDEO}`)
+		// The feed on screen was loaded in the session, so its click is no one's.
+		await openFromFeed(page)
 		await playTo(page, 12)
 		await expect.poll(() => progressOf(instance.database, userId, FEED_VIDEO)).toBe(12)
 

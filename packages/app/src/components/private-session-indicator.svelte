@@ -10,6 +10,8 @@
 
 	import { endPrivateSession, onPrivateSession } from '#/lib/private-session'
 
+	const id = $props.id()
+
 	let active = $state(false)
 
 	$effect(() =>
@@ -55,7 +57,7 @@
 			sideOffset={8}
 			class="w-80 max-w-[calc(100vw-16px)] rounded-xl p-1.5"
 		>
-			<div class="flex flex-col gap-2 px-2.5 py-2 text-body text-muted-foreground">
+			<div id="{id}-covers" class="flex flex-col gap-2 px-2.5 py-2 text-body text-muted-foreground">
 				<p class="m-0 text-menu-heading text-foreground">This tab is private</p>
 				<p class="m-0">
 					What you watch and open here is not added to your history, saved positions or
@@ -67,7 +69,7 @@
 				</p>
 			</div>
 			<MenuSeparator />
-			<MenuItem onSelect={end}>
+			<MenuItem onSelect={end} aria-describedby="{id}-covers">
 				{#snippet icon()}
 					<LogOutIcon strokeWidth={1.75} />
 				{/snippet}

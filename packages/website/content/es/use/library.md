@@ -25,10 +25,12 @@ Se aplica solo a esa pestaña, aunque cambies de página o la recargues, hasta q
 ajustes no cambian y tus otras pestañas siguen registrando.
 
 Durante la sesión, los vídeos que ves no se añaden al historial, las posiciones guardadas se quedan
-como estaban y nada de lo que ves o abres en el feed de inicio afecta a tus recomendaciones. Un vídeo
-visto en la sesión sigue sin registrarse cuando la terminas, hasta que lo abras de nuevo. Un enlace
-que abras en una pestaña nueva no es privado y se registra como siempre. Una pestaña duplicada también
-puede empezar en privado: comprueba si aparece **Private** en la cabecera.
+como estaban y nada de lo que ves o abres en el feed de inicio afecta a tus recomendaciones. Lo que
+ya estaba en curso al iniciar la sesión, como una posición que se estaba guardando o el feed de
+inicio que se estaba cargando, sí se registra. Un vídeo visto en la sesión sigue sin registrarse
+cuando la terminas, hasta que lo abras de nuevo. Un enlace que abras en una pestaña nueva no es
+privado y se registra como siempre. Una pestaña duplicada también puede empezar en privado:
+comprueba si aparece **Private** en la cabecera.
 
 Una sesión privada no te hace anónimo. No cubre:
 
