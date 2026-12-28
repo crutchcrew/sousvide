@@ -1,7 +1,7 @@
 import { subscribeToChannel, unsubscribeFromChannel } from '#/features/account/server'
 import { refreshChannelNow } from '#/features/channel/jobs/refresh-channels'
 import { invidiousAuthRoute } from '#/server/auth/invidious/route'
-import { HttpError } from '#/server/http'
+import { HttpError, noContent } from '#/server/http'
 import { isChannelId } from '#/server/youtube'
 
 function channelId(value: string | undefined): string {
@@ -18,13 +18,13 @@ export const POST = invidiousAuthRoute(async ({ params, user }) => {
 	// oxlint-disable-next-line eslint/no-void -- Refresh asynchronously, as in the native subscription route.
 	void refreshChannelNow(ucid)
 
-	return new Response(null, { status: 204 })
+	return noContent()
 })
 
 export const DELETE = invidiousAuthRoute(async ({ params, user }) => {
 	await unsubscribeFromChannel(user, channelId(params.ucid))
 
-	return new Response(null, { status: 204 })
+	return noContent()
 })
 
 export { invidiousOptions as OPTIONS } from '#/server/invidious/http'

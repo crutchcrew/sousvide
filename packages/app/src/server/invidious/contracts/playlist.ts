@@ -1,15 +1,7 @@
 /* Src/invidious/playlists.cr Playlist#to_json and PlaylistVideo#to_json at UPSTREAM.sha (57cc097). */
 import { type } from 'arktype'
 
-const thumbnail = type({ '+': 'reject', url: 'string', width: 'number', height: 'number' })
-
-const videoThumbnail = type({
-	'+': 'reject',
-	quality: 'string',
-	url: 'string',
-	width: 'number',
-	height: 'number',
-})
+import { thumbnail, videoThumbnail } from './thumbnail'
 
 export const playlistContract = type({
 	'+': 'reject',
