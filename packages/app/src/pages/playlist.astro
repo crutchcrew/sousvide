@@ -19,7 +19,11 @@ import { TrashIcon } from '@sousvide/ui/trash-icon'
 import PlaylistPrivacy from '#/features/library/client/playlist-privacy.svelte'
 import PlaylistRows from '#/features/library/playlist-rows.astro'
 import { submitPlaylistForm, type FormResult } from '#/features/library/server/forms'
-import { isSystemPage, loadPlaylistPage } from '#/features/library/server/playlist-page'
+import {
+	isSystemPage,
+	loadPlaylistPage,
+	withPageTitles,
+} from '#/features/library/server/playlist-page'
 import { playlistShareMeta } from '#/features/library/server/share-meta'
 import YoutubePlaylistRows from '#/features/library/youtube-playlist-rows.astro'
 import Layout from '#/layouts/layout.astro'
@@ -59,7 +63,10 @@ if (Astro.request.method === 'POST') {
 	Astro.response.headers.set('Cache-Control', 'no-store')
 }
 
-const page = await loadPlaylistPage(Astro.locals.user, list, Astro.url.searchParams.get('cursor'))
+const page = await withPageTitles(
+	Astro.locals.user,
+	await loadPlaylistPage(Astro.locals.user, list, Astro.url.searchParams.get('cursor')),
+)
 
 if (page.kind === 'signin') {
 	// oxlint-disable-next-line unicorn/prefer-module

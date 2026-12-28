@@ -11,6 +11,7 @@ import {
 } from '#/features/library/server/playlist.native'
 import { siteOrigin } from '#/server/csrf'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
+import { withDeArrowRowTitles } from '#/server/dearrow-titles'
 import { parseJson, queryInt, queryString, route, videoIdParam } from '#/server/http'
 import type { User } from '#/server/user'
 import { enumType } from '#/server/validation'
@@ -42,7 +43,7 @@ function firstEntries(row: PlaylistRow, limit: number, viewer: User) {
  */
 export const GET: APIRoute = route.authorized(
 	'user',
-	({ request, user }) => {
+	async ({ request, user }) => {
 		const url = new URL(request.url)
 		const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 		const contains = queryString(url, 'contains')
@@ -51,7 +52,7 @@ export const GET: APIRoute = route.authorized(
 		const containing =
 			contains === null ? null : new Set(playlistsContaining(user.id, videoIdParam(contains)))
 
-		const playlists = listPlaylists(user, { history: true }).map((row) => {
+		async function nativeRow(row: PlaylistRow) {
 			const playlist = nativePlaylistRow(row, user.id, options)
 
 			if (containing !== null) {
@@ -59,13 +60,16 @@ export const GET: APIRoute = route.authorized(
 			}
 
 			if (items > 0) {
-				playlist.videos = firstEntries(row, items, user).map((entry) =>
-					nativePlaylistEntry(entry, options),
-				)
+				const entries = await withDeArrowRowTitles(user, firstEntries(row, items, user))
+				playlist.videos = entries.map((entry) => nativePlaylistEntry(entry, options))
 			}
 
 			return playlist
-		})
+		}
+
+		const playlists = await Promise.all(
+			listPlaylists(user, { history: true }).map(async (row) => nativeRow(row)),
+		)
 
 		return Response.json({ playlists })
 	},

@@ -9,6 +9,7 @@ import { PlaylistNotFoundError } from '#/features/library/server/youtube-playlis
 import { getYoutubePlaylistPage } from '#/features/library/server/youtube-playlist-document'
 import { siteOrigin } from '#/server/csrf'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
+import { withDeArrowRowTitles, withDeArrowTitles } from '#/server/dearrow-titles'
 import { HttpError, noContent, parseJson, playlistIdParam, queryString, route } from '#/server/http'
 import { playlistThumbnail } from '#/server/invidious/urls'
 import { parseHistoryQuery } from '#/server/library'
@@ -55,10 +56,11 @@ export const GET: APIRoute = route.public(
 
 			/* Every library playlist shows the viewer's progress, as the web page does. On history the probe joins the same rows, so it is the entry's own. */
 			const page = listPlaylistEntries(head.id, { cursor, query, viewer: locals.user })
+			const entries = await withDeArrowRowTitles(locals.user, page.entries)
 
 			return Response.json({
 				...nativePlaylist(head, locals.user?.id ?? null),
-				videos: page.entries.map((entry) => nativePlaylistEntry(entry, options)),
+				videos: entries.map((entry) => nativePlaylistEntry(entry, options)),
 				nextCursor: page.nextCursor,
 			})
 		}
@@ -71,12 +73,13 @@ export const GET: APIRoute = route.public(
 
 		try {
 			const document = await getYoutubePlaylistPage(youtubeId, cursor)
+			const videos = await withDeArrowTitles(locals.user, document.videos)
 
 			return Response.json({
 				...document,
 				authorImage: signedAvatarUrl(document.authorImage, options),
 				thumbnail: playlistThumbnail(options.origin, document.thumbnail, options.now),
-				videos: document.videos.map((video) => nativeVideoCard(video, options)),
+				videos: videos.map((video) => nativeVideoCard(video, options)),
 			})
 		} catch (error) {
 			if (error instanceof PlaylistNotFoundError) {

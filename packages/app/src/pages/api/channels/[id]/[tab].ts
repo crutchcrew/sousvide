@@ -6,7 +6,7 @@ import { getCommunityTab } from '#/features/search/server/community.native'
 import { siteOrigin } from '#/server/csrf'
 import { channelIdParam, HttpError, queryEnum, queryString, route } from '#/server/http'
 import { badRequest } from '#/server/native-api'
-import { nativeSearchItem, withItemProgress } from '#/server/search-item.native'
+import { nativeSearchItem, withViewerItems } from '#/server/search-item.native'
 
 const TABS = [
 	'videos',
@@ -48,7 +48,7 @@ export const GET: APIRoute = route.public(async ({ params, request, locals }) =>
 		const page = await getChannelTabPage(id, tab, { cursor, sortBy })
 
 		return Response.json({
-			items: await withItemProgress(
+			items: await withViewerItems(
 				locals.user,
 				page.items.map((entry) => nativeSearchItem(entry, options)),
 			),

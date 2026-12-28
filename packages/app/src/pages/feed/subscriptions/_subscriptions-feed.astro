@@ -15,6 +15,7 @@ import { listSubscriptionGroups } from '#/features/feed/server/subscription-grou
 import { subscriptionsHref, UNGROUPED, type SubscriptionsTab } from '#/features/feed/tabs'
 import ImportInProgress from '#/features/import/client/import-in-progress.svelte'
 import Layout from '#/layouts/layout.astro'
+import { withDeArrowTitles } from '#/server/dearrow-titles'
 import { hiddenIds } from '#/server/hidden'
 import { warmingProgress } from '#/server/import-warming'
 import { getSubscriptions, type User } from '#/server/user'
@@ -70,7 +71,10 @@ const groupLinks = [
 	...groups.map(({ id, name }) => ({ id, name })),
 ]
 
-const selectedVideos = { latest: latestVideos, hidden: hiddenVideos }[tab]
+const selectedVideos = await withDeArrowTitles(
+	user,
+	{ latest: latestVideos, hidden: hiddenVideos }[tab],
+)
 
 const hiddenChannels = tab === 'hidden' ? hiddenIds(user.id).channels : new Set<string>()
 

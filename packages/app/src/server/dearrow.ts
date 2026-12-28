@@ -187,15 +187,30 @@ async function lookupPrefix(
 	}
 }
 
+/** Waits for `work`, but not longer than `budgetMs`. */
+async function settledWithin(work: Promise<unknown>, budgetMs: number): Promise<void> {
+	const deadline = Promise.withResolvers<true>()
+	const timer = setTimeout(deadline.resolve, budgetMs, true)
+
+	try {
+		await Promise.race([work, deadline.promise])
+	} finally {
+		clearTimeout(timer)
+	}
+}
+
 /**
  * The titles and thumbnails DeArrow users voted for, by video ID, read-only and server-side: only
  * four-character hash prefixes leave the server, one request each. A video without any is absent from
  * the result, and so is one whose lookup failed: a failure pauses lookups for five minutes and never
  * throws. An empty `baseUrl` disables the feature without a request.
+ *
+ * With `budgetMs` it answers by then with what is in. The other lookups go on into the cache.
  */
 export async function getDeArrowBranding(
 	videoIds: readonly string[],
 	baseUrl = config.dearrowUrl,
+	budgetMs?: number,
 ): Promise<Map<string, DeArrowBranding>> {
 	if (baseUrl === '') {
 		return new Map()
@@ -203,17 +218,23 @@ export async function getDeArrowBranding(
 
 	const prefixes = [...Map.groupBy(new Set(videoIds), hashPrefix)]
 
-	const found = await Promise.all(
+	const answers = new Map<string, BrandingByVideo>()
+
+	const lookups = Promise.all(
 		prefixes.map(async ([prefix, ids]) => {
-			const answer = await lookupPrefix(baseUrl, prefix, ids)
-
-			return ids.flatMap((id) => {
-				const branding = answer.get(id)
-
-				return branding ? [[id, branding] as const] : []
-			})
+			answers.set(prefix, await lookupPrefix(baseUrl, prefix, ids))
 		}),
 	)
 
-	return new Map(found.flat())
+	await (budgetMs === undefined ? lookups : settledWithin(lookups, budgetMs))
+
+	return new Map(
+		prefixes.flatMap(([prefix, ids]) =>
+			ids.flatMap((id) => {
+				const branding = answers.get(prefix)?.get(id)
+
+				return branding ? [[id, branding] as const] : []
+			}),
+		),
+	)
 }

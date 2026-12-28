@@ -74,6 +74,8 @@ export interface PlaylistVideoRow {
 	addedAt: Date
 	progress: number | null
 	title: string | null
+	/** YouTube's title, set only when `title` is the one DeArrow users voted for. */
+	originalTitle?: string
 	channelId: string | null
 	channelTitle: string | null
 	duration: number | null

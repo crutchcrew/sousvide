@@ -1,6 +1,6 @@
 ---
 import PlaylistRows from '#/features/library/playlist-rows.astro'
-import { loadPlaylistPage } from '#/features/library/server/playlist-page'
+import { loadPlaylistPage, withPageTitles } from '#/features/library/server/playlist-page'
 import YoutubePlaylistRows from '#/features/library/youtube-playlist-rows.astro'
 import { listPartialDenial } from '#/server/partials'
 
@@ -20,10 +20,9 @@ if (denial !== null) {
 	return denial
 }
 
-const page = await loadPlaylistPage(
+const page = await withPageTitles(
 	user,
-	searchParams.get('list') ?? '',
-	searchParams.get('cursor'),
+	await loadPlaylistPage(user, searchParams.get('list') ?? '', searchParams.get('cursor')),
 )
 
 if (page.kind !== 'local' && page.kind !== 'youtube') {

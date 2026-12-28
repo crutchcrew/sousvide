@@ -18,6 +18,7 @@ import { submitHistoryForm, type FormResult } from '#/features/library/server/fo
 import { loadHistoryPage } from '#/features/library/server/history-page'
 import Layout from '#/layouts/layout.astro'
 import { signInUrl } from '#/server/auth/next-path'
+import { withDeArrowRowTitles } from '#/server/dearrow-titles'
 import { HISTORY_QUERY_MAX_LENGTH } from '#/server/library'
 
 import LoadMore from '#/components/load-more.astro'
@@ -56,7 +57,9 @@ if (page === null) {
 	return new Response(null, { status: 400 })
 }
 
-const { videos, query, playlistId, olderSearch } = page
+const { query, playlistId, olderSearch } = page
+
+const videos = await withDeArrowRowTitles(user, page.videos)
 
 function emptyCopy() {
 	if (query) {

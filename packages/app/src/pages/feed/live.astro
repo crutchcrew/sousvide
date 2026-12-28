@@ -10,6 +10,7 @@ import { fetchLiveVideos, liveChannelCount } from '#/features/feed/server/feed'
 import ImportInProgress from '#/features/import/client/import-in-progress.svelte'
 import Layout from '#/layouts/layout.astro'
 import { signInUrl } from '#/server/auth/next-path'
+import { withDeArrowTitles } from '#/server/dearrow-titles'
 import { warmingProgress } from '#/server/import-warming'
 import { getSubscriptions } from '#/server/user'
 
@@ -33,10 +34,17 @@ const subscriptionCount = importing ? null : subscriptionIds.length
 
 const noSubscriptions = subscriptionCount === 0
 
-const { liveVideos, pastStreams, caughtUp } =
+const feed =
 	importing || noSubscriptions
 		? { liveVideos: [], pastStreams: [], caughtUp: false }
 		: await fetchLiveVideos(user)
+
+const { caughtUp } = feed
+
+const [liveVideos, pastStreams] = await Promise.all([
+	withDeArrowTitles(user, feed.liveVideos),
+	withDeArrowTitles(user, feed.pastStreams),
+])
 ---
 
 <Layout title="Live">

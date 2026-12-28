@@ -11,6 +11,7 @@ import {
 import type { getChannelStreams } from '#/server/channel'
 import { siteOrigin } from '#/server/csrf'
 import type { LibraryDb } from '#/server/db/types'
+import { withDeArrowTitles } from '#/server/dearrow-titles'
 import { queryString, route } from '#/server/http'
 import { warmingProgress } from '#/server/import-warming'
 import { getSubscriptions } from '#/server/user'
@@ -61,10 +62,15 @@ export function createGetHandler(
 			const caughtUp =
 				firstPage && (await isCaughtUp(user, { query: pastStreamsQuery(), page }, db))
 
+			const [items, liveItems] = await Promise.all([
+				withDeArrowTitles(user, page.videos),
+				withDeArrowTitles(user, live),
+			])
+
 			return Response.json({
-				items: page.videos.map((video) => nativeVideoCard(video, options)),
+				items: items.map((video) => nativeVideoCard(video, options)),
 				nextCursor: encodeSubscriptionCursor('live', page.nextCursor),
-				live: live.map((video) => nativeVideoCard(video, options)),
+				live: liveItems.map((video) => nativeVideoCard(video, options)),
 				caughtUp,
 				subscriptionCount: subscriptions.length,
 				importing: null,

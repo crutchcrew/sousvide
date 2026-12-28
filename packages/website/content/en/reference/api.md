@@ -317,9 +317,10 @@ that takes its title from YouTube never conflicts: a second copy is `Title (2)`.
 **A library playlist** answers the head plus `videos` and `nextCursor`. An entry is
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`:
 `progress` is the caller's own watch progress in seconds, `updatedAt` is `null` until the video's
-metadata has been fetched, and `thumbnailUrl` is a signed 480x360 `hqdefault`. `q` keeps the entries
-whose video or channel title contains every word of it (at most 200 characters, else 400
-`INVALID_QUERY`).
+metadata has been fetched, and `thumbnailUrl` is a signed 480x360 `hqdefault`. A listed entry can
+have DeArrow's title, with YouTube's in `originalTitle`, as a video card does; the answer to a write
+has YouTube's. `q` keeps the entries whose video or channel title on YouTube contains every word of it
+(at most 200 characters, else 400 `INVALID_QUERY`).
 
 **Order.** An entry has no position: a client moves a video by naming the one it goes after. The
 server keeps a sort key per entry and writes one row per move.
@@ -334,7 +335,9 @@ server keeps a sort key per entry and writes one row per move.
 Every route here needs a signed-in user, except `GET /api/feed`. A video card is the shape every
 list uses: it carries a signed `thumbnailUrl` (480x360 `hqdefault`, always loads), a signed
 `thumbnailLargeUrl` (1280x720 `hq720`; 404s for uploads below 720p, so fall back to `thumbnailUrl`)
-and a signed `channel.avatarUrl`.
+and a signed `channel.avatarUrl`. When DeArrow users voted for another title, `title` is theirs and
+`originalTitle` is YouTube's; else, and with DeArrow titles off, there is no `originalTitle`. A lookup
+that takes too long leaves YouTube's title, and a later request has the voted one.
 
 | Method and path                                          | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

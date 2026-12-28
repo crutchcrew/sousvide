@@ -4,6 +4,8 @@ import { InboxIcon } from '@lucide/svelte'
 import { Button } from '@sousvide/ui/button'
 import { EmptyState } from '@sousvide/ui/empty-state'
 
+import { withDeArrowTitles } from '#/server/dearrow-titles'
+
 import VideoCard from '#/components/video-card.astro'
 
 import FeedFreshnessNotice from './feed-freshness-notice.astro'
@@ -26,13 +28,18 @@ if (user && feedItems.length > 0) {
 		invariant.error('[feed] recordImpressions failed:', error),
 	)
 }
+
+const videos = await withDeArrowTitles(
+	user,
+	feedItems.map(({ video }) => video),
+)
 ---
 
 <FeedFreshnessNotice />
-{feedItems.length > 0 ? (
+{videos.length > 0 ? (
 	<FeedGrid data-feed-grid>
-		{feedItems.map((item, i) => (
-			<VideoCard video={item.video} eager={i < 6} />
+		{videos.map((video, i) => (
+			<VideoCard video={video} eager={i < 6} />
 		))}
 	</FeedGrid>
 ) : (

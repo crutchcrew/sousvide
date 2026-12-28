@@ -1,6 +1,7 @@
 import type { VideoCardData } from '#/lib/video-card'
 import { config } from '#/server/config'
 import { DEFAULT_PREFERENCES } from '#/server/db/schema/users'
+import { withDeArrowTitles } from '#/server/dearrow-titles'
 import { getVideoState } from '#/server/library'
 import type { User } from '#/server/user'
 import { nativeVideoCard } from '#/server/video-card.native'
@@ -165,6 +166,7 @@ function relatedCard(video: RecommendedVideo): VideoCardData {
 export async function relatedPart({
 	origin,
 	now,
+	viewer,
 	sources,
 }: WatchContext): Promise<NonNullable<WatchDocument['related']>> {
 	const { recommended, nextMissing } = await sources.document()
@@ -173,7 +175,10 @@ export async function relatedPart({
 		throw new Error('YouTube recommendations could not be loaded')
 	}
 
-	const cards = recommended.map((video) => relatedCard(video))
+	const cards = await withDeArrowTitles(
+		viewer,
+		recommended.map((video) => relatedCard(video)),
+	)
 
 	return cards.map((card) => nativeVideoCard(card, { origin, now }))
 }
