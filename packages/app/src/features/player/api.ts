@@ -1,4 +1,5 @@
 import type { Chapter } from '@sousvide/player/chapters'
+import type { PlayerHeatmap } from '@sousvide/player/heatmap'
 import type { Playback } from '@sousvide/player/playback'
 import type { PlayerStoryboard } from '@sousvide/player/storyboard'
 
@@ -59,6 +60,8 @@ export interface WatchVideo {
 	captions: { name: string; languageCode: string; kind: string }[]
 	/** The frames the seek bar previews. `sheetUrl` is a template: fill `{sheet}` with a sheet index. */
 	storyboard: (PlayerStoryboard & { sheetUrl: string }) | null
+	/** YouTube's "Most replayed" graph; null for a live stream or a video without one. */
+	heatmap: PlayerHeatmap | null
 	thumbnails: { hqdefault: string; hq720: string; maxresdefault: string }
 	/** Whether the video can play at all; `reason` is YouTube's wording. */
 	playability: VideoDocument['playability']

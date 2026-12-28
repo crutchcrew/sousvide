@@ -11,6 +11,7 @@ import FullscreenButton from './controls/fullscreen-button.svelte'
 import LiveButton from './controls/live-button.svelte'
 import PipButton from './controls/pip-button.svelte'
 import PlayButton from './controls/play-button.svelte'
+import ProgressBarHeatmap from './controls/progress-bar-heatmap.svelte'
 import ProgressBarPreview from './controls/progress-bar-preview.svelte'
 import ProgressBarSegment from './controls/progress-bar-segment.svelte'
 import ProgressBar from './controls/progress-bar.svelte'
@@ -52,6 +53,7 @@ export const Player = Object.assign(Root, {
 	ProgressBar,
 	ProgressBarSegment,
 	ProgressBarPreview,
+	ProgressBarHeatmap,
 	PlayButton,
 	Volume,
 	Time,

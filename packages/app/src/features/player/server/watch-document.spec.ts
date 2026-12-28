@@ -12,6 +12,7 @@ import * as liveViewers from './live-viewers'
 import * as resolve from './resolve'
 import {
 	deferred,
+	heatmap,
 	ORIGIN,
 	progressiveFormat,
 	segment,
@@ -48,6 +49,7 @@ describe('loadWatchDocument', () => {
 						height: 90,
 						sheetUrl: `/player/${currentVideoId()}/storyboard/{sheet}`,
 					},
+					heatmap,
 					playability: { status: 'ok', reason: null },
 				},
 				channel: {
@@ -119,6 +121,7 @@ describe('loadWatchDocument', () => {
 					scheduledAt: '2026-11-14T10:00:00.000Z',
 				},
 				chapters: [],
+				heatmap: null,
 			})
 		})
 

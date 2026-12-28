@@ -92,7 +92,7 @@ test.describe('live page', () => {
 		expect(calls).toBe(2)
 	})
 
-	test('End goes back to live @youtube', async ({ page }) => {
+	test('has no replay graph, and End goes back to live @youtube', async ({ page }) => {
 		test.setTimeout(180_000)
 		// Streams come and go, so the test takes the first one a search finds.
 		await page.goto('/search?q=news+live+now')
@@ -116,6 +116,11 @@ test.describe('live page', () => {
 			)
 			.toBeGreaterThan(HAVE_CURRENT_DATA)
 		await expect(live).toBeVisible()
+
+		// The "Most replayed" graph is for a video's own times, which a live bar doesn't have.
+		await player.getByRole('slider', { name: 'Seek' }).hover()
+		await expect(player.locator('[data-player-heatmap]')).toHaveCount(0)
+
 		await page.keyboard.press('Home')
 		await expect(player.getByRole('button', { name: 'Go to live' })).toBeVisible()
 		await page.keyboard.press('End')
