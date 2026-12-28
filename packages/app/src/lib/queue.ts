@@ -4,6 +4,8 @@ import type { VideoCardData } from './video-card'
 export interface QueueItem {
 	id: string
 	title: string
+	/** YouTube's title, set only when `title` is the one DeArrow users voted for. */
+	originalTitle?: string
 	channel: string
 	/** Seconds; null for live streams. */
 	duration: number | null
@@ -81,7 +83,10 @@ export function nextItem({
 }
 
 /** What the autoplay pick reads of a related video: a slice of the card every list uses. */
-type RelatedVideo = Pick<VideoCardData, 'id' | 'title' | 'type' | 'duration' | 'scheduledAt'> & {
+type RelatedVideo = Pick<
+	VideoCardData,
+	'id' | 'title' | 'originalTitle' | 'type' | 'duration' | 'scheduledAt'
+> & {
 	channel: Pick<VideoCardData['channel'], 'id' | 'displayName'>
 }
 
@@ -116,6 +121,8 @@ export function relatedItem(
 		? {
 				id: next.id,
 				title: next.title,
+				/* Left out rather than undefined, which an island's props turn into null. */
+				...(next.originalTitle !== undefined && { originalTitle: next.originalTitle }),
 				channel: next.channel.displayName,
 				duration: next.duration,
 			}
