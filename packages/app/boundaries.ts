@@ -58,6 +58,13 @@ export const boundariesSettings = {
 	],
 }
 
+/** Matches files of `category` in the importing file's own feature. */
+function ownFeature(category: string) {
+	return {
+		file: { categories: category, captured: { feature: '{{ from.file.captured.feature }}' } },
+	}
+}
+
 export const boundariesOverride = {
 	files: ['packages/app/**'],
 	jsPlugins: ['eslint-plugin-boundaries'],
@@ -103,30 +110,10 @@ export const boundariesOverride = {
 						allow: {
 							to: [
 								{ file: { categories: ['server', 'lib'] } },
-								{
-									file: {
-										categories: 'feature-server',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-shared',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-root',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-canary',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
+								ownFeature('feature-server'),
+								ownFeature('feature-shared'),
+								ownFeature('feature-root'),
+								ownFeature('feature-canary'),
 							],
 						},
 						message: 'feature server may import only its own shared, server/ and lib/',
@@ -136,30 +123,10 @@ export const boundariesOverride = {
 						allow: {
 							to: [
 								{ file: { categories: ['lib', 'component-astro', 'component-svelte'] } },
-								{
-									file: {
-										categories: 'feature-shared',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-client',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-root',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-client-astro',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
+								ownFeature('feature-shared'),
+								ownFeature('feature-client'),
+								ownFeature('feature-root'),
+								ownFeature('feature-client-astro'),
 							],
 						},
 						message:
@@ -171,36 +138,11 @@ export const boundariesOverride = {
 						allow: {
 							to: [
 								{ file: { categories: ['lib', 'component-astro', 'component-svelte', 'server'] } },
-								{
-									file: {
-										categories: 'feature-shared',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-client',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-root',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-client-astro',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
-								{
-									file: {
-										categories: 'feature-server',
-										captured: { feature: '{{ from.file.captured.feature }}' },
-									},
-								},
+								ownFeature('feature-shared'),
+								ownFeature('feature-client'),
+								ownFeature('feature-root'),
+								ownFeature('feature-client-astro'),
+								ownFeature('feature-server'),
 							],
 						},
 						message:
