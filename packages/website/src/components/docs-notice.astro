@@ -2,7 +2,7 @@
 import { InfoIcon, LanguagesIcon } from '@lucide/svelte'
 
 import { t } from '../i18n'
-import { LOCALE_NAMES, type Locale } from '../i18n/locales'
+import { LANGUAGE_TAGS, LOCALE_NAMES, type Locale } from '../i18n/locales'
 
 /*
  * The slim banner under the page title. `untranslated` is the website's notice for a page without
@@ -17,6 +17,7 @@ const { props } = Astro
 ---
 
 <div
+	lang={LANGUAGE_TAGS[props.locale]}
 	role="note"
 	class="mb-3 flex items-start gap-2.5 rounded-xl bg-surface-sunken px-3.5 py-2.5 text-body leading-normal shadow-[inset_0_0_0_1px_var(--border)]"
 >

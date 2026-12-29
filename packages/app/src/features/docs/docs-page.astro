@@ -97,20 +97,26 @@ function neighbour(target: string | undefined) {
 			<article lang={LANGUAGE_TAGS[contentLocale]}>
 				<h1>{entry.data.title}</h1>
 				<p class="mb-5 text-body-lg text-muted-foreground">{entry.data.description}</p>
-				<div class="mb-8 max-md:mb-5">
+				<div lang={LANGUAGE_TAGS[locale]} class="mb-8 max-md:mb-5">
 					<DocsPageActions
 						client:load
 						messages={pick(locale, docsPageActionsKeys)}
 						markdownUrl={`${docsMarkdownRoute(slug)}${language}`}
 					/>
 				</div>
-				<DocsToc locale={locale} headings={headings} variant="disclosure" class="mb-6 xl:hidden" />
+				<DocsToc
+					locale={locale}
+					contentLocale={contentLocale}
+					headings={headings}
+					variant="disclosure"
+					class="mb-6 xl:hidden"
+				/>
 				<Content />
 			</article>
 		</DocsProse>
 		<DocsPager locale={locale} previous={neighbour(previous)} next={neighbour(next)} />
 	</div>
 	<div class="sticky top-(--header-h) hidden h-[calc(100vh-var(--header-h))] overflow-y-auto pt-10 pb-8 pl-2 xl:block">
-		<DocsToc locale={locale} headings={headings} variant="column" />
+		<DocsToc locale={locale} contentLocale={contentLocale} headings={headings} variant="column" />
 	</div>
 </div>

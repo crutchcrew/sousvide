@@ -125,7 +125,7 @@ const markdownUrl = docsMarkdownRoute(slug, { locale: page.contentLocale })
 					<h1>{page.entry.data.title}</h1>
 					{!page.translated && <DocsNotice kind="untranslated" locale={locale} />}
 					<p class="mb-5 text-body-lg text-muted-foreground">{page.entry.data.description}</p>
-					<div class="mb-8 max-md:mb-5">
+					<div lang={LANGUAGE_TAGS[locale]} class="mb-8 max-md:mb-5">
 						<DocsPageActions
 							client:load
 							messages={pick(locale, docsPageActionsKeys)}
@@ -135,6 +135,7 @@ const markdownUrl = docsMarkdownRoute(slug, { locale: page.contentLocale })
 					</div>
 					<DocsToc
 						locale={locale}
+						contentLocale={page.contentLocale}
 						headings={headings}
 						variant="disclosure"
 						class="mb-6 xl:hidden"
@@ -145,7 +146,12 @@ const markdownUrl = docsMarkdownRoute(slug, { locale: page.contentLocale })
 			<DocsPager locale={locale} previous={neighbour(previous)} next={neighbour(next)} />
 		</main>
 		<div class="sticky top-16 hidden h-[calc(100vh-4rem)] overflow-y-auto pt-10 pr-(--rail-pad) pb-8 pl-2 xl:block">
-			<DocsToc locale={locale} headings={headings} variant="column" />
+			<DocsToc
+				locale={locale}
+				contentLocale={page.contentLocale}
+				headings={headings}
+				variant="column"
+			/>
 		</div>
 	</div>
 </SiteLayout>

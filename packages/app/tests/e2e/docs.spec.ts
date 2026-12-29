@@ -32,10 +32,14 @@ test.describe('documentation at /docs', () => {
 			expect(markdown.headers()['content-type']).toContain('text/markdown')
 
 			// Admin-only docs must not be stored by a shared cache.
-			for (const path of ['/docs', '/docs/install/docker.md', '/docs/search.json', '/llms.txt']) {
+			for (const path of ['/docs', '/llms.txt']) {
 				// oxlint-disable-next-line eslint/no-await-in-loop
 				expect(await cacheControlOf(page, path)).toBe('private')
 			}
+
+			// These two depend on the language of the request, so no cache may store them at all.
+			expect(markdown.headers()['cache-control']).toBe('no-store')
+			expect(await cacheControlOf(page, '/docs/search.json')).toBe('no-store')
 
 			const llms = await page.request.get('/llms.txt')
 			expect(llms.status()).toBe(200)
