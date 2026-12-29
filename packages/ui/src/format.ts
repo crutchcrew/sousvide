@@ -4,6 +4,22 @@ const compactWhole = new Intl.NumberFormat('en', { notation: 'compact', maximumF
 
 const exact = new Intl.NumberFormat('en')
 
+const date = new Intl.DateTimeFormat('en-US', {
+	month: 'short',
+	day: 'numeric',
+	year: 'numeric',
+	timeZone: 'UTC',
+})
+
+const dateTime = new Intl.DateTimeFormat('en-US', {
+	month: 'short',
+	day: 'numeric',
+	year: 'numeric',
+	hour: 'numeric',
+	minute: '2-digit',
+	timeZone: 'UTC',
+})
+
 export function formatWatchers(n: number): string {
 	return `${formatCompact(n)} watching`
 }
@@ -26,19 +42,10 @@ export function formatDate(
 	timestamp: Date | number,
 	{ time = false }: { time?: boolean } = {},
 ): string {
-	const options: Intl.DateTimeFormatOptions = {
-		month: 'short',
-		day: 'numeric',
-		year: 'numeric',
-		timeZone: 'UTC',
-	}
+	const value = new Date(timestamp)
 
-	if (time) {
-		options.hour = 'numeric'
-		options.minute = '2-digit'
-	}
-
-	return new Date(timestamp).toLocaleDateString('en-US', options)
+	/* A formatter throws on an invalid date. */
+	return Number.isNaN(value.getTime()) ? value.toString() : (time ? dateTime : date).format(value)
 }
 
 /** Upcoming-stream headline, using the first two nonzero countdown units. */

@@ -35,7 +35,7 @@ const date = video.addedAt.toLocaleDateString('en', { month: 'short', day: 'nume
 	<div slot="leading" class="w-30 shrink-0 tablet:w-42">
 		<Thumbnail
 			size="sm"
-			src={thumbnailUrl(video.id)}
+			image={{ src: thumbnailUrl(video.id) }}
 			href={href}
 			seed={video.id}
 			sizes="(min-width: 600px) 168px, 120px"
