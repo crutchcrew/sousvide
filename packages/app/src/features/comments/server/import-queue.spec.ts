@@ -94,7 +94,7 @@ describe('comments import queue', () => {
 
 		const states = spyOn(upstream, 'circuitStates').mockReturnValue({
 			...upstream.circuitStates(),
-			'innertube-browse': 'open',
+			'innertube-next': 'open',
 		})
 
 		queueTopImport('queue000006', db)

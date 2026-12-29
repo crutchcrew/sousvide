@@ -239,7 +239,7 @@ describe('GET /api/watch/:id/comments', () => {
 		})
 
 		it.each([
-			['an open circuit', new CircuitOpenError('innertube-browse')],
+			['an open circuit', new CircuitOpenError('innertube-next')],
 			['an upstream HTTP error', new UpstreamHttpError(404)],
 			['a youtubei 429', new Utils.InnertubeError('Request failed with status code 429')],
 			['a youtubei 503', new Utils.InnertubeError('Request failed with status code 503')],

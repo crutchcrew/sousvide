@@ -52,7 +52,12 @@ import { channelsTable, VIDEO_TYPES, videosTable, type VideoType } from '#/serve
 import type { LibraryDb as Db } from '#/server/db/types'
 import { hiddenIds } from '#/server/hidden'
 import { getHistoryProgress, upsertVideos, watchedIds, type VideoInfo } from '#/server/library'
-import { isBrowseDegraded, isYoutubeDegraded } from '#/server/upstream'
+import {
+	CircuitOpenError,
+	circuitStates,
+	isBrowseDegraded,
+	isYoutubeDegraded,
+} from '#/server/upstream'
 import { getSubscriptions, type User } from '#/server/user'
 import { getRelatedVideos, type RelatedVideo } from '#/server/video'
 import { fromDbRow, fromLockupVideo } from '#/server/video-card'
@@ -388,7 +393,10 @@ export async function fetchFeedFull(
 		const generation = poolGeneration(key)
 		const buildKey = `${key}\0${signature}\0${generation}`
 
-		if (!isYoutubeDegraded() && !recommendationBuilds.has(buildKey)) {
+		// Related videos come from `/next`: while it is paused, a build would only fail and delay the next one.
+		const paused = isYoutubeDegraded() || circuitStates()['innertube-next'] === 'open'
+
+		if (!paused && !recommendationBuilds.has(buildKey)) {
 			const build = loadRecommendations(
 				scored,
 				new Set(subscriptions),
@@ -1377,7 +1385,8 @@ export async function countLiveChannels(
 /**
  * Related videos for each seed whose lookup succeeded, paired with that seed so a failed lookup
  * can't hand its weight to another seed's results. `undefined` when there were seeds and every
- * lookup failed.
+ * lookup failed, or when the circuit cut some off: a half-open one lets a single lookup through, and
+ * a pool from that one would replace a full pool for an hour.
  */
 async function lookUpRelated<Seed extends { videoId: string }>(
 	seeds: readonly Seed[],
@@ -1386,7 +1395,11 @@ async function lookUpRelated<Seed extends { videoId: string }>(
 	// oxlint-disable-next-line typescript/promise-function-async
 	const lookups = await mapLimitSettled(seeds, 4, (seed) => fetchRelated(seed.videoId))
 
-	if (lookups.length > 0 && lookups.every((lookup) => lookup.status === 'rejected')) {
+	const cutOff = lookups.some(
+		(lookup) => lookup.status === 'rejected' && lookup.reason instanceof CircuitOpenError,
+	)
+
+	if (cutOff || (lookups.length > 0 && lookups.every((lookup) => lookup.status === 'rejected'))) {
 		return undefined
 	}
 

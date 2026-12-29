@@ -85,7 +85,7 @@ async function loadPage(
 		)
 
 		return comments.page
-	})
+	}, 'innertube-next')
 
 	return page
 }

@@ -13,19 +13,24 @@ collect('circuits', () => {
 	}
 })
 
-export type Upstream =
-	| 'rss'
+const upstreams = [
+	'rss',
 	/** The feeds of one kind of upload: undocumented, so their failures never pause subscription refreshes. */
-	| 'rss-uploads'
-	| 'innertube-browse'
-	| 'innertube-player'
-	| 'innertube-player-ios'
-	/** The video document's `/player` calls: apart from browse, whose `/next` YouTube refuses, and from playback. */
-	| 'innertube-document'
+	'rss-uploads',
+	'innertube-browse',
+	/** Everything `/next` answers, comments included: YouTube refuses it on its own, which must not stop searches and channels. */
+	'innertube-next',
+	'innertube-player',
+	'innertube-player-ios',
+	/** The video document's `/player` calls: apart from its `/next`, and from playback. */
+	'innertube-document',
 	/** Chat polls: they are many, and must not open the circuit of the pages. */
-	| 'innertube-chat'
-	| 'botguard'
-	| 'timedtext'
+	'innertube-chat',
+	'botguard',
+	'timedtext',
+] as const
+
+export type Upstream = (typeof upstreams)[number]
 
 type CircuitState = 'closed' | 'open' | 'half-open'
 
@@ -44,18 +49,6 @@ const RSS_COOLDOWN_MS = 10 * 60_000
 const DEFAULT_THRESHOLD = 5
 
 const DEFAULT_COOLDOWN_MS = 60_000
-
-const upstreams = [
-	'rss',
-	'rss-uploads',
-	'innertube-browse',
-	'innertube-player',
-	'innertube-player-ios',
-	'innertube-document',
-	'innertube-chat',
-	'botguard',
-	'timedtext',
-] as const satisfies Upstream[]
 
 declare global {
 	var sousvideUpstreamCircuits: Record<Upstream, Circuit> | undefined

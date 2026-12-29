@@ -27,6 +27,7 @@ import {
 } from '#/server/db/schema/library'
 import { channelsTable, videosTable } from '#/server/db/schema/youtube'
 import { upsertVideo } from '#/server/library'
+import * as upstream from '#/server/upstream'
 import type { RelatedVideo } from '#/server/video'
 import { aislistChannelRowFactory } from '#tests/factories/aislist'
 import { channelFactory } from '#tests/factories/channel'
@@ -593,6 +594,27 @@ describe('feed', () => {
 				expect(storedRecommendations(testUser.id)).toEqual([])
 			})
 
+			it('comes while the /next circuit is open, waits for it and keeps the saved pool', async () => {
+				const lookup = mock(async (): Promise<RelatedVideo[]> => [])
+
+				const states = spyOn(upstream, 'circuitStates').mockReturnValue({
+					...upstream.circuitStates(),
+					'innertube-next': 'open',
+				})
+
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+				states.mockRestore()
+
+				expect(lookup).not.toHaveBeenCalled()
+				expect(storedRecommendations(testUser.id)).toEqual([{ videoId: recommendedCard.id }])
+
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(lookup).toHaveBeenCalledTimes(1)
+			})
+
 			it('succeeds with nothing related, it replaces the pool for the full hour', async () => {
 				const lookup = mock(async (): Promise<RelatedVideo[]> => [])
 
@@ -607,6 +629,29 @@ describe('feed', () => {
 				await fetchFeedFull(testUser, db, lookup)
 
 				expect(lookup).toHaveBeenCalledTimes(1)
+			})
+
+			it('is cut short by an open circuit, keeps the saved pool despite a success', async () => {
+				const secondSeed = await videoFactory.transient({ db }).create({
+					channelId: subscribedChannel.id,
+					publishedAt: new Date(Date.now() - 2 * DAY),
+					views: 4000,
+					updatedAt: new Date(),
+				})
+
+				const lookup = mock(async (videoId: string): Promise<RelatedVideo[]> => {
+					if (videoId === secondSeed.id) {
+						throw new upstream.CircuitOpenError('innertube-next')
+					}
+
+					return [relatedVideoFactory.build({ views: 10_000, uploadedAt: Date.now() - DAY })]
+				})
+
+				await fetchFeedFull(testUser, db, lookup)
+				await settleRecommendationBuilds(testUser.id)
+
+				expect(lookup).toHaveBeenCalledTimes(2)
+				expect(storedRecommendations(testUser.id)).toEqual([{ videoId: recommendedCard.id }])
 			})
 
 			it('fails some lookups, it publishes the successes for the full hour', async () => {
