@@ -147,6 +147,22 @@ test.describe('Sleep timer', () => {
 		await expect(page).toHaveURL(new RegExp(`v=${FIRST_VIDEO}`, 'u'))
 	})
 
+	test('End of video picked during the countdown cancels it', async () => {
+		await page.goto(`/watch?v=${FIRST_VIDEO}&list=${PLAYLIST}`)
+		await expectPlaying(video)
+		// Open already, so the pick fits in the five seconds.
+		await openSleepTimer(page)
+		await playToTheEnd(video)
+		await expect(card).toBeVisible()
+		await page.getByRole('menuitemradio', { name: 'End of video', exact: true }).click()
+
+		await expect(card).toBeHidden()
+		await expect(notice).toBeVisible()
+		await page.clock.runFor('00:10')
+		await expect(page).toHaveURL(new RegExp(`v=${FIRST_VIDEO}`, 'u'))
+		await expectHint(page, /Off/u)
+	})
+
 	test('End of video stops a looping video in a playlist, with no countdown', async () => {
 		await page.goto(`/watch?v=${FIRST_VIDEO}&list=${PLAYLIST}`)
 		await expectPlaying(video)

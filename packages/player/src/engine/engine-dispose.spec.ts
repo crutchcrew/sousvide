@@ -86,12 +86,30 @@ describe('player engine disposal', () => {
 		})
 
 		await engine.load('abcdefghijk')
+		// The start on the receiver still plays the video.
+		expect(engine.loading).toBe(true)
 		video.dispatchEvent(new Event('loadedmetadata'))
 
+		expect(engine.loading).toBe(false)
 		expect(video.getAttribute('src')).toBe('http://localhost/b.m3u8')
 		expect(video.currentTime).toBe(120)
 		expect(play).toHaveBeenCalledTimes(1)
 		await engine.dispose()
+	})
+
+	it('is no longer loading when AirPlay, picked during the load, fails to start', async () => {
+		const { engine, video, onTracks, finishLoad } = await loadingEngine()
+		// Shaka has the stream, and the load isn't over.
+		onTracks.mockImplementationOnce(() => {
+			Object.defineProperty(video, 'webkitCurrentPlaybackTargetIsWireless', { value: true })
+			video.dispatchEvent(new Event('webkitcurrentplaybacktargetiswirelesschanged'))
+		})
+		await finishLoad(playbackFactory.build({ airplay: { url: 'http://localhost/master.m3u8' } }))
+		expect(video.getAttribute('src')).toBe('http://localhost/master.m3u8')
+		expect(engine.loading).toBe(true)
+
+		video.dispatchEvent(new Event('error'))
+		expect(engine.loading).toBe(false)
 	})
 
 	it.each([

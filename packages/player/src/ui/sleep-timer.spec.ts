@@ -172,9 +172,10 @@ describe('sleep timer', () => {
 	})
 
 	it.each([
-		{ late: 'just before the next player', ms: SLEEP_GRACE_MS - 1, stops: 1 },
-		{ late: 'long before the next player', ms: SLEEP_GRACE_MS, stops: 0 },
-	])('a deadline that passes $late stops it $stops times', ({ ms, stops }) => {
+		{ late: 'just before the next player', awake: true, ms: SLEEP_GRACE_MS - 1, stops: 1 },
+		{ late: 'long before the next player', awake: true, ms: SLEEP_GRACE_MS, stops: 0 },
+		{ late: 'in a suspended advance', awake: false, ms: 10 * SLEEP_GRACE_MS, stops: 1 },
+	])('a deadline that passes $late stops it $stops times', ({ awake, ms, stops }) => {
 		const ended = mock(() => true)
 		const next = mock(() => true)
 
@@ -185,12 +186,36 @@ describe('sleep timer', () => {
 		sleepTimer.attach({ fade, stop: ended })
 		sleepTimer.set(10)
 		sleepTimer.handOver()
+
+		if (awake) {
+			after(10 * MINUTE_MS)
+			sleepTimer.check()
+		}
+
 		after(10 * MINUTE_MS + ms)
 
 		const detach = sleepTimer.attach({ fade, stop: next })
 
 		expect(ended).not.toHaveBeenCalled()
 		expect(next).toHaveBeenCalledTimes(stops)
+		expect(sleepTimer.choice).toBeNull()
+		detach()
+	})
+
+	it('drops a deadline that passes long after the viewer left the player', () => {
+		const stop = mock(() => true)
+
+		const fade = mock((_remainingMs: number) => {
+			// No volume to change.
+		})
+
+		sleepTimer.attach({ fade, stop })()
+		sleepTimer.set(10)
+		after(10 * MINUTE_MS + SLEEP_GRACE_MS)
+
+		const detach = sleepTimer.attach({ fade, stop })
+
+		expect(stop).not.toHaveBeenCalled()
 		expect(sleepTimer.choice).toBeNull()
 		detach()
 	})

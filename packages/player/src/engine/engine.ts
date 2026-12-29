@@ -468,6 +468,8 @@ export class Player {
 	#protocolBeforeAirplay: Protocol | undefined
 	#loadId = 0
 	#loadingId: number | null = null
+	/** The AirPlay start whose receiver has no metadata yet; it plays the video then. */
+	#receiverLoadId: number | null = null
 	#airplayRequested = false
 	/** The Shaka player taking the element, which `#player` holds once it has it. */
 	#attaching: Promise<void> | null = null
@@ -1237,11 +1239,16 @@ export class Player {
 	}
 
 	/**
-	 * A load is under way, or a live stream's next attempt is, which can still start the video. The
-	 * status doesn't tell: it may say `ready` during a load, as Shaka lets go of the last stream.
+	 * A load is under way, here or on an AirPlay receiver, or a live stream's next attempt is, which
+	 * can still start the video. The status doesn't tell: it may say `ready` during a load, as Shaka
+	 * lets go of the last stream.
 	 */
 	public get loading(): boolean {
-		return this.#loadingId !== null || this.#liveRecoveryTimer !== undefined
+		return (
+			this.#loadingId !== null ||
+			this.#receiverLoadId === this.#loadId ||
+			this.#liveRecoveryTimer !== undefined
+		)
 	}
 
 	/** The range playback can seek to; live streams move it. Empty before a load. */
@@ -3071,7 +3078,17 @@ export class Player {
 		this.#resumePending = false
 		// oxlint-disable-next-line eslint/no-plusplus
 		const loadId = ++this.#loadId
-		await this.#unloadVideo()
+		// A load that brought the video here is stale now, and would never report that it is over.
+		this.#loadingId = null
+		this.#receiverLoadId = loadId
+
+		try {
+			await this.#unloadVideo()
+		} catch (error) {
+			this.#settleReceiver(loadId)
+
+			throw error
+		}
 
 		if (this.#disposed || loadId !== this.#loadId) {
 			return
@@ -3080,7 +3097,16 @@ export class Player {
 		// Unloading clears playback state and its save timer; both are needed during a cast.
 		this.#playback = playback
 		this.#startSavingPosition()
-		video.src = absoluteUrl(url)
+		this.#startReceiver(absoluteUrl(url), { start: time, paused }, loadId)
+		this.#setStatus('ready')
+		this.#refreshQualityLevels('remote')
+		this.#publishTracks()
+	}
+
+	/** Loads `url` for the receiver, which starts at `start` once it has metadata. */
+	#startReceiver(url: string, { start, paused }: Resume, loadId: number) {
+		const video = this.#video
+		video.src = url
 		video.addEventListener(
 			'loadedmetadata',
 			() => {
@@ -3088,10 +3114,12 @@ export class Player {
 					return
 				}
 
+				this.#settleReceiver(loadId)
+
 				if (this.#isLive) {
-					this.#startBehindEdge(time, loadId)
-				} else if (time > 0) {
-					video.currentTime = time
+					this.#startBehindEdge(start ?? 0, loadId)
+				} else if (start !== undefined && start > 0) {
+					video.currentTime = start
 				}
 
 				if (!paused) {
@@ -3100,10 +3128,21 @@ export class Player {
 			},
 			{ once: true, signal: this.#listeners.signal },
 		)
+		video.addEventListener(
+			'error',
+			() => {
+				this.#settleReceiver(loadId)
+			},
+			{ once: true, signal: this.#listeners.signal },
+		)
 		video.load()
-		this.#setStatus('ready')
-		this.#refreshQualityLevels('remote')
-		this.#publishTracks()
+	}
+
+	/** The receiver's start has run or failed: nothing plays the video by itself any more. */
+	#settleReceiver(loadId: number) {
+		if (this.#receiverLoadId === loadId) {
+			this.#receiverLoadId = null
+		}
 	}
 
 	/** Seeks the receiver to `offset` (negative) from the live edge, once it knows the window. */

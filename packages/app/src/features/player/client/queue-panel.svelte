@@ -180,6 +180,13 @@
 		stopCountdown()
 	}
 
+	// "End of video" picked during the countdown: the video it means has ended already.
+	$effect(() => {
+		if (remaining !== null && sleepTimer.choice === 'end') {
+			sleepTimer.videoEnded()
+		}
+	})
+
 	function removeQueued(id: string) {
 		writeAdhoc(adhoc.filter((item) => item.id !== id))
 	}

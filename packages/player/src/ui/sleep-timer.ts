@@ -37,6 +37,10 @@ class SleepTimer {
 	#deadline = Number.POSITIVE_INFINITY
 	#interval: ReturnType<typeof setInterval> | undefined
 	#player: SleepingPlayer | null = null
+	/** An advance took the last player away, so another one is on its way. */
+	#handedOver = false
+	/** Since when a due stop waits for a player; null while none does. */
+	#waitingSince: number | null = null
 	readonly #listeners = new Set<() => void>()
 
 	/** What the viewer picked; null when the timer is off. */
@@ -60,6 +64,7 @@ class SleepTimer {
 	/** Starts the timer over with `choice`, or turns it off with null. */
 	public set(choice: SleepChoice | null): void {
 		clearInterval(this.#interval)
+		this.#waitingSince = null
 		this.#deadline =
 			choice === null || choice === 'end'
 				? Number.POSITIVE_INFINITY
@@ -86,9 +91,7 @@ class SleepTimer {
 		this.#s.remainingMs = remainingMs
 
 		if (this.#player === null) {
-			if (remainingMs <= -SLEEP_GRACE_MS) {
-				this.set(null)
-			}
+			this.#awaitPlayer()
 
 			return
 		}
@@ -97,6 +100,22 @@ class SleepTimer {
 
 		if (remainingMs <= 0 && this.#player.stop()) {
 			this.#finish()
+		}
+	}
+
+	/** Drops a due stop that no player has come for. */
+	#awaitPlayer(): void {
+		const now = Date.now()
+
+		if (now < this.#deadline) {
+			return
+		}
+
+		// A page suspended during an advance may wake long after the deadline, with the player still to come.
+		this.#waitingSince ??= this.#handedOver ? now : this.#deadline
+
+		if (now - this.#waitingSince >= SLEEP_GRACE_MS) {
+			this.set(null)
 		}
 	}
 
@@ -112,6 +131,8 @@ class SleepTimer {
 		// Before the player is there to be stopped: a stop nobody took in time is dropped.
 		this.check()
 		this.#player = player
+		this.#handedOver = false
+		this.#waitingSince = null
 		this.check()
 
 		return () => {
@@ -124,6 +145,7 @@ class SleepTimer {
 	/** An advance is on its way: a stop from here on is the next player's, not this one's, which has ended. */
 	public handOver(): void {
 		this.#player = null
+		this.#handedOver = true
 	}
 
 	/** Calls `listener` every time the timer stops playback, until the returned function removes it. */
