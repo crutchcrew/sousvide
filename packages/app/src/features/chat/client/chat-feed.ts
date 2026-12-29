@@ -123,7 +123,7 @@ export abstract class ChatFeed {
 			this.#failures = 0
 			this.cursor = result.page.nextCursor
 			this.#s.status = 'ready'
-			this.received(result.page, cursor === this.firstCursor)
+			this.received(result.page, cursor === this.firstCursor, timeMs)
 		} else {
 			const backoff = Math.min(MAX_BACKOFF_MS, FIRST_BACKOFF_MS * 2 ** this.#failures)
 
@@ -150,9 +150,10 @@ export abstract class ChatFeed {
 	/**
 	 * A page is in; `cursor` is already the next one's. `nextAt` is still the least gap after this one:
 	 * how long to wait is up to the chat. An `anew` page came from the first cursor, so messages may
-	 * have been deleted between it and the lines on screen without a removal in any page.
+	 * have been deleted between it and the lines on screen without a removal in any page. `timeMs` is
+	 * the time it was asked for.
 	 */
-	protected abstract received(page: ChatPage, anew: boolean): void
+	protected abstract received(page: ChatPage, anew: boolean, timeMs: number | null): void
 
 	/** A request is over, whichever way, and another may follow. */
 	protected abstract settled(): void

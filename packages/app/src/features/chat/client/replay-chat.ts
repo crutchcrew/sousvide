@@ -58,9 +58,9 @@ export class ReplayChat extends ChatFeed {
 		}
 	}
 
-	protected received({ items, waitMs }: ChatPage, anew: boolean): void {
-		/* The player went past what was fetched, so deletions in between may be missing. */
-		if (anew && this.#fetchedTo !== null && (this.#timeMs ?? 0) > this.#fetchedTo) {
+	protected received({ items, waitMs }: ChatPage, anew: boolean, timeMs: number | null): void {
+		/* Asked for past what was fetched, so deletions in between may be missing. */
+		if (anew && this.#fetchedTo !== null && (timeMs ?? 0) > this.#fetchedTo) {
 			this.#clear()
 		}
 

@@ -152,11 +152,18 @@ describe('ReplayChat', () => {
 
 		await follow(chat, 0)
 		fetchPage.mockResolvedValueOnce({ kind: 'failed' })
-		await follow(chat, 35)
+		await follow(chat, 39)
+
+		/* Asked for before the 45 seconds fetched were over, and answered after. */
+		const answer = Promise.withResolvers<ChatResult>()
+		fetchPage.mockReturnValueOnce(answer.promise)
 		jest.advanceTimersByTime(5000)
-		await follow(chat, 40)
+		await follow(chat, 44)
+		await follow(chat, 46)
+		answer.resolve(pageFrom(44_000))
+		await follow(chat, 46)
 		expect(chat.status).toBe('ready')
-		expect(shown(chat)).toHaveLength(9)
+		expect(shown(chat)).toContain('at-0')
 	})
 
 	it('drops the old answer when a seek overtakes it', async () => {
