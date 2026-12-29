@@ -9,30 +9,39 @@ export type Size = keyof typeof SIZES
 export function getInitials(name = ''): string {
 	const words = name.trim().split(/\s+/v).filter(Boolean)
 
-	const letters =
-		words.length > 1
-			? words
-					.slice(0, 2)
-					.map((word) => graphemesOf(word)[0])
-					.join('')
-			: graphemesOf(words[0] ?? '')
-					.slice(0, 2)
-					.join('')
-
-	return letters
+	return words.length > 1
+		? firstGraphemes(words[0], 1) + firstGraphemes(words[1], 1)
+		: firstGraphemes(words[0] ?? '', 2)
 }
 
-/** User-perceived characters, so an emoji or a combined accent stays whole. */
-function graphemesOf(text: string): string[] {
-	return Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
+/* Shared: a list draws an avatar per row, and building a segmenter costs far more than using one. */
+const segmenter = new Intl.Segmenter()
+
+/** The first user-perceived characters, so an emoji or a combined accent stays whole. */
+function firstGraphemes(text: string, count: number): string {
+	let end = 0
+	let left = count
+
+	for (const { index, segment } of segmenter.segment(text)) {
+		end = index + segment.length
+		left -= 1
+
+		if (left === 0) {
+			break
+		}
+	}
+
+	return text.slice(0, end)
 }
+
+const encoder = new TextEncoder()
 
 /*
  * Kit seed rule: FNV-1a over UTF-8 bytes, turned into hues by `avatar.css`. Only the top 24 bits
  * go to CSS, because Firefox does CSS math in 32-bit floats and would round anything larger.
  */
 export function getHash(name: string): number {
-	const hash = [...new TextEncoder().encode(name)].reduce(
+	const hash = encoder.encode(name).reduce(
 		// oxlint-disable-next-line no-bitwise -- FNV-1a works on unsigned 32-bit integers
 		(currentHash, byte) => Math.imul(currentHash ^ byte, 0x01_00_01_93) >>> 0,
 		0x81_1c_9d_c5,
