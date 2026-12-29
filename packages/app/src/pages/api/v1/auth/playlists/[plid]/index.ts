@@ -15,7 +15,7 @@ import {
 } from '#/features/library/server/playlist.invidious'
 import { invidiousAuthRoute } from '#/server/auth/invidious/route'
 import { siteOrigin } from '#/server/csrf'
-import { HttpError, parseJson, queryInt } from '#/server/http'
+import { HttpError, parseJson, queryInt, noContent } from '#/server/http'
 import { INVIDIOUS_JSON } from '#/server/invidious/http'
 
 type PlaylistUpdates = Omit<PlaylistUpdate, 'playlistId'>
@@ -75,13 +75,13 @@ export const PATCH = invidiousAuthRoute(async ({ user, params, request }) => {
 		invidiousTitleError(error)
 	}
 
-	return new Response(null, { status: 204 })
+	return noContent()
 })
 
 export const DELETE = invidiousAuthRoute(({ user, params }) => {
 	deletePlaylist(user, params.plid ?? '')
 
-	return new Response(null, { status: 204 })
+	return noContent()
 })
 
 export { invidiousOptions as OPTIONS } from '#/server/invidious/http'

@@ -48,7 +48,8 @@ Seiten werden beim Build gebündelt, passen also immer zur laufenden Version.
   bekommen eine 404. Das gilt auch im öffentlichen Zugriffsmodus.
 
 Häng `.md` an den Pfad einer Seite an, um ihre Markdown-Quelle zu bekommen, zum Beispiel
-`/docs/install/docker.md`. Die Dokumentation auf der Instanz gibt es nur auf Englisch.
+`/docs/install/docker.md`. Eine Instanz zeigt ihre Dokumentation in
+der Sprache der Oberfläche; Seiten ohne Übersetzung erscheinen auf Englisch.
 
 ## /llms.txt und /llms-full.txt
 

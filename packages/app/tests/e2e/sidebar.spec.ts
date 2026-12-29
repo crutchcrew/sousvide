@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { ownAddress, signUp } from './setup/helpers'
 
 /*
  * Withholds every astro:page-load until released one at a time, as a slow window load event does (the
@@ -37,18 +36,10 @@ async function releasePageLoad(page: Page): Promise<void> {
 	await page.evaluate(() => document.dispatchEvent(new Event('e2e:release-page-load')))
 }
 
-/* Signs up and skips onboarding, so the header has the Menu button. */
-async function signUp(page: Page): Promise<void> {
-	await register(page, credentialsFactory.build())
-	await page.getByRole('button', { name: 'Skip setup' }).click()
-	await expect(page).toHaveURL(/\/$/u)
-}
-
 test.describe('sidebar', () => {
 	// Registration is limited to three per address, so each test registers from its own one.
 	test.beforeEach(async ({ page }) => {
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 	})
 
 	test.describe('drawer on a phone', () => {
@@ -57,9 +48,7 @@ test.describe('sidebar', () => {
 		test('Search closes the open drawer and takes focus, while the rest of the page stays behind the drawer', async ({
 			page,
 		}) => {
-			await register(page, credentialsFactory.build())
-			await page.getByRole('button', { name: 'Skip setup' }).click()
-			await expect(page).toHaveURL(/\/$/u)
+			await signUp(page)
 			// Home has its own search field in the page; the header's toggle shows everywhere else.
 			await page.goto('/feed/history')
 

@@ -2,8 +2,10 @@
 	import type { HTMLInputAttributes } from 'svelte/elements'
 
 	type Props = Omit<HTMLInputAttributes, 'size' | 'style'> & {
-		/** What the reveal control names: "Show {revealName}". A repeat field says "repeat password". */
-		revealName?: string
+		/** Names the reveal control while the password is hidden. */
+		showLabel?: string
+		/** Names the reveal control while the password is shown. */
+		hideLabel?: string
 	}
 </script>
 
@@ -18,7 +20,8 @@
 		value = $bindable(),
 		id,
 		type,
-		revealName = 'password',
+		showLabel = 'Show password',
+		hideLabel = 'Hide password',
 		...rest
 	}: Props = $props()
 
@@ -70,7 +73,7 @@
 			type="button"
 			data-slot="input-reveal"
 			class="reveal"
-			aria-label={`${revealed ? 'Hide' : 'Show'} ${revealName}`}
+			aria-label={revealed ? hideLabel : showLabel}
 			aria-controls={inputId}
 			disabled={rest.disabled}
 			onclick={toggle}

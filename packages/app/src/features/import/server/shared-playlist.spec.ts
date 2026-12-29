@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 
 import { db } from '#/server/db'
-import {
-	playlistsTable,
-	playlistVideosTable,
-	systemPlaylists,
-	type PLAYLIST_PRIVACY,
-} from '#/server/db/schema/library'
-import { userRowFactory } from '#tests/factories/user'
+import { playlistsTable, type PLAYLIST_PRIVACY } from '#/server/db/schema/library'
 import {
 	freeTube,
 	invidious,
@@ -18,20 +12,10 @@ import {
 	tubeHausBackup,
 	tubeHausInvidious,
 } from '#tests/helpers/exports'
+import { newUser, playlistOrder } from '#tests/helpers/imports'
 
 import { importUpload, parseUpload, sectionsFound } from './file'
 import { importPlaylists } from './store'
-
-function playlistOrder(userId: string, title: string): string[] {
-	return db
-		.select({ videoId: playlistVideosTable.videoId })
-		.from(playlistVideosTable)
-		.innerJoin(playlistsTable, eq(playlistsTable.id, playlistVideosTable.playlistId))
-		.where(and(eq(playlistsTable.userId, userId), eq(playlistsTable.title, title)))
-		.orderBy(asc(playlistVideosTable.rank))
-		.all()
-		.map((row) => row.videoId)
-}
 
 /** The user's own playlists by title, each with its privacy and videos. */
 function library(userId: string) {
@@ -44,16 +28,6 @@ function library(userId: string) {
 	return Object.fromEntries(
 		lists.map(({ title, privacy }) => [title, [privacy, ...playlistOrder(userId, title)]]),
 	)
-}
-
-async function newUser(): Promise<string> {
-	const user = await userRowFactory
-		.transient({ db })
-		.create({ id: crypto.randomUUID(), username: crypto.randomUUID() })
-
-	db.insert(playlistsTable).values(systemPlaylists(user.id)).run()
-
-	return user.id
 }
 
 async function upload(userId: string, bytes: Uint8Array): Promise<void> {

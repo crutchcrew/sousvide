@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
-import { Parser, YT, type Innertube } from 'youtubei.js'
+import { YT, type Innertube } from 'youtubei.js'
 
 import * as youtubeModule from '#/server/youtube'
 import * as rotation from '#/server/youtube-proxy-rotation'
-import { youtubeSearchVideoFactory } from '#tests/factories/youtube'
+import { youtubeSearchResponseFactory } from '#tests/factories/youtube'
 import { sorryError } from '#tests/helpers/proxy-rotation'
 
 import { loadSearchResults } from './results'
@@ -15,23 +15,7 @@ describe('search results', () => {
 	})
 
 	it('searches again on a new address when Google refused this one', async () => {
-		const response = Parser.parseResponse({
-			contents: {
-				twoColumnSearchResultsRenderer: {
-					primaryContents: {
-						sectionListRenderer: {
-							contents: [
-								{
-									itemSectionRenderer: {
-										contents: [youtubeSearchVideoFactory.transient({ id: 'search00004' }).build()],
-									},
-								},
-							],
-						},
-					},
-				},
-			},
-		})
+		const response = youtubeSearchResponseFactory.build()
 
 		const search = mock().mockRejectedValueOnce(sorryError())
 		// SAFETY: This fake implements the only client method used; youtubei.js's private fields and execute overloads prevent structural typing.

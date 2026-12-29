@@ -29,7 +29,7 @@ export const fr: Partial<Record<MessageKey, string>> = {
 	'docs.next': 'Suivant',
 	'docs.menu': 'Menu',
 	'docs.latestRelease': 'Dernière version',
-	'docs.readLatest': 'Lire la documentation la plus récente (v{version})',
+	'docs.readLatest': 'Lire la documentation la plus récente',
 	'docs.pageActions': 'Autres actions sur la page',
 	'docs.pagination': 'Pagination',
 	'docs.navigation': 'Documentation',

@@ -68,6 +68,17 @@ describe('markdown pipeline', () => {
 			expect(file.toString()).toBe('<p><a href="/de/docs/install/docker">a</a></p>')
 		})
 
+		it('links to the routes of `linkLocale` from a page in any language', async () => {
+			const file = await unified()
+				.use(remarkParse)
+				.use(remarkRewriteLinks, { linkLocale: 'en' })
+				.use(remarkRehype)
+				.use(rehypeStringify)
+				.process(new VFile({ path: '/repo/content/de/index.md', value: '[a](install/docker.md)' }))
+
+			expect(file.toString()).toBe('<p><a href="/docs/install/docker">a</a></p>')
+		})
+
 		it('does nothing for a file outside the content folder', async () => {
 			expect(await render('[a](docker.md)', '/elsewhere/x.md')).toBe(
 				'<p><a href="docker.md">a</a></p>',

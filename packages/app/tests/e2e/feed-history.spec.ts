@@ -7,8 +7,7 @@ import { execPath } from 'node:process'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { signUp } from './setup/helpers'
 
 const channelId = 'UCFeedHistoryTestChannel'
 
@@ -128,10 +127,7 @@ test.describe('home feed learning and watch history', () => {
 			const page = await context.newPage()
 
 			try {
-				const testUser = credentialsFactory.build()
-				await register(page, testUser)
-				await page.getByRole('button', { name: 'Skip setup' }).click()
-				await expect(page).toHaveURL(/\/$/u)
+				const testUser = await signUp(page)
 
 				const userId = (() => {
 					using db = new Database(databasePath)

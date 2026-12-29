@@ -4,6 +4,8 @@
 	import { formatCompact, formatExact } from '@sousvide/ui/format'
 	import type { Snippet } from 'svelte'
 
+	import { channelPath } from '#/lib/channel-path'
+
 	import type { NativeComment } from '../shared/comments'
 	import CommentBody from './comment-body.svelte'
 
@@ -22,9 +24,7 @@
 
 	const { author } = $derived(comment)
 
-	const channelHref = $derived(
-		author.handle ? `/@${author.handle}` : `/channel/${author.channelId}`,
-	)
+	const channelHref = $derived(channelPath({ id: author.channelId, handle: author.handle }))
 
 	const authorLabel = $derived(author.handle ? `@${author.handle}` : author.name)
 

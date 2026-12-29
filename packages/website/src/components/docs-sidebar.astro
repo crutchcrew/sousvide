@@ -7,6 +7,8 @@ import { SIDEBAR } from '../sidebar'
 /* The page tree: every section is a label over its pages, always open. */
 interface Props {
 	locale: Locale
+	/** The locale whose routes the links take: an instance serves every language at `/docs`. */
+	linkLocale?: Locale
 	/** Slug of the page being shown. */
 	current: string
 	/** Page names by slug: the short sidebar label when a page has one, else its title. */
@@ -18,7 +20,15 @@ interface Props {
 	class?: string
 }
 
-const { locale, current, labels, version, versionNote, class: className } = Astro.props
+const {
+	locale,
+	linkLocale = locale,
+	current,
+	labels,
+	version,
+	versionNote,
+	class: className,
+} = Astro.props
 ---
 
 <nav aria-label={t(locale, 'docs.navigation')} class={className} data-docs-sidebar>
@@ -42,7 +52,7 @@ const { locale, current, labels, version, versionNote, class: className } = Astr
 				{section.pages.map((slug) => (
 					<li>
 						<a
-							href={docsRoute(slug, { locale })}
+							href={docsRoute(slug, { locale: linkLocale })}
 							aria-current={slug === current ? 'page' : undefined}
 							class="flex min-h-10 items-center rounded-lg px-3 text-body text-foreground transition-colors duration-hover hover:bg-muted focus-visible:-outline-offset-2 active:bg-hover aria-[current=page]:bg-muted aria-[current=page]:font-semibold max-desktop:min-h-11"
 						>
