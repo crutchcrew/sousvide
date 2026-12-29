@@ -127,11 +127,15 @@ async function getStoredSubscriptions(
 }
 
 /**
- * Channel ids the user is subscribed to. Stored locally and never sent to YouTube as a list.
+ * Channel ids the user is subscribed to, in id order. Stored locally and never sent to YouTube as a list.
  * `db` is injectable for testing without touching the real database.
  */
 export async function getSubscriptions(user: User, database: Db = db): Promise<string[]> {
-	const subscriptions = await getStoredSubscriptions(user.id, database)
+	const subscriptions = await database
+		.select({ channelId: subscriptionsTable.channelId })
+		.from(subscriptionsTable)
+		.where(eq(subscriptionsTable.userId, user.id))
+		.orderBy(asc(subscriptionsTable.channelId))
 
 	return subscriptions.map(({ channelId }) => channelId)
 }

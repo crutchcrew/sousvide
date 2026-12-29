@@ -1,14 +1,14 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 
 import type { Rating } from '#/lib/rating'
 import type { VideoCardData } from '#/lib/video-card'
 import { isWatched } from '#/lib/watch-progress'
 
 import { db as defaultDb } from './db'
-import { chunks, SQLITE_VAR_LIMIT } from './db/chunks'
+import { inIds } from './db/in-ids'
 import { playlistVideosTable, systemPlaylistId } from './db/schema/library'
 import { channelsTable, videosTable, type VideoType } from './db/schema/youtube'
 import type { LibraryDb as Db } from './db/types'
@@ -224,7 +224,7 @@ export function upsertVideos(infos: VideoInfo[], db: Db = defaultDb): void {
 
 /**
  * The user's history entries among `videoIds`, as `videoId -> progress seconds`: one primary-key
- * range read per chunk, no join (callers already hold durations). A video is in history exactly
+ * range read, no join (callers already hold durations). A video is in history exactly
  * when it is a key. Progress is null for rows saved without a position, and for every row when the
  * user doesn't save positions (then any history row means watched, with no progress to show).
  * Callers decide watched with `isWatched(map.get(id), video.duration)`.
@@ -237,22 +237,24 @@ export async function getHistoryProgress(
 	const history = new Map<string, number | null>()
 	const track = user.preferences.watchHistory && user.preferences.savePlayerPosition
 
-	for (const chunk of chunks(videoIds, SQLITE_VAR_LIMIT)) {
-		// oxlint-disable-next-line eslint/no-await-in-loop
-		const rows = await db
-			.select({ videoId: playlistVideosTable.videoId, progress: playlistVideosTable.progress })
-			.from(playlistVideosTable)
-			.where(
-				and(
-					// oxlint-disable-next-line unicorn/max-nested-calls
-					eq(playlistVideosTable.playlistId, systemPlaylistId(user.id, 'history')),
-					inArray(playlistVideosTable.videoId, chunk),
-				),
-			)
+	if (videoIds.length === 0) {
+		return history
+	}
 
-		for (const row of rows) {
-			history.set(row.videoId, track ? row.progress : null)
-		}
+	const historyId = systemPlaylistId(user.id, 'history')
+
+	const rows = await db
+		.select({ videoId: playlistVideosTable.videoId, progress: playlistVideosTable.progress })
+		.from(playlistVideosTable)
+		.where(
+			and(
+				eq(playlistVideosTable.playlistId, historyId),
+				inIds(playlistVideosTable.videoId, videoIds),
+			),
+		)
+
+	for (const row of rows) {
+		history.set(row.videoId, track ? row.progress : null)
 	}
 
 	return history
