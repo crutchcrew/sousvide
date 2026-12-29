@@ -1,4 +1,5 @@
-import { t, type Locale } from '#/i18n/index'
+import { t } from '#/i18n/index'
+import type { Locale } from '#/i18n/locales'
 import { docsRoute } from '#/routes'
 
 import { localizedPath } from './locale-paths'

@@ -3,18 +3,12 @@ import { getYoutubePlaylistDocument } from '#/features/library/server/youtube-pl
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
 import { atomError, atomFeed, atomResponse } from '#/server/invidious/atom'
-import { invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 import { isPlaylistId } from '#/server/youtube'
 
 export const GET = invidiousRoute(
 	{ access: 'instance' },
-	async (ctx: {
-		request: Request
-		url: URL
-		params: { plid?: string }
-		locals: { user: User | null }
-	}) => {
+	async (ctx: InvidiousRouteContext<'plid'>) => {
 		const plid = ctx.params.plid ?? ''
 
 		if (!isPlaylistId(plid)) {

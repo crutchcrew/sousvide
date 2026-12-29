@@ -54,20 +54,13 @@ location 中的请求体限制可以有意覆盖从 server 继承的限制，如
 
 ## 响应压缩
 
-当浏览器接受 gzip 时，sousvide 会对自己的 HTML、JSON 和文本响应进行 gzip 压缩，而不处理视频、图片和已编码的响应。在代理之后，只应由一方负责压缩。如果你的代理会压缩响应，请在它转发给 sousvide 的请求中移除浏览器的 `Accept-Encoding` 请求头。这样 sousvide 会发送未压缩的响应体，由代理统一压缩一次，并在支持时使用 brotli 或 zstd。忘了这一步也不会让页面出错，因为代理会跳过已经带有 `Content-Encoding`
-的响应，但压缩工作就会在 sousvide 唯一的事件循环中进行，代理更好的编码器也就用不上了。
+当浏览器接受 brotli 或 gzip 时，sousvide 会压缩脚本、样式、页面和 JSON。脚本和样式会在
+sousvide 构建时压缩一次。视频、图片和已编码的响应保持原样。让 sousvide 负责压缩：代理无需更改；
+如果你按照之前的建议移除了浏览器的 `Accept-Encoding` 请求头，请重新转发它。
 
-请把代理的压缩限制在文本和 JSON 类型上，让 `/player/proxy` 的视频和 `/_image` 的缩略图原样通过。
-
-- nginx：在 HTTPS server 中，于其他 `proxy_set_header` 行旁边添加 `proxy_set_header Accept-Encoding "";`，并启用 `gzip on;`、`gzip_vary on;`，以及一个列出文本和 JSON 类型的 `gzip_types`。默认的 `gzip_types`
-  已经排除了视频和图片。
-- Caddy：在 `reverse_proxy` 内添加 `header_up -Accept-Encoding`，并在站点块中添加 `encode zstd gzip` 指令。
-  `encode` 默认只压缩类文本类型。
-- Traefik：挂载一个 `compress` 中间件，其 `includedcontenttypes` 列出 `text/html`、`text/css`、
-  `application/javascript` 和 `application/json`；再挂载一个带有 `customrequestheaders.Accept-Encoding=`
-  的 `headers` 中间件（空值会移除该请求头）。
-
-如果代理不做压缩，则无需任何改动：sousvide 负责压缩，代理直接透传 gzip 响应体。
+如果要改由代理压缩，请从代理转发给 sousvide 的请求中移除 `Accept-Encoding`，并将代理压缩限制为
+文本和 JSON 类型，让 `/player/proxy` 的视频和 `/_image` 的缩略图原样通过。这样脚本和样式就无法
+使用预先生成的更好压缩结果。
 
 ## Caddy
 

@@ -11,6 +11,7 @@
 	import { tick, untrack } from 'svelte'
 
 	import { onPrivateSession } from '#/lib/private-session'
+	import { savePreferences } from '#/lib/save-preferences'
 	import type { SponsorBlockPreferences, SponsorBlockSegment } from '#/lib/sponsorblock'
 	import { fetchTranscript } from '#/lib/transcript'
 
@@ -203,15 +204,7 @@
 	}
 
 	async function saveAutoplay(on: boolean): Promise<void> {
-		const response = await fetch('/api/account/preferences', {
-			method: 'PATCH',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ autoplay: on }),
-		})
-
-		if (!response.ok) {
-			throw new Error(`Could not save autoplay (${response.status})`)
-		}
+		await savePreferences({ autoplay: on })
 	}
 </script>
 

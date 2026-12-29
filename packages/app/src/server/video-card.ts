@@ -1,4 +1,5 @@
 import type { VideoCardData } from '#/lib/video-card'
+import { handleFromUrl } from '#/lib/youtube-handle'
 import type { ChannelInfo, Upload } from '#/server/channel'
 import type { channelsTable, videosTable } from '#/server/db/schema/youtube'
 import type { PlaylistVideoRow } from '#/server/library'
@@ -105,12 +106,6 @@ interface MainChannel {
 	avatarUrl: string | null
 }
 
-/** Reads the handle from a channel path, e.g. "/@LinusTechTips" → "LinusTechTips". */
-function handleFromPath(path: string): string | null {
-	// oxlint-disable-next-line eslint/prefer-named-capture-group, eslint/require-unicode-regexp
-	return /^\/@([^/?#]+)/.exec(path)?.[1] ?? null
-}
-
 /**
  * A collaboration video (byline "Linus Tech Tips and 4 more") has no single author: its byline opens
  * a dialog listing the channels instead. The first one is the main channel.
@@ -131,7 +126,7 @@ function mainCollaborator(author: any): MainChannel | null {
 		// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
 		id: (onTap?.payload?.browseId as string | null) ?? null,
 		// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-		handle: handleFromPath((onTap?.metadata?.url as string | undefined) ?? ''),
+		handle: handleFromUrl(onTap?.metadata?.url as string | undefined),
 		// oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
 		avatarUrl: (first.leading_accessory?.image?.[0]?.url as string | null) ?? null,
 	}
@@ -177,8 +172,8 @@ export function parseVideoRenderer(
 			: null
 
 	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
-	const metaUrl: string = node.author?.endpoint?.metadata?.url ?? ''
-	const channelHandle = handleFromPath(metaUrl) ?? main?.handle ?? null
+	const metaUrl: string | undefined = node.author?.endpoint?.metadata?.url
+	const channelHandle = handleFromUrl(metaUrl) ?? main?.handle ?? null
 
 	const lockup: LockupVideo = {
 		id,

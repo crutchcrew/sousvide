@@ -2,24 +2,9 @@ import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 
 import { invariant } from '@crutchcrew/invariant'
 
-import { stubFetch } from '#tests/helpers/proxy-rotation'
+import { count, HOOK, respond } from '#tests/helpers/proxy-rotation'
 
-import { render } from './metrics'
 import { createProxyRotation } from './youtube-proxy-rotation'
-
-const HOOK = 'http://proxy.test/rotate'
-
-function respond(factory: () => Response): typeof fetch {
-	return stubFetch(async () => factory())
-}
-
-function count(result: string): number {
-	const line = render()
-		.split('\n')
-		.find((row) => row.startsWith(`sousvide_youtube_proxy_rotations_total{result="${result}"}`))
-
-	return Number(line?.split(' ').at(-1) ?? 0)
-}
 
 describe('YouTube proxy rotation for a search', () => {
 	afterEach(() => {

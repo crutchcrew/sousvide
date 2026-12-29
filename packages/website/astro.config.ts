@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 
 import { rehypeCodeBlocks, rehypeTables } from './src/code-blocks'
-import { DEFAULT_LOCALE, LOCALES } from './src/i18n/index'
+import { DEFAULT_LOCALE, LOCALES } from './src/i18n/locales'
 import {
 	codeHighlighting,
 	rehypeExternalLinks,

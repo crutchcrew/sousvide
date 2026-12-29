@@ -6,9 +6,20 @@
 		value: number | null
 		/** Visible label; an empty or null label hides the label row. */
 		label?: string | null
+		/** Names the bar when there is no visible label. */
+		'aria-label'?: string
+		/** BCP 47 tag the percentage is formatted in. */
+		locale?: string
 	}
 
-	let { value, label, class: className, ...rest }: Props = $props()
+	let {
+		value,
+		label,
+		'aria-label': ariaLabel = 'Progress',
+		locale = 'en',
+		class: className,
+		...rest
+	}: Props = $props()
 
 	const labelId = $props.id()
 
@@ -23,6 +34,8 @@
 
 		return Math.round(fraction * 100)
 	})
+
+	const percentFormat = $derived(new Intl.NumberFormat(locale, { style: 'percent' }))
 </script>
 
 <div data-slot="progress" class={['progress', className]} {...rest}>
@@ -30,7 +43,7 @@
 		<div class="label">
 			<span id={labelId}>{label}</span>
 			{#if percentage !== null}
-				<span class="value">{percentage}%</span>
+				<span class="value">{percentFormat.format(percentage / 100)}</span>
 			{/if}
 		</div>
 	{/if}
@@ -38,7 +51,7 @@
 	<div
 		role="progressbar"
 		aria-labelledby={label ? labelId : undefined}
-		aria-label={label ? undefined : 'Progress'}
+		aria-label={label ? undefined : ariaLabel}
 		aria-valuemin={0}
 		aria-valuemax={100}
 		aria-valuenow={percentage ?? undefined}

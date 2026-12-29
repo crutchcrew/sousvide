@@ -2,18 +2,12 @@ import { getCommunityPost, resolvePostChannel } from '#/features/search/server/c
 import { communityJson } from '#/features/search/server/community.invidious'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { INVIDIOUS_JSON, invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 import { isChannelId } from '#/server/youtube'
 
 export const GET = invidiousRoute(
 	{ access: 'instance' },
-	async (ctx: {
-		request: Request
-		url: URL
-		params: { id?: string }
-		locals: { user: User | null }
-	}) => {
+	async (ctx: InvidiousRouteContext<'id'>) => {
 		const id = ctx.params.id ?? ''
 		const given = queryString(ctx.url, 'ucid')
 		const ucid = given ?? (await resolvePostChannel(id)) ?? undefined

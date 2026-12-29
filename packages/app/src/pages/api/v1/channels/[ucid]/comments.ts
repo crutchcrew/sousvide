@@ -1,5 +1,4 @@
-import { invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 
 /*
  * Upstream's `channel_comments_redirect`: the old paths of the community tab answer a 301 to it,
@@ -8,7 +7,7 @@ import type { User } from '#/server/user'
  */
 export const GET = invidiousRoute(
 	{ access: 'open' },
-	(ctx: { url: URL; params: { ucid?: string }; locals: { user: User | null } }) =>
+	(ctx: Pick<InvidiousRouteContext<'ucid'>, 'url' | 'params' | 'locals'>) =>
 		new Response(null, {
 			status: 301,
 			headers: {

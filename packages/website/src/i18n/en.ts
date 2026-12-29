@@ -27,7 +27,7 @@ export const en = {
 	'docs.next': 'Next',
 	'docs.menu': 'Menu',
 	'docs.latestRelease': 'Latest release',
-	'docs.readLatest': 'Read the latest docs (v{version})',
+	'docs.readLatest': 'Read the latest docs',
 	'docs.pageActions': 'More page actions',
 	'docs.pagination': 'Pagination',
 	'docs.navigation': 'Documentation',
@@ -50,7 +50,7 @@ export const en = {
 	'docs.searchClose': 'Close',
 	'docs.notTranslated':
 		'This page isn’t available in {language} yet. Showing the English original.',
-	'docs.versionBanner': 'You are reading the documentation for version {version}.',
+	'docs.versionBanner': 'Documentation for v{version}.',
 	'site.notFound.title': 'Page not found',
 	'site.notFound.body': 'There is nothing at this address. The page may have moved.',
 	'site.notFound.home': 'Back to the home page',

@@ -3,8 +3,7 @@ import { write } from 'bun'
 import { expect, test } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 
-import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { ownAddress, signUp } from './setup/helpers'
 import { chooseImportFile, importing } from './setup/import-section'
 
 const CHANNEL = `UC${'a'.repeat(22)}`
@@ -18,16 +17,13 @@ const EXPORT = JSON.stringify({
 test.describe('file-first import', () => {
 	// Registration is limited to three per address, so each test registers from its own one.
 	test.beforeEach(async ({ page }) => {
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 	})
 
 	test('reads a file first, offers only what it holds, and saves only the chosen kinds', async ({
 		page,
 	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/account/data')
 
 		// One drop area, no source picker.
@@ -69,9 +65,7 @@ test.describe('file-first import', () => {
 		page,
 		baseURL,
 	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/account/data')
 		await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
 		await expect(page.getByText(/^TubeHaus export · /u)).toBeVisible()
@@ -122,9 +116,7 @@ test.describe('file-first import', () => {
 	test('shows TubeHaus progress even when the video has fallen out of history', async ({
 		page,
 	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/account/data')
 		await chooseImportFile(page, 'tests/fixtures/tubehaus-browser.json')
 		await page.getByRole('button', { name: 'Import watch history' }).click()
@@ -139,9 +131,7 @@ test.describe('file-first import', () => {
 	test('an unknown file gets its own state with the issue link, and nothing to choose', async ({
 		page,
 	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/account/data')
 
 		const unknown = test.info().outputPath('notes.txt')
@@ -160,9 +150,7 @@ test.describe('file-first import', () => {
 	test('a Takeout archive without YouTube data says what to export, not that it is unrecognized', async ({
 		page,
 	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/account/data')
 
 		const archive = test.info().outputPath('takeout.zip')
@@ -179,9 +167,7 @@ test.describe('file-first import', () => {
 	test('works from the keyboard: focus follows the file, and an empty choice explains itself', async ({
 		page,
 	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/account/data')
 
 		const exported = test.info().outputPath('export.json')

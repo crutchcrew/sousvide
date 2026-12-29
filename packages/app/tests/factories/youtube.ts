@@ -1,7 +1,7 @@
 // oxlint-disable eslint/max-lines
 
 import { Factory } from 'fishery'
-import { YT } from 'youtubei.js'
+import { Parser, YT } from 'youtubei.js'
 
 interface YoutubeLockupParams {
 	id?: string
@@ -463,4 +463,25 @@ export const youtubeRssEntryFactory = Factory.define<{ xml: string }, YoutubeRss
 </entry>`,
 		}
 	},
+)
+
+export const youtubeSearchResponseFactory = Factory.define<ReturnType<typeof Parser.parseResponse>>(
+	() =>
+		Parser.parseResponse({
+			contents: {
+				twoColumnSearchResultsRenderer: {
+					primaryContents: {
+						sectionListRenderer: {
+							contents: [
+								{
+									itemSectionRenderer: {
+										contents: [youtubeSearchVideoFactory.transient({ id: 'search00004' }).build()],
+									},
+								},
+							],
+						},
+					},
+				},
+			},
+		}),
 )

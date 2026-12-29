@@ -34,7 +34,7 @@ description: 实例公开的健康检查、指标、文档和 llms.txt 端点，
 - 设置 `SOUSVIDE_PUBLIC_DOCS=true` 后，所有人都可以打开，包括未登录的访客，以及处于私有访问模式的实例。
 - 否则，未登录的访客会被重定向到登录页（Markdown、搜索和 `llms` 文件则返回 401），已登录但不是管理员的用户会得到 404。在公开访问模式下也是如此。
 
-在页面路径后加上 `.md` 即可获取它的 Markdown 源文件，例如 `/docs/install/docker.md`。实例上的文档只有英文版。
+在页面路径后加上 `.md` 即可获取它的 Markdown 源文件，例如 `/docs/install/docker.md`。实例会以界面语言显示文档，没有译文的页面显示英文。
 
 ## /llms.txt 与 /llms-full.txt
 
