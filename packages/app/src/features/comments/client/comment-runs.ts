@@ -1,24 +1,11 @@
+import { parseTimeOffset } from '#/lib/linkify'
+
 import type { NativeComment } from '../shared/comments'
 
 export type Segment =
 	| { kind: 'text'; text: string }
 	| { kind: 'seek'; text: string; seconds: number }
 	| { kind: 'link'; text: string; href: string; external: boolean }
-
-/* `90`, `90s`, `1m30s`, `1h2m3s`: the forms YouTube puts in `t`. */
-const TIME_OFFSET = /^(?:(?<hours>\d+)h)?(?:(?<minutes>\d+)m)?(?:(?<seconds>\d+)s?)?$/u
-
-function parseTimeOffset(value: string): number | null {
-	const groups = TIME_OFFSET.exec(value)?.groups
-
-	if (!groups || value === '') {
-		return null
-	}
-
-	const { hours = '0', minutes = '0', seconds = '0' } = groups
-
-	return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)
-}
 
 /** A link into the video being watched, such as `/watch?v=<id>&t=90`, is a seek, not a navigation. */
 function sameVideoSeconds(path: string, videoId: string): number | null {
