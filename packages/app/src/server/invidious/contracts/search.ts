@@ -1,15 +1,7 @@
 /* Src/invidious/helpers/serialized_yt_data.cr at UPSTREAM.sha (57cc097). */
 import { type } from 'arktype'
 
-const thumbnail = type({ '+': 'reject', url: 'string', width: 'number', height: 'number' })
-
-const videoThumbnail = type({
-	'+': 'reject',
-	quality: 'string',
-	url: 'string',
-	width: 'number',
-	height: 'number',
-})
+import { thumbnail, videoThumbnail } from './thumbnail'
 
 export const searchVideoContract = type({
 	'+': 'reject',

@@ -29,7 +29,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	'docs.next': '次へ',
 	'docs.menu': 'メニュー',
 	'docs.latestRelease': '最新リリース',
-	'docs.readLatest': '最新のドキュメント（v{version}）を読む',
+	'docs.readLatest': '最新のドキュメントを読む',
 	'docs.pageActions': 'ページのその他の操作',
 	'docs.pagination': 'ページ送り',
 	'docs.navigation': 'ドキュメント',

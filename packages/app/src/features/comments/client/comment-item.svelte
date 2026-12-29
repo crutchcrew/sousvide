@@ -4,6 +4,7 @@
 	import { formatCompact, formatDate } from '@sousvide/ui/format'
 	import type { Snippet } from 'svelte'
 
+	import { channelPath } from '#/lib/channel-path'
 	import { exactText } from '#/lib/plural'
 	import { localizeAge } from '#/lib/youtube-age'
 
@@ -26,9 +27,7 @@
 
 	const { author } = $derived(comment)
 
-	const channelHref = $derived(
-		author.handle ? `/@${author.handle}` : `/channel/${author.channelId}`,
-	)
+	const channelHref = $derived(channelPath({ id: author.channelId, handle: author.handle }))
 
 	const authorLabel = $derived(author.handle ? `@${author.handle}` : author.name)
 

@@ -2,6 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun
 
 import { Window } from 'happy-dom'
 
+import { uploaded } from '#tests/helpers/diagnostics'
+
 import { diagnosticBatch } from '../diagnostics'
 import { DiagnosticsUpload } from './diagnostics-upload'
 
@@ -65,16 +67,6 @@ describe('DiagnosticsUpload', () => {
 		await page.happyDOM.close()
 	})
 
-	async function uploaded() {
-		const body = fetchSpy.mock.calls.at(-1)?.[1]?.body
-
-		if (!(body instanceof Blob)) {
-			throw new TypeError('Expected JSON Blob')
-		}
-
-		return diagnosticBatch.assert(JSON.parse(await body.text()))
-	}
-
 	it.each(['network', 'status'] as const)(
 		'retains failed %s uploads and throttles pending flushes',
 		async (failure) => {
@@ -108,7 +100,7 @@ describe('DiagnosticsUpload', () => {
 				expect(fetchSpy).toHaveBeenCalledTimes(1)
 				now.mockReturnValue(15_000)
 				callback()
-				const payload = await uploaded()
+				const payload = await uploaded(fetchSpy)
 
 				expect(payload.events).toMatchObject([{ attempt: 1 }, { attempt: 2 }])
 				expect(fetchSpy).toHaveBeenCalledTimes(2)

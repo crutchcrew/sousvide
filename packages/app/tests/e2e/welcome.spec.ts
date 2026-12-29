@@ -3,7 +3,7 @@ import { write } from 'bun'
 import { expect, test } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { ownAddress, register } from './setup/helpers'
 
 /* An 8×8 PNG: the server re-encodes whatever it is given, so the picture itself doesn't matter. */
 const PICTURE = Uint8Array.fromBase64(
@@ -13,8 +13,7 @@ const PICTURE = Uint8Array.fromBase64(
 test.describe('welcome', () => {
 	// Registration is limited to three per address, so each test registers from its own one (the server trusts this header from the test proxy).
 	test.beforeEach(async ({ page }) => {
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 	})
 
 	test('the name saves on Continue, a chosen picture stays local until Continue uploads it, and Skip leaves the account alone', async ({

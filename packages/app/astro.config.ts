@@ -27,7 +27,7 @@ export default defineConfig({
 	 */
 	markdown: {
 		processor: unified({
-			remarkPlugins: [remarkRewriteLinks, remarkCallouts],
+			remarkPlugins: [[remarkRewriteLinks, { linkLocale: 'en' }], remarkCallouts],
 			rehypePlugins: [rehypeExternalLinks, rehypeHeadingAnchors, rehypeCodeBlocks, rehypeTables],
 		}),
 		shikiConfig: codeHighlighting.shikiConfig,

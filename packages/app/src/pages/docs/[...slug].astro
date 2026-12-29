@@ -1,8 +1,12 @@
 ---
+import { t } from '@sousvide/website/i18n'
+
 import DocsPage from '#/features/docs/docs-page.astro'
+import { docsLocale } from '#/features/docs/pages'
 import { docPages } from '#/features/docs/server'
 import Layout from '#/layouts/layout.astro'
 import { docsDenial } from '#/server/docs-access'
+import { getLocale } from '#/server/i18n/paraglide/runtime'
 
 // The middleware already applied this gate; checking again keeps the route safe if it is ever moved.
 const denial = docsDenial({
@@ -16,7 +20,9 @@ if (denial !== null) {
 	return denial
 }
 
-const pages = await docPages()
+const locale = docsLocale(getLocale())
+
+const pages = await docPages(locale)
 
 const slug = Astro.params.slug ?? 'index'
 
@@ -32,9 +38,11 @@ if (page === undefined) {
 }
 
 const title =
-	page.slug === 'index' ? page.entry.data.title : `${page.entry.data.title} · Documentation`
+	page.slug === 'index'
+		? page.entry.data.title
+		: `${page.entry.data.title} · ${t(locale, 'docs.title')}`
 ---
 
 <Layout title={title}>
-	<DocsPage page={page} pages={pages} />
+	<DocsPage locale={locale} page={page} pages={pages} />
 </Layout>

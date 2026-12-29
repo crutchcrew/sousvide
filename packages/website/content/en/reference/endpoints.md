@@ -45,8 +45,9 @@ at build time, so they always match the running version.
   answer 401 instead), and signed-in users who are not admins get a 404. This holds in public access
   mode too.
 
-Add `.md` to a page's path to get its Markdown source, for example `/docs/install/docker.md`. The
-instance documentation is English only.
+Add `.md` to a page's path to get its Markdown source, for example `/docs/install/docker.md`. An
+instance serves its documentation in the interface language, and in English where a page has no
+translation.
 
 ## /llms.txt and /llms-full.txt
 

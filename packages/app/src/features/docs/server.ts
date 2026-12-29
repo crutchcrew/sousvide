@@ -1,32 +1,18 @@
+import type { Locale } from '@sousvide/website/i18n/locales'
 import type { LlmsOptions, LlmsPage } from '@sousvide/website/llms'
 import type { SearchPage } from '@sousvide/website/search'
-import { PAGE_SLUGS } from '@sousvide/website/sidebar'
 import { getCollection, type CollectionEntry } from 'astro:content'
 
 import { publicUrl } from '../../server/public-url'
+import { pagesIn, type DocPage as PageOf } from './pages'
 
-export type DocEntry = CollectionEntry<'docs'>
+export type DocPage = PageOf<CollectionEntry<'docs'>>
 
-export interface DocPage {
-	slug: string
-	entry: DocEntry
-}
-
-/** Every page the sidebar lists, in reading order. A page file the sidebar doesn't list is not served. */
-export async function docPages(): Promise<DocPage[]> {
+/** Every page of the documentation in a language. A page file the sidebar doesn't list is not served. */
+export async function docPages(locale: Locale): Promise<DocPage[]> {
 	const collection = await getCollection('docs')
 
-	const entries = new Map(collection.map((entry) => [entry.id, entry]))
-
-	return PAGE_SLUGS.map((slug) => {
-		const entry = entries.get(slug)
-
-		if (entry === undefined) {
-			throw new Error(`The sidebar lists ${slug}, but content/en/${slug}.md is missing`)
-		}
-
-		return { slug, entry }
-	})
+	return pagesIn(new Map(collection.map((entry) => [entry.id, entry])), locale)
 }
 
 export function toLlmsPage({ slug, entry }: DocPage): LlmsPage {

@@ -6,6 +6,7 @@ import { formatDuration } from '@sousvide/ui/format'
 import type { ComponentProps } from 'astro/types'
 import { getImage } from 'astro:assets'
 
+import { channelPath } from '#/lib/channel-path'
 import { FALLBACK_THUMBNAIL_WIDTHS } from '#/lib/image-widths'
 import { hasViewCount, thumbnailBadge, type VideoCardData } from '#/lib/video-card'
 import { watchUrl } from '#/lib/video-query'
@@ -48,15 +49,10 @@ const href = video ? watchUrl({ id: video.id }) : undefined
 
 const channel = video?.channel
 
-function channelPath(target: typeof channel) {
-	if (target?.handle) {
-		return `/@${target.handle}`
-	}
-
-	return target?.id ? `/channel/${target.id}` : undefined
-}
-
-const channelHref = channelPath(channel)
+const channelHref =
+	channel?.handle || channel?.id
+		? channelPath({ id: channel.id ?? '', handle: channel.handle })
+		: undefined
 
 /* A short's oardefault is its upright 720x1280 frame; hq720 crops it to landscape. */
 const thumbnailSrc =

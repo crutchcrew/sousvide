@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { ownAddress } from './setup/helpers'
 import {
 	COUNT,
 	ORDER,
@@ -23,8 +24,7 @@ import {
 test.describe('playlist reorder', () => {
 	test.beforeEach(async ({ page }) => {
 		// Registration is limited to three per address, so each test registers from its own one.
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 	})
 
 	test('drags the third row past the fold to the fortieth place', async ({ page }) => {

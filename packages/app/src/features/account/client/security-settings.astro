@@ -7,6 +7,7 @@ import { Separator } from '@sousvide/ui/separator'
 import { apiTokens } from '#/server/auth/invidious/api-tokens'
 import { config } from '#/server/config'
 import { formatDate } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import type { User } from '#/server/user'
 
 import type { SettingsRender } from '../settings-form'
@@ -37,6 +38,8 @@ const apps = config.invidiousApi
 			lastUsed: { at: app.lastUsedAt.toISOString(), date: formatDate(app.lastUsedAt) },
 		}))
 	: []
+
+const reveal = { showLabel: m.password_show(), hideLabel: m.password_hide() }
 ---
 
 <section aria-labelledby="security-heading" class="flex max-w-xl flex-col gap-8">
@@ -47,7 +50,7 @@ const apps = config.invidiousApi
 		<form action="/account/security" method="post" data-astro-reload class="flex flex-col gap-3">
 			<input type="hidden" name="intent" value="password" />
 			<Field>
-				<FieldLabel for="currentPassword" required>
+				<FieldLabel for="currentPassword" required requiredLabel={m.field_required()}>
 					Current password
 				</FieldLabel>
 				<Input
@@ -55,12 +58,13 @@ const apps = config.invidiousApi
 					id="currentPassword"
 					name="currentPassword"
 					type="password"
+					{...reveal}
 					autocomplete="current-password"
 					required
 				/>
 			</Field>
 			<Field>
-				<FieldLabel for="newPassword" required>
+				<FieldLabel for="newPassword" required requiredLabel={m.field_required()}>
 					New password
 				</FieldLabel>
 				<Input
@@ -68,6 +72,7 @@ const apps = config.invidiousApi
 					id="newPassword"
 					name="newPassword"
 					type="password"
+					{...reveal}
 					autocomplete="new-password"
 					minlength={8}
 					maxlength={128}
@@ -75,7 +80,7 @@ const apps = config.invidiousApi
 				/>
 			</Field>
 			<Field>
-				<FieldLabel for="confirmPassword" required>
+				<FieldLabel for="confirmPassword" required requiredLabel={m.field_required()}>
 					Confirm new password
 				</FieldLabel>
 				<Input
@@ -83,6 +88,7 @@ const apps = config.invidiousApi
 					id="confirmPassword"
 					name="confirmPassword"
 					type="password"
+					{...reveal}
 					autocomplete="new-password"
 					minlength={8}
 					maxlength={128}
@@ -120,6 +126,7 @@ const apps = config.invidiousApi
 		<DeleteAccount
 			client:load
 			username={username}
+			passwordReveal={reveal}
 			error={deletion?.error ?? null}
 			typed={deletion?.values.username ?? ''}
 		/>
