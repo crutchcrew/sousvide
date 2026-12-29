@@ -1,16 +1,14 @@
 import { afterAll, afterEach, beforeAll, mock, spyOn, vi, type Mock } from 'bun:test'
 
 import type Shaka from '@crutchcrew/shaka'
-import { Window } from 'happy-dom'
 
+import { installBrowserGlobals } from '../../tests/harness/browser-globals'
 import type { PlayerBackend } from '../backend'
 import type { Playback } from '../playback'
 import type * as engineModule from './engine'
 import { discardDiagnostics, fakeBackend, type FakeBackend } from './engine-backend-test-harness'
 
-const page = new Window({ url: 'http://localhost' })
-
-const browserGlobals = {
+const { browserGlobals, restore } = installBrowserGlobals((page) => ({
 	window: page,
 	self: page,
 	document: page.document,
@@ -21,15 +19,7 @@ const browserGlobals = {
 	addEventListener: page.addEventListener.bind(page),
 	dispatchEvent: page.dispatchEvent.bind(page),
 	ManagedMediaSource: page.EventTarget,
-}
-
-const originalGlobals = Object.keys(browserGlobals).map(
-	(name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-)
-
-for (const [name, value] of Object.entries(browserGlobals)) {
-	Object.defineProperty(globalThis, name, { configurable: true, value })
-}
+}))
 
 const { default: shaka } = await import('@crutchcrew/shaka')
 
@@ -112,15 +102,7 @@ export function setupEngineTests(): void {
 			spy.mockRestore()
 		}
 
-		for (const [name, descriptor] of originalGlobals) {
-			if (descriptor) {
-				Object.defineProperty(globalThis, name, descriptor)
-			} else {
-				Reflect.deleteProperty(globalThis, name)
-			}
-		}
-
-		await page.happyDOM.close()
+		await restore()
 	})
 }
 

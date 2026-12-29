@@ -22,6 +22,39 @@ import {
 } from './engine-sabr-test-harness'
 import { createRecoverableError } from './shaka-utils'
 
+async function bufferedStreamingFailure(
+	ranges: readonly (readonly number[])[],
+	currentTime: number,
+) {
+	const { player, onError, video } = await sabrEngine()
+	video.currentTime = currentTime
+	Object.defineProperty(video, 'buffered', {
+		value: {
+			length: ranges.length,
+			start: (index: number) => ranges[index][0],
+			end: (index: number) => ranges[index][1],
+		},
+	})
+	const retry = spyOn(player, 'retryStreaming').mockReturnValue(true)
+
+	pending.push(() => {
+		retry.mockRestore()
+	})
+
+	const error = new shaka.util.Error(
+		shaka.util.Error.Severity.CRITICAL,
+		shaka.util.Error.Category.NETWORK,
+		shaka.util.Error.Code.HTTP_ERROR,
+		'https://example.googlevideo.com/videoplayback',
+	)
+
+	player.dispatchEvent(new shaka.util.FakeEvent('error', new Map([['detail', error]])))
+	player.getConfiguration().streaming.failureCallback(error)
+	await settleReload()
+
+	return { retry, onError }
+}
+
 describe('player engine SABR', () => {
 	it.each([true, false])(
 		'attestation stalls fall back to DASH once at the current position (paused: %s)',
@@ -129,31 +162,7 @@ describe('player engine SABR', () => {
 	])(
 		'streaming failures retry silently with buffered playback: %j',
 		async ({ ranges, currentTime }) => {
-			const { player, onError, video } = await sabrEngine()
-			video.currentTime = currentTime
-			Object.defineProperty(video, 'buffered', {
-				value: {
-					length: ranges.length,
-					start: (index: number) => ranges[index][0],
-					end: (index: number) => ranges[index][1],
-				},
-			})
-			const retry = spyOn(player, 'retryStreaming').mockReturnValue(true)
-
-			pending.push(() => {
-				retry.mockRestore()
-			})
-
-			const error = new shaka.util.Error(
-				shaka.util.Error.Severity.CRITICAL,
-				shaka.util.Error.Category.NETWORK,
-				shaka.util.Error.Code.HTTP_ERROR,
-				'https://example.googlevideo.com/videoplayback',
-			)
-
-			player.dispatchEvent(new shaka.util.FakeEvent('error', new Map([['detail', error]])))
-			player.getConfiguration().streaming.failureCallback(error)
-			await settleReload()
+			const { retry, onError } = await bufferedStreamingFailure(ranges, currentTime)
 			expect(retry).not.toHaveBeenCalled()
 			expect(onError).not.toHaveBeenCalled()
 		},
@@ -173,31 +182,7 @@ describe('player engine SABR', () => {
 	])(
 		'streaming failures report without retrying paused playback with too little buffer: %j',
 		async ({ ranges, currentTime }) => {
-			const { player, onError, video } = await sabrEngine()
-			video.currentTime = currentTime
-			Object.defineProperty(video, 'buffered', {
-				value: {
-					length: ranges.length,
-					start: (index: number) => ranges[index][0],
-					end: (index: number) => ranges[index][1],
-				},
-			})
-			const retry = spyOn(player, 'retryStreaming').mockReturnValue(true)
-
-			pending.push(() => {
-				retry.mockRestore()
-			})
-
-			const error = new shaka.util.Error(
-				shaka.util.Error.Severity.CRITICAL,
-				shaka.util.Error.Category.NETWORK,
-				shaka.util.Error.Code.HTTP_ERROR,
-				'https://example.googlevideo.com/videoplayback',
-			)
-
-			player.dispatchEvent(new shaka.util.FakeEvent('error', new Map([['detail', error]])))
-			player.getConfiguration().streaming.failureCallback(error)
-			await settleReload()
+			const { retry, onError } = await bufferedStreamingFailure(ranges, currentTime)
 			expect(retry).not.toHaveBeenCalled()
 			expect(onError).toHaveBeenCalledTimes(1)
 			expect(onError).toHaveBeenCalledWith('Playback failed (Shaka 1002)')
