@@ -8,8 +8,7 @@ import { playlistJson } from '#/features/library/server/youtube-playlist.invidio
 import { credentialCovers } from '#/server/auth/invidious/route'
 import { siteOrigin } from '#/server/csrf'
 import { queryInt, queryString } from '#/server/http'
-import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { INVIDIOUS_JSON, invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 import { isPlaylistId } from '#/server/youtube'
 
 const PAGE_SIZE = 100
@@ -31,12 +30,11 @@ function playlistOffset(url: URL): number {
 
 export const GET = invidiousRoute(
 	{ access: 'instance' },
-	async (ctx: {
-		request: Request
-		url: URL
-		params: { plid?: string }
-		locals: { user: User | null; apiToken?: { id: string; scopes: string[] } | null }
-	}) => {
+	async (
+		ctx: InvidiousRouteContext<'plid'> & {
+			locals: { apiToken?: { id: string; scopes: string[] } | null }
+		},
+	) => {
 		const plid = ctx.params.plid ?? ''
 
 		/* Our own library playlists first: public and unlisted ones in the upstream shape. */

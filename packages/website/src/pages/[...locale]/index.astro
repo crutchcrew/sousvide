@@ -1,7 +1,8 @@
 ---
 import type { GetStaticPaths } from 'astro'
 
-import { LOCALES, t, type Locale } from '#/i18n/index'
+import { t } from '#/i18n/index'
+import { LOCALES, type Locale } from '#/i18n/locales'
 
 import SiteLayout from '../../layouts/site-layout.astro'
 import { localeParam } from '../../lib/locale-paths'

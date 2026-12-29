@@ -3,12 +3,11 @@ import { getRegionalTrending, trendingRegion } from '#/features/search/server/tr
 import { hidesAiChannels } from '#/server/aislist'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { INVIDIOUS_JSON, invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 
 export const GET = invidiousRoute(
 	{ access: 'instance' },
-	async (ctx: { request: Request; url: URL; locals: { user: User | null } }) => {
+	async (ctx: Pick<InvidiousRouteContext, 'request' | 'url' | 'locals'>) => {
 		/* Like upstream, unknown types fall through to the default page. */
 		const raw = queryString(ctx.url, 'type')?.toLowerCase()
 		const type = raw === 'gaming' || raw === 'livestreams' ? raw : 'default'

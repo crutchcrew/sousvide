@@ -123,8 +123,8 @@ export default defineConfig({
 				SOUSVIDE_DEARROW_URL: `http://127.0.0.1:${env.E2E_DEARROW_PORT}`,
 				// Registration is limited to three per address; a spec that needs one more sends its own address.
 				SOUSVIDE_TRUST_PROXY: '127.0.0.1',
-				// Offers the unfinished Arabic catalog, for i18n.spec.ts
-				E2E_LOCALES: 'ar',
+				// Offers the unfinished catalogs, for i18n.spec.ts and docs.spec.ts
+				E2E_LOCALES: 'ar,de',
 			},
 		},
 		...(nightly ? [] : [docsServer, websiteServer]),

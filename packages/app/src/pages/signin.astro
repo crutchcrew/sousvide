@@ -7,6 +7,7 @@ import AuthCard from '#/features/account/client/auth-card.astro'
 import Layout from '#/layouts/layout.astro'
 import { authPageUrl, safeNextPath } from '#/server/auth/next-path'
 import { submitSignInForm } from '#/server/auth/signin-form'
+import * as m from '#/server/i18n/paraglide/messages'
 
 const FIELD_ERRORS = {
 	INVALID_USERNAME_OR_PASSWORD: 'Wrong username or password.',
@@ -79,6 +80,8 @@ if (Astro.request.method === 'POST') {
 						id="password"
 						name="password"
 						type="password"
+						showLabel={m.password_show()}
+						hideLabel={m.password_hide()}
 						autofocus={username !== ''}
 						autocomplete="current-password"
 						required

@@ -77,6 +77,13 @@ export default defineConfig({
 										'arktype is ~46 kB gzip and not tree-shakable; parse client-side input with valibot',
 								},
 							],
+							patterns: [
+								{
+									group: ['**/i18n', '**/i18n/index', '**/i18n/index.*'],
+									allowTypeImports: true,
+									message: 'Pass translated messages as props from the rendering .astro file.',
+								},
+							],
 						},
 					],
 				},

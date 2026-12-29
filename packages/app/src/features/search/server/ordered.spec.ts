@@ -8,6 +8,7 @@ import * as rotation from '#/server/youtube-proxy-rotation'
 import {
 	youtubeLockupFactory,
 	youtubeSearchChannelFactory,
+	youtubeSearchResponseFactory,
 	youtubeSearchVideoFactory,
 } from '#tests/factories/youtube'
 import { sorryError } from '#tests/helpers/proxy-rotation'
@@ -113,23 +114,7 @@ describe('ordered', () => {
 	})
 
 	it('searches again on a new address when Google refused this one', async () => {
-		const response = Parser.parseResponse({
-			contents: {
-				twoColumnSearchResultsRenderer: {
-					primaryContents: {
-						sectionListRenderer: {
-							contents: [
-								{
-									itemSectionRenderer: {
-										contents: [youtubeSearchVideoFactory.transient({ id: 'search00004' }).build()],
-									},
-								},
-							],
-						},
-					},
-				},
-			},
-		})
+		const response = youtubeSearchResponseFactory.build()
 
 		const execute = mock().mockRejectedValueOnce(sorryError()).mockResolvedValue(response)
 		// SAFETY: This fake implements the only client method used; youtubei.js's private fields and execute overloads prevent structural typing.

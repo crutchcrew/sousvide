@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
+import { invariant } from '@crutchcrew/invariant'
 import type { APIContext } from 'astro'
 
 import { airplayPath } from '#/server/airplay-master'
@@ -32,6 +33,13 @@ ${MEDIA}
 #EXT-X-STREAM-INF:BANDWIDTH=2000000,CODECS="vp09.00.40.08,mp4a.40.2"
 ${MEDIA}vp9/
 `
+
+const MIB = 1024 * 1024
+
+const PLAYLIST_LIMITS = [
+	{ name: 'master.m3u8', upstream: MASTER, limit: 2 * MIB },
+	{ name: 'media.m3u8', upstream: MEDIA, limit: 16 * MIB },
+] satisfies { name: AirplayName; upstream: string; limit: number }[]
 
 let addressCount = 0
 
@@ -82,6 +90,13 @@ function context(call: Call = {}): APIContext {
 	})
 }
 
+/** Records warnings without printing them. */
+function muteWarnings() {
+	return spyOn(invariant, 'warn').mockImplementation(() => {
+		// The mock records the call.
+	})
+}
+
 function receiverMocks(): void {
 	beforeEach(() => {
 		spyOn(Date, 'now').mockReturnValue(NOW)
@@ -91,6 +106,7 @@ function receiverMocks(): void {
 		spyOn(Date, 'now').mockRestore()
 		spyOn(upstream, 'upstreamFetch').mockRestore()
 		spyOn(policy, 'needsSignIn').mockRestore()
+		spyOn(invariant, 'warn').mockRestore()
 	})
 }
 
@@ -178,18 +194,25 @@ describe('AirPlay relay', () => {
 			},
 		)
 
-		it('cancels non-200 upstream playlists and answers 502', async () => {
+		it('cancels non-200 upstream playlists, answers 502 and logs the status', async () => {
+			const warn = muteWarnings()
 			const rejected = new Response('forbidden', { status: 403 })
 			const cancel = spyOn(rejected.body ?? new ReadableStream(), 'cancel')
 			spyOn(upstream, 'upstreamFetch').mockResolvedValue(rejected)
 			const response = await airplayRelay(context({ name: 'media.m3u8', upstream: MEDIA }))
 			expect(response.status).toBe(502)
 			expect(cancel).toHaveBeenCalledTimes(1)
+			expect(warn.mock.calls).toEqual([['[airplay]', VIDEO, 'media.m3u8: upstream answered 403']])
 		})
 
-		it.each(['GET', 'HEAD'])('aborts oversized streamed playlists for %s', async (method) => {
-			const limit = 2 * 1024 * 1024
-			// Fewer than 2 MiB characters, but more than 2 MiB UTF-8 bytes across two chunks.
+		it.each(
+			PLAYLIST_LIMITS.flatMap((playlist) => [
+				{ ...playlist, method: 'GET' },
+				{ ...playlist, method: 'HEAD' },
+			]),
+		)('aborts and logs an oversized streamed $name for $method', async ({ limit, ...call }) => {
+			const warn = muteWarnings()
+			// Fewer characters than the limit, but more UTF-8 bytes than it across two chunks.
 			const chunk = new TextEncoder().encode('é'.repeat(limit / 4))
 
 			const cancel = mock(() => {
@@ -210,16 +233,40 @@ describe('AirPlay relay', () => {
 				new Response(body, { headers: { 'content-length': '1' } }),
 			)
 
-			const response = await airplayRelay(context({ name: 'media.m3u8', upstream: MEDIA, method }))
+			const response = await airplayRelay(context(call))
 			expect(response.status).toBe(502)
 			expect(await response.text()).toBe('')
 			expect(fetch.mock.lastCall?.[1].signal?.aborted).toBe(true)
 			expect(cancel).toHaveBeenCalledTimes(1)
+			expect(warn).toHaveBeenCalledTimes(1)
+			expect(warn.mock.lastCall?.slice(0, 3)).toEqual(['[airplay]', VIDEO, call.name])
+			expect(`${warn.mock.lastCall?.[3]}`).toBe(
+				`PlaylistSizeError: Playlist exceeds ${limit} bytes`,
+			)
 		})
 
-		it('accepts exactly 2 MiB and decodes UTF-8 split across stream chunks', async () => {
+		/* Measured 2026-12-28: a video of 3 h 47 min has 2,474 segments in a 3.1 MB playlist. */
+		it('rewrites every segment of a long video whose media playlist is over 3 MB', async () => {
+			const segments = Array.from({ length: 2474 }, (_, index) =>
+				SEGMENT.replace('/file/', `/sig/${'a'.repeat(1150)}/sq/${index}/file/`),
+			)
+
+			const text = `#EXTM3U\n${segments.map((url) => `#EXTINF:5.5,\n${url}\n`).join('')}#EXT-X-ENDLIST\n`
+			expect(text.length).toBeGreaterThan(3_000_000)
+			spyOn(upstream, 'upstreamFetch').mockResolvedValue(new Response(text))
+			const response = await airplayRelay(context({ name: 'media.m3u8', upstream: MEDIA }))
+			expect(response.status).toBe(200)
+			const body = await response.text()
+			const lines = body.split('\n')
+			const paths = lines.filter((line) => line.startsWith('/player/'))
+
+			expect(paths.map((path) => new URL(path, MEDIA).searchParams.get('u'))).toEqual(segments)
+			expect(lines.at(-2)).toBe('#EXT-X-ENDLIST')
+		})
+
+		it('accepts exactly 16 MiB and decodes UTF-8 split across stream chunks', async () => {
 			const prefix = '#EXTM3U\n#'
-			const remaining = 2 * 1024 * 1024 - prefix.length
+			const remaining = 16 * MIB - prefix.length
 			const text = prefix + 'é'.repeat(Math.floor(remaining / 2)) + 'x'.repeat(remaining % 2)
 			const bytes = new TextEncoder().encode(text)
 

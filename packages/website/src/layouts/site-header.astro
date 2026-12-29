@@ -4,14 +4,15 @@ import { Button } from '@sousvide/ui/button'
 import { Chip } from '@sousvide/ui/chip'
 import { Logo } from '@sousvide/ui/logo'
 
-import { LANGUAGE_TAGS, type Locale } from '#/i18n/index'
+import { pick } from '#/i18n/index'
+import { LANGUAGE_TAGS, type Locale } from '#/i18n/locales'
 import { repositoryUrl } from '#/site'
 
-import DocsMobileNav from '../components/docs-mobile-nav.svelte'
-import DocsSearch from '../components/docs-search.svelte'
+import DocsMobileNav, { docsMobileNavKeys } from '../components/docs-mobile-nav.svelte'
+import DocsSearch, { docsSearchKeys } from '../components/docs-search.svelte'
 
 import { siteHeader, type SiteSection } from '../lib/site-header'
-import LocaleMenu from './locale-menu.svelte'
+import LocaleMenu, { localeMenuKeys } from './locale-menu.svelte'
 
 interface Props {
 	hasSheet: boolean
@@ -41,7 +42,7 @@ const sheetLink = `${link} flex h-11 w-full rounded-lg text-[0.9375rem]`
 	>
 		<DocsMobileNav
 			client:load
-			locale={locale}
+			messages={pick(locale, docsMobileNavKeys)}
 			class={current === 'docs' ? 'desktop:hidden' : 'md:hidden'}
 			title={labels.menu}
 		>
@@ -125,7 +126,8 @@ const sheetLink = `${link} flex h-11 w-full rounded-lg text-[0.9375rem]`
 			{current === 'docs' && (
 				<DocsSearch
 					client:load
-					locale={locale}
+					messages={pick(locale, docsSearchKeys)}
+					linkLocale={locale}
 					indexUrl={searchIndex}
 					popular={[
 						'getting-started/quick-start',
@@ -137,7 +139,12 @@ const sheetLink = `${link} flex h-11 w-full rounded-lg text-[0.9375rem]`
 				/>
 			)}
 			<div class="max-md:hidden">
-				<LocaleMenu client:load locale={locale} links={languages} />
+				<LocaleMenu
+					client:load
+					messages={pick(locale, localeMenuKeys)}
+					locale={locale}
+					links={languages}
+				/>
 			</div>
 			<a
 				href={repositoryUrl}
