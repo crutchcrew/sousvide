@@ -4,13 +4,16 @@ import { Avatar } from '@sousvide/ui/avatar'
 import { Button } from '@sousvide/ui/button'
 import { formatDuration, formatShortAge, formatWatchers } from '@sousvide/ui/format'
 import type { ComponentProps } from 'astro/types'
-import { getImage } from 'astro:assets'
 
 import { channelPath } from '#/lib/channel-path'
-import { FALLBACK_THUMBNAIL_WIDTHS } from '#/lib/image-widths'
+import {
+	FALLBACK_THUMBNAIL_WIDTHS,
+	SHORT_THUMBNAIL_WIDTHS,
+	THUMBNAIL_WIDTHS,
+} from '#/lib/image-widths'
 import { hasViewCount, thumbnailBadge, type VideoCardData } from '#/lib/video-card'
 import { watchUrl } from '#/lib/video-query'
-import { getThumbnailUrl } from '#/server/image'
+import { thumbnailImage } from '#/server/thumbnail-image'
 
 import Thumbnail from './thumbnail.astro'
 import VideoCardSkeleton from './video-card-skeleton.astro'
@@ -53,9 +56,19 @@ const channelHref =
 		: undefined
 
 /* A short's oardefault is its upright 720x1280 frame; hq720 crops it to landscape. */
-const thumbnailSrc =
+const thumbnail =
 	loaded && video
-		? getThumbnailUrl({ id: video.id, filename: portrait ? 'oardefault.jpg' : 'hq720.jpg' }).href
+		? await thumbnailImage(
+				video.id,
+				portrait
+					? {
+							filename: 'oardefault.jpg',
+							width: 720,
+							height: 1280,
+							widths: SHORT_THUMBNAIL_WIDTHS,
+						}
+					: { filename: 'hq720.jpg', width: 1280, height: 720, widths: THUMBNAIL_WIDTHS },
+			)
 		: undefined
 
 /* Portrait cards sit in the shorts grid: two to six a row. */
@@ -68,12 +81,11 @@ const thumbnailSizes = portrait
    frame, so the portrait crop shows the frame alone. */
 const fallbackThumbnail =
 	loaded && video
-		? await getImage({
-				src: getThumbnailUrl({ id: video.id, filename: 'hqdefault.jpg' }).href,
+		? await thumbnailImage(video.id, {
+				filename: 'hqdefault.jpg',
 				width: 480,
 				height: 360,
 				widths: FALLBACK_THUMBNAIL_WIDTHS,
-				sizes: thumbnailSizes,
 			})
 		: undefined
 
@@ -115,7 +127,7 @@ const progress =
 	style={loaded && tint ? { '--tint': tint } : undefined}
 	class="group/card relative isolate flex min-w-0 flex-col gap-3 transition-transform duration-slow ease-layout data-open:z-30 motion-reduce:transform-none motion-reduce:transition-none [&:active:not(:has([data-card-control]:active))]:scale-[.99] [&:active:not(:has([data-card-control]:active))]:duration-press"
 >
-	{loaded && video && thumbnailSrc ? (
+	{loaded && video && thumbnail ? (
 		<>
 			{/* Safari only: a permanent layer keeps the card's content from jumping 1-2px when the hover transition starts and ends. */}
 			<span
@@ -130,13 +142,12 @@ const progress =
 					class="pointer-events-none absolute inset-0 -z-1 -translate-y-0.5 smooth-corner-thumbnail opacity-0 shadow-cover transition-[opacity,translate] duration-hover ease-hover group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:translate-y-0 group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:opacity-100 group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:duration-hover group-[:is(:hover,:focus-within,[data-hover],[data-open])]/card:ease-hover supports-[font:-apple-system-body]:will-change-[translate,opacity] motion-reduce:translate-y-0 motion-reduce:transition-none"
 				/>
 				<Thumbnail
-					src={thumbnailSrc}
+					image={thumbnail}
 					href={href}
 					seed={video.id}
 					eager={eager}
 					sizes={thumbnailSizes}
-					fallbackSrc={fallbackThumbnail?.src}
-					fallbackSrcset={fallbackThumbnail?.srcSet.attribute}
+					fallback={fallbackThumbnail}
 					duration={video.duration ? formatDuration(video.duration) : null}
 					badge={badge}
 					progress={progress}

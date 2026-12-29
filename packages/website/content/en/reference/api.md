@@ -165,8 +165,9 @@ One document carries everything the watch screen and the player need. The app lo
 - **`errors`** maps a part to `{ code, message }`. The codes are `UNPLAYABLE`, `UPCOMING`,
   `TICKET_REQUIRED`, `RATE_LIMITED`, `BLOCKED` and `UPSTREAM`. The answer stays 200.
 - **`pending`** names the parts whose slow lookups were not in when the rest of the document was.
-  SponsorBlock, DeArrow, the dislike count and the channel page get 600 ms once everything else is ready; a live count is
-  taken only if it is already there. The lookups keep running into the cache, so asking again is
+  SponsorBlock, DeArrow, the dislike count and the channel page share 600 ms, counted from the start of the
+  request. One that is in by the time the rest is ready is always used, however long that took; a live count is
+  taken only if it is already there then. The lookups keep running into the cache, so asking again is
   cheap, and a request for nothing but `channel`, `counts`, `segments` and `dearrow` waits for them. A pending
   `counts` or `channel` is still answered: its late fields (`dislikes`, `liveViewers`; `handle`)
   are null and say nothing yet.
