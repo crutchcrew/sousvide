@@ -32,7 +32,10 @@ let downUntil = 0
 
 let running = 0
 
-const waiting: (() => void)[] = []
+const waiting: { prefix: string; start: () => void }[] = []
+
+/** The prefixes a lookup without a budget waits for: they go ahead of the others in `waiting`. */
+const urgent = new Set<string>()
 
 const submission = { original: 'boolean', votes: 'number', locked: 'boolean' } as const
 
@@ -99,26 +102,29 @@ function toBranding({ titles, thumbnails, casualVotes = [] }: VideoEntry): DeArr
 /**
  * Runs a request once one of the `CONCURRENCY` slots is free. The limit sits here rather than on the
  * lookups because the cache refreshes a stale answer in the background, after its lookup returned.
+ * Who goes next is decided when a slot frees up: an urgent lookup may share the request that a list
+ * has already queued.
  */
-async function inTurn<T>(request: () => Promise<T>): Promise<T> {
+async function inTurn<T>(prefix: string, request: () => Promise<T>): Promise<T> {
 	if (running < CONCURRENCY) {
 		running += 1
 	} else {
-		await new Promise<void>((resolve) => {
-			waiting.push(resolve)
+		await new Promise<void>((start) => {
+			waiting.push({ prefix, start })
 		})
 	}
 
 	try {
 		return await request()
 	} finally {
-		const next = waiting.shift()
+		const first = waiting.findIndex((queued) => urgent.has(queued.prefix))
+		const next = waiting.splice(Math.max(0, first), 1).at(0)
 
 		// The slot passes straight to the next in line, so `running` stays at the limit.
 		if (next === undefined) {
 			running -= 1
 		} else {
-			next()
+			next.start()
 		}
 	}
 }
@@ -169,7 +175,7 @@ async function lookupPrefix(
 			`dearrow:${baseUrl}:${prefix}`,
 			(answer) => (videoIds.every((id) => answer.has(id)) ? FOUND_TTL_MS : EMPTY_TTL_MS),
 			async () =>
-				inTurn(async () => {
+				inTurn(prefix, async () => {
 					invariant(Date.now() >= downUntil, 'DeArrow is backing off')
 
 					try {
@@ -205,7 +211,8 @@ async function settledWithin(work: Promise<unknown>, budgetMs: number): Promise<
  * the result, and so is one whose lookup failed: a failure pauses lookups for five minutes and never
  * throws. An empty `baseUrl` disables the feature without a request.
  *
- * With `budgetMs` it answers by then with what is in. The other lookups go on into the cache.
+ * With `budgetMs`, for a list, it answers by then with what is in. The other lookups go on into the
+ * cache. Without it the lookups go ahead of the lists' ones.
  */
 export async function getDeArrowBranding(
 	videoIds: readonly string[],
@@ -222,7 +229,15 @@ export async function getDeArrowBranding(
 
 	const lookups = Promise.all(
 		prefixes.map(async ([prefix, ids]) => {
+			if (budgetMs === undefined) {
+				urgent.add(prefix)
+			}
+
 			answers.set(prefix, await lookupPrefix(baseUrl, prefix, ids))
+
+			if (budgetMs === undefined) {
+				urgent.delete(prefix)
+			}
 		}),
 	)
 

@@ -11,6 +11,7 @@ import {
 	videoPart,
 	viewerPart,
 	watchPreferences,
+	type PickRelated,
 	type WatchContext,
 	type WatchImages,
 } from './watch-parts'
@@ -62,6 +63,8 @@ export interface WatchOptions<Teaser> {
 	now?: number
 	/** Default: signed `/vi/` and `/ggpht/` URLs, as an API document carries them. */
 	images?: WatchImages
+	/** For a caller that shows one recommendation. Default: `related` has them all. */
+	pickRelated?: PickRelated
 	lookups: WatchLookups<Teaser>
 }
 
@@ -165,7 +168,7 @@ export async function loadWatchDocument<Teaser>(
 			run('video', videoPart, context),
 			run('viewer', viewerPart, context, lookups.playlists),
 			run('playback', playbackPart, context, protocol),
-			run('related', relatedPart, context),
+			run('related', relatedPart, context, deadlines, options.pickRelated),
 			/* What the slow parts share with the parts above, so their budget is measured after them too. */
 			wants('counts') || wants('channel') ? context.sources.info() : null,
 			wants('counts') ? context.sources.next() : null,
