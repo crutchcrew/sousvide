@@ -4,7 +4,7 @@ import { invariant } from '@crutchcrew/invariant'
 import { playerInvariant } from '@sousvide/player/errors'
 import { BotGuardClient } from 'bgutils-js/botguard'
 import type { WebPoSignalOutput } from 'bgutils-js/shared-types'
-import { JSDOM, requestInterceptor, type DOMWindow } from 'jsdom'
+import type { DOMWindow } from 'jsdom'
 
 import { captureResponse } from '#/server/canary-response'
 import { onShutdown } from '#/server/lifecycle'
@@ -166,18 +166,21 @@ function assertSingleGlobal(window: DOMWindow): void {
 	)
 }
 
-/*
- * BotGuard is evaluated into the window; the window has nothing to load by itself. A request of its
- * own would leave past `upstreamFetch`, so neither through the YouTube proxy nor pinned to IPv4:
- * it is refused and logged.
- */
-const refuseWindowRequests = requestInterceptor((request) => {
-	invariant.warn(`[po-token] refused a request from the BotGuard window: ${request.url}`)
+export async function createBotGuardWindow(): Promise<DOMWindow> {
+	/* Loaded with the first minter: it takes about 40 MB and 200 ms, which starting the server shouldn't. */
+	const { JSDOM, requestInterceptor } = await import('jsdom')
 
-	return new Response(null, { status: 404 })
-})
+	/*
+	 * BotGuard is evaluated into the window; the window has nothing to load by itself. A request of its
+	 * own would leave past `upstreamFetch`, so neither through the YouTube proxy nor pinned to IPv4:
+	 * it is refused and logged.
+	 */
+	const refuseWindowRequests = requestInterceptor((request) => {
+		invariant.warn(`[po-token] refused a request from the BotGuard window: ${request.url}`)
 
-export function createBotGuardWindow(): DOMWindow {
+		return new Response(null, { status: 404 })
+	})
+
 	/* `happy-dom` is fingerprinted by BotGuard since 2026-10-08: GenerateIT rejects it or issues tokens
 	 * that googlevideo ignores. runScripts 'outside-only' gives window.eval in jsdom's own realm, so the
 	 * server process gets no window/document globals. */
@@ -227,7 +230,7 @@ async function buildMinter(): Promise<Minter> {
 	// oxlint-disable-next-line typescript/no-unsafe-argument
 	const interpreter = await fetchText(new URL(interpreterUrl, 'https://www.youtube.com/').href)
 
-	const window = createBotGuardWindow()
+	const window = await createBotGuardWindow()
 
 	let client: BotGuardClient | undefined
 
