@@ -10,11 +10,10 @@ import {
 	playlistVideosTable,
 	subscriptionsTable,
 	systemPlaylistId,
-	systemPlaylists,
 	videoRatingsTable,
 } from '#/server/db/schema/library'
 import { videosTable } from '#/server/db/schema/youtube'
-import { userRowFactory } from '#tests/factories/user'
+import { newUser } from '#tests/helpers/imports'
 
 import { importExport, importUpload, parseUpload, previewOf, sectionsFound } from './file'
 import type { JsonRecord } from './formats/common'
@@ -29,16 +28,6 @@ function backup(data: JsonRecord): Uint8Array {
 	return new TextEncoder().encode(
 		JSON.stringify({ format: 'tubehaus-backup', version: 1, ...data }),
 	)
-}
-
-async function newUser(): Promise<string> {
-	const user = await userRowFactory
-		.transient({ db })
-		.create({ id: crypto.randomUUID(), username: crypto.randomUUID() })
-
-	db.insert(playlistsTable).values(systemPlaylists(user.id)).run()
-
-	return user.id
 }
 
 function history(userId: string) {

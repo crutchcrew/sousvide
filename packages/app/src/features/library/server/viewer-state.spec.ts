@@ -4,35 +4,14 @@ import { and, eq } from 'drizzle-orm'
 
 import { db } from '#/server/db'
 import { playlistVideosTable, systemPlaylistId } from '#/server/db/schema/library'
-import { DEFAULT_PREFERENCES } from '#/server/db/schema/users'
 import { upsertVideo } from '#/server/library'
 import { LIMITS } from '#/server/limits'
-import { toUser, type User } from '#/server/user'
+import type { User } from '#/server/user'
 import * as videos from '#/server/video'
-import { playlistFactory } from '#tests/factories/playlist'
-import { userRowFactory } from '#tests/factories/user'
 import { libraryVideoInfoFactory } from '#tests/factories/video'
+import { createUser, freshId } from '#tests/helpers/viewer-state'
 
 import { updateViewerState } from './viewer-state'
-
-/* The command writes the default database, which outlives a run, so every row gets a fresh id. */
-function freshId(length: number): string {
-	return crypto.randomUUID().replaceAll('-', '').slice(0, length)
-}
-
-async function createUser(preferences: Partial<User['preferences']> = {}): Promise<User> {
-	const id = freshId(16)
-
-	const row = await userRowFactory.transient({ db }).create({
-		id,
-		username: `viewer-${id}`,
-		preferences: { ...DEFAULT_PREFERENCES, ...preferences },
-	})
-
-	await playlistFactory.transient({ db, systemUserId: id }).createList(3, { userId: id })
-
-	return toUser(row)
-}
 
 /** A video row the server knows, 300 seconds long unless `type` says it is live. */
 function createVideo(type: 'video' | 'livestream' = 'video'): string {

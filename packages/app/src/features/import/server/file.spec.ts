@@ -1,17 +1,12 @@
 import { afterEach, describe, expect, it, setSystemTime, vi } from 'bun:test'
 
-import { and, asc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { strToU8, zipSync } from 'fflate'
 
 import { db } from '#/server/db'
-import {
-	playlistsTable,
-	playlistVideosTable,
-	systemPlaylistId,
-	systemPlaylists,
-} from '#/server/db/schema/library'
-import { userRowFactory } from '#tests/factories/user'
+import { playlistsTable, playlistVideosTable, systemPlaylistId } from '#/server/db/schema/library'
 import { invidious, newPipe } from '#tests/helpers/exports'
+import { newUser, playlistOrder } from '#tests/helpers/imports'
 
 import { importExport, importTakeout } from './file'
 import { historyEntry } from './formats/common'
@@ -21,46 +16,21 @@ function ids(prefix: string, count: number): string[] {
 	return Array.from({ length: count }, (_, index) => `${prefix}${`${index}`.padStart(10, '0')}`)
 }
 
-function playlistOrder(userId: string, title: string): string[] {
-	return db
-		.select({ videoId: playlistVideosTable.videoId })
-		.from(playlistVideosTable)
-		.innerJoin(playlistsTable, eq(playlistsTable.id, playlistVideosTable.playlistId))
-		.where(and(eq(playlistsTable.userId, userId), eq(playlistsTable.title, title)))
-		.orderBy(asc(playlistVideosTable.rank))
-		.all()
-		.map((row) => row.videoId)
-}
-
-async function newUser(): Promise<string> {
-	const user = await userRowFactory
-		.transient({ db })
-		.create({ id: crypto.randomUUID(), username: crypto.randomUUID() })
-
-	db.insert(playlistsTable).values(systemPlaylists(user.id)).run()
-
-	return user.id
-}
-
 describe('import file', () => {
 	afterEach(() => {
 		vi.useRealTimers()
 	})
 
 	it('Invidious re-import preserves stored history rows and real timestamps', async () => {
-		const user = await userRowFactory
-			.transient({ db })
-			.create({ id: crypto.randomUUID(), username: crypto.randomUUID() })
-
-		db.insert(playlistsTable).values(systemPlaylists(user.id)).run()
-		await importHistory(user.id, [historyEntry('abcdefghijk', 1000)])
-		const playlistId = systemPlaylistId(user.id, 'history')
+		const userId = await newUser()
+		await importHistory(userId, [historyEntry('abcdefghijk', 1000)])
+		const playlistId = systemPlaylistId(userId, 'history')
 
 		const bytes = new TextEncoder().encode(
 			JSON.stringify({ watch_history: ['abcdefghijk', 'lmnopqrstuv', 'ABCDEFGHIJK'] }),
 		)
 
-		const first = await importExport(user.id, bytes)
+		const first = await importExport(userId, bytes)
 
 		const before = db
 			.select()
@@ -74,7 +44,7 @@ describe('import file', () => {
 		// The second import would advance synthetic times without the insert-only policy.
 		vi.useFakeTimers()
 		setSystemTime(Date.now() + 1000)
-		const second = await importExport(user.id, bytes)
+		const second = await importExport(userId, bytes)
 
 		const after = db
 			.select()
@@ -88,18 +58,14 @@ describe('import file', () => {
 	})
 
 	it('timestamped history retains the default latest-watch merge', async () => {
-		const user = await userRowFactory
-			.transient({ db })
-			.create({ id: crypto.randomUUID(), username: crypto.randomUUID() })
-
-		db.insert(playlistsTable).values(systemPlaylists(user.id)).run()
-		await importHistory(user.id, [historyEntry('abcdefghijk', 1000)])
-		const counts = await importHistory(user.id, [historyEntry('abcdefghijk', 2000)])
+		const userId = await newUser()
+		await importHistory(userId, [historyEntry('abcdefghijk', 1000)])
+		const counts = await importHistory(userId, [historyEntry('abcdefghijk', 2000)])
 
 		const row = db
 			.select()
 			.from(playlistVideosTable)
-			.where(eq(playlistVideosTable.playlistId, systemPlaylistId(user.id, 'history')))
+			.where(eq(playlistVideosTable.playlistId, systemPlaylistId(userId, 'history')))
 			.get()
 
 		expect(counts).toEqual({ added: 0, existing: 1, capped: 0 })
@@ -107,11 +73,7 @@ describe('import file', () => {
 	})
 
 	it('a Takeout import given a signal that is already aborted reads nothing further and saves nothing', async () => {
-		const user = await userRowFactory
-			.transient({ db })
-			.create({ id: crypto.randomUUID(), username: crypto.randomUUID() })
-
-		db.insert(playlistsTable).values(systemPlaylists(user.id)).run()
+		const userId = await newUser()
 
 		const history = JSON.stringify([
 			{
@@ -128,7 +90,7 @@ describe('import file', () => {
 		let rejected: Error | null = null
 
 		try {
-			await importTakeout(user.id, archive, AbortSignal.abort())
+			await importTakeout(userId, archive, AbortSignal.abort())
 		} catch (error) {
 			rejected = error instanceof Error ? error : null
 		}
@@ -136,7 +98,7 @@ describe('import file', () => {
 		const saved = db
 			.select()
 			.from(playlistVideosTable)
-			.where(eq(playlistVideosTable.playlistId, systemPlaylistId(user.id, 'history')))
+			.where(eq(playlistVideosTable.playlistId, systemPlaylistId(userId, 'history')))
 			.all()
 
 		expect(rejected).toHaveProperty('name', 'AbortError')

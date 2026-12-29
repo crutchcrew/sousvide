@@ -6,12 +6,11 @@ import { db } from '#/server/db'
 import {
 	playlistsTable,
 	playlistVideosTable,
-	systemPlaylists,
 	videoRatingsTable,
 	type PLAYLIST_PRIVACY,
 } from '#/server/db/schema/library'
 import { videosTable } from '#/server/db/schema/youtube'
-import { userRowFactory } from '#tests/factories/user'
+import { newUser } from '#tests/helpers/imports'
 
 import { importExport } from './file'
 import type { JsonRecord } from './formats/common'
@@ -30,16 +29,6 @@ function playlist(privacy: string, ...ids: string[]) {
 		privacy,
 		videos: ids.map((videoId) => ({ videoId, addedAt: 5 })),
 	}
-}
-
-async function newUser(): Promise<string> {
-	const user = await userRowFactory
-		.transient({ db })
-		.create({ id: crypto.randomUUID(), username: crypto.randomUUID() })
-
-	db.insert(playlistsTable).values(systemPlaylists(user.id)).run()
-
-	return user.id
 }
 
 function lists(userId: string) {
