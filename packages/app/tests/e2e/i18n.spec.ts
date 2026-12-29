@@ -162,7 +162,7 @@ test.describe('interface language', () => {
 		const upload = page.locator('[data-slot="file-upload"]')
 		const picker = upload.locator('input[type="file"]')
 		await expect(
-			upload.getByRole('button', { name: 'منطقة رفع الملفات. اسحب ملفًا وأفلته أو اضغط للتصفح' }),
+			upload.getByRole('button', { name: 'اسحب وأفلت أو انقر للرفع. اضغط لاختيار ملف' }),
 		).toContainText('اسحب وأفلت أو انقر للرفع')
 		await expect(upload).toContainText(/الحد الأقصى 2\sم\.ب/u)
 

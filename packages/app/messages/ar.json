@@ -2,7 +2,7 @@
 	"avatar_profile": "الملف الشخصي",
 	"field_required": "مطلوب",
 	"file_upload_drop": "أفلت الملف هنا",
-	"file_upload_dropzone": "منطقة رفع الملفات. اسحب ملفًا وأفلته أو اضغط للتصفح",
+	"file_upload_dropzone": "اسحب وأفلت أو انقر للرفع. اضغط لاختيار ملف",
 	"file_upload_max_size": "الحد الأقصى {size}",
 	"file_upload_remove": "إزالة {name}",
 	"file_upload_replace": "{name}. أفلت ملفًا أو اضغط لاستبداله",
