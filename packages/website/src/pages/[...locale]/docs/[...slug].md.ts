@@ -1,6 +1,6 @@
 import type { GetStaticPaths } from 'astro'
 
-import type { Locale } from '#/i18n/index'
+import type { Locale } from '#/i18n/locales'
 import { buildPageMarkdown } from '#/llms'
 
 import { allDocPages, toLlmsPage } from '../../../lib/docs'

@@ -14,6 +14,8 @@ import {
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 
+import { precompressAssets } from './src/server/precompress'
+
 export default defineConfig({
 	output: 'server',
 	adapter: node({ mode: 'standalone' }),
@@ -25,7 +27,7 @@ export default defineConfig({
 	 */
 	markdown: {
 		processor: unified({
-			remarkPlugins: [remarkRewriteLinks, remarkCallouts],
+			remarkPlugins: [[remarkRewriteLinks, { linkLocale: 'en' }], remarkCallouts],
 			rehypePlugins: [rehypeExternalLinks, rehypeHeadingAnchors, rehypeCodeBlocks, rehypeTables],
 		}),
 		shikiConfig: codeHighlighting.shikiConfig,
@@ -52,7 +54,7 @@ export default defineConfig({
 			styleDirective: { resources: ["'self'", "'unsafe-inline'"] },
 		},
 	},
-	integrations: [svelte()],
+	integrations: [svelte(), precompressAssets()],
 	image: {
 		remotePatterns: [{ protocol: 'https', hostname: 'i.ytimg.com' }],
 		// Same route as Astro's, with an on-disk transform cache in front of it.

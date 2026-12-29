@@ -1,4 +1,15 @@
 <!-- Copy page as Markdown (with a menu to view it), and a link to edit the source on GitHub. -->
+<script module lang="ts">
+	export const docsPageActionsKeys = [
+		'docs.copiedToClipboard',
+		'docs.copied',
+		'docs.copyPage',
+		'docs.pageActions',
+		'docs.viewAsMarkdown',
+		'docs.editOnGitHub',
+	] as const
+</script>
+
 <script lang="ts">
 	import { CheckIcon, ChevronDownIcon, CopyIcon, FileIcon, PencilIcon } from '@lucide/svelte'
 	import { Button } from '@sousvide/ui/button'
@@ -6,14 +17,12 @@
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@sousvide/ui/menu'
 	import { onDestroy } from 'svelte'
 
-	import { t, type Locale } from '../i18n'
-
 	let {
-		locale,
+		messages,
 		markdownUrl,
 		editUrl,
 	}: {
-		locale: Locale
+		messages: Record<(typeof docsPageActionsKeys)[number], string>
 		/** The page's Markdown, served at `<page>.md`. */
 		markdownUrl: string
 		/** Omitted when the build has no repository to edit. */
@@ -60,17 +69,17 @@
 
 <div class="flex flex-wrap items-center gap-2">
 	<!-- Announces the copy for screen readers; the button label changes too, but focus stays put. -->
-	<span role="status" class="sr-only">{copied ? t(locale, 'docs.copiedToClipboard') : ''}</span>
+	<span role="status" class="sr-only">{copied ? messages['docs.copiedToClipboard'] : ''}</span>
 	<Menu>
 		<div bind:this={group} class="inline-flex">
 			<ButtonGroup>
 				<Button variant="secondary" onclick={copyPage} class="max-desktop:min-h-11">
 					{#if copied}
 						<CheckIcon aria-hidden="true" class="size-4.5 text-success" />
-						{t(locale, 'docs.copied')}
+						{messages['docs.copied']}
 					{:else}
 						<CopyIcon aria-hidden="true" class="size-4.5" />
-						{t(locale, 'docs.copyPage')}
+						{messages['docs.copyPage']}
 					{/if}
 				</Button>
 				<MenuTrigger>
@@ -79,7 +88,7 @@
 							{...props}
 							variant="secondary"
 							icon
-							aria-label={t(locale, 'docs.pageActions')}
+							aria-label={messages['docs.pageActions']}
 							class="max-desktop:min-h-11 max-desktop:w-11"
 						>
 							<ChevronDownIcon aria-hidden="true" class="size-4.5" />
@@ -88,17 +97,17 @@
 				</MenuTrigger>
 			</ButtonGroup>
 		</div>
-		<MenuContent anchor={group} label={t(locale, 'docs.pageActions')}>
+		<MenuContent anchor={group} label={messages['docs.pageActions']}>
 			<MenuItem href={markdownUrl}>
 				{#snippet icon()}<FileIcon />{/snippet}
-				{t(locale, 'docs.viewAsMarkdown')}
+				{messages['docs.viewAsMarkdown']}
 			</MenuItem>
 		</MenuContent>
 	</Menu>
 	{#if editUrl}
 		<Button variant="outline" href={editUrl} rel="noopener noreferrer" class="max-desktop:min-h-11">
 			<PencilIcon aria-hidden="true" class="size-4.5" />
-			{t(locale, 'docs.editOnGitHub')}
+			{messages['docs.editOnGitHub']}
 		</Button>
 	{/if}
 </div>

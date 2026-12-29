@@ -3,6 +3,8 @@
  * `privacy` is an addition requested by the story brief (upstream never sends it). */
 import { type } from 'arktype'
 
+import { videoThumbnail } from './thumbnail'
+
 export const playlistVideoContract = type({
 	'+': 'reject',
 	type: '"video"',
@@ -11,13 +13,7 @@ export const playlistVideoContract = type({
 	author: 'string',
 	authorId: 'string',
 	authorUrl: 'string',
-	videoThumbnails: type({
-		'+': 'reject',
-		quality: 'string',
-		url: 'string',
-		width: 'number',
-		height: 'number',
-	}).array(),
+	videoThumbnails: videoThumbnail.array(),
 	index: 'number',
 	indexId: 'string',
 	lengthSeconds: 'number',

@@ -2,7 +2,8 @@ import type { Element, ElementContent, Root as HastRoot, Properties } from 'hast
 import { CONTINUE, SKIP, visit } from 'unist-util-visit'
 import type { VFile } from 'vfile'
 
-import { DEFAULT_LOCALE, isLocale, t, type Locale } from './i18n'
+import { t } from './i18n'
+import { DEFAULT_LOCALE, isLocale, type Locale } from './i18n/locales'
 
 /*
  * Wraps what the Markdown pipeline renders so the prose styles can reach it: code blocks become a

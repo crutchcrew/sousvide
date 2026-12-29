@@ -14,6 +14,7 @@
 		"./routes": "./src/routes.ts",
 		"./schema": "./src/schema.ts",
 		"./i18n": "./src/i18n/index.ts",
+		"./i18n/locales": "./src/i18n/locales.ts",
 		"./markdown": "./src/markdown.ts",
 		"./llms": "./src/llms.ts",
 		"./search": "./src/search.ts",

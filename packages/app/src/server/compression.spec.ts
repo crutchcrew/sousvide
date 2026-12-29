@@ -1,4 +1,7 @@
+import { sleep } from 'bun'
 import { describe, expect, it } from 'bun:test'
+import { randomBytes } from 'node:crypto'
+import { brotliDecompressSync, constants } from 'node:zlib'
 
 import { compressResponse } from './compression'
 
@@ -19,6 +22,90 @@ function get(acceptEncoding: string | null = 'gzip', method = 'GET'): Request {
 }
 
 describe('compressResponse', () => {
+	it('round trips brotli', async () => {
+		const response = compressResponse(get('br'), page(), '/feed')
+		expect(response.headers.get('Content-Encoding')).toBe('br')
+		expect(brotliDecompressSync(await response.bytes()).toString()).toBe(BODY)
+	})
+
+	it('delivers an early brotli chunk and cancels the source', async () => {
+		const cancelled = Promise.withResolvers<true>()
+
+		const source = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(new TextEncoder().encode(BODY))
+			},
+			cancel() {
+				cancelled.resolve(true)
+			},
+		})
+
+		const response = compressResponse(
+			get('br'),
+			new Response(source, { headers: { 'Content-Type': 'text/html' } }),
+			'/feed',
+		)
+
+		const reader = response.body?.getReader()
+		const chunk = await reader?.read()
+		const bytes = chunk?.value
+
+		if (bytes === undefined) {
+			throw new Error('Expected an early compressed chunk')
+		}
+
+		expect(
+			brotliDecompressSync(bytes, { finishFlush: constants.BROTLI_OPERATION_FLUSH }).toString(),
+		).toBe(BODY)
+		await reader?.cancel()
+		expect(await cancelled.promise).toBe(true)
+	})
+
+	it('propagates an error after an early chunk', async () => {
+		let sourceController: ReadableStreamDefaultController<Uint8Array> | undefined
+
+		const source = new ReadableStream<Uint8Array>({
+			start(controller) {
+				sourceController = controller
+				controller.enqueue(new TextEncoder().encode(BODY))
+			},
+		})
+
+		const response = compressResponse(
+			get('br'),
+			new Response(source, { headers: { 'Content-Type': 'text/html' } }),
+			'/feed',
+		)
+
+		const reader = response.body?.getReader()
+		await reader?.read()
+		sourceController?.error(new Error('source failed'))
+		await expect(reader?.read()).rejects.toThrow('source failed')
+	})
+
+	it('limits source reads while the client stops reading', async () => {
+		let pulls = 0
+
+		const source = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				pulls += 1
+				controller.enqueue(randomBytes(65_536))
+			},
+		})
+
+		const response = compressResponse(
+			get('br'),
+			new Response(source, { headers: { 'Content-Type': 'text/html' } }),
+			'/feed',
+		)
+
+		const reader = response.body?.getReader()
+		await reader?.read()
+		await sleep(20)
+		expect(pulls).toBeLessThan(20)
+		await reader?.cancel()
+	})
+
 	describe('when compression applies', () => {
 		it.each([
 			['text/html; charset=utf-8'],
@@ -36,7 +123,7 @@ describe('compressResponse', () => {
 			expect(response.headers.get('Content-Encoding')).toBe('gzip')
 		})
 
-		it.each(['gzip', 'br, gzip;q=0.5', '*', 'gzip;q=1.0', 'deflate, gzip'])(
+		it.each(['gzip', 'gzip;q=1.0', 'deflate, gzip'])(
 			'accepts Accept-Encoding %j',
 			(acceptEncoding) => {
 				const response = compressResponse(get(acceptEncoding), page(), '/feed')
@@ -59,7 +146,7 @@ describe('compressResponse', () => {
 			{ name: 'no Accept-Encoding', request: get(null), response: page(), pathname: '/feed' },
 			{
 				name: 'an Accept-Encoding without gzip',
-				request: get('br, deflate'),
+				request: get('deflate'),
 				response: page(),
 				pathname: '/feed',
 			},
@@ -71,7 +158,7 @@ describe('compressResponse', () => {
 			},
 			{
 				name: 'gzip refused with q=0 despite a wildcard',
-				request: get('gzip;q=0, *'),
+				request: get('gzip;q=0, br;q=0, *'),
 				response: page(),
 				pathname: '/feed',
 			},

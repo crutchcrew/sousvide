@@ -1,4 +1,5 @@
-import { t, type Locale, type MessageKey } from '#/i18n/index'
+import { t, type MessageKey } from '#/i18n/index'
+import type { Locale } from '#/i18n/locales'
 
 /*
  * A message with markup inside it ("Needs a {compose} and a {env}"): the text around each named

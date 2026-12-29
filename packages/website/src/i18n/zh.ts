@@ -29,7 +29,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
 	'docs.next': '下一页',
 	'docs.menu': '菜单',
 	'docs.latestRelease': '最新版本',
-	'docs.readLatest': '阅读最新文档（v{version}）',
+	'docs.readLatest': '阅读最新文档',
 	'docs.pageActions': '更多页面操作',
 	'docs.pagination': '分页',
 	'docs.navigation': '文档',

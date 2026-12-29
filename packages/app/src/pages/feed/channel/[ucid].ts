@@ -2,18 +2,12 @@ import { getChannelUploads } from '#/server/channel'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
 import { atomError, atomFeed, atomResponse } from '#/server/invidious/atom'
-import { invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 import { isChannelId } from '#/server/youtube'
 
 export const GET = invidiousRoute(
 	{ access: 'instance' },
-	async (ctx: {
-		request: Request
-		url: URL
-		params: { ucid?: string }
-		locals: { user: User | null }
-	}) => {
+	async (ctx: InvidiousRouteContext<'ucid'>) => {
 		const { ucid } = ctx.params
 
 		if (!isChannelId(ucid)) {

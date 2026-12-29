@@ -1,14 +1,15 @@
 ---
 import { Logo } from '@sousvide/ui/logo'
 
-import { t, type Locale } from '#/i18n/index'
+import { pick, t } from '#/i18n/index'
+import type { Locale } from '#/i18n/locales'
 import { docsRoute } from '#/routes'
 import { repositoryUrl } from '#/site'
 
 import { asciiMark } from '../lib/ascii-mark'
 import { localizedPath } from '../lib/locale-paths'
 import { releaseVersion } from '../lib/release'
-import FooterThemeSwitch from './footer-theme-switch.svelte'
+import FooterThemeSwitch, { footerThemeSwitchKeys } from './footer-theme-switch.svelte'
 
 interface Props {
 	locale: Locale
@@ -101,7 +102,7 @@ const [wide, narrow] = await Promise.all([asciiMark(140), asciiMark(50)])
 	<div class="band footer2__bar">
 		<div class:list={['rail', wideLayout && 'rail--wide']}>
 			<span>{t(locale, 'footer.copy', { version: releaseVersion })}</span>
-			<FooterThemeSwitch client:load locale={locale} />
+			<FooterThemeSwitch client:load messages={pick(locale, footerThemeSwitchKeys)} />
 		</div>
 	</div>
 	<div class="ascii-wrap" aria-hidden="true">

@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { credentialsFactory } from './setup/factories'
-import { openSidebar, register } from './setup/helpers'
+import { openSidebar, ownAddress, signUp } from './setup/helpers'
 
 /** `HTMLMediaElement.HAVE_CURRENT_DATA`, which the test process has no DOM for. */
 const HAVE_CURRENT_DATA = 2
@@ -9,8 +8,7 @@ const HAVE_CURRENT_DATA = 2
 test.describe('live page', () => {
 	// Registration is limited to three per address, so each test registers from its own one.
 	test.beforeEach(async ({ page }) => {
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 	})
 
 	test('a user without subscriptions opens Live from the sidebar and sees the subscribe prompt', async ({
@@ -24,9 +22,7 @@ test.describe('live page', () => {
 			await route.continue()
 		})
 
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await openSidebar(page)
 
 		const liveLink = page.getByRole('navigation', { name: 'Library' }).getByRole('link', {
@@ -52,9 +48,7 @@ test.describe('live page', () => {
 	})
 
 	test('the old VODs tab redirects to the Live page', async ({ page }) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/feed/subscriptions/vods')
 		await expect(page).toHaveURL(/\/feed\/live$/u)
 	})
@@ -70,9 +64,7 @@ test.describe('live page', () => {
 			await route.fulfill({ json: { count: calls === 1 ? 2 : 3 } })
 		})
 
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 
 		// The sidebar starts closed, so the island renders the badge hidden and uncounted.
 		// A hidden badge has no role to query, so the data hook is its handle.

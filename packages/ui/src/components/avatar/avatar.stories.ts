@@ -19,12 +19,14 @@ export const Image = story({
 
 export const Link = story({
 	title: 'Link',
-	description: 'With an href the avatar is a link labelled with the name.',
+	description:
+		'With an href the avatar is a link labelled with the name, or with `fallbackLabel` without one.',
 	args: {
 		sizes: ['md'],
 		avatars: [
 			{ name: 'Alice Doe', href: '#' },
 			{ name: 'Alice Doe', href: '#', src: '/avatar-example.webp' },
+			{ name: '', href: '#', fallbackLabel: 'Channel' },
 		],
 	},
 })

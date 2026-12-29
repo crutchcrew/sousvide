@@ -25,7 +25,8 @@ docs content and components that every instance bundles to serve its own version
 - `src/i18n/`: the interface and landing page strings, per locale. Every locale translates every
   English key; the tests check that.
 - `src/markdown.ts`: the remark and rehype plugins and Shiki options both sites use.
-- `src/routes.ts`, `src/site.ts`: page routes, the same on the website and in the app, and the website URL (`siteUrl`).
+- `src/routes.ts`, `src/site.ts`: page routes and the website URL (`siteUrl`). A translated page is under
+  `/<locale>/docs` on the website; an instance serves the interface language at `/docs`.
 - `src/content.ts`: reads and validates the pages on disk (Bun only).
 - `src/llms.ts`, `src/search.ts`: `llms.txt`, `llms-full.txt`, per-page Markdown and the search index.
 
