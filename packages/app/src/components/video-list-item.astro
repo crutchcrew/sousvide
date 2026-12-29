@@ -5,6 +5,7 @@ import { formatDuration, formatShortAge } from '@sousvide/ui/format'
 import { Skeleton } from '@sousvide/ui/skeleton'
 import { TrashIcon } from '@sousvide/ui/trash-icon'
 
+import { channelPath } from '#/lib/channel-path'
 import { hasViewCount, thumbnailBadge, type VideoCardData } from '#/lib/video-card'
 import { watchUrl } from '#/lib/video-query'
 import { getThumbnailUrl } from '#/server/image'
@@ -76,15 +77,10 @@ const href = video ? watchUrl({ id: video.id }) : undefined
 const channel = video?.channel
 
 /* Library rows carry only the channel id; search and feed rows also have the handle. */
-function channelPath(target: typeof channel) {
-	if (target?.handle) {
-		return `/@${target.handle}`
-	}
-
-	return target?.id ? `/channel/${target.id}` : undefined
-}
-
-const channelHref = channelPath(channel)
+const channelHref =
+	channel?.handle || channel?.id
+		? channelPath({ id: channel.id ?? '', handle: channel.handle })
+		: undefined
 
 const thumbnailSrc = video
 	? getThumbnailUrl({ id: video.id, filename: 'mqdefault.jpg' }).href

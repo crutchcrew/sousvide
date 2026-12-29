@@ -92,6 +92,12 @@ describe('search server', () => {
 			expect(result!.channel.handle).toBe('BocaBola_')
 		})
 
+		it('decodes the percent-encoded handle of a non-ASCII channel link', () => {
+			const raw = youtubeSearchVideoFactory.transient({ handle: '%C5%9Eafak' }).build()
+
+			expect(parseVideoRenderer(Parser.parseItem(raw))?.channel.handle).toBe('Şafak')
+		})
+
 		describe('collaboration video', () => {
 			it('names the first channel in the dialog as the main channel', async () => {
 				const result = parseVideoRenderer(await loadCollaboration(), { now: NOW })
