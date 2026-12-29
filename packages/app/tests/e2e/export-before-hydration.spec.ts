@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { ownAddress, signUp } from './setup/helpers'
 
 /** The script of the export picker, without which its choices can't change the link. A failed load is retried with a query. */
 const PICKER = /\/_astro\/export-library\.[^/]*\.js/u
@@ -27,11 +26,8 @@ async function expectWholeBackup(section: Locator): Promise<void> {
 test.describe('export before its script runs', () => {
 	test.beforeEach(async ({ page }) => {
 		// Registration is limited to three per address, so each test registers from its own one.
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await ownAddress(page)
+		await signUp(page)
 	})
 
 	test('offers no choice until the script arrives, and then follows it', async ({ page }) => {

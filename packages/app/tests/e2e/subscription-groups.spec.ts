@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
-import { openE2eDb, register } from './setup/helpers'
+import { openE2eDb, ownAddress, signUp } from './setup/helpers'
 
 /* Rows the server never has to ask YouTube about: titled videos of channels refreshed just now. */
 const CHANNELS = [
@@ -51,10 +51,8 @@ test.describe('subscription groups', () => {
 	const testUser = credentialsFactory.build()
 
 	test.beforeEach(async ({ page, baseURL }) => {
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-
 		// Registration is limited to three per address, so each test registers from its own one.
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 		// Fail on any external browser request: the local suite must stay offline.
 		await page.route('**/*', async (route) => {
 			expect(new URL(route.request().url()).origin).toBe(baseURL)
@@ -67,9 +65,7 @@ test.describe('subscription groups', () => {
 		browser,
 		baseURL,
 	}) => {
-		await register(page, testUser)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page, testUser)
 		subscribe(testUser.username)
 		await page.goto('/feed/subscriptions')
 		await expect(page.getByRole('article')).toHaveCount(2)
@@ -106,9 +102,7 @@ test.describe('subscription groups', () => {
 		const dialog = page.getByRole('dialog')
 		const groups = page.getByRole('navigation', { name: 'Subscription groups' })
 
-		await register(page, editor)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page, editor)
 		subscribe(editor.username)
 		await page.goto('/feed/subscriptions')
 		await createGroup(page, 'Food', 'Kitchen')
@@ -142,11 +136,7 @@ test.describe('subscription groups', () => {
 		page,
 		baseURL,
 	}) => {
-		const viewer = credentialsFactory.build()
-
-		await register(page, viewer)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		const viewer = await signUp(page)
 		subscribe(viewer.username)
 		await page.request.put(`/api/hidden/channels/${CHANNELS[0].id}`, {
 			headers: { origin: baseURL ?? '' },
@@ -164,9 +154,7 @@ test.describe('subscription groups', () => {
 		const leaver = credentialsFactory.build()
 		const dialog = page.getByRole('dialog')
 
-		await register(page, leaver)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page, leaver)
 		subscribe(leaver.username)
 		await page.goto('/feed/subscriptions')
 		await createGroup(page, 'Food', 'Kitchen')
@@ -190,9 +178,7 @@ test.describe('subscription groups', () => {
 		const dialog = page.getByRole('dialog')
 		const answer = Promise.withResolvers<null>()
 
-		await register(page, saver)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page, saver)
 		subscribe(saver.username)
 		await page.goto('/feed/subscriptions')
 		await page.route('**/api/subscription-groups', async (route) => {
