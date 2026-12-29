@@ -1,50 +1,12 @@
-import { beforeAll, describe, expect, it, mock } from 'bun:test'
+import { beforeAll, describe, expect, it } from 'bun:test'
 
 import type { APIContext } from 'astro'
-import { defineMiddleware } from 'astro/middleware'
 
-import { openAppSession, startSession } from '#/server/auth/session'
+import { startSession } from '#/server/auth/session'
 import { tokenService } from '#/server/auth/token-service'
-import { db } from '#/server/db'
-import { userRowFactory } from '#tests/factories/user'
+import { appUser } from '#tests/helpers/app-user'
 import { apiContextStub } from '#tests/setup/astro'
-
-import type * as middleware from './middleware'
-
-async function loadMiddleware(): Promise<typeof middleware> {
-	// Suppress process signal registration while importing the real request lifecycle.
-	const previousLifecycle = globalThis.sousvideLifecycle
-
-	globalThis.sousvideLifecycle ??= {
-		draining: false,
-		inFlight: 0,
-		shutdown: async () => {
-			await Promise.resolve()
-		},
-	}
-
-	const loaded = await import('./middleware')
-
-	globalThis.sousvideLifecycle = previousLifecycle
-
-	return loaded
-}
-
-async function serve(ctx: APIContext, response = new Response('{}')): Promise<Response> {
-	const { onRequest } = await loadMiddleware()
-
-	const answer = await onRequest(ctx, async () => {
-		const ready = await Promise.resolve(response)
-
-		return ready
-	})
-
-	if (!(answer instanceof Response)) {
-		throw new TypeError('The middleware returned no response')
-	}
-
-	return answer
-}
+import { mockMiddlewareModules, serve } from '#tests/setup/middleware'
 
 function context(
 	path: string,
@@ -55,22 +17,8 @@ function context(
 	})
 }
 
-async function appUser() {
-	const id = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
-	const row = await userRowFactory.transient({ db }).create({ id, username: `user-${id}` })
-	const session = await openAppSession(row.id, null, { client: 'ios' })
-
-	return { row, session, bearer: { Authorization: `Bearer ${session.accessToken}` } }
-}
-
 describe('middleware bearer authentication', () => {
-	beforeAll(async () => {
-		await mock.module('astro:middleware', () => ({ defineMiddleware }))
-
-		await mock.module('./jobs', () => ({}))
-
-		await mock.module('./server/jobs', () => ({}))
-	})
+	beforeAll(mockMiddlewareModules)
 
 	describe('on the native API', () => {
 		it('signs in the user of a valid token on GET /api/playlists', async () => {
