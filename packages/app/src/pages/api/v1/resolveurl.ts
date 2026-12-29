@@ -1,10 +1,9 @@
 import { resolveSearchUrl } from '#/features/search/server/discovery'
-import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { INVIDIOUS_JSON, invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 
 export const GET = invidiousRoute(
 	{ access: 'instance' },
-	async (ctx: { url: URL; locals: { user: User | null } }) => {
+	async (ctx: Pick<InvidiousRouteContext, 'url' | 'locals'>) => {
 		const url = ctx.url.searchParams.get('url')
 
 		if (url === null) {

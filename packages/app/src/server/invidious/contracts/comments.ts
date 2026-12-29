@@ -1,7 +1,7 @@
 /* Src/invidious/comments/youtube.cr parse_youtube at UPSTREAM.sha (57cc097), plus the authorThumbnails list older clients read. */
 import { type } from 'arktype'
 
-const thumbnail = type({ '+': 'reject', url: 'string', width: 'number', height: 'number' })
+import { thumbnail } from './thumbnail'
 
 export const commentContract = type({
 	'+': 'reject',

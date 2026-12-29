@@ -2,18 +2,14 @@
  * (57cc097), plus the live/premium/upcoming flags required by the reviewed client contract. */
 import { type } from 'arktype'
 
+import { videoThumbnail } from './thumbnail'
+
 export const channelVideoContract = type({
 	'+': 'reject',
 	type: '"shortVideo"',
 	title: 'string',
 	videoId: 'string',
-	videoThumbnails: type({
-		'+': 'reject',
-		quality: 'string',
-		url: 'string',
-		width: 'number',
-		height: 'number',
-	}).array(),
+	videoThumbnails: videoThumbnail.array(),
 	lengthSeconds: 'number',
 	author: 'string',
 	authorId: 'string',
