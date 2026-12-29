@@ -43,6 +43,19 @@ describe('Invidious video contract', () => {
 		expect(value).not.toHaveProperty('hlsUrl')
 		expect(value.adaptiveFormats[0]).not.toHaveProperty('init')
 	})
+
+	it('says a premiere that has not started was published 0 seconds ago, not a negative time', () => {
+		const doc = {
+			...parseVideoDocument(documentPlayerFactory.build(), {}, null),
+			isUpcoming: true,
+			premiereTimestamp: 1_800_086_400,
+		}
+
+		expect(
+			invidiousVideo(doc, { origin: 'https://video.example', now: 1_800_000_000 }),
+		).toMatchObject({ published: 1_800_086_400, publishedText: '0 seconds ago' })
+	})
+
 	it('keeps audio fields integral and omits video-only fields; includes HLS only for live', () => {
 		const player = documentPlayerFactory.build()
 		player.videoDetails = { ...player.videoDetails, isLive: true }

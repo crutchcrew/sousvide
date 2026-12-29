@@ -1,6 +1,7 @@
 import { CryptoHasher } from 'bun'
 
 import { constantTimeEqual } from '../http'
+import { deriveKey } from './secrets'
 
 /** How long a playback ticket stays valid after it is issued or renewed. */
 export const TICKET_TTL_SECONDS = 15 * 60
@@ -11,7 +12,7 @@ export const TICKET_MAX_LIFETIME_SECONDS = 6 * 60 * 60
 const TICKET_FORMAT =
 	/^(?<iat>\d{1,12})\.(?<exp>\d{1,12})\.(?<videoId>[A-Za-z0-9_-]{11})\.(?<signature>[A-Za-z0-9_-]{43})$/u
 
-const HKDF_INFO = new TextEncoder().encode('sousvide ticket v1')
+const KEY_INFO = 'sousvide ticket v1'
 
 export interface TicketsOptions {
 	/** The first secret signs; all of them verify (the same rotation rule as the token service). */
@@ -26,25 +27,6 @@ export interface Tickets {
 	verifyTicket: (ticket: string | null, videoId: string | null, clientKey: string) => boolean
 	/** A fresh ticket for an authentic one, even expired, keeping its `iat`; null once the 6 hour cap is reached. */
 	renewTicket: (ticket: string | null, videoId: string, clientKey: string) => string | null
-}
-
-/** A signing key for tickets, derived from an auth secret so the raw secret never signs them. */
-async function deriveKey(secret: string): Promise<Uint8Array> {
-	const material = await crypto.subtle.importKey(
-		'raw',
-		new TextEncoder().encode(secret),
-		'HKDF',
-		false,
-		['deriveBits'],
-	)
-
-	const bits = await crypto.subtle.deriveBits(
-		{ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: HKDF_INFO },
-		material,
-		256,
-	)
-
-	return new Uint8Array(bits)
 }
 
 interface Claims {
@@ -73,7 +55,7 @@ export async function createTickets({
 }: TicketsOptions): Promise<Tickets> {
 	const keys = await Promise.all(
 		secrets.map(async (secret) => {
-			const key = await deriveKey(secret)
+			const key = await deriveKey(secret, KEY_INFO)
 
 			return key
 		}),
