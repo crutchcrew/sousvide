@@ -2,7 +2,8 @@
  * Preloaded into the server of the formatting spec: YouTube answers with one made-up channel and video, whose
  * counts take different Arabic plural forms, and refuses the rest, so nothing leaves the machine.
  */
-import { FORMATTING_CHANNEL } from './formatting-ids'
+import { youtubeLockupFactory } from '../../factories/youtube'
+import { FORMATTING_CHANNEL, FORMATTING_VIDEOS } from './formatting-ids'
 
 const channel = {
 	metadata: { channelMetadataRenderer: { title: 'Formatting', externalId: FORMATTING_CHANNEL } },
@@ -31,6 +32,35 @@ const channel = {
 	},
 }
 
+/* A playlist whose channel is named like a count. */
+const search = {
+	contents: {
+		twoColumnSearchResultsRenderer: {
+			primaryContents: {
+				sectionListRenderer: {
+					contents: [
+						{
+							itemSectionRenderer: {
+								contents: [
+									youtubeLockupFactory
+										.transient({
+											id: 'PLformatting',
+											title: 'Found playlist',
+											contentType: 'PLAYLIST',
+											metadataParts: ['1.23M views', '3 videos'],
+											metadataUrls: [`/channel/${FORMATTING_CHANNEL}`],
+										})
+										.build(),
+								],
+							},
+						},
+					],
+				},
+			},
+		},
+	},
+}
+
 function player(videoId: string) {
 	return {
 		playabilityStatus: { status: 'OK' },
@@ -44,8 +74,12 @@ function player(videoId: string) {
 			shortDescription: '',
 			allowRatings: true,
 		},
-		// Evening in UTC is the next day in Tokyo
-		microformat: { playerMicroformatRenderer: { publishDate: '2026-03-05T20:00:00Z' } },
+		microformat: {
+			playerMicroformatRenderer: {
+				// Evening in UTC is the next day in Tokyo
+				publishDate: videoId === FORMATTING_VIDEOS[2] ? 'soon' : '2026-03-05T20:00:00Z',
+			},
+		},
 	}
 }
 
@@ -56,6 +90,10 @@ function answer(pathname: string, body: string): Response {
 
 	if (pathname.endsWith('/browse')) {
 		return Response.json(channel)
+	}
+
+	if (pathname.endsWith('/search')) {
+		return Response.json(search)
 	}
 
 	return pathname.startsWith('/youtubei/v1/')

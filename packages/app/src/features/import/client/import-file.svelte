@@ -463,7 +463,7 @@
 		{@render fileBox(stage.picked, formatSize(stage.picked.size, locale))}
 		<div role="status" aria-label="Import progress" class="flex flex-col gap-2">
 			{#if stage.name === 'warming'}
-				<WarmingProgress class="max-w-none" progress={stage.progress} />
+				<WarmingProgress class="max-w-none" progress={stage.progress} {locale} />
 				<p class="m-0 text-field-note text-muted-foreground">
 					Saved. You can leave this page; the channels keep loading in the background.
 				</p>

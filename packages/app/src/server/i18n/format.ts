@@ -2,6 +2,7 @@
 
 import * as format from '@sousvide/ui/format'
 
+import { isCalendarDay } from '#/lib/calendar-day'
 import {
 	compactCount as compactCountIn,
 	exactCount as exactCountIn,
@@ -40,17 +41,18 @@ export function formatDate(
 	return format.formatDate(timestamp, getLocale(), { timeZone: getTimeZone(), ...options })
 }
 
-const DAY_MS = 86_400_000
-
 /**
- * The date YouTube published a video, which is an instant or a calendar day alone. A day has no time zone:
- * moving it to the viewer's could show the day before. The video cache keeps a day as its midnight in UTC, so
- * an instant of exactly midnight counts as a day too.
+ * The date YouTube published a video, which is an instant or a calendar day alone, or null when it can't be
+ * read. A day has no time zone: moving it to the viewer's could show the day before.
  */
-export function formatPublished(published: string): string {
+export function formatPublished(published: string): string | null {
 	const timestamp = Date.parse(published)
 
-	return formatDate(timestamp, timestamp % DAY_MS === 0 ? { timeZone: 'UTC' } : {})
+	if (Number.isNaN(timestamp)) {
+		return null
+	}
+
+	return formatDate(timestamp, isCalendarDay(published) ? { timeZone: 'UTC' } : {})
 }
 
 /** The inputs of a count message that shows the count in full: `m.videos_count(exactCount(12))`. */

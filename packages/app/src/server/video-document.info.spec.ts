@@ -115,6 +115,19 @@ describe('fetchVideoDocument video info', () => {
 			startedAt: null,
 		})
 	})
+	it('keeps a publish day from the video info without a time', async () => {
+		const info = videoInfoFactory.build({
+			publishedAt: Date.UTC(2009, 9, 25),
+			publishedDayOnly: true,
+		})
+
+		const document = await fetchVideoDocument('dQw4w9WgXcQ', requester(), {
+			probe: probeUnknown,
+			loadInfo: loading(info),
+		})
+
+		expect(document.publishDate).toBe('2009-10-25')
+	})
 	it('keeps the microformat values when the player carries them', async () => {
 		const info = videoInfoFactory.build({ publishedAt: Date.UTC(2009, 9, 25), genre: 'Music' })
 

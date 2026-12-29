@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 
 import { signUpWithLibrary, startFormattingInstance } from './setup/formatting'
 import { FORMATTING_CHANNEL, FORMATTING_VIDEOS } from './setup/formatting-ids'
@@ -8,9 +8,13 @@ const date = new Intl.DateTimeFormat('ar', { dateStyle: 'long', timeZone: 'UTC' 
 	Date.UTC(2026, 2, 6),
 )
 
-/** Intl puts no-break spaces between the parts of a number. */
-function plainSpaces(html: string): string {
-	return html.replaceAll(/&nbsp;|\s/gu, ' ')
+/** Hidden text and an island's props don't count: a person has to see each of these. */
+async function expectVisible(locators: Locator[]): Promise<void> {
+	await Promise.all(
+		locators.map(async (locator) => {
+			await expect(locator.filter({ visible: true }).first()).toBeVisible()
+		}),
+	)
 }
 
 test.describe('numbers, dates and plurals', () => {
@@ -46,19 +50,28 @@ test.describe('numbers, dates and plurals', () => {
 
 		await context.addCookies([{ name: 'sousvide:locale', value: 'ar', url: instance.origin }])
 
-		/** Opens a page, and expects each text both in the server's HTML and on the hydrated page. */
-		async function expectOn(path: string, texts: string[]) {
-			const response = await page.goto(path)
-			const html = plainSpaces((await response?.text()) ?? '')
+		// Without scripts a page stays as the server wrote it
+		const unhydrated = await browser.newContext({
+			baseURL: instance.origin,
+			javaScriptEnabled: false,
+			storageState: await context.storageState(),
+		})
 
-			await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
-			await page.waitForLoadState('networkidle')
+		const serverPage = await unhydrated.newPage()
 
-			const hydrated = plainSpaces(await page.content())
-
-			// Lists, so that a failure names the text instead of printing the page
-			expect(texts.filter((text) => !html.includes(text))).toEqual([])
-			expect(texts.filter((text) => !hydrated.includes(text))).toEqual([])
+		/** Opens a page, and expects each text and tooltip both as the server wrote it and once hydrated. */
+		async function expectOn(path: string, texts: string[], titles: string[] = []) {
+			await Promise.all(
+				[serverPage, page].map(async (target) => {
+					await target.goto(path)
+					await expect(target.locator('html')).toHaveAttribute('lang', 'ar')
+					await target.waitForLoadState('networkidle')
+					await expectVisible([
+						...texts.map((text) => target.getByText(text)),
+						...titles.map((title) => target.getByTitle(title)),
+					])
+				}),
+			)
 		}
 
 		await expectOn('/feed/subscriptions', ['1 قناة', '1.2 ألف مشاهدة', 'قبل 3 ساعات'])
@@ -66,7 +79,14 @@ test.describe('numbers, dates and plurals', () => {
 		await expectOn('/feed/playlists', ['3 فيديوهات'])
 		await expectOn(`/playlist?list=${list}`, ['3 فيديوهات', `آخر تحديث: ${date}`])
 		await expectOn(`/channel/${FORMATTING_CHANNEL}`, ['1.2 مليون مشترك', '3 فيديوهات'])
-		await expectOn(`/watch?v=${FORMATTING_VIDEOS[0]}`, ['1,234 مشاهدة', date, '3 تعليقات'])
+		await expectOn('/search?q=formatting', ['1.23M views · 3 فيديوهات'])
+		// A publish date that can't be read is left out instead of breaking the page
+		await expectOn(`/watch?v=${FORMATTING_VIDEOS[2]}`, ['Formatted video'])
+		await expectOn(
+			`/watch?v=${FORMATTING_VIDEOS[0]}`,
+			['1.2 ألف مشاهدة', date],
+			['1,234 مشاهدة', '3 تعليقات'],
+		)
 
 		// The comments load in the browser, which picks the plural forms itself
 		await page.getByRole('heading', { name: 'Comments' }).scrollIntoViewIfNeeded()
@@ -75,6 +95,7 @@ test.describe('numbers, dates and plurals', () => {
 		await expect(page.getByRole('button', { name: '4 ردود' })).toBeVisible()
 
 		expect(problems).toEqual([])
+		await unhydrated.close()
 		await context.close()
 	})
 })

@@ -27,10 +27,15 @@ describe('request time zone', () => {
 		const zone = 'America/Los_Angeles'
 
 		expect(inLocale('en', () => formatPublished('2026-03-05'), zone)).toBe('Mar 5, 2026')
-		expect(inLocale('en', () => formatPublished('2026-03-05T00:00:00.000Z'), zone)).toBe(
+		expect(inLocale('en', () => formatPublished('2026-03-05T02:00:00Z'), zone)).toBe('Mar 4, 2026')
+		// Midnight in UTC, but with a time
+		expect(inLocale('en', () => formatPublished('2026-03-05T16:00:00-08:00'), zone)).toBe(
 			'Mar 5, 2026',
 		)
-		expect(inLocale('en', () => formatPublished('2026-03-05T02:00:00Z'), zone)).toBe('Mar 4, 2026')
+	})
+
+	it('gives no date for a publish date it can’t read', () => {
+		expect(inLocale('en', () => formatPublished('soon'))).toBeNull()
 	})
 
 	it('keeps overlapping requests apart', async () => {

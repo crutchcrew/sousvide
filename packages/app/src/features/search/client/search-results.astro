@@ -77,7 +77,9 @@ const { user } = Astro.locals
 						{playlist.title}
 					</a>
 					<p class="text-body text-muted-foreground">
-						{playlist.meta.split(' · ').map(localizeYoutubeText).join(' · ')}
+						{playlist.meta
+							.map(({ text, name }) => (name ? text : localizeYoutubeText(text)))
+							.join(' · ')}
 					</p>
 				</div>
 			</article>
