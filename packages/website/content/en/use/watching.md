@@ -39,7 +39,8 @@ or dialog open:
 | ?                                          | Show the list of shortcuts, which is also in the settings menu  |
 
 The **Keyboard shortcuts** [player setting](settings.md#player) turns the letter, number and
-punctuation keys off. While the volume slider has focus, only Space acts on the player.
+punctuation keys off. While the volume slider has focus, only Space acts on the player. While a chat
+has focus, up, down, Home and End scroll it instead.
 
 Double-tap or double-click the left or right side of the video to jump back or forward by the same
 amount. Keep tapping in quick succession to keep jumping; the video shows the total jump, such as

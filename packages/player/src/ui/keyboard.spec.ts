@@ -210,6 +210,17 @@ describe('keyboard', () => {
 		expect(working(add('<button>Like</button>'))).toEqual(KEYS.filter((key) => key !== ' '))
 	})
 
+	it('leaves the keys that scroll to a focused log', () => {
+		const scrolling = ['ArrowUp', 'ArrowDown', 'Home', 'End']
+		const log = add('<div role="log" tabindex="0"></div>')
+
+		expect(working(log)).toEqual(KEYS.filter((key) => !scrolling.includes(key)))
+
+		for (const key of scrolling) {
+			expect(press(PRESSES.get(key), log).prevented).toBe(false)
+		}
+	})
+
 	it('works on the seek bar', () => {
 		expect(working(add('<input type="range" data-player-seek>'))).toEqual(KEYS)
 	})

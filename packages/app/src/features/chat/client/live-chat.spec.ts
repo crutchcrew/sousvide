@@ -86,15 +86,26 @@ describe('LiveChat', () => {
 		expect(fetchPage).toHaveBeenCalledTimes(2)
 	})
 
-	it('opens anew after a long time away', async () => {
+	it('opens anew after a long time away, without the lines deleted meanwhile', async () => {
+		const [deleted, kept, added] = chatMessageFactory.buildList(3)
+
+		fetchPage
+			.mockResolvedValueOnce({
+				kind: 'ok',
+				page: chatPageFactory.build({ items: [deleted, kept] }),
+			})
+			.mockResolvedValueOnce({ kind: 'ok', page: chatPageFactory.build({ items: [kept, added] }) })
+
 		const chat = open()
 
 		await advance(0)
 		chat.setActive(false)
 		await advance(61_000)
 		chat.setActive(true)
+		expect(chat.lines).toEqual([deleted, kept])
 		await advance(0)
 		expect(cursors()).toEqual(['first', 'first'])
+		expect(chat.lines).toEqual([kept, added])
 	})
 
 	it('cancels the request in flight and ignores its answer', async () => {
@@ -145,6 +156,27 @@ describe('LiveChat', () => {
 		expect(fetchPage).toHaveBeenCalledTimes(3)
 		await advance(1)
 		expect(fetchPage).toHaveBeenCalledTimes(4)
+	})
+
+	it('keeps its lines through a failure, and replaces them once it is back', async () => {
+		const [deleted, kept] = chatMessageFactory.buildList(2)
+
+		fetchPage
+			.mockResolvedValueOnce({
+				kind: 'ok',
+				page: chatPageFactory.build({ items: [deleted, kept] }),
+			})
+			.mockResolvedValueOnce({ kind: 'failed' })
+			.mockResolvedValueOnce({ kind: 'ok', page: chatPageFactory.build({ items: [kept] }) })
+
+		const chat = open()
+
+		await advance(0)
+		await advance(5000)
+		expect(chat.status).toBe('error')
+		expect(chat.lines).toEqual([deleted, kept])
+		await advance(5000)
+		expect(chat.lines).toEqual([kept])
 	})
 
 	it('stops when the chat is over', async () => {

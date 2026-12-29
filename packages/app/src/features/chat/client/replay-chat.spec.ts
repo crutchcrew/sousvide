@@ -111,6 +111,54 @@ describe('ReplayChat', () => {
 		expect(shown(chat)).toEqual([`at-${seconds}`])
 	})
 
+	it.each([
+		['playing', false],
+		['paused', true],
+	])('takes small steps back while %s for a seek once they add up', async (_, paused) => {
+		const chat = open()
+
+		await follow(chat, 28)
+		await follow(chat, 30)
+		await follow(chat, 33)
+		expect(shown(chat)).toEqual(['at-28', 'at-33'])
+		await follow(chat, 32.5, paused)
+		await follow(chat, 32, paused)
+		expect(shown(chat)).toEqual(['at-28', 'at-33'])
+		jest.advanceTimersByTime(1000)
+		await follow(chat, 31.5, paused)
+		expect(shown(chat)).not.toContain('at-33')
+		await follow(chat, 31.5)
+		expect(requests()).toEqual([
+			['first', 28_000],
+			['first', 31_500],
+		])
+	})
+
+	it('drops its lines when it comes back from a failure past what it had fetched', async () => {
+		const chat = open()
+
+		await follow(chat, 0)
+		fetchPage.mockResolvedValueOnce({ kind: 'failed' })
+		await follow(chat, 40)
+		expect(chat.status).toBe('error')
+		expect(shown(chat)).toHaveLength(9)
+		jest.advanceTimersByTime(20_000)
+		await follow(chat, 60)
+		expect(shown(chat)).toEqual(['at-60'])
+	})
+
+	it('keeps its lines when it comes back from a failure in time', async () => {
+		const chat = open()
+
+		await follow(chat, 0)
+		fetchPage.mockResolvedValueOnce({ kind: 'failed' })
+		await follow(chat, 35)
+		jest.advanceTimersByTime(5000)
+		await follow(chat, 40)
+		expect(chat.status).toBe('ready')
+		expect(shown(chat)).toHaveLength(9)
+	})
+
 	it('drops the old answer when a seek overtakes it', async () => {
 		const answer = Promise.withResolvers<ChatResult>()
 		fetchPage.mockReturnValueOnce(answer.promise)

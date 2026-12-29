@@ -24,10 +24,10 @@ export class LiveChat extends ChatFeed {
 		super.cancel()
 	}
 
-	protected received({ items, nextCursor, waitMs }: ChatPage): void {
+	protected received({ items, nextCursor, waitMs }: ChatPage, anew: boolean): void {
 		this.#receivedAt = Date.now()
 		this.nextAt = this.#receivedAt + waitMs
-		this.setLines(addItems(this.lines, items))
+		this.setLines(addItems(anew ? [] : this.lines, items))
 
 		if (nextCursor === null) {
 			this.end()

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { chatMessageFactory } from '../factories/chat'
 import { playBlack } from './setup/black-stream'
@@ -180,6 +180,42 @@ test.describe('live chat', () => {
 		await latest.click()
 		await expect(log.getByRole('listitem').last()).toBeInViewport()
 		await expect(latest).toBeHidden()
+
+		/** Presses again while the log hasn't moved: Chromium drops a key that comes as a scroll ends. */
+		async function scrollWith(key: string, shown: Locator) {
+			await expect(async () => {
+				await log.press(key)
+				await expect(shown).toBeInViewport({ timeout: 1000 })
+			}).toPass()
+		}
+
+		await scrollWith('ArrowUp', latest)
+		await scrollWith('Home', log.getByText('Early line 0'))
+		await scrollWith('End', log.getByRole('listitem').last())
+	})
+
+	test('a message deleted while the viewer was away is gone when the chat opens anew', async ({
+		page,
+	}) => {
+		await page.clock.install()
+
+		const requests = await mockChat(page, (_, count) => ({
+			items: count === 1 ? [message('Rude words'), message('Kind words')] : [message('Kind words')],
+			nextCursor: 'next',
+			waitMs: 20_000,
+		}))
+
+		await page.goto(`${instance.baseURL}/watch?v=${LIVE_VIDEO}`)
+
+		const log = page.getByRole('log', { name: 'Live chat' })
+
+		await expect(log.getByText('Rude words')).toBeAttached()
+		await setVisibility(page, 'hidden')
+		await page.clock.fastForward(61_000)
+		await setVisibility(page, 'visible')
+		await expect(log.getByText('Rude words')).toHaveCount(0)
+		await expect(log.getByText('Kind words')).toBeAttached()
+		expect(requests[1]?.cursor).toBe(requests[0]?.cursor)
 	})
 
 	test('a past stream shows lines as playback reaches them, and reloads after seeking back', async ({

@@ -34,6 +34,9 @@ export class ReplayChat extends ChatFeed {
 	/** The time the messages on screen belong to. */
 	#timeMs: number | null = null
 
+	/** The furthest time shown since the last restart, so small steps back add up to a seek. */
+	#shownToMs = 0
+
 	/** The player's time, which moves on while nobody can see the chat. */
 	#playerMs: number | null = null
 
@@ -55,7 +58,12 @@ export class ReplayChat extends ChatFeed {
 		}
 	}
 
-	protected received({ items, waitMs }: ChatPage): void {
+	protected received({ items, waitMs }: ChatPage, anew: boolean): void {
+		/* The player went past what was fetched, so deletions in between may be missing. */
+		if (anew && this.#fetchedTo !== null && (this.#timeMs ?? 0) > this.#fetchedTo) {
+			this.#clear()
+		}
+
 		this.#ahead = [...this.#ahead, ...items].toSorted((a, b) => offsetOf(a) - offsetOf(b))
 
 		const last = this.#ahead.at(-1)
@@ -78,7 +86,7 @@ export class ReplayChat extends ChatFeed {
 	#moveTo(timeMs: number): void {
 		const last = this.#timeMs
 
-		if (last !== null && (timeMs < last - JITTER_MS || timeMs > last + JUMP_MS)) {
+		if (last !== null && (timeMs < this.#shownToMs - JITTER_MS || timeMs > last + JUMP_MS)) {
 			this.#restart()
 		}
 
@@ -87,6 +95,8 @@ export class ReplayChat extends ChatFeed {
 		if (this.#paused) {
 			return
 		}
+
+		this.#shownToMs = Math.max(this.#shownToMs, timeMs)
 
 		const next = this.#ahead.findIndex((item) => offsetOf(item) > timeMs)
 		const count = next === -1 ? this.#ahead.length : next
@@ -109,8 +119,13 @@ export class ReplayChat extends ChatFeed {
 	#restart(): void {
 		this.cancel()
 		this.cursor = this.firstCursor
-		this.#fetchedTo = null
 		this.#idleUntil = 0
+		this.#shownToMs = 0
+		this.#clear()
+	}
+
+	#clear(): void {
+		this.#fetchedTo = null
 		this.#ahead = []
 		this.setLines([])
 	}
