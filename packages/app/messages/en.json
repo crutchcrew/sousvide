@@ -8,7 +8,7 @@
 	"comments_loaded_count": "{count, plural, one {{number} more comment loaded} other {{number} more comments loaded}}",
 	"field_required": "Required",
 	"file_upload_drop": "Drop file here",
-	"file_upload_dropzone": "File upload area. Drag and drop a file or press to browse",
+	"file_upload_dropzone": "Drag & drop or click to upload. Press to choose a file",
 	"file_upload_max_size": "Max {size}",
 	"file_upload_remove": "Remove {name}",
 	"file_upload_replace": "{name}. Drop or press to replace the file",

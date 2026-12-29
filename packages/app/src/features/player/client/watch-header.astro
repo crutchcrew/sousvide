@@ -121,6 +121,7 @@ if (video.type !== 'station') {
 	import { TICKET_HEADER } from '#/lib/ticket'
 
 	import { fetchWatchParts } from './watch-parts'
+	import { followTitle } from './watch-title.client'
 
 	/** The count and the title are polled while the stream runs: a streamer may rename it mid-stream. */
 	const POLL_MS = 60_000
@@ -136,51 +137,6 @@ if (video.type !== 'station') {
 		const held = ticketHeaders()
 
 		return rendered === undefined || TICKET_HEADER in held ? held : { [TICKET_HEADER]: rendered }
-	}
-
-	/**
-	 * Keeps the heading, the tab title and the OS media controls on one title: DeArrow's, or the
-	 * original when there is no other or the viewer asked for it. Returns what a rename calls.
-	 */
-	function followTitle(heading: Element): (original: string) => void {
-		const toggle = document.querySelector<HTMLElement>('[data-original-title]')
-		const rendered = heading.textContent?.trim() ?? ''
-		let original = toggle?.dataset.originalTitle ?? rendered
-
-		// The tab title is the title plus the layout's suffix, which every change keeps. Read from the
-		// element: `document.title` collapses the spaces that `rendered` still has.
-		const tabTitle = document.querySelector('title')?.textContent ?? ''
-
-		const suffix =
-			rendered && tabTitle.startsWith(rendered) ? tabTitle.slice(rendered.length) : null
-
-		function show() {
-			const title = toggle?.ariaPressed === 'false' ? rendered : original
-
-			heading.textContent = title
-
-			if (suffix !== null) {
-				document.title = title + suffix
-			}
-
-			if ('mediaSession' in navigator) {
-				navigator.mediaSession.metadata = new MediaMetadata({ title })
-			}
-		}
-
-		toggle?.addEventListener('click', () => {
-			toggle.ariaPressed = toggle.ariaPressed === 'true' ? 'false' : 'true'
-			show()
-		})
-
-		show()
-
-		return (latest) => {
-			if (latest !== original) {
-				original = latest
-				show()
-			}
-		}
 	}
 
 	/** Aborted when the page is left, which stops that page's poll. */

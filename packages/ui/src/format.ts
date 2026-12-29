@@ -56,6 +56,19 @@ export function formatPercent(share: number, locale: string): string {
 	return percent(locale).format(share)
 }
 
+let lastDate: { key: string; formatter: Intl.DateTimeFormat } | undefined
+
+/** Keeps the last formatter only: a list writes all its dates alike, and viewers bring any number of time zones. */
+function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+	const key = JSON.stringify([locale, options])
+
+	if (lastDate?.key !== key) {
+		lastDate = { key, formatter: new Intl.DateTimeFormat(locale, options) }
+	}
+
+	return lastDate.formatter
+}
+
 /**
  * A date such as "Mar 5, 2026". The time zone is always named, because the server's and the browser's own
  * differ; `options` replaces the parts shown.
@@ -70,7 +83,12 @@ export function formatDate(
 			? options
 			: ({ month: 'short', day: 'numeric', year: 'numeric' } as const)
 
-	return new Intl.DateTimeFormat(locale, { ...parts, timeZone }).format(timestamp)
+	const value = new Date(timestamp)
+
+	/* A formatter throws on an invalid date. */
+	return Number.isNaN(value.getTime())
+		? value.toString()
+		: dateFormatter(locale, { ...parts, timeZone }).format(value)
 }
 
 const DURATION_UNITS = [

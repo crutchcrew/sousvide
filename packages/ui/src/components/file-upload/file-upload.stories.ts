@@ -32,8 +32,9 @@ export const Translated = story({
 		locale: 'de',
 		title: 'Datei hierher ziehen oder klicken',
 		meta: 'JSON-Datei',
+		status: 'Ausgewählte Dateien: {count}',
 		strings: {
-			dropzone: 'Datei hochladen. Datei hierher ziehen oder zum Auswählen drücken',
+			dropzone: 'Datei hierher ziehen oder klicken. Zum Auswählen drücken',
 			drop: 'Datei hier ablegen',
 			maxSize: 'Höchstens {size}',
 			tooLarge: 'Dateien über {size} wurden nicht hinzugefügt',

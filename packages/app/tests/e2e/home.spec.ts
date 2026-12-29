@@ -104,6 +104,50 @@ test.describe('home feed', () => {
 		await expect(page.getByRole('heading', { name: 'Nothing new to recommend' })).toBeVisible()
 	})
 
+	test('the feed is asked for once, without waiting for the images of the page', async ({
+		page,
+	}) => {
+		const testUser = await signUp(page)
+		subscribeTo(testUser.username, 'UCHomeFeedStartTestWXYZa')
+
+		const image = Promise.withResolvers<null>()
+		let requests = 0
+		let held = false
+
+		await page.route('**/partials/home-feed', async (route) => {
+			requests += 1
+			await route.continue()
+		})
+		await page.route('**/held.png', async (route) => {
+			held = true
+			await image.promise
+			await route.fulfill({ status: 404 })
+		})
+		await page.route('/', async (route) => {
+			const response = await route.fetch()
+			const html = await response.text()
+			await route.fulfill({
+				response,
+				body: html.replace('</body>', '<img src="/held.png" alt="" /></body>'),
+			})
+		})
+
+		await page.goto('/', { waitUntil: 'commit' })
+		await expect(page.getByRole('heading', { name: 'Nothing new to recommend' })).toBeVisible()
+		expect(held).toBe(true)
+
+		image.resolve(null)
+		await page.waitForLoadState('load')
+		// The page-load event follows the load event, and must not ask again.
+		await page.evaluate(
+			async () =>
+				new Promise((resolve) => {
+					setTimeout(resolve, 200)
+				}),
+		)
+		expect(requests).toBe(1)
+	})
+
 	test('Back shows the feed that was left, and the Home link shows other videos', async ({
 		page,
 	}) => {
