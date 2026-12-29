@@ -183,6 +183,7 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 <script>
 	import { navigate } from 'astro:transitions/client'
 
+	import { bindRemove } from '#/features/library/client/playlist-remove'
 	import { announcePlaylistChange } from '#/lib/list-changes'
 
 	const SEARCH_DEBOUNCE_MS = 300
@@ -261,42 +262,7 @@ const clearable = videos.length > 0 || hasFeedEvents(user.id)
 
 		if (list && !list.dataset.bound) {
 			list.dataset.bound = '1'
-			list.addEventListener('click', async (e) => {
-				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
-				const btn = (e.target as Element).closest('[data-remove-btn]')
-
-				if (!btn) {
-					return
-				}
-
-				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
-				const form = btn.closest('[data-remove-form]') as HTMLElement | null
-
-				if (!form) {
-					return
-				}
-
-				const { playlistId, videoId } = form.dataset
-
-				if (!playlistId || !videoId) {
-					return
-				}
-
-				btn.setAttribute('disabled', '')
-
-				try {
-					const res = await fetch(`/api/playlists/${playlistId}/videos/${videoId}`, {
-						method: 'DELETE',
-					})
-
-					if (res.ok) {
-						form.closest('li[data-video-id]')?.remove()
-						announcePlaylistChange(playlistId, videoId)
-					}
-				} finally {
-					btn.removeAttribute('disabled')
-				}
-			})
+			bindRemove(list)
 		}
 
 		const clearBtn = document.querySelector<HTMLElement>('#clear-history-btn')

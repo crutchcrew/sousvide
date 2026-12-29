@@ -1,32 +1,32 @@
 import { file } from 'bun'
 import { Database } from 'bun:sqlite'
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 
-import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { ownAddress, signUp } from './setup/helpers'
 import { chooseImportFile, importing } from './setup/import-section'
+
+async function importFixture(page: Page): Promise<void> {
+	await page.goto('/account/data')
+	await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
+	/* Subscriptions would warm feeds from YouTube, which this offline suite must not reach. */
+	await importing(page)
+		.getByRole('checkbox', { name: /Subscriptions/u })
+		.uncheck()
+	await page.getByRole('button', { name: 'Import selected' }).click()
+	await expect(page.getByText('Import finished.')).toBeVisible()
+}
 
 test.describe('export', () => {
 	// Registration is limited to three per address, so each test registers from its own one.
 	test.beforeEach(async ({ page }) => {
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 	})
 
 	test('downloads a backup that restores the library in a new account', async ({ page }) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
-		await page.goto('/account/data')
-		await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
-		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
-		await importing(page)
-			.getByRole('checkbox', { name: /Subscriptions/u })
-			.uncheck()
-		await page.getByRole('button', { name: 'Import selected' }).click()
-		await expect(page.getByText('Import finished.')).toBeVisible()
+		await signUp(page)
+		await importFixture(page)
 
 		const downloading = page.waitForEvent('download')
 		await page.getByRole('link', { name: 'Download backup' }).click()
@@ -42,9 +42,7 @@ test.describe('export', () => {
 		})
 
 		await page.context().clearCookies()
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/account/data')
 		await chooseImportFile(page, saved)
 		await expect(page.getByText(/^sousvide export · /u)).toBeVisible()
@@ -62,17 +60,8 @@ test.describe('export', () => {
 	})
 
 	test('exports to another app, with what it can hold and what was chosen', async ({ page }) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
-		await page.goto('/account/data')
-		await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
-		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
-		await importing(page)
-			.getByRole('checkbox', { name: /Subscriptions/u })
-			.uncheck()
-		await page.getByRole('button', { name: 'Import selected' }).click()
-		await expect(page.getByText('Import finished.')).toBeVisible()
+		await signUp(page)
+		await importFixture(page)
 
 		const section = page.getByRole('region', { name: 'Export your library' })
 		await expect(section.getByRole('checkbox')).toHaveCount(8)
@@ -104,9 +93,7 @@ test.describe('export', () => {
 	test('exports to FreeTube as a ZIP with a file for each kind that was chosen', async ({
 		page,
 	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/account/data')
 
 		const section = page.getByRole('region', { name: 'Export your library' })
@@ -128,9 +115,7 @@ test.describe('export', () => {
 	test('an export offers only what the format holds, and nothing to download without a choice', async ({
 		page,
 	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		await signUp(page)
 		await page.goto('/account/data')
 
 		const section = page.getByRole('region', { name: 'Export your library' })
@@ -152,17 +137,8 @@ test.describe('export', () => {
 	test('exports to NewPipe as a database, and says that importing it replaces everything', async ({
 		page,
 	}) => {
-		await register(page, credentialsFactory.build())
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
-		await page.goto('/account/data')
-		await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
-		// Subscriptions would warm feeds from YouTube, which this offline suite must not reach.
-		await importing(page)
-			.getByRole('checkbox', { name: /Subscriptions/u })
-			.uncheck()
-		await page.getByRole('button', { name: 'Import selected' }).click()
-		await expect(page.getByText('Import finished.')).toBeVisible()
+		await signUp(page)
+		await importFixture(page)
 
 		const section = page.getByRole('region', { name: 'Export your library' })
 		const format = section.getByLabel('Format')

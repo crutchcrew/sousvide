@@ -1,8 +1,8 @@
 import { Glob } from 'bun'
 import { describe, expect, it } from 'bun:test'
 
-import { LOCALES } from './i18n'
 import { en } from './i18n/en'
+import { LOCALES } from './i18n/locales'
 import { neighbours, PAGE_SLUGS, sectionOf, SIDEBAR } from './sidebar'
 
 const contentDirectory = new URL('../content/', import.meta.url).pathname

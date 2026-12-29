@@ -49,7 +49,8 @@ intégrées au moment de la compilation : elles correspondent donc toujours à 
   administrateurs reçoivent une 404. Cela vaut aussi en mode d'accès public.
 
 Ajoutez `.md` au chemin d'une page pour obtenir sa source Markdown, par exemple
-`/docs/install/docker.md`. La documentation de l'instance est uniquement en anglais.
+`/docs/install/docker.md`. Une instance affiche sa documentation dans la
+langue de l'interface ; une page sans traduction apparaît en anglais.
 
 ## /llms.txt et /llms-full.txt
 

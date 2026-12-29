@@ -85,29 +85,16 @@ Body-Limit einer Location kann ein geerbtes Server-Limit absichtlich überschrei
 
 ## Komprimierung von Antworten
 
-sousvide komprimiert seine eigenen HTML-, JSON- und Textantworten mit gzip, wenn der Browser gzip
-akzeptiert, und lässt Videos, Bilder und bereits kodierte Antworten in Ruhe. Hinter einem Proxy sollte
-nur eine Seite komprimieren. Wenn dein Proxy Antworten komprimiert, entferne den `Accept-Encoding`-Header
-des Browsers aus der Anfrage, die er an sousvide weiterleitet. sousvide sendet dann unkomprimierte Bodys,
-und der Proxy komprimiert sie einmal, mit Brotli oder zstd, wo er das anbietet. Vergisst du das, gehen
-keine Seiten kaputt, denn Proxys überspringen Antworten, die bereits `Content-Encoding` tragen, aber die
-Arbeit läuft dann in der einzigen Event-Loop von sousvide, und die besseren Codecs des Proxys bleiben
-ungenutzt.
+sousvide komprimiert seine Skripte, Styles, Seiten und JSON mit Brotli oder gzip, wenn der Browser
+dies akzeptiert. Skripte und Styles werden beim Build von sousvide einmal komprimiert. Videos,
+Bilder und bereits kodierte Antworten bleiben unverändert. Lass sousvide komprimieren: Ändere nichts
+an deinem Proxy, und leite den `Accept-Encoding`-Header wieder weiter, falls du ihn auf früheren Rat
+hin entfernt hast.
 
-Beschränke die Komprimierung des Proxys auf Text- und JSON-Typen, damit Videos von `/player/proxy` und
-Thumbnails von `/_image` unverändert durchgehen.
-
-- nginx: Füge `proxy_set_header Accept-Encoding "";` neben den anderen `proxy_set_header`-Zeilen im
-  HTTPS-Server hinzu und aktiviere `gzip on;`, `gzip_vary on;` und eine `gzip_types`-Liste mit Text- und
-  JSON-Typen. Die Standardliste `gzip_types` schließt Videos und Bilder bereits aus.
-- Caddy: Füge `header_up -Accept-Encoding` innerhalb von `reverse_proxy` und eine Direktive
-  `encode zstd gzip` im Site-Block hinzu. `encode` komprimiert standardmäßig nur textartige Typen.
-- Traefik: Hänge eine `compress`-Middleware mit `includedcontenttypes` an, die `text/html`, `text/css`,
-  `application/javascript` und `application/json` auflistet, und eine `headers`-Middleware mit
-  `customrequestheaders.Accept-Encoding=` (ein leerer Wert entfernt den Header).
-
-Wenn der Proxy nicht komprimiert, ändere nichts: sousvide komprimiert, und der Proxy reicht den
-gzip-Body durch.
+Um stattdessen im Proxy zu komprimieren, entferne `Accept-Encoding` aus den Anfragen, die er an
+sousvide weiterleitet, und beschränke seine Komprimierung auf Text- und JSON-Typen, damit Videos von
+`/player/proxy` und Thumbnails von `/_image` unverändert durchgehen. Skripte und Styles verlieren
+dann ihre bessere, fertige Komprimierung.
 
 ## Caddy
 

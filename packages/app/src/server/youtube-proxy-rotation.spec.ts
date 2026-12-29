@@ -3,10 +3,9 @@ import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { invariant } from '@crutchcrew/invariant'
 import { Innertube } from 'youtubei.js'
 
-import { rotateProxy, stubFetch } from '#tests/helpers/proxy-rotation'
+import { count, HOOK, respond, rotateProxy, stubFetch } from '#tests/helpers/proxy-rotation'
 
 import { cached } from './cache'
-import { render } from './metrics'
 import { createClientHolder } from './youtube'
 import {
 	createProxyRotation,
@@ -14,20 +13,6 @@ import {
 	overlapsRotation,
 	rotationMark,
 } from './youtube-proxy-rotation'
-
-const HOOK = 'http://proxy.test/rotate'
-
-function respond(factory: () => Response): typeof fetch {
-	return stubFetch(async () => factory())
-}
-
-function count(result: string): number {
-	const line = render()
-		.split('\n')
-		.find((row) => row.startsWith(`sousvide_youtube_proxy_rotations_total{result="${result}"}`))
-
-	return Number(line?.split(' ').at(-1) ?? 0)
-}
 
 describe('YouTube proxy rotation', () => {
 	afterEach(() => {

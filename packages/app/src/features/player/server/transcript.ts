@@ -2,6 +2,7 @@ import type { TranscriptCue } from '@sousvide/player/transcript'
 
 import { parseJson3 } from '#/lib/transcript'
 import { recordYoutubeRequest } from '#/server/cache'
+import { timedtextUrl } from '#/server/timedtext'
 import { guard, UpstreamHttpError } from '#/server/upstream'
 import { upstreamFetch } from '#/server/upstream-fetch'
 import { withTimeout, YOUTUBE_DEFAULT_TIMEOUT_MS } from '#/server/youtube'
@@ -18,27 +19,6 @@ export class TranscriptRateLimitedError extends Error {
 
 /** Experiment flags in a track URL's `exp` param that make YouTube demand a PO token for the captions. */
 const PO_TOKEN_EXPERIMENTS = ['xpe', 'xpv']
-
-function timedtextUrl(baseUrl: string): URL {
-	const url = new URL(baseUrl)
-
-	// The URL comes from a player response, but it is fetched from this server, so it must stay on YouTube's caption endpoint.
-	if (
-		url.protocol !== 'https:' ||
-		!['www.youtube.com', 'youtube.com'].includes(url.hostname) ||
-		url.pathname !== '/api/timedtext' ||
-		url.port !== '' ||
-		url.username !== '' ||
-		url.password !== ''
-	) {
-		throw new Error('Invalid caption URL')
-	}
-
-	url.searchParams.set('fmt', 'json3')
-	url.searchParams.delete('xosf')
-
-	return url
-}
 
 function wantsPoToken(url: URL): boolean {
 	const experiments = url.searchParams.get('exp') ?? ''
@@ -92,6 +72,8 @@ export async function fetchTranscriptCues(
 	baseUrl: string,
 ): Promise<TranscriptCue[]> {
 	const url = timedtextUrl(baseUrl)
+	url.searchParams.set('fmt', 'json3')
+	url.searchParams.delete('xosf')
 	const flagged = wantsPoToken(url)
 	let body = await requestBody(videoId, url, flagged)
 

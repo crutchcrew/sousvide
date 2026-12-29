@@ -6,32 +6,11 @@
  */
 import { beforeAll, describe, expect, it, mock } from 'bun:test'
 
-import { defineMiddleware } from 'astro/middleware'
-
 import { apiContextStub } from '#tests/setup/astro'
+import { loadMiddleware, mockMiddlewareModules } from '#tests/setup/middleware'
 
-import type * as middleware from './middleware'
 import { config } from './server/config'
 import { requestShutdown } from './server/shutdown-hooks'
-
-async function loadMiddleware(): Promise<typeof middleware> {
-	// Suppress process signal registration while importing the real request lifecycle.
-	const previousLifecycle = globalThis.sousvideLifecycle
-
-	globalThis.sousvideLifecycle ??= {
-		draining: false,
-		inFlight: 0,
-		shutdown: async () => {
-			await Promise.resolve()
-		},
-	}
-
-	const loaded = await import('./middleware')
-
-	globalThis.sousvideLifecycle = previousLifecycle
-
-	return loaded
-}
 
 async function request(next: () => Promise<Response>): Promise<Response> {
 	const { onRequest } = await loadMiddleware()
@@ -49,14 +28,7 @@ async function request(next: () => Promise<Response>): Promise<Response> {
 }
 
 describe('middleware during early shutdown', () => {
-	/* The mocks must be in place before the real middleware is imported. */
-	beforeAll(async () => {
-		await mock.module('astro:middleware', () => ({ defineMiddleware }))
-
-		await mock.module('./jobs', () => ({}))
-
-		await mock.module('./server/jobs', () => ({}))
-	})
+	beforeAll(mockMiddlewareModules)
 
 	it('runs on an in-memory database of its own', () => {
 		expect(config.databasePath).toBe(':memory:')

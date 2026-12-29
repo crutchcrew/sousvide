@@ -13,6 +13,13 @@ interface InvidiousContext {
 	locals: { user: User | null }
 }
 
+export interface InvidiousRouteContext<Param extends string = never> {
+	request: Request
+	url: URL
+	params: Partial<Record<Param, string>>
+	locals: { user: User | null }
+}
+
 export function invidiousUser(ctx: InvidiousContext): User | null {
 	return ctx.locals.user
 }

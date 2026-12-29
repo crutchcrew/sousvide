@@ -2,8 +2,7 @@
 import { type } from 'arktype'
 
 import { searchChannelContract, searchVideoContract } from './search'
-
-const thumbnail = type({ '+': 'reject', url: 'string', width: 'number', height: 'number' })
+import { thumbnail } from './thumbnail'
 
 export const channelContract = type({
 	'+': 'reject',

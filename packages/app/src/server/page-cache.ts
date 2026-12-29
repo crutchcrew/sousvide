@@ -12,6 +12,10 @@ function isHtml(response: Response): boolean {
  * route set its own policy. `no-store` already rules out every cache, so `private` would add nothing.
  */
 export function applyPageCachePolicy(pathname: string, response: Response, hidden: boolean): void {
+	if (response.headers.get('Cache-Control') === 'no-store') {
+		return
+	}
+
 	const docsPolicy = docsCachePolicy(pathname)
 
 	if (docsPolicy !== null && !hidden) {

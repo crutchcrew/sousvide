@@ -1,12 +1,13 @@
 import { HttpError } from './http'
 import type { videoContract } from './invidious/contracts/video'
 import { dashManifestUrl, hlsMasterUrl } from './invidious/media-urls'
+import { relativeDate } from './invidious/relative-date'
 import { storyboardItems } from './invidious/storyboards'
 import { authorThumbnails, videoThumbnails } from './invidious/urls'
 import { adaptiveFormat, formatStream, type VideoUrlOptions } from './invidious/video-formats'
 import type { VideoDocument } from './video-document-types'
 
-/* Mirrors videos.cr VideoType and helpers/utils.cr recode_date. */
+/* Mirrors videos.cr VideoType. */
 function videoType(doc: VideoDocument): typeof videoContract.infer.type {
 	if (doc.liveNow) {
 		return 'livestream'
@@ -17,24 +18,6 @@ function videoType(doc: VideoDocument): typeof videoContract.infer.type {
 	}
 
 	return 'video'
-}
-
-function publishedAge(published: number, now: number): string {
-	const span = now - published
-
-	const units = [
-		{ name: 'year', seconds: 365 * 86_400 },
-		{ name: 'month', seconds: 30 * 86_400 },
-		{ name: 'week', seconds: 7 * 86_400 },
-		{ name: 'day', seconds: 86_400 },
-		{ name: 'hour', seconds: 3600 },
-		{ name: 'minute', seconds: 60 },
-	]
-
-	const unit = units.find((candidate) => span > candidate.seconds) ?? { name: 'second', seconds: 1 }
-	const count = Math.trunc(span / unit.seconds)
-
-	return `${count} ${unit.name}${count === 1 ? '' : 's'} ago`
 }
 
 /* The Invidious contract has no way to say "play through /player" or "refused", so SABR-only, DRM and refused videos stay a 500. */
@@ -72,7 +55,7 @@ export function invidiousVideo(
 		description: doc.description,
 		descriptionHtml: doc.descriptionHtml,
 		published,
-		publishedText: publishedAge(published, now),
+		publishedText: relativeDate(published, now * 1000),
 		keywords: doc.keywords,
 		viewCount: doc.views,
 		likeCount: doc.likeCount,
@@ -111,7 +94,9 @@ export function invidiousVideo(
 		recommendedVideos: doc.recommended.map(({ authorThumbnail, ...related }) => ({
 			...related,
 			publishedText:
-				related.published === null ? '' : publishedAge(Date.parse(related.published) / 1000, now),
+				related.published === null
+					? ''
+					: relativeDate(Date.parse(related.published) / 1000, now * 1000),
 			videoThumbnails: videoThumbnails(origin, related.videoId, now),
 			authorUrl: `/channel/${related.authorId}`,
 			authorThumbnails: authorThumbnails(origin, authorThumbnail, now),

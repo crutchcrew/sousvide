@@ -4,22 +4,12 @@
 	function fileKey(file: File): string {
 		return `${file.name}-${file.size}-${file.lastModified}`
 	}
-
-	function formatFileSize(bytes: number): string {
-		if (bytes < 1024) {
-			return `${bytes} B`
-		}
-
-		if (bytes < 1024 * 1024) {
-			return `${Number((bytes / 1024).toFixed(1))} KB`
-		}
-
-		return `${Number((bytes / (1024 * 1024)).toFixed(1))} MB`
-	}
 </script>
 
 <script lang="ts">
 	import { FileIcon, UploadIcon, XIcon } from '@lucide/svelte'
+
+	import { fillPlaceholder, formatFileSize, type FileUploadStrings } from './file-upload.utils'
 
 	interface Props {
 		accept?: string
@@ -33,6 +23,10 @@
 		disabled?: boolean
 		maxSize?: number
 		multiple?: boolean
+		/** Replaces the English text the component writes itself. */
+		strings?: Partial<FileUploadStrings>
+		/** BCP 47 tag the file sizes are formatted in. */
+		locale?: string
 		onselect: (files: File[]) => void
 	}
 
@@ -45,8 +39,21 @@
 		disabled = false,
 		maxSize,
 		multiple = true,
+		strings,
+		locale = 'en',
 		onselect,
 	}: Props = $props()
+
+	const text = $derived<FileUploadStrings>({
+		dropzone: `${title ?? 'File upload area'}. Drag and drop ${multiple ? 'files' : 'a file'} or press to browse`,
+		drop: multiple ? 'Drop files here' : 'Drop file here',
+		maxSize: 'Max {size}',
+		tooLarge: 'Files over the {size} limit were not added',
+		replace: '{name}. Drop or press to replace the file',
+		remove: 'Remove {name}',
+		selected: 'Selected files',
+		...strings,
+	})
 
 	let input: HTMLInputElement
 
@@ -70,10 +77,9 @@
 
 		if (maxSize) {
 			valid = added.filter((file) => file.size <= maxSize)
-			const oversized = added.length - valid.length
 
-			if (oversized > 0) {
-				error = `${oversized} file(s) exceed the ${formatFileSize(maxSize)} limit`
+			if (valid.length < added.length) {
+				error = fillPlaceholder(text.tooLarge, 'size', formatFileSize(maxSize, locale))
 			}
 		}
 
@@ -161,14 +167,14 @@
 	<FileIcon aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
 	<div class="min-w-0 flex-1">
 		<p class="truncate text-label text-foreground">{file.name}</p>
-		<p class="text-caption text-muted-foreground">{formatFileSize(file.size)}</p>
+		<p class="text-caption text-muted-foreground">{formatFileSize(file.size, locale)}</p>
 	</div>
 {/snippet}
 
 {#snippet removeButton(file: File)}
 	<button
 		type="button"
-		aria-label={`Remove ${file.name}`}
+		aria-label={fillPlaceholder(text.remove, 'name', file.name)}
 		{disabled}
 		class="shrink-0 rounded-xl p-1 text-muted-foreground transition-transform hover:scale-110 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-90 motion-reduce:transition-none"
 		onclick={(event) => {
@@ -217,7 +223,7 @@
 		>
 			<div
 				role="button"
-				aria-label={`${file.name}. Drop or press to replace the file`}
+				aria-label={fillPlaceholder(text.replace, 'name', file.name)}
 				tabindex={disabled ? -1 : 0}
 				class="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
 				{onkeydown}
@@ -229,7 +235,7 @@
 	{:else}
 		<div
 			role="button"
-			aria-label={`${title ?? 'File upload area'}. Drag and drop ${multiple ? 'files' : 'a file'} or press to browse`}
+			aria-label={text.dropzone}
 			tabindex={disabled ? -1 : 0}
 			data-drag-over={dragOver ? '' : undefined}
 			class={[
@@ -252,18 +258,16 @@
 				class="mb-3 size-10 text-muted-foreground transition-[color,translate,scale] duration-slow group-data-drag-over/zone:-translate-y-1 group-data-drag-over/zone:scale-115 group-data-drag-over/zone:text-foreground motion-reduce:transition-none"
 			/>
 			<p class="text-label text-foreground">
-				{dragOver
-					? multiple
-						? 'Drop files here'
-						: 'Drop file here'
-					: (title ?? 'Drag & drop or click to upload')}
+				{dragOver ? text.drop : (title ?? 'Drag & drop or click to upload')}
 			</p>
 			{#if helper}
 				<p class="mt-1 max-w-100 text-center text-field-note text-muted-foreground">{helper}</p>
 			{/if}
 			<p class="mt-1 text-field-note text-muted-foreground">
 				{meta ?? (accept ? accept.replace(/,/g, ', ') : 'Any file type')}
-				{maxSize ? ` • Max ${formatFileSize(maxSize)}` : ''}
+				{maxSize
+					? ` • ${fillPlaceholder(text.maxSize, 'size', formatFileSize(maxSize, locale))}`
+					: ''}
 			</p>
 		</div>
 	{/if}
@@ -273,7 +277,7 @@
 	{/if}
 
 	{#if multiple && files.length > 0}
-		<ul aria-label="Selected files" class="space-y-2">
+		<ul aria-label={text.selected} class="space-y-2">
 			{#each files as file (fileKey(file))}
 				<li
 					class="flex items-center gap-3 rounded-xl border bg-muted/50 px-3 py-2 transition-[opacity,scale] duration-normal motion-reduce:transition-none starting:scale-95 starting:opacity-0"

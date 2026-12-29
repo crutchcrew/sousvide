@@ -2,15 +2,7 @@
  * Signed local media and the live-only HLS rule follow the compatibility plan. */
 import { type } from 'arktype'
 
-const thumbnail = type({ '+': 'reject', url: 'string', width: 'number', height: 'number' })
-
-const videoThumbnail = type({
-	'+': 'reject',
-	url: 'string',
-	width: 'number',
-	height: 'number',
-	quality: 'string',
-})
+import { thumbnail, videoThumbnail } from './thumbnail'
 
 export const storyboardContract = type({
 	'+': 'reject',
