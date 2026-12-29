@@ -33,6 +33,7 @@ import {
 } from '#/server/channel'
 import { cursorKind, decodeCursor, encodeCursor, type CursorKind } from '#/server/cursor'
 import { db as defaultDb } from '#/server/db'
+import { inIds } from '#/server/db/in-ids'
 import {
 	feedFeedbackTable,
 	feedRecommendationPoolsTable,
@@ -206,6 +207,13 @@ export function isRecommendable(
 const ALL_KINDS = { recommendVods: true, recommendLive: true, recommendStations: true }
 
 const SUBSCRIPTIONS_PAGE_SIZE = 60
+
+/*
+ * How far back each try at a page of subscription videos reads, in days, before the whole range the
+ * caller asked for. Lists are newest first, so a page that fills from the last two days is the same
+ * page the whole range gives, without reading and sorting a month of every channel's uploads.
+ */
+const SCAN_WINDOWS = [2, 8]
 
 /** Candidate pool size for the home feed's subscription half — read-only, DB-backed. */
 const FEED_CANDIDATE_LIMIT = 500
@@ -923,6 +931,14 @@ export function decodeSubscriptionCursor(
 	return decodeCursor(subscriptionsCursor(list, group), value)
 }
 
+/** The cutoffs to read a page from, nearest first, ending at the caller's own `since`. */
+function scanStarts({ since, cursor }: { since: Date; cursor?: SubscriptionVideosCursor }): Date[] {
+	const newest = cursor?.publishedAt ?? Date.now()
+	const windows = SCAN_WINDOWS.map((days) => new Date(newest - days * DAY))
+
+	return [...windows.filter((start) => start > since), since]
+}
+
 /**
  * The DB-backed subscription feed (PLAN.md Step 3): `subscriptions ⨝ videos`, newest first,
  * excluding `membersOnly`, `unavailable` and `unlisted`, with a keyset cursor on `(publishedAt, id)`.
@@ -957,21 +973,27 @@ export async function listSubscriptionVideos(
 		// oxlint-disable-next-line typescript/strict-boolean-expressions
 		!opts.candidatePool && user.preferences.watchHistory && user.preferences.savePlayerPosition
 
-	const rows = await subscriptionVideosQuery(
-		user,
-		{
-			types,
-			since: opts.since,
-			limit,
-			offset: opts.offset,
-			cursor: opts.cursor,
-			withProgress,
-			hidden: opts.hidden,
-			hideWatched: opts.hideWatched,
-			group: opts.group,
-		},
-		db,
-	)
+	const query = {
+		types,
+		limit,
+		offset: opts.offset,
+		cursor: opts.cursor,
+		withProgress,
+		hidden: opts.hidden,
+		hideWatched: opts.hideWatched,
+		group: opts.group,
+	}
+
+	let rows: Awaited<ReturnType<typeof subscriptionVideosQuery>> = []
+
+	for (const since of scanStarts(opts)) {
+		// oxlint-disable-next-line eslint/no-await-in-loop -- a wider range is read only when the one before didn't fill the page
+		rows = await subscriptionVideosQuery(user, { ...query, since }, db)
+
+		if (rows.length > limit) {
+			break
+		}
+	}
 
 	const hasMore = rows.length > limit
 	const page = hasMore ? rows.slice(0, limit) : rows
@@ -1013,7 +1035,7 @@ export async function ensureChannelsSeeded(
 	const rows = await db
 		.select({ id: channelsTable.id, refreshedAt: channelsTable.refreshedAt })
 		.from(channelsTable)
-		.where(inArray(channelsTable.id, channelIds))
+		.where(inIds(channelsTable.id, channelIds))
 
 	const seen = new Set(rows.filter((row) => row.refreshedAt !== null).map((row) => row.id))
 	const unseen = channelIds.filter((id) => !seen.has(id))
@@ -1571,7 +1593,7 @@ export async function channelMedianViews(
 		.from(videosTable)
 		.where(
 			and(
-				inArray(videosTable.channelId, channelIds),
+				inIds(videosTable.channelId, channelIds),
 				inArray(videosTable.type, FEED_TYPES),
 				eq(videosTable.unavailable, false),
 				eq(videosTable.membersOnly, false),
