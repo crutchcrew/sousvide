@@ -7,6 +7,7 @@ import {
 	historyPreferenceFields,
 	nativePreferenceFields,
 	recommendationPreferenceFields,
+	searchPreferenceFields,
 } from '#/features/account/preferences'
 import { updatePreferences } from '#/features/account/server'
 import { invalidateRecommendationPool } from '#/features/feed/server/feed'
@@ -30,6 +31,7 @@ export const preferencesBody = type({
 	...recommendationPreferenceFields,
 	...historyPreferenceFields,
 	...feedPreferenceFields,
+	...searchPreferenceFields,
 	...nativePreferenceFields,
 })
 	.partial()

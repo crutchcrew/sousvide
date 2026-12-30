@@ -1,4 +1,5 @@
 import { whenInView } from '#/lib/in-view'
+import { attributeText } from '#/lib/plural-attribute'
 
 import { keepLists, LINK, LIST } from './kept-lists'
 
@@ -208,7 +209,7 @@ class Pager {
 		this.#hideRow()
 
 		if (rows.length > 0) {
-			status.textContent = `${rows.length} more ${rows.length === 1 ? 'result' : 'results'}`
+			status.textContent = attributeText(link.dataset.loadedMessage, rows.length)
 		} else {
 			status.textContent = next ? '' : 'No more results'
 		}

@@ -1,7 +1,6 @@
 ---
 import { ListVideoIcon } from '@lucide/svelte'
 import { EmptyState } from '@sousvide/ui/empty-state'
-import { formatShortAge } from '@sousvide/ui/format'
 import { Page } from '@sousvide/ui/page'
 
 import { listPlaylists } from '#/features/library/server/playlist'
@@ -10,6 +9,8 @@ import { queueWatchUrl } from '#/lib/queue'
 import { watchUrl } from '#/lib/video-query'
 import { signInUrl } from '#/server/auth/next-path'
 import { systemPlaylistPrefix } from '#/server/db/schema/library'
+import { formatShortAge } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import { getThumbnailUrl } from '#/server/image'
 
 import PlaylistCardMenu from '#/components/playlist-card-menu.svelte'
@@ -65,7 +66,7 @@ const visibility = { private: 'Private', public: 'Public', unlisted: 'Unlisted' 
 							title={p.title}
 							count={p.videoCount}
 							visibility={visibility[p.privacy]}
-							updated={`Updated ${formatShortAge(p.updatedAt.getTime())}`}
+							updated={m.playlist_updated({ when: formatShortAge(p.updatedAt.getTime()) })}
 							src={
 								p.firstVideoId
 									? getThumbnailUrl({ id: p.firstVideoId, filename: 'hqdefault.jpg' }).href

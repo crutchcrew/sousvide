@@ -6,13 +6,17 @@ import { Toaster } from '@sousvide/ui/toast'
 import { ClientRouter } from 'astro:transitions'
 
 import { THEME_COLORS } from '#/lib/appearance'
+import { parseSuggestionsCookie, SUGGESTIONS_COOKIE } from '#/lib/search-suggestions'
 import type { ShareMeta } from '#/lib/share-meta'
 import { isAdmin } from '#/server/admin'
 import { resolveAppearance } from '#/server/appearance'
 import { canaryStatus } from '#/server/canary'
 import { docsAccess } from '#/server/docs-access'
+import { exactCount } from '#/server/i18n/format'
 import { textDirection } from '#/server/i18n/locale'
+import * as m from '#/server/i18n/paraglide/messages'
 import { getLocale } from '#/server/i18n/paraglide/runtime'
+import { saveMessages } from '#/server/i18n/save-messages'
 import { viewerKey } from '#/server/partials'
 import { needsSignIn } from '#/server/policy'
 import { shareMeta } from '#/server/share-meta'
@@ -20,6 +24,7 @@ import { isBrowseDegraded } from '#/server/upstream'
 
 import '../main.css'
 
+import SearchSuggestionsSetting from '#/components/search-suggestions-setting.svelte'
 import SourceLink from '#/components/source-link.astro'
 import ThemeSwitcher from '#/components/theme-switcher.svelte'
 import VideoCardMenu from '#/components/video-card-menu.svelte'
@@ -59,6 +64,11 @@ const failingChecks = isAdmin(Astro.locals.user)
  */
 const { scheme } = resolveAppearance(Astro.locals.user, Astro.cookies)
 
+// The account wins when signed in; otherwise the choice this browser remembers.
+const searchSuggestions =
+	Astro.locals.user?.preferences.searchSuggestions ??
+	parseSuggestionsCookie(Astro.cookies.get(SUGGESTIONS_COOKIE)?.value)
+
 const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 ---
 
@@ -67,6 +77,7 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 	lang={getLocale()}
 	dir={textDirection()}
 	data-scheme={scheme}
+	data-search-suggestions={searchSuggestions ? '' : undefined}
 	data-viewer={viewerKey(Astro.locals.user)}
 	class="has-data-watch-focus:overscroll-y-contain has-data-[watch-focus=on]:overflow-hidden [@media(display-mode:standalone)]:overscroll-y-contain"
 >
@@ -128,7 +139,15 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 				YouTube is unreachable right now. Showing saved data.
 			</p>
 		)}
-		{failingChecks.length > 0 && <template data-parser-alert={failingChecks.join(', ')}></template>}
+		{failingChecks.length > 0 && (
+			<template
+				data-parser-alert={failingChecks.join(', ')}
+				data-message={m.parsers_failing({
+					...exactCount(failingChecks.length),
+					checks: failingChecks.join(', '),
+				})}
+			></template>
+		)}
 		{/* A column, not a centred row: a row shrinks `Page` to its content and stretches it to the full height. */}
 		{/* The player's in-page fullscreen and focus view are `fixed` and must cover the header: while either is on, `main` stops being a 3D-transformed, isolated containing block. */}
 		{/* `body` clips sideways overflow; `main` clips only while the pushed sidebar narrows it. Inside a clipping `main` Safari draws the layers a hover transition creates a pixel too high, and the seek bar jumped. The watch page never pushes the sidebar. */}
@@ -137,8 +156,9 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 		</main>
 		{/* After `main`, so it paints over the page; the header (z-1) still covers it while it is hidden. In the installed app `overscroll-y-contain` on <html> stops the page rubber-banding under the indicator; a browser keeps its own overscroll and pull-to-refresh. */}
 		<PullToRefresh />
+		{/* The home page's search suggestions can reach down to the footer: it goes under them while they show. */}
 		{!isAuthenticated && (
-			<footer class="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-muted-foreground transition-[visibility] duration-normal motion-reduce:transition-none [body:has([data-watch-focus=on])_&]:invisible">
+			<footer class="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-muted-foreground transition-[visibility] duration-normal motion-reduce:transition-none [body:has([data-watch-focus=on])_&]:invisible [body:has(main_[role=listbox])_&]:-z-1">
 				<div class="flex min-w-0 flex-col items-start gap-2">
 					<SourceLink />
 					{showDocsLink && (
@@ -150,11 +170,19 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 							Documentation
 						</a>
 					)}
+					{!needsSignIn(null) && (
+						<SearchSuggestionsSetting client:idle enabled={searchSuggestions} />
+					)}
 				</div>
 				<ThemeSwitcher client:idle scheme={scheme} strings={themeStrings()} />
 			</footer>
 		)}
-		<VideoCardMenu client:idle transition:persist isAuthenticated={isAuthenticated} />
+		<VideoCardMenu
+			client:idle
+			transition:persist
+			isAuthenticated={isAuthenticated}
+			saveMessages={saveMessages()}
+		/>
 		<Toaster client:idle transition:persist />
 		<script>
 			/*
@@ -176,6 +204,11 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 					}
 				}
 			})
+		</script>
+		<script>
+			import { rememberTimeZone } from '#/lib/time-zone'
+
+			rememberTimeZone()
 		</script>
 		<script>
 			import { toast } from '@sousvide/ui/toast'
@@ -201,7 +234,7 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 
 				sessionStorage.setItem(key, '1')
 				toast({
-					message: `YouTube changed: ${checks} parser(s) failing — see server log.`,
+					message: carrier?.dataset.message ?? '',
 					duration: 10_000,
 				})
 			})

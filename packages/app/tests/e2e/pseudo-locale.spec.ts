@@ -62,7 +62,14 @@ async function hardCodedTexts(page: Page, untranslated: string[] = []): Promise<
 					}
 				}
 
-				for (const name of ['alt', 'aria-description', 'aria-label', 'placeholder', 'title']) {
+				for (const name of [
+					'alt',
+					'aria-description',
+					'aria-label',
+					'aria-valuetext',
+					'placeholder',
+					'title',
+				]) {
 					found.push(element.getAttribute(name) ?? '')
 				}
 
@@ -125,6 +132,7 @@ test.describe('interface text', () => {
 				<input type="submit" value="Plain button" />
 				<select><option>Plain option</option></select>
 				<img alt="Plain picture" />
+				<div role="slider" aria-valuetext="Plain value"></div>
 				<p>[Ƀý \u2068A channel\u2069]</p>
 				<p>1:23 · sousvide</p>
 				<h3 data-upstream><a title="A video">A video</a></h3>
@@ -143,6 +151,7 @@ test.describe('interface text', () => {
 			'Plain button',
 			'Plain option',
 			'Plain picture',
+			'Plain value',
 		])
 		expect(await horizontalOverflow(page)).toBeGreaterThan(0)
 	})
@@ -151,7 +160,7 @@ test.describe('interface text', () => {
 		await openIn(page, 'en-XB', '/no-such-page')
 
 		await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText(/\u202EPage\u202C/u)
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(/\u202E\S+\u202C/u)
 		expect(await horizontalOverflow(page)).toBe(0)
 	})
 })

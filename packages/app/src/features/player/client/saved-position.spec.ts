@@ -76,6 +76,15 @@ describe('savePositions', () => {
 		])
 	})
 
+	it('keeps out a video that is not to be recorded, also once another one took its place', () => {
+		const { player, offer } = fakePlayer({ videoId: A, seconds: 30 })
+		const stop = savePositions(player, (videoId) => videoId !== A)
+		offer(A, 25, true)
+		offer(B, 5)
+		stop()
+		expect(saves()).toEqual([[`/api/watch/${B}`, '{"progress":5}']])
+	})
+
 	it('sends the old video now, and does not hold the new one up for its request', async () => {
 		const first = Promise.withResolvers<Response>()
 		fetchSpy.mockReturnValueOnce(first.promise)

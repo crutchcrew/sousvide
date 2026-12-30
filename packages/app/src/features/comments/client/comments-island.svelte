@@ -3,6 +3,7 @@
 	import { MediaQuery } from 'svelte/reactivity'
 
 	import { inView } from '#/lib/in-view'
+	import { exactText } from '#/lib/plural'
 
 	import type { NativeCommentsSummary } from '../shared/comments'
 	import CommentList from './comment-list.svelte'
@@ -11,6 +12,7 @@
 	import CommentsHeader from './comments-header.svelte'
 	import { messageStatus } from './comments-list'
 	import CommentsMessage from './comments-message.svelte'
+	import { setCommentsMessages, type CommentsMessages } from './comments-messages'
 	import { CommentsState } from './comments.state'
 
 	interface Props {
@@ -19,9 +21,14 @@
 		channelName: string
 		/** Null until the backend has imported this video's comments. */
 		summary: NativeCommentsSummary | null
+		messages: CommentsMessages
 	}
 
-	const { videoId, channelName, summary }: Props = $props()
+	const { videoId, channelName, summary, messages }: Props = $props()
+
+	// The language never changes while the page is open.
+	// svelte-ignore state_referenced_locally
+	setCommentsMessages(messages)
 
 	const id = $props.id()
 
@@ -95,7 +102,7 @@
 		const added = list.comments.length - before
 
 		if (added > 0) {
-			announcement = `${added} more comments loaded`
+			announcement = exactText(messages.loaded, added)
 		}
 	}
 

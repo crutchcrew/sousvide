@@ -2,6 +2,7 @@ import { EXPORT_FORMATS } from '#/lib/exports'
 
 import { checkCsrf, siteOrigin } from '../../csrf'
 import { HttpError } from '../../http'
+import { formatDate, formatUnit } from '../../i18n/format'
 import { INVIDIOUS_JSON } from '../../invidious/http'
 import type { User } from '../../user'
 import { summarizeUserAgent } from '../tokens'
@@ -63,19 +64,22 @@ export function tokenDestination(callback: URL | null): string | null {
 /** When the token stops working, as the consent page says it: the date asked for, if any, and the idle limit every token has. */
 export function tokenLifetime(expiresAt: Date | null): string {
 	const idleDays = API_TOKEN_IDLE_MS / 86_400_000
-	const idle = `after ${idleDays} days without use`
+	const idle = `after ${formatUnit(idleDays, 'day')} without use`
 
 	if (expiresAt === null) {
 		return `The token has no end date. It stops working ${idle}, or when you remove the app under Account, Security.`
 	}
 
-	const date = expiresAt.toLocaleString('en', {
-		dateStyle: 'long',
-		timeStyle: 'short',
-		timeZone: 'UTC',
+	const date = formatDate(expiresAt, {
+		year: 'numeric',
+		month: 'long',
+		day: 'numeric',
+		hour: 'numeric',
+		minute: '2-digit',
+		timeZoneName: 'short',
 	})
 
-	return `The token works until ${date} UTC at the latest. It stops sooner ${idle}, or when you remove the app under Account, Security.`
+	return `The token works until ${date} at the latest. It stops sooner ${idle}, or when you remove the app under Account, Security.`
 }
 
 export function consentParameters(url: URL, now = Date.now()): ConsentParameters {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ThumbsDownIcon, ThumbsUpIcon } from '@lucide/svelte'
 
+	import { formatCompact } from '../../format'
 	import { Button, type ButtonOwnProps } from '../button'
 	import ButtonGroup from './button-group.svelte'
 
@@ -15,11 +16,9 @@
 	/* Like and dislike exclude each other, as on a video page. */
 	let rating = $state<'like' | 'dislike' | undefined>()
 
-	const compact = new Intl.NumberFormat('en', { notation: 'compact' })
-
 	/* A pressed side counts the viewer's own vote. */
 	function count(base: number | undefined, pressed: boolean) {
-		return base === undefined ? undefined : compact.format(base + (pressed ? 1 : 0))
+		return base === undefined ? undefined : formatCompact(base + (pressed ? 1 : 0), 'en')
 	}
 
 	const liked = $derived(rating === 'like')

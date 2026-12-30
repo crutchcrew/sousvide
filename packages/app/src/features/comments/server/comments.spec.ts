@@ -172,7 +172,7 @@ describe('comments', () => {
 				content: body,
 				runs: [
 					{ text: 'Jump to ' },
-					{ text: '0:42', url: '/watch?v=abcdefghijk&t=42s', startSeconds: 42 },
+					{ text: '0:42', url: '/watch?v=abcdefghijk&t=42', startSeconds: 42 },
 					{ text: ' or see ' },
 					{ text: 'https://example.com', url: 'https://example.com' },
 					{ text: ' now' },
@@ -238,7 +238,7 @@ describe('comments', () => {
 			{ text: 'https://youtu.be/abc?t=42', url: '/watch?v=abc&t=42' },
 			{ text: 'https://www.youtube.com/t/terms' },
 			{ text: 'https://example.com/x', url: 'https://example.com/x' },
-			{ text: '1:45', url: '/watch?v=abcdefghijk&t=105s', startSeconds: 105 },
+			{ text: '1:45', url: '/watch?v=abcdefghijk&t=105', startSeconds: 105 },
 		])
 	})
 

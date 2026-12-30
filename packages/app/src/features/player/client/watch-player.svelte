@@ -10,6 +10,7 @@
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 	import { tick, untrack } from 'svelte'
 
+	import { markUnrecorded, onPrivateSession } from '#/lib/private-session'
 	import { savePreferences } from '#/lib/save-preferences'
 	import type { SponsorBlockPreferences, SponsorBlockSegment } from '#/lib/sponsorblock'
 	import { fetchTranscript } from '#/lib/transcript'
@@ -52,6 +53,8 @@
 		sponsorblock?: SponsorBlockPreferences | null
 		/** Keep SponsorBlock segments off the seek bar until it is hovered, focused or dragged. */
 		segmentsOnHover?: boolean
+		/** The page's language, for the numbers and names the player shows. */
+		locale: string
 		/** Public mode, anonymous: the signed ticket `/player/*` requires. */
 		ticket?: string | null
 		chapters?: readonly Chapter[]
@@ -73,6 +76,7 @@
 		playbackDiagnostics = false,
 		sponsorblock = null,
 		segmentsOnHover = false,
+		locale,
 		ticket = null,
 		chapters = [],
 		class: className,
@@ -100,6 +104,39 @@
 	let sponsorblockSegments = $state.raw<{ segments: SponsorBlockSegment[]; late: boolean }>(
 		NO_SEGMENTS,
 	)
+
+	/*
+	 * The videos that played in a private session, also after it ends: a position or a watch recorded
+	 * then would still tell of the private part. By id, as the last video's position is saved while the
+	 * next one takes its place. Opened again, a video starts in the tab's mode.
+	 */
+	const watchedPrivately = new Set<string>()
+
+	// Before the player's own effect, which starts the new video.
+	$effect.pre(() => {
+		const id = videoId
+
+		watchedPrivately.delete(id)
+
+		let unmark: (() => void) | undefined
+
+		const stop = onPrivateSession((active) => {
+			if (active) {
+				watchedPrivately.add(id)
+				unmark = markUnrecorded(id)
+			}
+		})
+
+		return () => {
+			stop()
+			unmark?.()
+		}
+	})
+
+	/* Asked as the player offers a watch or a position. One offered before the session still goes out. */
+	function records(id: string): boolean {
+		return !watchedPrivately.has(id)
+	}
 
 	function backendOptions(): AppPlayerBackendOptions {
 		return {
@@ -186,13 +223,14 @@
 <Player
 	spec={playing}
 	{backend}
-	localPosition={!isAuthenticated && savePosition}
+	localPosition={(id) => !isAuthenticated && savePosition && records(id)}
 	{seekStep}
 	{quality}
 	{cellularQuality}
 	{minimumQuality}
 	diagnostics={playbackDiagnostics ? loadDiagnostics : undefined}
 	{loadCues}
+	{locale}
 	class={className}
 >
 	{#if ambient}
@@ -222,9 +260,9 @@
 		/>
 	{/if}
 
-	{#if recordHistory}<WatchHistory />{/if}
+	{#if recordHistory}<WatchHistory {records} />{/if}
 
-	{#if isAuthenticated && savePosition && !live}<SavedPosition />{/if}
+	{#if isAuthenticated && savePosition && !live}<SavedPosition {records} />{/if}
 
 	<SeekRequests />
 	<Playhead />

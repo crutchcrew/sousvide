@@ -8,6 +8,8 @@ import { BANNER_HEIGHT, BANNER_WIDTH } from '#/lib/image-widths'
 import { aislistReportState } from '#/server/aislist-reports'
 import { signInUrl } from '#/server/auth/next-path'
 import { readCount } from '#/server/channel'
+import { compactCount, formatDate } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import { userPictureUrl } from '#/server/proxy-url'
 import { isSubscribed } from '#/server/user'
 
@@ -21,6 +23,25 @@ interface Props {
 const { tab = 'videos' } = Astro.params
 
 const { profile } = Astro.props
+
+const totalViews = readCount(profile.about?.views ?? undefined)
+
+/* YouTube writes the day in English ("Dec 16, 2021"); text it can't be read from stays as it is. */
+const joinedText = profile.about?.joined?.replace(/^Joined\s+/u, '') ?? ''
+
+const joinedAt = Date.parse(`${joinedText} UTC`)
+
+const joined = Number.isNaN(joinedAt) ? joinedText : formatDate(joinedAt, { timeZone: 'UTC' })
+
+/* Written here rather than in the island, so the browser never formats it a second time. */
+const meta = [
+	profile.subscribers === null ? null : m.subscribers_count(compactCount(profile.subscribers)),
+	profile.videos === null ? null : m.videos_count(compactCount(profile.videos)),
+	totalViews === null ? null : m.views_count(compactCount(totalViews)),
+	joined === '' ? null : m.channel_joined({ date: joined }),
+]
+	.filter((value) => value !== null)
+	.join(' • ')
 
 const banner = userPictureUrl(profile.bannerUrl, 2560)
 
@@ -53,7 +74,7 @@ const searchHref = profile.hasSearch ? tabPath(profile, 'search') : null
 <ChannelHeader
 	client:load
 	{profile}
-	totalViews={readCount(profile.about?.views ?? undefined)}
+	{meta}
 	initialSubscribed={subscribed}
 	isAuthenticated={Boolean(user)}
 	{report}

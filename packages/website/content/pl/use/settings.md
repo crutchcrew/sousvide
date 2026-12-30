@@ -91,6 +91,13 @@ AI-generated channels** wyklucza z twoich rekomendacji kanały z tej społeczno�
 generowanych przez AI. Jest domyślnie włączona; wyłącz ją, żeby znów je widzieć. Pole wyboru nie
 jest pokazywane, gdy instancja ma wyłączoną AiSList.
 
+**Search suggestions** podpowiada wyszukiwania, gdy piszesz w polach wyszukiwania serwisu. Opcja
+jest domyślnie włączona. Serwer wysyła wtedy niedokończone zapytanie do YouTube, a twoja
+przeglądarka łączy się tylko z serwerem; ani wklejony link do YouTube, ani adres zaczynający się od
+`http://` lub `https://` nie są wysyłane, ale każdy inny adres już tak. Wyłącz ją, żeby nic nie
+było wysyłane, dopóki nie rozpoczniesz wyszukiwania. W publicznej instancji niezalogowani mają to
+samo pole wyboru na dole każdej strony, a ich wybór zapisuje się w ich przeglądarce.
+
 Ta karta wymienia też kanały i filmy, których sousvide ma ci nie polecać według twojej decyzji,
 z akcją **Allow** przy każdym z nich.
 

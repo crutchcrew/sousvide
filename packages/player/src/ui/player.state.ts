@@ -1,6 +1,7 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
+import { formatExact } from '@sousvide/ui/format'
 import { reactive } from '@sousvide/ui/reactive'
 import { getContext, setContext } from 'svelte'
 
@@ -213,10 +214,12 @@ export interface PlayerOptions {
 	minimumQuality: string
 	/** Loads what the engine reports playback diagnostics to; it plays without them if this fails. */
 	diagnostics?: (() => Promise<DiagnosticsListener>) | undefined
-	/** Keep the viewer's positions in this browser and resume from them, not from `resumePosition`. */
-	localPosition?: boolean
+	/** Whether to keep the viewer's position in a video in this browser and resume from it, not from `resumePosition`. */
+	localPosition?: ((videoId: string) => boolean) | undefined
 	/** The cues of one of a video's caption tracks. */
 	loadCues?: ((videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
+	/** The language of the numbers, durations and language names the player shows. */
+	locale?: string
 }
 
 /** What the player tells the features around it. */
@@ -782,8 +785,10 @@ export class PlayerState {
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly minimumQuality: string
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly localPosition: boolean
+	readonly localPosition: (videoId: string) => boolean
 	readonly #loadCues: PlayerOptions['loadCues']
+
+	public readonly locale: string
 	/** Selects a caption track of the mounted video; null while nothing is mounted. */
 	#selectCaptions: ((track: TranscriptTrack | null) => Promise<void>) | null = null
 
@@ -821,6 +826,7 @@ export class PlayerState {
 	constructor(options: PlayerOptions) {
 		this.#backend = options.backend
 		this.#loadCues = options.loadCues
+		this.locale = options.locale ?? 'en'
 		this.#diagnostics = options.diagnostics
 		this.seekStep = options.seekStep
 		this.#s.ambientLight = readAmbient()
@@ -828,7 +834,7 @@ export class PlayerState {
 		this.quality = options.quality
 		this.cellularQuality = options.cellularQuality
 		this.minimumQuality = options.minimumQuality
-		this.localPosition = options.localPosition ?? true
+		this.localPosition = options.localPosition ?? (() => true)
 		const saved = readVolume()
 		this.#s.volume = saved.level
 		this.#s.muted = saved.muted
@@ -1172,6 +1178,8 @@ export class PlayerState {
 					listen()
 				}
 
+				const { localPosition } = this
+
 				const engine = new Player(
 					video,
 					this.#backend,
@@ -1211,7 +1219,10 @@ export class PlayerState {
 						minimum: this.minimumQuality,
 					},
 					{
-						local: this.localPosition,
+						// Read at each save: a private session can start while the video is loaded.
+						get local() {
+							return localPosition(videoId)
+						},
 						resume:
 							spec.resumePosition === undefined || spec.resumePosition === null
 								? null
@@ -1597,7 +1608,7 @@ export class PlayerState {
 		this.#speedTimer = setTimeout(() => {
 			this.#s.speedRevealed = false
 		}, SPEED_REVEAL_MS)
-		this.announce(`Speed ${rate}x`)
+		this.announce(`Speed ${formatExact(rate, this.locale)}x`)
 	}
 
 	/** Has screen readers say `message` when they are done with what they are reading. */
