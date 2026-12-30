@@ -55,6 +55,7 @@ import {
 } from './decode-recovery'
 import { PlaybackDiagnostics, type DiagnosticsListener } from './diagnostics'
 import { frameVerdict, type FrameSample, type FrameVerdict } from './dropped-frames'
+import { closePlaylists, loadPlaylists, withoutDateRanges } from './hls'
 import { extendLiveDvrTimeline, type TXmlNode } from './live-dvr'
 import { addLiveVp9 } from './live-vp9'
 import { holdLiveVp9, LATENCY_SAMPLES } from './live-vp9-latency'
@@ -501,6 +502,8 @@ export class Player {
 	#shakaLoad: object | null = null
 	/** A quality the viewer picked while Shaka loads, applied once it is done: see `selectQuality`. */
 	#queuedQuality: { quality: QualitySelection | null } | null = null
+	/** The HLS variant a pick waits to switch to, while its playlists load: see `loadPlaylists`. */
+	#pendingTrack: { id: number } | null = null
 	/** What the last load resumes: see `#unreached`. */
 	#resume: Resume | null = null
 	/** A load unloaded the element and has not yet started the new stream as `#resume` says. */
@@ -635,6 +638,7 @@ export class Player {
 
 		// A pick queued in a load that was replaced is older than this one.
 		this.#queuedQuality = null
+		this.#pendingTrack = null
 		this.#manualQuality = quality && { height: quality.height, fps: quality.fps }
 		this.#applyQualityMode(this.#startup)
 
@@ -668,9 +672,30 @@ export class Player {
 
 		const track = pool.toSorted((a, b) => b.bandwidth - a.bandwidth).at(0)
 
-		if (this.#player && track) {
-			this.#player.selectVariantTrack(track, true)
-			unpinVideoPreference(this.#player)
+		if (!this.#player || !track) {
+			return
+		}
+
+		if (this.#playback?.protocol === 'hls') {
+			this.#switchHlsTrack(this.#player, track).catch((error) => {
+				invariant.warn('[player]', 'quality change failed', error)
+			})
+		} else {
+			switchTrack(this.#player, track)
+		}
+	}
+
+	/** Switches once the track's playlists are in, unless a newer pick or load came first. */
+	async #switchHlsTrack(player: shaka.Player, track: shaka.extern.Track) {
+		const pending = { id: track.id }
+		this.#pendingTrack = pending
+		await loadPlaylists(player, track.id, () => this.#pendingTrack === pending)
+
+		if (this.#pendingTrack === pending) {
+			this.#pendingTrack = null
+			switchTrack(player, track)
+		} else {
+			closePlaylists(player, track.id, this.#pendingTrack)
 		}
 	}
 
@@ -1146,6 +1171,7 @@ export class Player {
 		if (manual !== null && trigger !== 'streaming' && !waiting) {
 			if (!this.#qualityLevels.some((level) => sameQuality(level, manual))) {
 				this.#manualQuality = null
+				this.#pendingTrack = null
 				this.#applyQualityMode(this.#startup)
 			} else if (this.#reselectManual) {
 				this.#selectTrack(manual)
@@ -2425,6 +2451,7 @@ export class Player {
 		this.#sabrProbeAbort?.abort()
 		clearTimeout(this.#sabrStallTimer)
 		this.#stallStart = null
+		this.#pendingTrack = null
 		const player = this.#player
 
 		this.#finishBandwidth()
@@ -3856,12 +3883,20 @@ export class Player {
 			},
 		)
 
-		// A manifest that arrives (DASH MPD, HLS master or media playlist) ends a refresh outage.
-		networking.registerResponseFilter((type: shaka.net.NetworkingEngine.RequestType) => {
-			if (type === shaka.net.NetworkingEngine.RequestType.MANIFEST) {
+		networking.registerResponseFilter(
+			(type: shaka.net.NetworkingEngine.RequestType, response: shaka.extern.Response) => {
+				if (type !== shaka.net.NetworkingEngine.RequestType.MANIFEST) {
+					return
+				}
+
+				// A manifest that arrives (DASH MPD, HLS master or media playlist) ends a refresh outage.
 				this.#manifestFailedAt = null
-			}
-		})
+
+				if (this.#playback?.protocol === 'hls') {
+					response.data = withoutDateRanges(response.data) ?? response.data
+				}
+			},
+		)
 	}
 	//#endregion
 }
@@ -3940,6 +3975,12 @@ function unpinVideoPreference(player: shaka.Player) {
 	const { preferredVideo } = player.getConfiguration()
 	player.configure('preferredVideo', [...preferredVideo, ANY_VIDEO])
 	player.configure('preferredVideo', preferredVideo)
+}
+
+/** Switches to a picked track at once, dropping what is buffered of the old one. */
+function switchTrack(player: shaka.Player, track: shaka.extern.Track) {
+	player.selectVariantTrack(track, true)
+	unpinVideoPreference(player)
 }
 
 function absoluteUrl(path: string): string {

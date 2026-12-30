@@ -3,6 +3,11 @@
 	"compilerOptions": {
 		"types": ["astro/client", "bun"]
 	},
-	"include": ["src/**/*.d.ts", "src/**/*.svelte", "src/**/*.svelte.ts"],
+	"include": [
+		"src/**/*.d.ts",
+		"src/**/*.svelte",
+		"src/**/*.svelte.ts",
+		"tests/e2e-hls/player-page.svelte"
+	],
 	"exclude": ["dist"]
 }
