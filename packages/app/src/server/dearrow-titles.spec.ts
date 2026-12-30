@@ -113,10 +113,7 @@ describe('DeArrow titles on cards', () => {
 		slow.resolve(true)
 		await setImmediate()
 
-		expect(await titles(null, cards, { baseUrl: BASE })).toContainEqual([
-			'A review',
-			'I TRIED IT',
-		])
+		expect(await titles(null, cards, { baseUrl: BASE })).toContainEqual(['A review', 'I TRIED IT'])
 		expect(requests).toBe(2)
 	})
 
