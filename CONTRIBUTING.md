@@ -114,9 +114,18 @@ Interface text lives in `packages/app/messages`, one file per language. English 
   `zh-Hans` and `zh-Hant`; region tags such as `zh-CN` lead there. Nobody sees the language until it's also
   in the allow-list, `src/server/i18n/offered-locales.ts`. A message it lacks falls back to the shorter tag
   (`pt-BR` → `pt`), then English.
+- **Test-only languages:** every compile generates `en-XA` (accented and longer) and `en-XB` (mirrored, right
+  to left) from `en.json`. They are never offered to readers, and `bun run dev` refreshes them
+  only when it starts. `tests/e2e/pseudo-locale.spec.ts` opens pages in
+  `en-XA`, on every pull request, and fails on text that isn't from the catalog and on sideways overflow. When
+  you move a page's text to the catalog, add the page to the spec's list, or delete the part you
+  translated from its `untranslated` list.
+- **Text from YouTube or a user**, such as a video title, isn't translated: put `data-upstream` on its element, so
+  that spec skips it. Inside a message, pass it as a parameter.
 
 `bun run check` fails on a call to an unknown message, a missing or misspelled parameter, a translation
-of a message English doesn't have, and a translation with other parameters or missing plural forms. The
+of a message English doesn't have, invalid ICU syntax, a translation with other parameters or missing plural
+forms, and an English message that nothing calls as `m.key`. The
 messages are compiled into `src/server/i18n/paraglide`, which git ignores: `dev`, `build`, `check` and
 `test` do it, and `bun run i18n:compile` in `packages/app` does it alone, for `bun test` or an editor.
 

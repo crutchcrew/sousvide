@@ -7,6 +7,13 @@ import {
 	withEstimate,
 	type SavedEstimates,
 } from './bandwidth-memory'
+import {
+	CAPTION_BACKGROUNDS,
+	CAPTION_COLORS,
+	CAPTION_SIZES,
+	DEFAULT_CAPTION_STYLE,
+	type CaptionStyle,
+} from './captions'
 import { currentDecodeLimits, LOWEST_DECODE_HEIGHT, type DecodeLimits } from './decode-caps'
 
 /*
@@ -38,6 +45,37 @@ export function readVolume(): SavedVolume {
 export function writeVolume(volume: SavedVolume): void {
 	try {
 		localStorage.setItem(VOLUME_KEY, JSON.stringify(volume))
+	} catch {
+		// Storage is only a convenience.
+	}
+}
+
+const CAPTION_STYLE_KEY = 'youtube_player_caption_style'
+
+/* Each field falls back on its own, so one bad value doesn't drop the viewer's other choices. */
+const captionStyleSchema = v.object({
+	size: v.fallback(v.picklist(CAPTION_SIZES), DEFAULT_CAPTION_STYLE.size),
+	color: v.fallback(v.picklist(CAPTION_COLORS), DEFAULT_CAPTION_STYLE.color),
+	background: v.fallback(v.picklist(CAPTION_BACKGROUNDS), DEFAULT_CAPTION_STYLE.background),
+})
+
+/** The saved caption style, with the default for whatever isn't stored or isn't valid. */
+export function readCaptionStyle(): CaptionStyle {
+	try {
+		const style = v.safeParse(
+			captionStyleSchema,
+			JSON.parse(localStorage.getItem(CAPTION_STYLE_KEY) ?? 'null'),
+		)
+
+		return style.success ? style.output : DEFAULT_CAPTION_STYLE
+	} catch {
+		return DEFAULT_CAPTION_STYLE
+	}
+}
+
+export function writeCaptionStyle(style: CaptionStyle): void {
+	try {
+		localStorage.setItem(CAPTION_STYLE_KEY, JSON.stringify(style))
 	} catch {
 		// Storage is only a convenience.
 	}

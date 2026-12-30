@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { resolveLocale, type LocaleSources } from './locale'
 import { OFFERED_LOCALES } from './offered-locales'
 import { locales } from './paraglide/runtime'
+import { PSEUDO_LOCALES } from './pseudo-locales'
 
 const OFFERED = ['en', 'ar', 'de', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant']
 
@@ -69,6 +70,10 @@ describe('request language', () => {
 				'en',
 			)
 		}
+	})
+
+	it('never offers the test-only languages', () => {
+		expect(PSEUDO_LOCALES.filter((tag) => OFFERED_LOCALES.includes(tag))).toEqual([])
 	})
 
 	/* Paraglide falls back from a tag to its shorter ones, not across an alias, so a `zh-CN` catalog would skip `zh-Hans`. */
