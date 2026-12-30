@@ -63,7 +63,11 @@ export class ReplayChat extends ChatFeed {
 
 	#paused = true
 
+	/** Whether it was paused at the report before too: the one that comes with a pause still ends some playback. */
+	#wasPaused = true
+
 	public follow({ seconds, paused }: Pick<Playhead, 'seconds' | 'paused'>): void {
+		this.#wasPaused = this.#paused
 		this.#paused = paused
 		this.#playerMs = seconds * 1000
 
@@ -143,7 +147,7 @@ export class ReplayChat extends ChatFeed {
 	/** Adds a seek forward to the jump, and ends the jump once the player has played on for a while. */
 	#trackJump(last: number, timeMs: number): void {
 		const elapsed = Math.min(Date.now() - this.#movedAt, REPORT_MS)
-		const playable = this.#paused ? 0 : elapsed * MAX_RATE + SLACK_MS
+		const playable = this.#paused && this.#wasPaused ? 0 : elapsed * MAX_RATE + SLACK_MS
 		const moved = timeMs - last
 
 		if (moved > playable) {

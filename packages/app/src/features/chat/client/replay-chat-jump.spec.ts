@@ -129,10 +129,12 @@ describe('ReplayChat seeking forward', () => {
 		expect(shown(chat)).toContain('at-0')
 	})
 
-	it('does not take pauses that move the time slightly for a jump', async () => {
+	it('does not add pauses that move the time slightly to a jump', async () => {
 		const chat = open()
-		let seconds = 0
+		let seconds = 60
 
+		await follow(chat, 0)
+		jest.advanceTimersByTime(500)
 		await follow(chat, seconds)
 
 		for (let pause = 0; pause < 30; pause += 1) {
