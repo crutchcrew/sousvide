@@ -1,8 +1,14 @@
 ---
 import { ArrowLeftRightIcon, AudioLinesIcon, BotIcon, Clock4Icon, RadioIcon } from '@lucide/svelte'
 import { Button } from '@sousvide/ui/button'
-import { formatDate, formatExact, formatShortAge } from '@sousvide/ui/format'
 
+import {
+	compactCount,
+	exactCount,
+	formatPublished,
+	formatShortAge,
+	pluralMessage,
+} from '#/server/i18n/format'
 import * as m from '#/server/i18n/paraglide/messages'
 
 import ViewCount from '#/components/view-count.astro'
@@ -35,9 +41,10 @@ let publishedDate: string | null = null
 
 if (video.type !== 'station') {
 	if (live) {
-		publishedDate = startedAt === null ? null : `Started ${formatShortAge(Date.parse(startedAt))}`
+		publishedDate =
+			startedAt === null ? null : m.video_started({ when: formatShortAge(Date.parse(startedAt)) })
 	} else {
-		publishedDate = video.published === null ? null : formatDate(Date.parse(video.published))
+		publishedDate = video.published === null ? null : formatPublished(video.published)
 	}
 }
 ---
@@ -89,10 +96,15 @@ if (video.type !== 'station') {
 			</span>
 		)}
 		{live ? (
-			<span class="hidden" data-live-viewers={id} data-ticket={ticket} />
+			<span
+				class="hidden"
+				data-live-viewers={id}
+				data-watching={JSON.stringify(pluralMessage(m.watching_count))}
+				data-ticket={ticket}
+			/>
 		) : (
 			views !== null && (
-				<span title={`${formatExact(views)} views`}>
+				<span title={m.views_count(exactCount(views))}>
 					<ViewCount count={views} />
 				</span>
 			)
@@ -103,9 +115,9 @@ if (video.type !== 'station') {
 </header>
 
 <script>
-	import { formatWatchers } from '@sousvide/ui/format'
-
 	import { ticketHeaders } from '#/lib/playback-ticket'
+	import { compactCount, pluralText } from '#/lib/plural'
+	import { readPluralMessage } from '#/lib/plural-attribute'
 	import { TICKET_HEADER } from '#/lib/ticket'
 
 	import { fetchWatchParts } from './watch-parts'
@@ -183,7 +195,12 @@ if (video.type !== 'station') {
 					return false
 				}
 
-				counter.textContent = formatWatchers(counts.liveViewers)
+				const watching = readPluralMessage(counter.dataset.watching)
+
+				counter.textContent = pluralText(
+					watching,
+					compactCount(counts.liveViewers, watching.locale),
+				)
 				counter.classList.remove('hidden')
 
 				return true

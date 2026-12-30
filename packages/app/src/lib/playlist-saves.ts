@@ -2,6 +2,7 @@ import { invariant } from '@crutchcrew/invariant'
 import * as v from 'valibot'
 
 import { announcePlaylistChange } from './list-changes'
+import { exactText, type PluralMessage } from './plural'
 
 /*
  * The requests behind saving a video to playlists, for the Save video dialog and the watch page's
@@ -37,6 +38,9 @@ export interface SaveChange {
 	kind: string | null
 	add: boolean
 }
+
+/** What a save says about several playlists; `thenRemoved` follows on from `{saved}`, the text before it. */
+export type SaveMessages = Record<'added' | 'removed' | 'thenRemoved' | 'failed', PluralMessage>
 
 /* `fetch`, as a parameter so a spec can stand in for it. */
 type Send = (url: string, init?: RequestInit) => Promise<Response>
@@ -113,39 +117,49 @@ export async function applyChanges(
 }
 
 /* Watch later and Liked videos go by their names; a playlist of the user's own is quoted. */
-function named(changes: SaveChange[]): string {
-	const [only] = changes
+function named({ kind, title }: SaveChange): string {
+	return kind === null ? `“${title}”` : title
+}
 
-	if (changes.length > 1) {
-		return `${changes.length} playlists`
-	}
+function failedOne(change: SaveChange): string {
+	return `Couldn't ${change.add ? 'save to' : 'remove from'} ${named(change)}. Try again.`
+}
 
-	return only.kind === null ? `“${only.title}”` : only.title
+function savedOne(change: SaveChange): string {
+	return `${change.add ? 'Saved to' : 'Removed from'} ${named(change)}`
 }
 
 /** The error to show for the changes a save could not apply. */
-export function failedMessage(failed: SaveChange[]): string {
-	const [only] = failed
-
-	return failed.length === 1
-		? `Couldn't ${only.add ? 'save to' : 'remove from'} ${named(failed)}. Try again.`
-		: `Couldn't update ${failed.length} playlists. Try again.`
+export function failedMessage(failed: SaveChange[], messages: SaveMessages): string {
+	return failed.length === 1 ? failedOne(failed[0]) : exactText(messages.failed, failed.length)
 }
 
 /**
  * The confirmation for the changes a save applied: "Saved to “Road trip”", "Saved to 2 playlists";
  * null for none. A playlist changed twice counts once, as it ended up.
  */
-export function savedMessage(applied: SaveChange[]): string | null {
+export function savedMessage(applied: SaveChange[], messages: SaveMessages): string | null {
 	const last = [...new Map(applied.map((change) => [change.id, change])).values()]
 	const added = last.filter((change) => change.add)
 	const removed = last.filter((change) => !change.add)
 
-	if (added.length === 0) {
-		return removed.length === 0 ? null : `Removed from ${named(removed)}`
+	if (added.length === 0 && removed.length === 0) {
+		return null
 	}
 
-	return `Saved to ${named(added)}${removed.length === 0 ? '' : `, removed from ${named(removed)}`}`
+	if (added.length === 0) {
+		return removed.length === 1 ? savedOne(removed[0]) : exactText(messages.removed, removed.length)
+	}
+
+	const saved = added.length === 1 ? savedOne(added[0]) : exactText(messages.added, added.length)
+
+	if (removed.length === 0) {
+		return saved
+	}
+
+	return removed.length === 1
+		? `${saved}, removed from ${named(removed[0])}`
+		: exactText(messages.thenRemoved, removed.length).replace('{saved}', () => saved)
 }
 
 /**
@@ -157,11 +171,11 @@ export async function saveAtOnce(
 	{ playlist, add }: { playlist: Pick<PlaylistItem, 'id' | 'title' | 'kind'>; add: boolean },
 	send: Send = fetch,
 ): Promise<{ ok: boolean; message: string }> {
-	const changes = [{ id: playlist.id, title: playlist.title, kind: playlist.kind, add }]
-	const { failed } = await applyChanges(videoId, changes, send)
+	const change = { id: playlist.id, title: playlist.title, kind: playlist.kind, add }
+	const { failed } = await applyChanges(videoId, [change], send)
 	const ok = failed.length === 0
 
-	return { ok, message: (ok ? savedMessage(changes) : null) ?? failedMessage(changes) }
+	return { ok, message: ok ? savedOne(change) : failedOne(change) }
 }
 
 /**
@@ -220,14 +234,13 @@ export async function removeFromWatchLater(videoId: string, send: Send = fetch):
 
 /**
  * The Save video dialog's Save: sends every checkbox that differs from what the server holds, at
- * once. What was applied becomes what the server holds, so saving again sends only what failed;
- * `error` is null when nothing did.
+ * once. What was applied becomes what the server holds, so saving again sends only what failed.
  */
 export async function saveMarks(
 	videoId: string,
 	playlists: PlaylistItem[],
 	send: Send = fetch,
-): Promise<{ playlists: PlaylistItem[]; applied: SaveChange[]; error: string | null }> {
+): Promise<{ playlists: PlaylistItem[]; applied: SaveChange[]; failed: SaveChange[] }> {
 	const changes = playlists.flatMap(({ id, title, kind, checked, contains }) =>
 		checked === contains ? [] : [{ id, title, kind, add: checked }],
 	)
@@ -240,6 +253,6 @@ export async function saveMarks(
 			done.has(playlist.id) ? { ...playlist, contains: playlist.checked } : playlist,
 		),
 		applied,
-		error: failed.length > 0 ? failedMessage(failed) : null,
+		failed,
 	}
 }

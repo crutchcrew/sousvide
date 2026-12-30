@@ -275,6 +275,7 @@ describe('video', () => {
 				type: 'video',
 				scheduledAt: null,
 				publishedAt: Date.UTC(2026, 0, 1),
+				publishedDayOnly: false,
 				likeCount: null,
 				membersOnly: false,
 				unlisted: false,
@@ -364,6 +365,30 @@ describe('video', () => {
 			expect(info.channelName).toBe('GVI Test Channel')
 		})
 
+		it('remembers whether YouTube gave a day or an instant that is midnight in UTC', async () => {
+			const midnight = Date.UTC(2026, 2, 6)
+
+			async function read(id: string, publishedDayOnly: boolean) {
+				const info = videoInfoFactory.build({ id, publishedAt: midnight, publishedDayOnly })
+				await fillVideo(id, { db: testDb, fetch: async () => info })
+
+				return readFreshVideo(id, testDb)
+			}
+
+			expect(await read('publishDay1', true)).toMatchObject({ publishedDayOnly: true })
+			expect(await read('publishDay2', false)).toMatchObject({ publishedDayOnly: false })
+
+			// The feed then brings the exact time
+			testDb
+				.update(videosTable)
+				.set({ publishedAt: new Date(midnight + 1000) })
+				.where(eq(videosTable.id, 'publishDay1'))
+				.run()
+			expect(await readFreshVideo('publishDay1', testDb)).toMatchObject({
+				publishedDayOnly: false,
+			})
+		})
+
 		it('a stale (or missing) video_details row triggers a fetch and upserts both tables', async () => {
 			const videoId = 'staleVideo1'
 			testDb
@@ -394,6 +419,7 @@ describe('video', () => {
 				type: 'video',
 				scheduledAt: null,
 				publishedAt: Date.UTC(2026, 0, 1),
+				publishedDayOnly: false,
 				likeCount: null,
 				membersOnly: false,
 				unlisted: false,
@@ -447,6 +473,7 @@ describe('video', () => {
 				type: 'livestream',
 				scheduledAt: null,
 				publishedAt: null,
+				publishedDayOnly: false,
 				likeCount: null,
 				membersOnly: false,
 				unlisted: false,
@@ -706,6 +733,7 @@ describe('video', () => {
 				type: 'video',
 				scheduledAt: null,
 				publishedAt: Date.UTC(2026, 0, 1),
+				publishedDayOnly: false,
 				likeCount: null,
 				membersOnly: true,
 				unlisted: false,
@@ -754,6 +782,7 @@ describe('video', () => {
 				type: 'video',
 				scheduledAt: null,
 				publishedAt: Date.UTC(2026, 0, 1),
+				publishedDayOnly: false,
 				likeCount: null,
 				membersOnly: false,
 				unlisted: false,

@@ -1,5 +1,7 @@
 ---
 import { siteOrigin } from '#/server/csrf'
+import { pluralMessage } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 
 import { nativeCommentsSummary } from '../server/comments.native'
 import { getCommentsSummary } from '../server/store'
@@ -29,6 +31,13 @@ const summary =
 				origin: siteOrigin(Astro.request),
 				now: Math.floor(Date.now() / 1000),
 			})
+
+const messages = {
+	comments: pluralMessage(m.comments_count),
+	likes: pluralMessage(m.likes_count),
+	loaded: pluralMessage(m.comments_loaded_count),
+	replies: pluralMessage(m.replies_count),
+}
 ---
 
 <div class="mt-section">
@@ -36,6 +45,12 @@ const summary =
 		<CommentsLive />
 	) : (
 		// Hydrates 400 px early, so the island is there by the time the section is near the viewport.
-		<CommentsIsland client:visible={{ rootMargin: '400px' }} {videoId} {channelName} {summary} />
+		<CommentsIsland
+			client:visible={{ rootMargin: '400px' }}
+			{videoId}
+			{channelName}
+			{summary}
+			{messages}
+		/>
 	)}
 </div>

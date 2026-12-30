@@ -89,6 +89,17 @@ describe('commentSegments', () => {
 
 			expect(segments).toEqual([{ kind: 'seek', text: '1:30', seconds }])
 		})
+
+		it.each([
+			['', {}],
+			[' and startSeconds', { startSeconds: 90 }],
+		])('links this video with a playlist and a time%s', (_, start) => {
+			const url = `/watch?v=${videoId}&list=PLabc&t=90`
+
+			const segments = commentSegments({ text: 'v', runs: [{ text: 'v', url, ...start }] }, videoId)
+
+			expect(segments).toEqual([{ kind: 'link', text: 'v', href: url, external: false }])
+		})
 	})
 
 	describe('absolute URLs', () => {

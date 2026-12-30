@@ -6,6 +6,7 @@ import { Separator } from '@sousvide/ui/separator'
 
 import { apiTokens } from '#/server/auth/invidious/api-tokens'
 import { config } from '#/server/config'
+import { formatDate } from '#/server/i18n/format'
 import * as m from '#/server/i18n/paraglide/messages'
 import type { User } from '#/server/user'
 
@@ -33,8 +34,8 @@ const apps = config.invidiousApi
 			id: app.id,
 			label: app.label,
 			scopes: app.scopes,
-			createdAt: app.createdAt.toISOString(),
-			lastUsedAt: app.lastUsedAt.toISOString(),
+			created: { at: app.createdAt.toISOString(), date: formatDate(app.createdAt) },
+			lastUsed: { at: app.lastUsedAt.toISOString(), date: formatDate(app.lastUsedAt) },
 		}))
 	: []
 

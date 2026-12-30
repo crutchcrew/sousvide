@@ -1,6 +1,7 @@
 <!-- `Player.SettingsSpeed`: the playback speed slider. -->
 <script lang="ts">
 	import { GaugeIcon } from '@lucide/svelte'
+	import { formatExact } from '@sousvide/ui/format'
 
 	import { getPlayerContext, SPEEDS } from '../player.state'
 	import SliderRow from './slider-row.svelte'
@@ -8,7 +9,7 @@
 	const player = getPlayerContext()
 
 	function speedLabel(rate: number) {
-		return rate === 1 ? 'Normal' : `${rate}x`
+		return rate === 1 ? 'Normal' : `${formatExact(rate, player.locale)}x`
 	}
 </script>
 

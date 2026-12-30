@@ -55,6 +55,7 @@ export const videoInfoFactory = Factory.define<VideoInfo>(({ sequence }) => ({
 	type: 'video',
 	scheduledAt: null,
 	publishedAt: Date.UTC(2026, 0, 1) + sequence,
+	publishedDayOnly: false,
 	likeCount: null,
 	membersOnly: false,
 	unlisted: false,

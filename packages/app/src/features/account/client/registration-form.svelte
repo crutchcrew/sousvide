@@ -30,6 +30,8 @@
 		/** The wait the server asked for, in seconds, when `error` is `RATE_LIMITED`. */
 		retryAfter: number | null
 		signInHref: string
+		/** The page's language, for the wait. */
+		locale: string
 		/** Name the buttons that show and hide each password, in the page's language. */
 		passwordReveal: RevealLabels
 		repeatPasswordReveal: RevealLabels
@@ -44,6 +46,7 @@
 		error,
 		retryAfter,
 		signInHref,
+		locale,
 		passwordReveal,
 		repeatPasswordReveal,
 	}: Props = $props()
@@ -177,7 +180,7 @@
 		}
 
 		return error === 'RATE_LIMITED' && retryAfter !== null
-			? `Too many attempts. Wait ${waitText(retryAfter)} and try again.`
+			? `Too many attempts. Wait ${waitText(retryAfter, locale)} and try again.`
 			: signupErrorMessage(error)
 	}
 

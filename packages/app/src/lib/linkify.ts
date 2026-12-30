@@ -2,10 +2,12 @@
  * Pure (no DOM) linkifier. Converts a plain-text YouTube video description into safe HTML:
  * - All text is HTML-escaped (no XSS: `<`, `>`, `"`, `&`, `` ` `` are escaped)
  * - URLs (http/https) are linkified
- * - YouTube URLs (youtube.com/watch, youtu.be, /shorts/, /channel/, /@handle, /playlist)
- *   are rewritten to sousvide-internal routes
+ * - YouTube URLs (youtube.com/watch, youtu.be, /shorts/, /live/, /channel/, /@handle,
+ *   /playlist) are rewritten to sousvide-internal routes
  * - All other links get rel="noreferrer noopener nofollow" (target="_blank" optional)
  */
+
+import { isListId } from './queue'
 
 /** Escapes `<`, `>`, `"`, `&`, and backtick to prevent XSS. */
 export function escapeHtml(text: string): string {
@@ -86,12 +88,73 @@ function rewriteChannelPath(pathParts: string[]): string | null {
 	return first === 'c' || first === 'user' ? `/${first}/${second}` : null
 }
 
+/* `90`, `90s`, `1m30s`, `1h2m3s`: the forms YouTube puts in `t`. */
+const TIME_OFFSET = /^(?:(?<hours>\d+)h)?(?:(?<minutes>\d+)m)?(?:(?<seconds>\d+)s?)?$/u
+
+/** The seconds a YouTube `t` stands for, null for anything else. */
+export function parseTimeOffset(value: string): number | null {
+	const groups = TIME_OFFSET.exec(value)?.groups
+
+	if (!groups || value === '') {
+		return null
+	}
+
+	const { hours = '0', minutes = '0', seconds = '0' } = groups
+
+	return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)
+}
+
+/** A video link's parameters, with the id as `v` as written: /watch explains a malformed one. */
+function videoParams(url: URL, [first = '', second = '']: string[]): URLSearchParams | null {
+	if (url.hostname === 'youtu.be') {
+		/* YouTube also takes `youtu.be/<id>&t=90`, so the path is read as part of the query. */
+		return new URLSearchParams(`v=${first}&${url.search.slice(1)}`)
+	}
+
+	if (first === 'shorts' || first === 'live') {
+		return new URLSearchParams(`v=${second}&${url.search.slice(1)}`)
+	}
+
+	return first === 'watch' ? url.searchParams : null
+}
+
+/** The /watch route for a video link, with its playlist and its start time in the seconds /watch takes. */
+function rewriteVideoUrl(url: URL, pathParts: string[]): string | null {
+	const written = videoParams(url, pathParts)
+	const id = written?.get('v')
+
+	// oxlint-disable-next-line typescript/strict-boolean-expressions -- An empty id is no id
+	if (!written || !id) {
+		return null
+	}
+
+	const params = new URLSearchParams({ v: id })
+	const list = written.get('list')
+
+	if (list !== null && isListId(list)) {
+		params.set('list', list)
+	}
+
+	const time = written.get('t')
+
+	// oxlint-disable-next-line typescript/strict-boolean-expressions -- An empty time is no time, not 0
+	if (time) {
+		/* /watch also takes other numbers: a negative one is behind a live edge. */
+		const t = parseTimeOffset(time) ?? Number(time)
+
+		if (Number.isFinite(t)) {
+			params.set('t', `${t}`)
+		}
+	}
+
+	return `/watch?${params}`
+}
+
 /**
  * Rewrites a YouTube URL to a sousvide internal route.
  * Returns null if the URL is not a recognized YouTube URL to rewrite.
  * Returns the internal route string if it was rewritten.
  */
-// oxlint-disable-next-line eslint/max-statements
 export function rewriteYoutubeUrl(rawUrl: string): string | null {
 	let url: URL
 
@@ -106,59 +169,16 @@ export function rewriteYoutubeUrl(rawUrl: string): string | null {
 		return null
 	}
 
-	const host = url.hostname.toLowerCase()
-
 	if (!isYoutubeHost(url)) {
 		return null
 	}
 
 	const pathParts = url.pathname.split('/').filter(Boolean)
 
-	// `youtu.be/<id>`
-	if (host === 'youtu.be') {
-		// oxlint-disable-next-line eslint/prefer-destructuring
-		const id = pathParts[0]
+	const watchPath = rewriteVideoUrl(url, pathParts)
 
-		if (id) {
-			const t = url.searchParams.get('t')
-
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			return t ? `/watch?v=${id}&t=${t}` : `/watch?v=${id}`
-		}
-
-		return null
-	}
-
-	// `youtube.com/watch?v=<id>`
-	if (pathParts[0] === 'watch') {
-		const v = url.searchParams.get('v')
-
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (v) {
-			const list = url.searchParams.get('list')
-			const t = url.searchParams.get('t')
-			const params = new URLSearchParams()
-			params.set('v', v)
-
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			if (list) {
-				params.set('list', list)
-			}
-
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			if (t) {
-				params.set('t', t)
-			}
-
-			return `/watch?${params}`
-		}
-
-		return null
-	}
-
-	// `youtube.com/shorts/<id>`
-	if (pathParts[0] === 'shorts' && pathParts[1]) {
-		return `/watch?v=${pathParts[1]}`
+	if (watchPath !== null) {
+		return watchPath
 	}
 
 	const channelPath = rewriteChannelPath(pathParts)
