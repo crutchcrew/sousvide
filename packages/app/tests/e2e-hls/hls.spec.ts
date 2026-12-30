@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 async function read(page: Page) {
 	return page.locator('video').evaluate((video: HTMLVideoElement) => {
@@ -41,6 +41,31 @@ async function expectPlaying(page: Page): Promise<void> {
 			return now.time - time
 		})
 		.toBeGreaterThan(1)
+}
+
+/** Notes the `?height=` of every video playlist the page asks for from now on, and when it did. */
+function videoPlaylists(page: Page): { height: string | null; at: number }[] {
+	const requests: { height: string | null; at: number }[] = []
+	page.on('request', (request) => {
+		const { pathname, searchParams } = new URL(request.url())
+
+		if (pathname.endsWith('/video.m3u8')) {
+			requests.push({ height: searchParams.get('height'), at: Date.now() })
+		}
+	})
+
+	return requests
+}
+
+/** Opens the settings of the `ladder` stream on its quality, which is on Auto. */
+async function openQuality(page: Page): Promise<Locator> {
+	await open(page, 'ladder')
+	await expectPlaying(page)
+	await page.getByRole('button', { name: 'Settings' }).click()
+	const quality = page.getByRole('slider', { name: 'Quality' })
+	await quality.focus()
+
+	return quality
 }
 
 test.describe('HLS playback', () => {
@@ -93,6 +118,8 @@ test.describe('HLS playback', () => {
 	test('a live stream starts during an ad', async ({ page }) => {
 		await open(page, 'cue')
 		await expectPlaying(page)
+		// The first can pass on the jump from 0 to the live edge alone.
+		await expectPlaying(page)
 		await expect(page.getByRole('alert')).toHaveCount(0)
 	})
 
@@ -103,11 +130,11 @@ test.describe('HLS playback', () => {
 		[3, 360],
 	] as const) {
 		test(`a live stream plays on after ${presses} quick quality changes`, async ({ page }) => {
-			await open(page, 'ladder')
-			await expectPlaying(page)
-			await page.getByRole('button', { name: 'Settings' }).click()
-			const quality = page.getByRole('slider', { name: 'Quality' })
-			await quality.focus()
+			const quality = await openQuality(page)
+			// Right after a refresh, so the next one is not among the requests of the pick.
+			await page.waitForRequest(/\/video\.m3u8/u)
+			const requests = videoPlaylists(page)
+			const pickedAt = Date.now()
 
 			for (let press = 0; press < presses; press += 1) {
 				// oxlint-disable-next-line eslint/no-await-in-loop -- one key press after another
@@ -129,17 +156,34 @@ test.describe('HLS playback', () => {
 				)
 				.toBeGreaterThan(15)
 
+			// The switch plays from the playlist that was loaded for it.
+			const ofPick = requests.filter(
+				(request) => request.height === `${height}` && request.at < pickedAt + 1000,
+			)
+
+			expect(ofPick).toHaveLength(1)
+
 			// Shaka refreshes the playlists of what it plays, and of nothing else.
-			const refreshed: string[] = []
-			page.on('request', (request) => {
-				if (request.url().includes('/video.m3u8')) {
-					refreshed.push(new URL(request.url()).search)
-				}
-			})
+			const refreshed = videoPlaylists(page)
 			await expect.poll(() => refreshed.length).toBeGreaterThan(1)
-			expect(new Set(refreshed)).toEqual(new Set([`?height=${height}`]))
+			expect(new Set(refreshed.map((request) => request.height))).toEqual(new Set([`${height}`]))
 		})
 	}
+
+	test('a live stream adapts to every quality again after a manual pick', async ({ page }) => {
+		const quality = await openQuality(page)
+		const refreshed = videoPlaylists(page)
+		await page.keyboard.press('ArrowLeft')
+		await expect(quality).toHaveAttribute('aria-valuetext', '720p')
+		// The first request loads it for the switch; Shaka asks again only once it plays 720p.
+		await expect.poll(() => refreshed.filter(({ height }) => height === '720').length).toBe(2)
+
+		// Auto plays 480p in a player this small, and only 720p has the picked codec string.
+		await page.keyboard.press('ArrowRight')
+		await expect(quality).toHaveAttribute('aria-valuetext', /^Auto/u)
+		await expect.poll(() => refreshed.at(-1)?.height).toBe('480')
+		await expectPlaying(page)
+	})
 
 	test('a recorded video plays, seeks and pauses', async ({ page }) => {
 		await open(page, 'recorded')

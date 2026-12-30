@@ -689,13 +689,17 @@ export class Player {
 	async #switchHlsTrack(player: shaka.Player, track: shaka.extern.Track) {
 		const pending = { id: track.id }
 		this.#pendingTrack = pending
-		await loadPlaylists(player, track.id, () => this.#pendingTrack === pending)
+		// Shaka keeps the manifest object for the whole load, and a new load drops the pick.
+		const loaded = { player, manifest: player.getManifest() }
+		await loadPlaylists(loaded, track.id, () => this.#pendingTrack === pending)
 
 		if (this.#pendingTrack === pending) {
 			this.#pendingTrack = null
-			switchTrack(player, track)
+			/* Not unpinned as in `switchTrack`: that makes Shaka fetch the playlists again. The pin goes on
+			 * the way back to Auto (`#applyQualityMode`). */
+			player.selectVariantTrack(track, true)
 		} else {
-			closePlaylists(player, track.id, this.#pendingTrack)
+			closePlaylists(loaded, track.id, this.#pendingTrack)
 		}
 	}
 
@@ -892,7 +896,15 @@ export class Player {
 		}
 
 		this.#appliedRestrictions = applied
-		this.#player.configure({ abr: { enabled: this.#manualQuality === null, restrictions } })
+		const enabled = this.#manualQuality === null
+		const backToAuto = enabled && !this.#player.getConfiguration().abr.enabled
+		this.#player.configure({ abr: { enabled, restrictions } })
+
+		/* An HLS pick stays pinned to its codec (see `#switchHlsTrack`). Shaka drops the pin here, but only
+		 * after ABR has chosen within it, and ABR may not choose again for long: this makes it. */
+		if (backToAuto && this.#playback?.protocol === 'hls') {
+			this.#abr?.trySuggestStreams()
+		}
 	}
 
 	/** Keeps a VOD's estimate for the next video, under the connection it is on (storage.ts). */
@@ -1223,6 +1235,12 @@ export class Player {
 		}
 
 		this.#player.selectAudioTrack(track)
+
+		// A quality that still waits for its playlists was picked in the old language: pick it again.
+		if (this.#pendingTrack !== null && this.#manualQuality !== null) {
+			this.#selectTrack(this.#manualQuality)
+		}
+
 		this.#publishTracks()
 	}
 

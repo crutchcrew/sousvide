@@ -23,6 +23,15 @@ const PLAYLIST = ['#EXTM3U', DATE_RANGE, '#EXTINF:2,', '0.ts', DATE_RANGE].join(
 
 type Height = (typeof HEIGHTS)[number]
 
+const LANGUAGES = ['en', 'de'] as const
+
+type Language = (typeof LANGUAGES)[number]
+
+/** Both languages of a height share its video; German variants have the next id. */
+function variantId(height: Height, language: Language): number {
+	return language === 'en' ? height : height + 1
+}
+
 /** A video stream as Shaka's HLS parser makes it: without a segment index until its playlist is in. */
 function lazyStream(open: boolean) {
 	const playlist = Promise.withResolvers<boolean>()
@@ -54,20 +63,34 @@ async function hlsEngine() {
 
 	const streams = { 360: lazyStream(false), 480: lazyStream(true), 720: lazyStream(false) }
 
-	function play(playing: Height) {
+	function play(playing: Height, playingLanguage: Language = 'en') {
 		setTracks(
-			HEIGHTS.map((height) =>
-				playerTrackFactory.build({ id: height, height, active: height === playing }),
+			HEIGHTS.flatMap((height) =>
+				LANGUAGES.map((language) =>
+					playerTrackFactory.build({
+						id: variantId(height, language),
+						height,
+						language,
+						active: height === playing && language === playingLanguage,
+					}),
+				),
 			),
 		)
 	}
 
 	play(480)
 
-	const variants = HEIGHTS.map((id) => ({ id, video: streams[id].stream, audio: null }))
+	const variants = HEIGHTS.flatMap((height) =>
+		LANGUAGES.map((language) => ({
+			id: variantId(height, language),
+			video: streams[height].stream,
+			audio: null,
+		})),
+	)
 
 	// The engine reads only the variants' streams from the manifest.
-	Object.defineProperty(player, 'getManifest', { value: () => ({ variants }) })
+	const getManifest = mock(() => ({ variants }))
+	Object.defineProperty(player, 'getManifest', { value: getManifest })
 
 	const selected: number[] = []
 	spyOn(player, 'selectVariantTrack').mockImplementation(({ id }) => {
@@ -78,7 +101,7 @@ async function hlsEngine() {
 		engine.selectQuality({ height, fps: 30 })
 	}
 
-	return { engine, streams, play, pick, selected }
+	return { engine, player, streams, play, pick, selected, getManifest }
 }
 
 /** Lets a switch whose playlists are in go through. */
@@ -169,5 +192,31 @@ describe('HLS around Shaka', () => {
 		await settle()
 		expect(selected).toEqual([])
 		expect(streams[720].stream.closeSegmentIndex).toHaveBeenCalledTimes(1)
+	})
+
+	it('switches in the language picked while the playlist was loading', async () => {
+		const { engine, player, streams, play, pick, selected } = await hlsEngine()
+		spyOn(player, 'getAudioTracks').mockReturnValue(
+			LANGUAGES.map((language) => playerTrackFactory.build({ language })),
+		)
+		spyOn(player, 'selectAudioTrack').mockImplementation(() => {
+			play(480, 'de')
+		})
+		pick(720)
+		engine.selectAudioLanguage('de')
+		streams[720].playlistArrives()
+		await settle()
+		expect(selected).toEqual([variantId(720, 'de')])
+		expect(streams[720].stream.closeSegmentIndex).not.toHaveBeenCalled()
+	})
+
+	// Every read logs a warning.
+	it('reads the manifest once for a pick', async () => {
+		const { streams, pick, selected, getManifest } = await hlsEngine()
+		pick(720)
+		streams[720].playlistArrives()
+		await settle()
+		expect(selected).toEqual([720])
+		expect(getManifest).toHaveBeenCalledTimes(1)
 	})
 })
