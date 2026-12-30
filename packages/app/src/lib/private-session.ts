@@ -14,17 +14,18 @@ let active: boolean | null = null
 /* The video whose player keeps it unrecorded, until that player goes away. */
 let unrecorded: string | null = null
 
-function stored(): boolean {
+/** Null when the browser refuses the read, which says nothing about the session. */
+function stored(): boolean | null {
 	try {
 		return sessionStorage.getItem(KEY) === 'on'
 	} catch {
-		return false
+		return null
 	}
 }
 
 /** Whether this tab is in a private session. */
 export function isPrivateSession(): boolean {
-	active ??= stored()
+	active ??= stored() ?? false
 
 	return active
 }
@@ -78,10 +79,13 @@ export function onPrivateSession(handler: (active: boolean) => void): () => void
 		handler(isPrivateSession())
 	}
 
-	/* A page the browser kept in its back/forward cache missed what the tab did since. */
+	/*
+	 * A page the browser kept in its back/forward cache missed what the tab did since. When the browser
+	 * refuses the read, the page keeps the state it had, so a private one stays private.
+	 */
 	function restore(event: PageTransitionEvent) {
 		if (event.persisted) {
-			active = stored()
+			active = stored() ?? active
 			notify()
 		}
 	}

@@ -18,6 +18,7 @@ function comeBackFromCache() {
 describe('private session', () => {
 	const stored = new Map<string, string>()
 	let refuses = false
+	let refusesReads = false
 	let stop: (() => void) | null = null
 
 	function write(change: () => void) {
@@ -31,10 +32,17 @@ describe('private session', () => {
 	beforeEach(() => {
 		stored.clear()
 		refuses = false
+		refusesReads = false
 		Object.defineProperty(globalThis, 'sessionStorage', {
 			configurable: true,
 			value: {
-				getItem: (key: string) => stored.get(key) ?? null,
+				getItem: (key: string) => {
+					if (refusesReads) {
+						throw new DOMException('Denied', 'SecurityError')
+					}
+
+					return stored.get(key) ?? null
+				},
 				setItem: (key: string, value: string) => {
 					write(() => {
 						stored.set(key, value)
@@ -111,6 +119,27 @@ describe('private session', () => {
 		expect(isUnrecorded('second')).toBe(true)
 		unmarkSecond()
 		expect(isUnrecorded('second')).toBe(false)
+	})
+
+	it('stays as it was when the page comes back and the browser refuses the read', () => {
+		const seen: boolean[] = []
+
+		stop = onPrivateSession((active) => {
+			seen.push(active)
+		})
+		refusesReads = true
+		comeBackFromCache()
+		expect(isPrivateSession()).toBe(false)
+		startPrivateSession()
+		comeBackFromCache()
+		expect(isPrivateSession()).toBe(true)
+		expect(seen).toEqual([false, false, true, true])
+
+		// A read that works still ends it, as another page of the tab did.
+		refusesReads = false
+		stored.delete(KEY)
+		comeBackFromCache()
+		expect(isPrivateSession()).toBe(false)
 	})
 
 	it('takes the tab’s state when the page comes back from the back/forward cache', () => {

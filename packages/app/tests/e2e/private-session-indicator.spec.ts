@@ -4,6 +4,7 @@ import {
 	FEED_VIDEO,
 	OTHER_VIDEO,
 	progressOf,
+	records,
 	signUp,
 	startOfflineInstance,
 } from './setup/private-session'
@@ -111,5 +112,38 @@ test.describe('private session indicator', () => {
 		await search.press('Escape')
 		await expect(search).toBeHidden()
 		await expect(banner.getByRole('button', { name: 'Search', exact: true })).toBeFocused()
+	})
+
+	test('a page that comes back and can’t read the tab’s storage stays private', async () => {
+		const userId = await signUp(page, instance.database)
+		const card = page.getByRole('link', { name: `Offline ${FEED_VIDEO}` })
+
+		// The feed is from before the session, so only the session keeps its clicks out.
+		await expect(card).toBeVisible()
+		await expect.poll(() => records(instance.database, userId).impressions).toBeGreaterThan(0)
+		await startPrivate(page)
+
+		const before = records(instance.database, userId)
+
+		// What a page restored from the back/forward cache sees: refused storage, then `pageshow`.
+		await page.evaluate(() => {
+			Storage.prototype.getItem = () => {
+				throw new DOMException('Denied', 'SecurityError')
+			}
+
+			globalThis.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+		})
+		await expect(indicator(page)).toBeVisible()
+		await card.click()
+		await playTo(page, 42)
+		await expect(indicator(page)).toBeVisible()
+		await endPrivate(page)
+
+		// What the session would have sent arrives before a later video's position.
+		await page.goto(`/watch?v=${OTHER_VIDEO}`)
+		await playTo(page, 12)
+		await expect.poll(() => progressOf(instance.database, userId, OTHER_VIDEO)).toBe(12)
+		expect(progressOf(instance.database, userId, FEED_VIDEO)).toBeUndefined()
+		expect(records(instance.database, userId).tables.feed_events).toEqual(before.tables.feed_events)
 	})
 })
