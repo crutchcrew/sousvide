@@ -1,25 +1,7 @@
-/* Tablet to desktop, the range in which the header shows its [data-watch-bar] slot. */
+/* Tablet to desktop, the range in which the actions are in the header's [data-watch-bar] slot. */
 const barRange = globalThis.matchMedia('(37.5rem <= width < 62.5rem)')
 
 let tracking = false
-
-/*
- * The focused action, or for a row of an open menu the button of that menu. The menu can't give the
- * focus back itself: CSS has already hidden the place the toolbar leaves, and its button with it.
- */
-function focusToKeep(actions: Element): HTMLElement | null {
-	const focused = document.activeElement
-
-	if (!(focused instanceof HTMLElement) || !actions.contains(focused)) {
-		return null
-	}
-
-	const menu = focused.closest(':popover-open')
-
-	return menu
-		? actions.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(menu.id)}"]`)
-		: focused
-}
 
 /*
  * Moves the one actions toolbar, so its islands keep their state: an island that is connected again
@@ -34,13 +16,16 @@ function moveActions(target: Element | null, { keepFocus }: { keepFocus: boolean
 		return
 	}
 
-	const focused = keepFocus ? focusToKeep(actions) : null
-
 	for (const menu of actions.querySelectorAll(':popover-open')) {
 		menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
 	}
 
 	const dialogs = actions.querySelectorAll<HTMLDialogElement>('dialog:modal')
+
+	/* After the menus have closed, which returns the focus from a menu to its button. */
+	const focused = document.activeElement
+
+	const restores = keepFocus && focused instanceof HTMLElement && actions.contains(focused)
 
 	target.append(actions)
 
@@ -50,7 +35,9 @@ function moveActions(target: Element | null, { keepFocus }: { keepFocus: boolean
 		dialog.showModal()
 	}
 
-	focused?.focus({ preventScroll: true })
+	if (restores) {
+		focused.focus({ preventScroll: true })
+	}
 }
 
 function placeActions(): void {

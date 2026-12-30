@@ -98,10 +98,10 @@ const foldedSearchLeft = user
 				user && 'max-desktop:group-not-data-search-open/header:-mr-0.5',
 			]}
 		>
-			{/* From tablet to desktop the watch page moves its video actions here (watch-bar.client.ts); empty everywhere else. */}
+			{/* From tablet to desktop the watch page moves its video actions here (watch-bar.client.ts); empty everywhere else. No width hides it: that would take the focus from an action before the script moves it out. */}
 			<div
 				data-watch-bar
-				class="hidden items-center tablet:max-desktop:group-not-data-search-open/header:not-empty:flex"
+				class="hidden items-center group-not-data-search-open/header:not-empty:flex"
 			></div>
 			{/* Below desktop the form folds into this toggle, placed beside the avatar; it stays hidden on hero-search pages with the form. */}
 			<Button
