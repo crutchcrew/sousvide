@@ -80,7 +80,7 @@ test.describe('private session indicator', () => {
 		await startPrivate(page)
 
 		const banner = page.getByRole('banner')
-		const search = banner.getByRole('searchbox', { name: 'Search' })
+		const search = banner.getByRole('combobox', { name: 'Search' })
 
 		await banner.getByRole('button', { name: 'Search', exact: true }).click()
 		await expect(search).toBeFocused()
