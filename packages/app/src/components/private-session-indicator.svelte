@@ -1,9 +1,10 @@
 <!--
   Shows in the header while the tab is in a private session, with what the session covers and the way
-  out. It is there signed out too: the session belongs to the tab, not to the account.
+  out. It is there signed out too: the session belongs to the tab, not to the account. When the browser
+  won't say whether the tab is in one, it says that nothing is recorded, and why.
 -->
 <script lang="ts">
-	import { LogOutIcon, VenetianMaskIcon } from '@lucide/svelte'
+	import { CircleHelpIcon, LogOutIcon, VenetianMaskIcon } from '@lucide/svelte'
 	import { Button } from '@sousvide/ui/button'
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@sousvide/ui/menu'
 	import { toast } from '@sousvide/ui/toast'
@@ -14,9 +15,15 @@
 
 	let active = $state(false)
 
+	/* Nothing is recorded, but only because the browser refuses the tab its storage. */
+	let unknown = $state(false)
+
+	const label = $derived(unknown ? 'Not recording' : 'Private session')
+
 	$effect(() =>
-		onPrivateSession((on) => {
+		onPrivateSession((on, unsure) => {
 			active = on
+			unknown = unsure
 		}),
 	)
 
@@ -28,16 +35,25 @@
 	}
 
 	function end() {
+		// Read first: ending it also makes it known.
+		const wasUnknown = unknown
+
 		if (!endPrivateSession()) {
-			toast({ message: 'Could not end the private session. Close this tab instead.' })
+			toast({
+				message: wasUnknown
+					? 'This browser still blocks this tab’s storage. Allow it for this site, then reload.'
+					: 'Could not end the private session. Close this tab instead.',
+			})
 
 			return
 		}
 
+		const ended = wasUnknown ? 'This tab records again' : 'Private session ended'
+
 		toast({
 			message: staysUnrecorded()
-				? 'Private session ended. This video stays unrecorded until you open it again.'
-				: 'Private session ended',
+				? `${ended}. This video stays unrecorded until you open it again.`
+				: ended,
 		})
 	}
 </script>
@@ -46,29 +62,38 @@
 	<Menu>
 		<MenuTrigger>
 			{#snippet child({ props })}
-				<Button
-					{...props}
-					variant="secondary"
-					aria-label="Private session"
-					class="max-md:w-9 max-md:px-0"
-				>
-					<VenetianMaskIcon class="size-4.5" strokeWidth={1.75} aria-hidden="true" />
-					<span class="max-md:hidden">Private</span>
+				<Button {...props} variant="secondary" aria-label={label} class="max-md:w-9 max-md:px-0">
+					{#if unknown}
+						<CircleHelpIcon class="size-4.5" strokeWidth={1.75} aria-hidden="true" />
+					{:else}
+						<VenetianMaskIcon class="size-4.5" strokeWidth={1.75} aria-hidden="true" />
+					{/if}
+					<span class="max-md:hidden">{unknown ? label : 'Private'}</span>
 				</Button>
 			{/snippet}
 		</MenuTrigger>
 		<MenuContent
 			align="end"
-			label="Private session"
+			{label}
 			sideOffset={8}
 			class="w-80 max-w-[calc(100vw-16px)] rounded-xl p-1.5"
 		>
 			<div id="{id}-covers" class="flex flex-col gap-2 px-2.5 py-2 text-body text-muted-foreground">
-				<p class="m-0 text-menu-heading text-foreground">This tab is private</p>
-				<p class="m-0">
-					What you watch and open here is not added to your history, saved positions or
-					recommendations. A link you open in a new tab is not private.
-				</p>
+				{#if unknown}
+					<p class="m-0 text-menu-heading text-foreground">This tab may be private</p>
+					<p class="m-0">
+						This browser blocks this tab’s storage, so there is no telling whether you started a
+						private session here. Until it is clear, what you watch and open here is not added to
+						your history, saved positions or recommendations. Recording again ends a private session
+						in this tab.
+					</p>
+				{:else}
+					<p class="m-0 text-menu-heading text-foreground">This tab is private</p>
+					<p class="m-0">
+						What you watch and open here is not added to your history, saved positions or
+						recommendations. A link you open in a new tab is not private.
+					</p>
+				{/if}
 				<p class="m-0">
 					You are not anonymous: your browser history, this server’s logs and YouTube can still show
 					it. Anything you save, like, subscribe to or mark as watched is kept.
@@ -79,7 +104,7 @@
 				{#snippet icon()}
 					<LogOutIcon strokeWidth={1.75} />
 				{/snippet}
-				End private session
+				{unknown ? 'Record in this tab' : 'End private session'}
 			</MenuItem>
 		</MenuContent>
 	</Menu>

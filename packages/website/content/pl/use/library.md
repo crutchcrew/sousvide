@@ -31,6 +31,11 @@ dopóki nie otworzysz go ponownie. Link otwarty w nowej karcie nie jest prywatny
 jak zwykle. Zduplikowana karta też może zacząć jako prywatna: sprawdź, czy w nagłówku jest
 **Private**.
 
+Jeśli przeglądarka blokuje pamięć karty, aplikacja nie wie, czy karta jest prywatna. W nagłówku
+pojawia się wtedy **Not recording** (na wąskim ekranie znak zapytania) i w tej karcie nic nie jest
+zapisywane, dopóki go nie otworzysz i nie wybierzesz **Record in this tab**. Zadziała to, gdy
+przeglądarka zezwoli na pamięć.
+
 Sesja prywatna nie zapewnia anonimowości. Nie obejmuje:
 
 - Historii twojej przeglądarki.

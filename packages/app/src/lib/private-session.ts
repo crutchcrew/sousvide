@@ -8,26 +8,32 @@ const KEY = 'sousvide_private'
 /** Fired on `window` when the session starts or ends. */
 const CHANGED = 'sousvide:private-session'
 
+/** `unknown` when the browser refuses the tab its storage: it may be private, so nothing is recorded. */
+type SessionState = 'on' | 'off' | 'unknown'
+
 /* Kept in memory once read: if site data is cleared while the indicator is up, the page stays private. */
-let active: boolean | null = null
+let state: SessionState | null = null
 
 /* The video whose player keeps it unrecorded, until that player goes away. */
 let unrecorded: string | null = null
 
-/** Null when the browser refuses the read, which says nothing about the session. */
-function stored(): boolean | null {
+function stored(): SessionState {
 	try {
-		return sessionStorage.getItem(KEY) === 'on'
+		return sessionStorage.getItem(KEY) === 'on' ? 'on' : 'off'
 	} catch {
-		return null
+		return 'unknown'
 	}
 }
 
-/** Whether this tab is in a private session. */
-export function isPrivateSession(): boolean {
-	active ??= stored() ?? false
+function current(): SessionState {
+	state ??= stored()
 
-	return active
+	return state
+}
+
+/** Whether to record nothing: this tab is in a private session, or may be in one. */
+export function isPrivateSession(): boolean {
+	return current() !== 'off'
 }
 
 function change(on: boolean): boolean {
@@ -41,7 +47,7 @@ function change(on: boolean): boolean {
 		return false
 	}
 
-	active = on
+	state = on ? 'on' : 'off'
 	globalThis.dispatchEvent(new Event(CHANGED))
 
 	return true
@@ -73,19 +79,22 @@ export function isUnrecorded(videoId: string): boolean {
 	return unrecorded === videoId
 }
 
-/** Calls `handler` with the state now and on every change. Returns the remover. */
-export function onPrivateSession(handler: (active: boolean) => void): () => void {
+/**
+ * Calls `handler` now and on every change, with whether to record nothing and whether that is only
+ * because the browser won't say if the tab is private. Returns the remover.
+ */
+export function onPrivateSession(handler: (active: boolean, unknown: boolean) => void): () => void {
 	function notify() {
-		handler(isPrivateSession())
+		handler(isPrivateSession(), current() === 'unknown')
 	}
 
 	/*
-	 * A page the browser kept in its back/forward cache missed what the tab did since. When the browser
-	 * refuses the read, the page keeps the state it had, so a private one stays private.
+	 * A page the browser kept in its back/forward cache missed what the tab did since. What it knew
+	 * before says nothing of that, so a refused read makes it unknown.
 	 */
 	function restore(event: PageTransitionEvent) {
 		if (event.persisted) {
-			active = stored() ?? active
+			state = stored()
 			notify()
 		}
 	}

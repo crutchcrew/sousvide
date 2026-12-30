@@ -30,6 +30,11 @@ ainda é registrado. Um vídeo assistido na sessão continua sem registro depois
 você abri-lo de novo. Um link aberto em uma nova aba não é privado e é registrado como de costume.
 Uma aba duplicada também pode começar privada: veja se **Private** aparece no cabeçalho.
 
+Se o navegador bloquear o armazenamento da aba, o aplicativo não consegue saber se ela é privada. O
+cabeçalho mostra então **Not recording** (um ponto de interrogação em telas estreitas), e nada é
+registrado naquela aba até você abri-lo e escolher **Record in this tab**. Isso funciona quando o
+navegador permite o armazenamento.
+
 Uma sessão privada não torna você anônimo. Ela não cobre:
 
 - O histórico do seu navegador.

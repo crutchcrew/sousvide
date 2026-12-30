@@ -65,3 +65,45 @@ export async function playTo(page: Page, seconds: number): Promise<void> {
 		element.dispatchEvent(new Event('pause'))
 	}, seconds)
 }
+
+/** What the header shows instead when the browser won't say whether the tab is private. */
+export function notRecording(page: Page): Locator {
+	return page.getByRole('button', { name: 'Not recording', exact: true })
+}
+
+/**
+ * Lets `refuseStorage` have the browser refuse the page its sessionStorage, as one that blocks site
+ * data does. The tab's name holds the choice: it outlives a reload, and needs no storage.
+ */
+export async function makeStorageRefusable(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const { sessionStorage } = globalThis
+
+		Object.defineProperty(globalThis, 'sessionStorage', {
+			configurable: true,
+			get() {
+				if (window.name === 'refused') {
+					throw new DOMException('Denied', 'SecurityError')
+				}
+
+				return sessionStorage
+			},
+		})
+	})
+}
+
+export async function refuseStorage(page: Page, refused: boolean): Promise<void> {
+	await page.evaluate(
+		(name) => {
+			window.name = name
+		},
+		refused ? 'refused' : '',
+	)
+}
+
+/** What a page restored from the back/forward cache sees. */
+export async function comeBack(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		globalThis.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+	})
+}

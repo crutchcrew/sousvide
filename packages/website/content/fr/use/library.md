@@ -34,6 +34,11 @@ vidéo regardée pendant la session reste non enregistrée après sa fin, jusqu'
 de nouveau. Un lien ouvert dans un nouvel onglet n'est pas privé et est enregistré comme d'habitude.
 Un onglet dupliqué peut aussi démarrer en privé : vérifiez si **Private** apparaît dans l'en-tête.
 
+Si le navigateur bloque le stockage de l'onglet, l'application ne peut pas savoir si l'onglet est
+privé. L'en-tête affiche alors **Not recording** (un point d'interrogation sur un écran étroit), et
+rien n'est enregistré dans cet onglet jusqu'à ce que vous l'ouvriez et choisissiez **Record in this
+tab**. Cela fonctionne dès que le navigateur autorise le stockage.
+
 Une session privée ne vous rend pas anonyme. Elle ne couvre pas :
 
 - L'historique de votre navigateur.

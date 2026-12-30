@@ -30,6 +30,10 @@ loading, is still recorded. A video you watched in the session stays unrecorded 
 until you open it again. A link you open in a new tab is not private and is recorded as usual. A
 duplicate of the tab may start private too: check for **Private** in the header.
 
+If the browser blocks the tab's storage, the app can't tell whether the tab is private. The header then
+shows **Not recording** (a question mark on a narrow screen), and nothing is recorded in that tab
+until you open it and choose **Record in this tab**. This works once the browser allows the storage.
+
 A private session does not make you anonymous. It doesn't cover:
 
 - Your browser's history.

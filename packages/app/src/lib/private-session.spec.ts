@@ -59,6 +59,7 @@ describe('private session', () => {
 
 	afterEach(() => {
 		refuses = false
+		refusesReads = false
 		endPrivateSession()
 		stop?.()
 		stop = null
@@ -121,24 +122,39 @@ describe('private session', () => {
 		expect(isUnrecorded('second')).toBe(false)
 	})
 
-	it('stays as it was when the page comes back and the browser refuses the read', () => {
-		const seen: boolean[] = []
+	it('records nothing, and says it does not know, when a page comes back and the read is refused', () => {
+		for (const start of [startPrivateSession, endPrivateSession]) {
+			const seen: [boolean, boolean][] = []
 
-		stop = onPrivateSession((active) => {
-			seen.push(active)
-		})
+			start()
+			refusesReads = true
+			stop = onPrivateSession((active, unknown) => {
+				seen.push([active, unknown])
+			})
+			comeBackFromCache()
+			expect(isPrivateSession()).toBe(true)
+			expect(seen.at(-1)).toEqual([true, true])
+
+			// A read that works says it all again.
+			refusesReads = false
+			comeBackFromCache()
+			expect(seen.at(-1)).toEqual([start === startPrivateSession, false])
+			stop()
+		}
+	})
+
+	it('ends the unknown state only when asked, and when the browser lets it', () => {
 		refusesReads = true
+		refuses = true
+		stop = onPrivateSession(() => {
+			// Listens for the page to come back.
+		})
 		comeBackFromCache()
-		expect(isPrivateSession()).toBe(false)
-		startPrivateSession()
-		comeBackFromCache()
+		expect(endPrivateSession()).toBe(false)
 		expect(isPrivateSession()).toBe(true)
-		expect(seen).toEqual([false, false, true, true])
-
-		// A read that works still ends it, as another page of the tab did.
-		refusesReads = false
-		stored.delete(KEY)
-		comeBackFromCache()
+		refuses = false
+		expect(isPrivateSession()).toBe(true)
+		expect(endPrivateSession()).toBe(true)
 		expect(isPrivateSession()).toBe(false)
 	})
 

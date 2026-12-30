@@ -33,6 +33,11 @@ nach ihrem Ende nicht aufgezeichnet, bis du es erneut öffnest. Ein Link, den du
 öffnest, ist nicht privat und wird wie üblich aufgezeichnet. Ein duplizierter Tab kann ebenfalls
 privat starten: Achte auf **Private** in der Kopfzeile.
 
+Blockiert der Browser den Speicher des Tabs, kann die App nicht erkennen, ob der Tab privat ist. Die
+Kopfzeile zeigt dann **Not recording** (auf schmalen Bildschirmen ein Fragezeichen), und in diesem
+Tab wird nichts aufgezeichnet, bis du es öffnest und **Record in this tab** wählst. Das funktioniert,
+sobald der Browser den Speicher zulässt.
+
 Eine private Sitzung macht dich nicht anonym. Sie umfasst nicht:
 
 - Den Verlauf deines Browsers.

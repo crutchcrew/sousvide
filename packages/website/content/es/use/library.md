@@ -32,6 +32,11 @@ cuando la terminas, hasta que lo abras de nuevo. Un enlace que abras en una pest
 privado y se registra como siempre. Una pestaña duplicada también puede empezar en privado:
 comprueba si aparece **Private** en la cabecera.
 
+Si el navegador bloquea el almacenamiento de la pestaña, la aplicación no puede saber si es privada.
+La cabecera muestra entonces **Not recording** (un signo de interrogación en pantallas estrechas) y
+no se registra nada en esa pestaña hasta que lo abras y elijas **Record in this tab**. Funciona
+cuando el navegador permite el almacenamiento.
+
 Una sesión privada no te hace anónimo. No cubre:
 
 - El historial de tu navegador.
