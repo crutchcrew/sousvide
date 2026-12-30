@@ -106,11 +106,12 @@ const RECOMMENDATION_MAX_AGE = 60 * DAY
 const RECOMMENDATION_POOL_SIZE = 200
 
 /*
- * How long a pool stays in use after a rebuild in which every related lookup failed, before the
- * next request tries again. Short against the hour a built pool lasts, so the feed recovers soon
- * after a brief outage, yet past the innertube circuit's one-minute cooldown, so the retry doesn't
- * land while the circuit that a real outage opens is still open. A rebuild costs up to
- * RELATED_LOOKUPS_MAX lookups per user, so retrying on every request would add to the outage.
+ * How long a pool stays in use after a rebuild in which every related lookup failed, or which an
+ * open circuit cut short, before the next request tries again. Short against the hour a built pool
+ * lasts, so the feed recovers soon after a brief outage, yet past the innertube circuit's one-minute
+ * cooldown, so the retry doesn't land while the circuit that a real outage opens is still open. A
+ * rebuild costs up to RELATED_LOOKUPS_MAX lookups per user, so retrying on every request would add
+ * to the outage.
  */
 const RECOMMENDATION_RETRY_MS = 5 * 60_000
 
@@ -570,8 +571,8 @@ export function publishRecommendationPool(
 
 /**
  * Keeps the last published pool, in memory and in the database, after a rebuild in which every
- * related lookup failed, and schedules the next rebuild after a short delay instead of an hour.
- * Without a pool to keep, an empty one stands in until then, unsaved.
+ * related lookup failed, or which an open circuit cut short, and schedules the next rebuild after a
+ * short delay instead of an hour. Without a pool to keep, an empty one stands in until then, unsaved.
  */
 function retryRecommendationPoolSoon(userId: string, signature: string, generation: number): void {
 	if (
@@ -1465,8 +1466,9 @@ function pickRelatedSeeds(
 
 /**
  * Builds the recommendation pool from related lookups on the user's seeds. Returns `undefined`
- * when every lookup failed, so an outage doesn't pass for a build that found nothing. A build in
- * which only some lookups failed returns what the others found.
+ * when every lookup failed or an open circuit cut some off, so an outage doesn't pass for a build
+ * that found nothing. A build in which only some lookups failed otherwise returns what the others
+ * found.
  */
 // oxlint-disable-next-line eslint/max-params
 async function loadRecommendations(
