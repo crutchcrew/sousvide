@@ -331,14 +331,25 @@ async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 
 /** Persists a fresh fetch: upserts `videos` and `video_details` in a single transaction. */
 function persistVideoInfo(info: VideoInfo, database: Db): void {
-	const extraInfo = {
-		genre: info.genre,
-		license: info.license,
-		familySafe: info.familySafe,
-		publishedDayOnly: info.publishedDayOnly,
-	}
-
 	database.transaction((tx) => {
+		// Without a date in the answer, `videos` keeps the stored one, so its flag stays too
+		const stored =
+			info.publishedAt === null
+				? tx
+						.select({ info: videoDetailsTable.info })
+						.from(videoDetailsTable)
+						.where(eq(videoDetailsTable.videoId, info.id))
+						.get()
+				: undefined
+
+		const extraInfo = {
+			genre: info.genre,
+			license: info.license,
+			familySafe: info.familySafe,
+			publishedDayOnly:
+				info.publishedAt === null ? stored?.info?.publishedDayOnly : info.publishedDayOnly,
+		}
+
 		upsertVideoInTx(videoInfoToLibraryVideoInfo(info), tx)
 		tx.insert(videoDetailsTable)
 			.values({
