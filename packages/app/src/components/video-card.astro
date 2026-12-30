@@ -181,6 +181,7 @@ const progress =
 						<a
 							href={href}
 							aria-label={video.title}
+							title={video.originalTitle}
 							class="after:absolute after:-inset-2 after:z-1 after:smooth-corner-card-backdrop focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring"
 						>
 							{video.title}
@@ -234,7 +235,7 @@ const progress =
 					data-video-id={video.id}
 					data-channel-id={channel?.id}
 					data-watch-url={href}
-					data-title={video.title}
+					data-title={video.originalTitle ?? video.title}
 					data-channel-name={channel?.displayName}
 					data-duration={isLive ? undefined : video.duration}
 				>

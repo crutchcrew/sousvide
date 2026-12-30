@@ -24,6 +24,7 @@
 		"./testing/engine": "./src/engine/engine-test-harness.ts",
 		"./testing/factories/*": "./tests/factories/*.ts",
 		"./transcript": "./src/transcript.ts",
+		"./ui/sleep-timer": "./src/ui/sleep-timer.ts",
 		"./ui/swipe-down": "./src/ui/swipe-down.ts",
 		"./ump": "./src/ump.ts"
 	},

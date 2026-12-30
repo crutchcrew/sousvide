@@ -6,6 +6,7 @@ import { recordImpressions } from '#/features/feed/server/metrics'
 import { noStore } from '#/server/auth/app-session-response'
 import { siteOrigin } from '#/server/csrf'
 import type { db as defaultDb } from '#/server/db'
+import { withDeArrowTitles } from '#/server/dearrow-titles'
 import { route } from '#/server/http'
 import { nativeVideoCard } from '#/server/video-card.native'
 
@@ -38,9 +39,16 @@ export function createGetHandler(
 
 		const options = { origin: siteOrigin(request), now: Math.floor(Date.now() / 1000) }
 
+		const videos = await withDeArrowTitles(
+			user,
+			items.map(({ video }) => video),
+		)
+
 		return noStore(
 			Response.json({
-				items: items.map((item) => nativeItem(item, options)),
+				items: items.map((item, index) =>
+					nativeItem({ ...item, video: videos[index] ?? item.video }, options),
+				),
 			}),
 		)
 	})

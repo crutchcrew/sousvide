@@ -120,12 +120,26 @@ describe('getDeArrowBranding', () => {
 			await titles(...videoIds)
 			expect(requests).toHaveLength(30)
 
-			// The stale answers come back at once; a new prefix waits behind their 30 refreshes.
+			// The stale answers come back at once; a list's new prefix waits behind their 30 refreshes.
 			later(16)
 			await titles(...videoIds)
-			await titles(ONE)
+			await getDeArrowBranding([ONE], BASE, MINUTE)
 			expect(requests).toHaveLength(61)
 			expect(most).toBe(6)
+		})
+
+		it.each([
+			['a prefix of its own', OTHER, '5f6b'],
+			['a prefix the list has queued', ONE, '88cf'],
+		])('lets a lookup without a budget go ahead of a list: %s', async (_name, id, prefix) => {
+			const listed = Array.from({ length: 12 }, (_, index) => `list${index}`)
+
+			await Promise.all([
+				getDeArrowBranding([...listed, ONE], BASE, MINUTE),
+				getDeArrowBranding([id], BASE),
+			])
+			// The list's first six were already out.
+			expect(requests[6]).toBe(`${BASE}/api/branding/${prefix}`)
 		})
 
 		it('sends nothing when the instance sets an empty URL', async () => {

@@ -1,6 +1,7 @@
 import type { VideoCardData } from '#/lib/video-card'
 import { config } from '#/server/config'
 import { DEFAULT_PREFERENCES } from '#/server/db/schema/users'
+import { withDeArrowTitles } from '#/server/dearrow-titles'
 import { getVideoState } from '#/server/library'
 import { chatOf } from '#/server/live-chat'
 import type { User } from '#/server/user'
@@ -17,6 +18,7 @@ import { parseViewCount } from '#/server/youtube'
 
 import type { WatchDocument, WatchPreferences, WatchVideo, WatchViewer } from '../api'
 import { playerStoryboard, videoStoryboard } from './storyboard'
+import { MISSED, type Deadlines } from './watch-budget'
 import { required, type WatchSources } from './watch-sources'
 
 /** How the document names images. */
@@ -163,21 +165,33 @@ function relatedCard(video: RecommendedVideo): VideoCardData {
 	}
 }
 
-/** The `related` part: the video document's recommendations, with signed images. */
-export async function relatedPart({
-	origin,
-	now,
-	sources,
-}: WatchContext): Promise<NonNullable<WatchDocument['related']>> {
+/** Which recommendation a caller shows, by ID, when it shows only one. */
+export type PickRelated = (related: VideoCardData[]) => string | undefined
+
+/**
+ * The `related` part: the video document's recommendations, with signed images. With `pick` it is only
+ * the picked one, and its title gets what is left of the document's budget instead of a wait of its own.
+ */
+export async function relatedPart(
+	{ origin, now, viewer, sources }: WatchContext,
+	deadlines: Deadlines,
+	pick?: PickRelated,
+): Promise<NonNullable<WatchDocument['related']>> {
 	const { recommended, nextMissing } = await sources.document()
 
 	if (nextMissing) {
 		throw new Error('YouTube recommendations could not be loaded')
 	}
 
-	const cards = recommended.map((video) => relatedCard(video))
+	const all = recommended.map((video) => relatedCard(video))
+	const picked = pick?.(all)
+	const shown = pick ? all.filter(({ id }) => id === picked) : all
 
-	return cards.map((card) => nativeVideoCard(card, { origin, now }))
+	const titled = await (pick
+		? deadlines.budgeted('related', withDeArrowTitles(viewer, shown, { budgetMs: null }))
+		: withDeArrowTitles(viewer, shown))
+
+	return (titled === MISSED ? shown : titled).map((card) => nativeVideoCard(card, { origin, now }))
 }
 
 /** The `preferences` part: the caller's player settings, or the instance defaults for an anonymous one. */

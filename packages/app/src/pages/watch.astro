@@ -86,10 +86,14 @@ if (list !== null && !isListId(list)) {
 	error = 'list'
 }
 
+/* What Autoplay may play when the queue and the playlist have nothing next. */
+const autoplayRules = { currentId: videoId, hidden: user ? hiddenIds(user.id) : null }
+
 /*
  * The page's parts of the watch document. The player asks for `playback` and `segments` itself,
- * in one request, so neither delays the page; the comments section loads its own. `related` costs
- * no request: it is read from the video document that `video` and `channel` load anyway.
+ * in one request, so neither delays the page; the comments section loads its own. `related` is read
+ * from the video document that `video` and `channel` load anyway, and only the video Autoplay would
+ * play gets a title lookup.
  */
 const result = error
 	? null
@@ -101,6 +105,7 @@ const result = error
 				avatar: (url) => userPictureUrl(url),
 				thumbnail: (id, name) => thumbnailUrl(id, `${name}.jpg`),
 			},
+			pickRelated: (related) => relatedItem(related, autoplayRules)?.id,
 			lookups: watchLookups,
 		})
 
@@ -126,13 +131,7 @@ if (!error && !video) {
 
 const queue = video && list ? await loadQueue(user, list) : null
 
-/* What Autoplay plays when the queue and the playlist have nothing next. */
-const related = watch
-	? relatedItem(watch.related ?? [], {
-			currentId: watch.id,
-			hidden: user ? hiddenIds(user.id) : null,
-		})
-	: null
+const related = relatedItem(watch?.related ?? [], autoplayRules)
 
 if (
 	!error &&

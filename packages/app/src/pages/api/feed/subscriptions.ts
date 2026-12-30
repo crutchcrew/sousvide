@@ -11,6 +11,7 @@ import { hasSubscriptionGroup } from '#/features/feed/server/subscription-groups
 import { parseSubscriptionsTab } from '#/features/feed/tabs'
 import { siteOrigin } from '#/server/csrf'
 import type { LibraryDb } from '#/server/db/types'
+import { withDeArrowTitles } from '#/server/dearrow-titles'
 import { hiddenIds } from '#/server/hidden'
 import { HttpError, queryString, route } from '#/server/http'
 import { warmingProgress } from '#/server/import-warming'
@@ -70,9 +71,11 @@ export function createGetHandler(db?: LibraryDb): APIRoute {
 			// "All caught up" belongs to the first page.
 			const caughtUp = cursor === undefined && (await isCaughtUp(user, { query, page }, db))
 
+			const videos = await withDeArrowTitles(user, page.videos)
+
 			return Response.json({
 				tab,
-				items: page.videos.map((video) => nativeVideoCard(video, options)),
+				items: videos.map((video) => nativeVideoCard(video, options)),
 				nextCursor: encodeSubscriptionCursor(tab, page.nextCursor, group),
 				caughtUp,
 				subscriptionCount: subscriptions.length,

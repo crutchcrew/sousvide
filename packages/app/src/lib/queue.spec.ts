@@ -11,9 +11,12 @@ describe('relatedItem', () => {
 	const guest = { currentId: currentVideo.id, hidden: null }
 
 	it('picks the first related video, as the queue shows it', () => {
-		expect(relatedItem([firstVideo, secondVideo], guest)).toEqual({
+		const retitled = { ...firstVideo, title: 'Voted', originalTitle: firstVideo.title }
+
+		expect(relatedItem([retitled, secondVideo], guest)).toEqual({
 			id: 'firstVideo0',
-			title: firstVideo.title,
+			title: 'Voted',
+			originalTitle: firstVideo.title,
 			channel: firstVideo.channel.displayName,
 			duration: 600,
 		})

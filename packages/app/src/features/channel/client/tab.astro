@@ -4,6 +4,7 @@ import { InboxIcon, SearchXIcon } from '@lucide/svelte'
 import { EmptyState } from '@sousvide/ui/empty-state'
 import { ErrorState } from '@sousvide/ui/error-state'
 
+import { withDeArrowTitles } from '#/server/dearrow-titles'
 import { formatExact } from '#/server/i18n/format'
 import * as m from '#/server/i18n/paraglide/messages'
 import { withWatchProgress } from '#/server/library'
@@ -39,7 +40,11 @@ if ('statusCode' in data) {
 /* These tabs list albums, podcasts, shows and courses as playlists. */
 const playlistTab = ['playlists', 'podcasts', 'releases', 'shows', 'courses'].includes(tab)
 
-const videos = playlistTab ? [] : await withWatchProgress(Astro.locals.user, data.videos)
+const { user } = Astro.locals
+
+const videos = playlistTab
+	? []
+	: await withDeArrowTitles(user, await withWatchProgress(user, data.videos))
 
 /* The channel search field submits `?q=` to the search tab; its results replace the grid. */
 const searchText = tab === 'search' ? (Astro.url.searchParams.get('q') ?? '').trim() : ''
@@ -58,7 +63,7 @@ const searchResults =
 		: { videos: [], nextCursor: null }
 
 const searchVideos = searchResults
-	? await withWatchProgress(Astro.locals.user, searchResults.videos)
+	? await withDeArrowTitles(user, await withWatchProgress(user, searchResults.videos))
 	: []
 
 const more = searchMoreUrls(profile, searchText, searchResults?.nextCursor ?? null)
@@ -147,7 +152,7 @@ const TAB_NAMES: Record<typeof tab, string> = {
 							title={playlist.title}
 							playlistHref={`/playlist?list=${encodeURIComponent(playlist.id)}`}
 							own={false}
-							isAuthenticated={!!Astro.locals.user}
+							isAuthenticated={!!user}
 						/>
 					</PlaylistCard>
 				))}

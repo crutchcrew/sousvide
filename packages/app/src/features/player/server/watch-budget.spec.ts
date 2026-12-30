@@ -10,6 +10,7 @@ import * as videos from '#/server/video'
 import * as documents from '#/server/video-document'
 import { userFactory } from '#tests/factories/user'
 import { videoInfoFactory } from '#tests/factories/video'
+import { recommendedVideoFactory } from '#tests/factories/video-document'
 
 import * as liveViewers from './live-viewers'
 import * as resolve from './resolve'
@@ -46,6 +47,40 @@ describe('the watch document time budget', () => {
 				dearrow: null,
 				pending: ['dearrow'],
 				errors: {},
+			})
+		})
+
+		it('looks up the title of the picked recommendation only, and waits no longer than the budget', async () => {
+			const document = await documents.getVideoDocument(currentVideoId())
+
+			spyOn(documents, 'getVideoDocument').mockResolvedValue({
+				...document,
+				recommended: ['related0001', 'related0002', 'related0003'].map((videoId) =>
+					recommendedVideoFactory.build({ videoId, title: 'As uploaded' }),
+				),
+			})
+
+			const branding = { title: 'Voted', thumbnailTime: null, casualVotes: [] }
+
+			const lookup = spyOn(dearrow, 'getDeArrowBranding').mockResolvedValue(
+				new Map([['related0002', branding]]),
+			)
+
+			const options = { parts: ['related'], pickRelated: () => 'related0002' } as const
+
+			expect(await loaded(null, options)).toMatchObject({
+				related: [{ id: 'related0002', title: 'Voted', originalTitle: 'As uploaded' }],
+			})
+			// No budget of the lookup's own: a list's would end it before the document's does.
+			expect(lookup.mock.calls.map(([videoIds, , budgetMs]) => [videoIds, budgetMs])).toEqual([
+				[['related0002'], undefined],
+			])
+
+			lookup.mockReturnValue(deferred<never>().promise)
+
+			expect(await loaded(null, { ...options, budgetMs: 20 })).toMatchObject({
+				related: [{ id: 'related0002', title: 'As uploaded' }],
+				pending: ['related'],
 			})
 		})
 

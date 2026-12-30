@@ -1,5 +1,6 @@
 import { db as defaultDb } from '#/server/db'
 import type { LibraryDb as Db } from '#/server/db/types'
+import { withDeArrowRowTitles, withDeArrowTitles } from '#/server/dearrow-titles'
 import { HttpError } from '#/server/http'
 import { withWatchProgress, type PlaylistVideoRow } from '#/server/library'
 import type { User } from '#/server/user'
@@ -156,4 +157,18 @@ export async function loadPlaylistPage(
 		olderSearch: searchOf(list, nextCursor),
 		canEdit: owned && head.kind === null,
 	}
+}
+
+/**
+ * The page with DeArrow's titles on its videos, for what renders them as a list. Not part of
+ * `loadPlaylistPage`: the watch page's queue reads that too, and shouldn't wait for up to 100 lookups.
+ */
+export async function withPageTitles(user: User | null, page: PlaylistPage): Promise<PlaylistPage> {
+	if (page.kind === 'local') {
+		return { ...page, videos: await withDeArrowRowTitles(user, page.videos) }
+	}
+
+	return page.kind === 'youtube'
+		? { ...page, videos: await withDeArrowTitles(user, page.videos) }
+		: page
 }

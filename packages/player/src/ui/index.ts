@@ -3,6 +3,7 @@ import Keyboard from './capabilities/keyboard.svelte'
 import MediaSession from './capabilities/media-session.svelte'
 import ScrollLock from './capabilities/scroll-lock.svelte'
 import Skip from './capabilities/skip.svelte'
+import SleepTimer from './capabilities/sleep-timer.svelte'
 import SwipeDown from './capabilities/swipe-down.svelte'
 import TapSeek from './capabilities/tap-seek.svelte'
 import AirplayButton from './controls/airplay-button.svelte'
@@ -37,6 +38,7 @@ import SettingsLoop from './settings/loop.svelte'
 import SettingsQuality from './settings/quality.svelte'
 import SettingsSeparator from './settings/separator.svelte'
 import Settings from './settings/settings.svelte'
+import SettingsSleepTimer from './settings/sleep-timer.svelte'
 import SettingsSpeed from './settings/speed.svelte'
 import SettingsStream from './settings/stream.svelte'
 
@@ -72,6 +74,7 @@ export const Player = Object.assign(Root, {
 	SettingsAudio,
 	SettingsAmbient,
 	SettingsLoop,
+	SettingsSleepTimer,
 	SettingsFullscreen,
 	SettingsItem,
 	SeekIndicator,
@@ -81,6 +84,7 @@ export const Player = Object.assign(Root, {
 	Error,
 	Keyboard,
 	MediaSession,
+	SleepTimer,
 	HoldSpeed,
 	TapSeek,
 	SwipeDown,

@@ -1,6 +1,7 @@
 ---
 import HistoryRows from '#/features/library/history-rows.astro'
 import { loadHistoryPage } from '#/features/library/server/history-page'
+import { withDeArrowRowTitles } from '#/server/dearrow-titles'
 import { listPartialDenial } from '#/server/partials'
 
 import LoadMore from '#/components/load-more.astro'
@@ -28,9 +29,11 @@ if (page === null) {
 	// oxlint-disable-next-line unicorn/prefer-module -- Astro frontmatter runs inside a render function.
 	return new Response(null, { status: 400 })
 }
+
+const videos = await withDeArrowRowTitles(user, page.videos)
 ---
 
-<HistoryRows videos={page.videos} playlistId={page.playlistId} />
+<HistoryRows videos={videos} playlistId={page.playlistId} />
 {page.olderSearch && (
 	<LoadMore
 		href={`/feed/history${page.olderSearch}`}

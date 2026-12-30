@@ -65,9 +65,18 @@ black area, press Esc or use the close button to bring the page back.
   offered.
 - **Captions** and **Audio language** appear when the video has them.
 - **Ambient light**, when available, and **Loop**, which is hidden for live streams.
+- **Sleep timer** pauses the video after 10 to 60 minutes, or at the end of the video.
 
 Your preferred quality is set in [player settings](settings.md#player). Auto chooses the quality
 by itself. A separate preference applies on a cellular connection.
+
+### Sleep timer
+
+The timer keeps running when the queue or Autoplay moves on to the next video, and the settings menu
+shows what's left. The volume fades over the last 10 seconds and is back when you play again; on an
+iPhone or iPad, where a page can't change the volume, the video pauses without the fade. **End of
+video** stops there even with **Loop** on, and neither the queue nor Autoplay goes on. It isn't offered
+for live streams. After it stops playback, the timer is off. Reloading the page also turns it off.
 
 ## Chapters
 

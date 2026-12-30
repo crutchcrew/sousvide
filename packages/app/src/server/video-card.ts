@@ -63,6 +63,7 @@ export function fromPlaylistVideoRow(row: PlaylistVideoRow): VideoCardData {
 		id: row.videoId,
 		progress: row.progress,
 		title: row.title ?? row.videoId,
+		originalTitle: row.originalTitle,
 		type: row.type,
 		duration: row.duration ?? null,
 		views: row.views ?? 0,

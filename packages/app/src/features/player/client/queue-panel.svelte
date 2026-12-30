@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import { LoaderCircleIcon, RepeatIcon, ShuffleIcon, XIcon } from '@lucide/svelte'
+	import { sleepTimer } from '@sousvide/player/ui/sleep-timer'
 	import { Button } from '@sousvide/ui/button'
 	import { formatDuration } from '@sousvide/ui/format'
 	import { navigate } from 'astro:transitions/client'
@@ -64,6 +65,9 @@
 
 	let timer: ReturnType<typeof setInterval> | null = null
 
+	/* The sleep timer stopped the video, which hasn't played since. */
+	let asleep = false
+
 	const sequence = $derived(playOrder(items, mode.shuffle ? mode.order : null))
 
 	// The related video is only Autoplay's: it never stands in while the queue or playlist goes on.
@@ -99,6 +103,7 @@
 
 	function go(item: QueueItem) {
 		stopCountdown()
+		sleepTimer.handOver()
 		// A related video is not part of the playlist, so it opens outside it.
 		navigate(queueWatchUrl(item.id, item === related ? null : list))
 	}
@@ -122,6 +127,13 @@
 
 		remaining = COUNTDOWN_SECONDS
 		timer = setInterval(() => {
+			// In a throttled tab this may be the first to notice that the sleep timer has run out.
+			sleepTimer.check()
+
+			if (timer === null) {
+				return
+			}
+
 			remaining = (remaining ?? 1) - 1
 
 			if (remaining > 0) {
@@ -157,9 +169,23 @@
 	/* Replaying or seeking back cancels a countdown that is still running. */
 	function onPlay(event: Event) {
 		if (event.target instanceof HTMLVideoElement) {
+			asleep = false
 			stopCountdown()
 		}
 	}
+
+	/* A stop on the video's last moment comes just before its end, which must not go on either. */
+	function onSleep() {
+		asleep = true
+		stopCountdown()
+	}
+
+	// "End of video" picked during the countdown: the video it means has ended already.
+	$effect(() => {
+		if (remaining !== null && sleepTimer.choice === 'end') {
+			sleepTimer.videoEnded()
+		}
+	})
 
 	function removeQueued(id: string) {
 		writeAdhoc(adhoc.filter((item) => item.id !== id))
@@ -228,11 +254,15 @@
 		function onEnded(event: Event) {
 			if (
 				event.target instanceof HTMLVideoElement &&
+				!asleep &&
+				sleepTimer.choice !== 'end' &&
 				(autoplayOn || items.length > 0 || adhoc.length > 0)
 			) {
 				startCountdown()
 			}
 		}
+
+		const offStop = sleepTimer.onStop(onSleep)
 
 		globalThis.addEventListener(QUEUE_CHANGED, sync)
 		globalThis.addEventListener(AUTOPLAY_CHANGED, onAutoplayChanged)
@@ -240,6 +270,7 @@
 		document.addEventListener('play', onPlay, true)
 
 		return () => {
+			offStop()
 			globalThis.removeEventListener(QUEUE_CHANGED, sync)
 			globalThis.removeEventListener(AUTOPLAY_CHANGED, onAutoplayChanged)
 			document.removeEventListener('ended', onEnded, true)
@@ -386,7 +417,9 @@
 				<p class="text-caption font-semibold tracking-[0.05em] text-muted-foreground uppercase">
 					Up next
 				</p>
-				<p class="line-clamp-2 text-body leading-[1.3] font-semibold">{upNext.title}</p>
+				<p class="line-clamp-2 text-body leading-[1.3] font-semibold" title={upNext.originalTitle}>
+					{upNext.title}
+				</p>
 				<p class="truncate text-caption text-muted-foreground">{upNext.channel}</p>
 			</div>
 		</div>

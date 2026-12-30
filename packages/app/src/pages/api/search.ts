@@ -6,7 +6,7 @@ import { parseSearchQuery } from '#/features/search/server/query'
 import { siteOrigin } from '#/server/csrf'
 import { queryString, route } from '#/server/http'
 import { badRequest } from '#/server/native-api'
-import { nativeSearchItem, withItemProgress } from '#/server/search-item.native'
+import { nativeSearchItem, withViewerItems } from '#/server/search-item.native'
 
 /**
  * `GET /api/search?q=&cursor=` plus the filters (`type`, `date`, `duration`, `sort`, `features`,
@@ -26,7 +26,7 @@ export const GET: APIRoute = route.public(
 		const found = await loadSearchPage({ ...parseSearchQuery(url.searchParams), page })
 
 		return Response.json({
-			items: await withItemProgress(
+			items: await withViewerItems(
 				locals.user,
 				found.items.map((entry) => nativeSearchItem(entry, options)),
 			),

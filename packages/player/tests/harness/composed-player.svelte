@@ -4,6 +4,7 @@
 	import type { TranscriptCue } from '../../src/transcript'
 	import { Player } from '../../src/ui'
 	import type { Parts, SetParts } from './composed-parts'
+	import ExposePlayer from './expose-player.svelte'
 
 	let {
 		backend,
@@ -54,6 +55,8 @@
 			</Player.ProgressBar>
 		</Player.Controls>
 	{/if}
+	{#if shown.expose}<ExposePlayer expose={shown.expose} />{/if}
+	{#if shown.sleepTimer}<Player.SleepTimer />{/if}
 	{#if shown.tapSeek}<Player.TapSeek />{/if}
 	{#if shown.keyboard}<Player.Keyboard />{/if}
 </Player>
