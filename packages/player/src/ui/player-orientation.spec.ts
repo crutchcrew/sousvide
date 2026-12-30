@@ -19,6 +19,8 @@ function createPlayer() {
 	})
 }
 
+type Player = ReturnType<typeof createPlayer>
+
 function stubOrientation() {
 	const lock = mock(async (_orientation: string) => {
 		// Happy-dom has no screen to turn.
@@ -102,6 +104,37 @@ describe('PlayerState orientation lock', () => {
 
 		expect(unlock).toHaveBeenCalledTimes(1)
 		expect(player.fullscreen).toBe(false)
+	})
+
+	it('finishes unmounting in every kind of fullscreen without the Screen Orientation API', () => {
+		// Happy-dom has no screen.orientation, like older browsers.
+		expect('orientation' in screen).toBe(false)
+
+		const enter = {
+			page(_player: Player, _video: HTMLVideoElement, root: HTMLElement) {
+				setFullscreenElement(root)
+			},
+			native(_player: Player, video: HTMLVideoElement) {
+				video.dispatchEvent(new Event('webkitbeginfullscreen'))
+			},
+			inPage(player: Player) {
+				player.enterInPageFullscreen()
+			},
+		}
+
+		for (const enterFullscreen of Object.values(enter)) {
+			const player = createPlayer()
+			const video = document.createElement('video')
+			const root = document.createElement('div')
+			const unmount = player.mount(video, root)
+
+			enterFullscreen(player, video, root)
+			expect(player.fullscreen).toBe(true)
+
+			unmount()
+			expect(player.fullscreen).toBe(false)
+			Reflect.deleteProperty(document, 'fullscreenElement')
+		}
 	})
 
 	it('leaves the screen alone when fullscreen ends before its request settles', async () => {

@@ -92,6 +92,7 @@ function isFullscreen(root: HTMLElement, video: HTMLVideoElement | null): boolea
 /** Phones rotate the picture to fill the screen, as native players do, so the screen follows the video's shape. */
 function lockOrientation(video: HTMLVideoElement | null): void {
 	if (!(
+		'orientation' in screen &&
 		'lock' in screen.orientation &&
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- lock is missing from the TypeScript DOM lib and from many browsers.
 		typeof screen.orientation.lock === 'function'
@@ -109,6 +110,7 @@ function lockOrientation(video: HTMLVideoElement | null): void {
 /** Hands the screen back to the device's own rotation, since a lock would outlive the fullscreen. */
 function unlockOrientation(): void {
 	if (
+		'orientation' in screen &&
 		'unlock' in screen.orientation &&
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- unlock is missing from the TypeScript DOM lib and from many browsers.
 		typeof screen.orientation.unlock === 'function'
