@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import {
 	endPrivateSession,
 	isPrivateSession,
+	isUnrecorded,
+	markUnrecorded,
 	onPrivateSession,
 	startPrivateSession,
 } from './private-session'
@@ -90,6 +92,25 @@ describe('private session', () => {
 		stored.clear()
 
 		expect(isPrivateSession()).toBe(true)
+	})
+
+	it('knows the unrecorded video only from its player, also after the session', () => {
+		startPrivateSession()
+		expect(isUnrecorded('first')).toBe(false)
+
+		const unmarkFirst = markUnrecorded('first')
+
+		endPrivateSession()
+		expect(isUnrecorded('first')).toBe(true)
+		expect(isUnrecorded('second')).toBe(false)
+
+		const unmarkSecond = markUnrecorded('second')
+
+		// The player that left late does not take the next one's mark.
+		unmarkFirst()
+		expect(isUnrecorded('second')).toBe(true)
+		unmarkSecond()
+		expect(isUnrecorded('second')).toBe(false)
 	})
 
 	it('takes the tab’s state when the page comes back from the back/forward cache', () => {

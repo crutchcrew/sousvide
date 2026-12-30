@@ -8,7 +8,7 @@
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@sousvide/ui/menu'
 	import { toast } from '@sousvide/ui/toast'
 
-	import { endPrivateSession, onPrivateSession } from '#/lib/private-session'
+	import { endPrivateSession, isUnrecorded, onPrivateSession } from '#/lib/private-session'
 
 	const id = $props.id()
 
@@ -20,6 +20,13 @@
 		}),
 	)
 
+	/* Not so while the player is still loading: it then starts after the session, and records. */
+	function staysUnrecorded(): boolean {
+		const videoId = new URLSearchParams(location.search).get('v')
+
+		return location.pathname === '/watch' && videoId !== null && isUnrecorded(videoId)
+	}
+
 	function end() {
 		if (!endPrivateSession()) {
 			toast({ message: 'Could not end the private session. Close this tab instead.' })
@@ -28,10 +35,9 @@
 		}
 
 		toast({
-			message:
-				location.pathname === '/watch'
-					? 'Private session ended. This video stays unrecorded until you open it again.'
-					: 'Private session ended',
+			message: staysUnrecorded()
+				? 'Private session ended. This video stays unrecorded until you open it again.'
+				: 'Private session ended',
 		})
 	}
 </script>

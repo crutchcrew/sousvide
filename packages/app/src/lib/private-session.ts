@@ -11,6 +11,9 @@ const CHANGED = 'sousvide:private-session'
 /* Kept in memory once read: if site data is cleared while the indicator is up, the page stays private. */
 let active: boolean | null = null
 
+/* The video whose player keeps it unrecorded, until that player goes away. */
+let unrecorded: string | null = null
+
 function stored(): boolean {
 	try {
 		return sessionStorage.getItem(KEY) === 'on'
@@ -51,6 +54,22 @@ export function startPrivateSession(): boolean {
 /** False when the browser refuses the change: the session goes on. */
 export function endPrivateSession(): boolean {
 	return change(false)
+}
+
+/** The player says it keeps `videoId` unrecorded, also after the session ends. Returns the remover. */
+export function markUnrecorded(videoId: string): () => void {
+	unrecorded = videoId
+
+	return () => {
+		if (unrecorded === videoId) {
+			unrecorded = null
+		}
+	}
+}
+
+/** Whether a player on the page keeps `videoId` unrecorded. False until that player is there. */
+export function isUnrecorded(videoId: string): boolean {
+	return unrecorded === videoId
 }
 
 /** Calls `handler` with the state now and on every change. Returns the remover. */

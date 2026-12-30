@@ -67,13 +67,13 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 			</a>
 		</div>
 		<div class="flex items-center justify-center [body:has([data-search-hero])_&]:hidden">
-			{/* Below xs the form opens over the row, from just right of the menu button to the right padding edge. */}
+			{/* Below xs the form opens over the row, from just right of the menu button to the right padding edge, or to the private session's button there. */}
 			<SearchInput
 				id="header-search"
-				class={`group-data-search-open/header:flex max-xs:absolute max-xs:top-1/2 max-xs:right-2 max-xs:z-1 max-xs:h-9 max-xs:w-auto max-xs:-translate-y-1/2 ${foldedSearchLeft}`}
+				class={`group-data-search-open/header:flex max-xs:absolute max-xs:top-1/2 max-xs:right-2 max-xs:z-1 max-xs:h-9 max-xs:w-auto max-xs:-translate-y-1/2 max-xs:group-has-[[data-private-session]_button]/header:right-12.5 ${foldedSearchLeft}`}
 			/>
 		</div>
-		<div class="col-start-3 flex items-center gap-1.5 justify-self-end max-xs:group-data-search-open/header:hidden md:gap-2">
+		<div class="col-start-3 flex items-center gap-1.5 justify-self-end md:gap-2">
 			{/* Below xs the form folds into this toggle, placed beside the avatar; it stays hidden on hero-search pages with the form. */}
 			<Button
 				variant="ghost"
@@ -83,55 +83,60 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 				aria-label="Search"
 				aria-controls="header-search"
 				aria-expanded="false"
-				class="group-data-search-open/header:invisible xs:hidden [body:has([data-search-hero])_&]:hidden"
+				class="group-data-search-open/header:hidden xs:hidden [body:has([data-search-hero])_&]:hidden"
 			>
 				<SearchIcon aria-hidden="true" class="size-5" />
 			</Button>
-			<PrivateSessionIndicator client:load />
-			{user ? (
-				<>
-					{/* The account menu needs script to open; without it, this form is the way to sign out. */}
-					<noscript>
-						<form method="post" action="/signout">
-							<Button type="submit" variant="secondary">
-								Sign out
-							</Button>
-						</form>
-					</noscript>
-					<UserMenu
-						client:load
-						name={user.displayName}
-						handle={user.username}
-						scheme={scheme}
-						docs={docsAccess(user) === 'allow'}
-						themeStrings={themeStrings()}
-					>
-						<Avatar
-							size="sm"
-							src={user.avatarUrl}
-							name={user.displayName || user.username}
-							stored
-						/>
-					</UserMenu>
-				</>
-			) : (
-				<div class="flex gap-1.5 md:gap-2">
-					<Button
-						href="/signin"
-						variant={inviteOnly ? 'primary' : 'secondary'}
-						class="text-control-sm md:text-body"
-					>
-						Sign In
-					</Button>
-					<Button
-						href="/signup"
-						variant={inviteOnly ? 'secondary' : 'primary'}
-						class="text-control-sm md:text-body"
-					>
-						Sign Up
-					</Button>
-				</div>
-			)}
+			{/* Stays beside the open search: the tab never hides that it is private. */}
+			<div data-private-session class="contents">
+				<PrivateSessionIndicator client:load />
+			</div>
+			<div class="contents max-xs:group-data-search-open/header:hidden">
+				{user ? (
+					<>
+						{/* The account menu needs script to open; without it, this form is the way to sign out. */}
+						<noscript>
+							<form method="post" action="/signout">
+								<Button type="submit" variant="secondary">
+									Sign out
+								</Button>
+							</form>
+						</noscript>
+						<UserMenu
+							client:load
+							name={user.displayName}
+							handle={user.username}
+							scheme={scheme}
+							docs={docsAccess(user) === 'allow'}
+							themeStrings={themeStrings()}
+						>
+							<Avatar
+								size="sm"
+								src={user.avatarUrl}
+								name={user.displayName || user.username}
+								stored
+							/>
+						</UserMenu>
+					</>
+				) : (
+					<div class="flex gap-1.5 md:gap-2">
+						<Button
+							href="/signin"
+							variant={inviteOnly ? 'primary' : 'secondary'}
+							class="text-control-sm md:text-body"
+						>
+							Sign In
+						</Button>
+						<Button
+							href="/signup"
+							variant={inviteOnly ? 'secondary' : 'primary'}
+							class="text-control-sm md:text-body"
+						>
+							Sign Up
+						</Button>
+					</div>
+				)}
+			</div>
 		</div>
 	</div>
 </header>
@@ -213,7 +218,7 @@ const foldedSearchLeft = user ? 'max-xs:left-13' : 'max-xs:left-2'
 		if (
 			isSearchOpen() &&
 			event.target instanceof Element &&
-			!event.target.closest('#header-search')
+			!event.target.closest('#header-search, [data-private-session]')
 		) {
 			setSearchOpen(false)
 		}

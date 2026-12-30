@@ -10,7 +10,7 @@
 	import type { TranscriptCue, TranscriptTrack } from '@sousvide/player/transcript'
 	import { tick, untrack } from 'svelte'
 
-	import { onPrivateSession } from '#/lib/private-session'
+	import { markUnrecorded, onPrivateSession } from '#/lib/private-session'
 	import { savePreferences } from '#/lib/save-preferences'
 	import type { SponsorBlockPreferences, SponsorBlockSegment } from '#/lib/sponsorblock'
 	import { fetchTranscript } from '#/lib/transcript'
@@ -114,11 +114,19 @@
 
 		watchedPrivately.delete(id)
 
-		return onPrivateSession((active) => {
+		let unmark: (() => void) | undefined
+
+		const stop = onPrivateSession((active) => {
 			if (active) {
 				watchedPrivately.add(id)
+				unmark = markUnrecorded(id)
 			}
 		})
+
+		return () => {
+			stop()
+			unmark?.()
+		}
 	})
 
 	/* Asked as the player offers a watch or a position. One offered before the session still goes out. */
