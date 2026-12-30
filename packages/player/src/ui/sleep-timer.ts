@@ -3,6 +3,7 @@
  * Autoplay advance is a ClientRouter navigation, and the next video gets a new `PlayerState`. A reload
  * drops it.
  */
+import { formatMinutes } from '@sousvide/ui/format'
 import { reactive } from '@sousvide/ui/reactive'
 
 /** The timed stops on offer, in minutes: YouTube's presets. */
@@ -48,8 +49,8 @@ class SleepTimer {
 		return this.#s.choice
 	}
 
-	/** What's left, for the settings row. */
-	public get hint(): string {
+	/** What's left, for the settings row, in the language of `locale`. */
+	public hint(locale: string): string {
 		const { choice, remainingMs } = this.#s
 
 		if (choice === null) {
@@ -58,23 +59,28 @@ class SleepTimer {
 
 		return choice === 'end'
 			? 'End of video'
-			: `${Math.max(1, Math.ceil(remainingMs / MINUTE_MS))} min`
+			: formatMinutes(Math.max(1, Math.ceil(remainingMs / MINUTE_MS)), locale)
 	}
 
 	/** Starts the timer over with `choice`, or turns it off with null. */
 	public set(choice: SleepChoice | null): void {
-		clearInterval(this.#interval)
-		this.#waitingSince = null
-		this.#deadline =
+		this.#setDeadline(
 			choice === null || choice === 'end'
 				? Number.POSITIVE_INFINITY
-				: Date.now() + choice * MINUTE_MS
+				: Date.now() + choice * MINUTE_MS,
+		)
 		this.#s.choice = choice
 		this.#s.remainingMs = this.#deadline - Date.now()
 		// Another stop, or none: a fade towards the last one ends.
 		this.#player?.fade(this.#s.remainingMs)
+	}
 
-		if (Number.isFinite(this.#deadline)) {
+	#setDeadline(deadline: number): void {
+		clearInterval(this.#interval)
+		this.#waitingSince = null
+		this.#deadline = deadline
+
+		if (Number.isFinite(deadline)) {
 			this.#interval = setInterval(() => {
 				this.check()
 			}, CHECK_MS)
@@ -119,15 +125,24 @@ class SleepTimer {
 		}
 	}
 
-	/** The video ended, which is where "End of video" stops. */
+	/**
+	 * The video ended, which is where "End of video" stops. It is due like a timed stop from here on: a
+	 * load under way, as for a protocol switch, plays the last moments again.
+	 */
 	public videoEnded(): void {
 		if (this.#s.choice === 'end') {
-			this.#finish()
+			this.#setDeadline(Date.now())
+			this.check()
 		}
 	}
 
 	/** Gives the timer the player on the page; returns the function that takes it away. */
 	public attach(player: SleepingPlayer): () => void {
+		// "End of video" that was still held meant the last player's video, not this one's.
+		if (this.#s.choice === 'end' && Number.isFinite(this.#deadline)) {
+			this.set(null)
+		}
+
 		// Before the player is there to be stopped: a stop nobody took in time is dropped.
 		this.check()
 		this.#player = player

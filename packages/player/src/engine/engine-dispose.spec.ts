@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, it, spyOn } from 'bun:test'
+import { beforeAll, describe, expect, it, spyOn, vi } from 'bun:test'
 
 import { playbackFactory } from '../../tests/factories/playback'
 import { fakeBackend } from './engine-backend-test-harness'
-import { loadingEngine, pending, setupEngineTests, shaka } from './engine-test-harness'
+import { loadingEngine, pending, settleFetch, setupEngineTests, shaka } from './engine-test-harness'
 
 /* The next video's engine takes over the same element. */
 describe('player engine disposal', () => {
@@ -110,6 +110,36 @@ describe('player engine disposal', () => {
 
 		video.dispatchEvent(new Event('error'))
 		expect(engine.loading).toBe(false)
+	})
+
+	it.each([
+		['plays here', false, 1],
+		['stays paused after a stop for good', true, 0],
+	])('%s when a receiver that failed to start leaves', async (_name, stopped, plays) => {
+		const { engine, video, lookup, finishLoad } = await loadingEngine()
+		const play = spyOn(video, 'play').mockResolvedValue()
+		Object.defineProperty(video, 'webkitCurrentPlaybackTargetIsWireless', {
+			configurable: true,
+			value: true,
+		})
+		await finishLoad(playbackFactory.build({ airplay: { url: 'http://localhost/master.m3u8' } }))
+		Object.defineProperty(video, 'readyState', { configurable: true, value: 0 })
+		video.dispatchEvent(new Event('error'))
+
+		if (stopped) {
+			engine.stayPaused()
+		}
+
+		vi.useFakeTimers()
+		Object.defineProperty(video, 'webkitCurrentPlaybackTargetIsWireless', { value: false })
+		video.dispatchEvent(new Event('webkitcurrentplaybacktargetiswirelesschanged'))
+		vi.advanceTimersByTime(10_000)
+		vi.useRealTimers()
+		await settleFetch()
+
+		expect(lookup).toHaveBeenCalledTimes(2)
+		expect(engine.loading).toBe(false)
+		expect(play).toHaveBeenCalledTimes(plays)
 	})
 
 	it.each([

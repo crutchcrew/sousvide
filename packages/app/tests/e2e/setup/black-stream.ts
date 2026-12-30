@@ -90,8 +90,12 @@ function manifest(origin: string): string {
 </AdaptationSet></Period></MPD>`
 }
 
-/** Has every player of `context` play the stream, whichever video it asks for. */
-export async function playBlack(context: BrowserContext, origin: string): Promise<void> {
+/** Has every player of `context` play the stream, whichever video it asks for, over any of `sources`. */
+export async function playBlack(
+	context: BrowserContext,
+	origin: string,
+	sources = ['dash'],
+): Promise<void> {
 	await context.route(/\/api\/watch\/[^/]+\?parts=playback/u, async (route) => {
 		const videoId = new URL(route.request().url()).pathname.split('/').at(-1)
 
@@ -101,7 +105,7 @@ export async function playBlack(context: BrowserContext, origin: string): Promis
 					videoId,
 					mode: 'direct',
 					protocol: 'dash',
-					sources: ['dash'],
+					sources,
 					manifest: { kind: 'mpd', mpd: manifest(origin) },
 					durationSecs: DURATION_SECS,
 					live: null,

@@ -24,7 +24,13 @@
 			video.pause()
 		}
 
-		return !player.settling
+		if (player.settling) {
+			return false
+		}
+
+		player.stayPaused()
+
+		return true
 	}
 
 	function check() {

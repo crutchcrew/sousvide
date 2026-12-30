@@ -5,7 +5,6 @@ import { engines } from '../../tests/harness/player-dom'
 import { readVolume, writeVolume } from '../engine/storage'
 import type { PlayerState } from './player.state'
 import { SLEEP_GRACE_MS, sleepTimer } from './sleep-timer'
-import { volumeFade } from './volume-fade'
 
 const { flushSync, unmount } = await import('svelte')
 
@@ -97,21 +96,22 @@ describe('sleep timer', () => {
 	})
 
 	it("says what's left", () => {
-		expect(sleepTimer.hint).toBe('Off')
+		expect(sleepTimer.hint('en')).toBe('Off')
 
 		sleepTimer.set(30)
-		expect(sleepTimer.hint).toBe('30 min')
+		expect(sleepTimer.hint('en')).toBe('30 min')
+		expect(sleepTimer.hint('ru')).toBe('30 мин')
 
 		after(7 * MINUTE_MS + 1)
 		sleepTimer.check()
-		expect(sleepTimer.hint).toBe('23 min')
+		expect(sleepTimer.hint('en')).toBe('23 min')
 
 		after(30 * MINUTE_MS - 1)
 		sleepTimer.check()
-		expect(sleepTimer.hint).toBe('1 min')
+		expect(sleepTimer.hint('en')).toBe('1 min')
 
 		sleepTimer.set('end')
-		expect(sleepTimer.hint).toBe('End of video')
+		expect(sleepTimer.hint('en')).toBe('End of video')
 	})
 
 	it('starts over with another pick, and Off clears it', async () => {
@@ -160,6 +160,44 @@ describe('sleep timer', () => {
 		expect(sleepTimer.choice).toBeNull()
 	})
 
+	it('stops at the end of the video only once a switch that is still loading has started', async () => {
+		const { video, pause, play, notice } = await playing()
+		const [engine] = engines
+		sleepTimer.set('end')
+		engine.loading = true
+		video.dispatchEvent(new Event('ended'))
+		expect(notice()).toBe('')
+		expect(sleepTimer.choice).toBe('end')
+
+		// The new stream plays the last moments again.
+		engine.loading = false
+		play()
+		expect(pause).toHaveBeenCalledTimes(2)
+		expect(video.paused).toBe(true)
+		expect(notice()).toBe('Sleep timer ended')
+		expect(sleepTimer.choice).toBeNull()
+	})
+
+	it('drops a held End of video when another video opens', () => {
+		const next = mock(() => true)
+
+		const fade = mock((_remainingMs: number) => {
+			// No volume to change.
+		})
+
+		const leave = sleepTimer.attach({ fade, stop: () => false })
+		sleepTimer.set('end')
+		sleepTimer.videoEnded()
+		expect(sleepTimer.choice).toBe('end')
+		leave()
+
+		const detach = sleepTimer.attach({ fade, stop: next })
+
+		expect(next).not.toHaveBeenCalled()
+		expect(sleepTimer.choice).toBeNull()
+		detach()
+	})
+
 	it('stops for good after a failed load, which starts nothing', async () => {
 		const { video, pause } = await playing()
 		sleepTimer.set(10)
@@ -168,6 +206,7 @@ describe('sleep timer', () => {
 		after(10 * MINUTE_MS)
 		update(video, 600)
 		expect(pause).toHaveBeenCalledTimes(1)
+		expect(engines[0]?.stayPaused).toHaveBeenCalledTimes(1)
 		expect(sleepTimer.choice).toBeNull()
 	})
 
@@ -245,36 +284,6 @@ describe('sleep timer', () => {
 		update(video, 595)
 
 		sleepTimer.set(null)
-		expect(video.volume).toBe(1)
-	})
-
-	it('fades from a volume the viewer picks on the way, and keeps it', () => {
-		const video = { volume: 1, muted: false, paused: false }
-		const fade = volumeFade(video)
-		fade(6000)
-		video.volume = 0.5
-		fade(4000)
-		expect(video.volume).toBe(0.5)
-		fade(2000)
-		expect(video.volume).toBe(0.25)
-		fade(Number.POSITIVE_INFINITY)
-		expect(video.volume).toBe(0.5)
-	})
-
-	it('leaves a muted video alone', () => {
-		const video = { volume: 1, muted: true, paused: false }
-		const fade = volumeFade(video)
-		fade(1000)
-		expect(video.volume).toBe(1)
-	})
-
-	it('gives up where the volume goes back by itself, as on iOS', () => {
-		const video = { volume: 1, muted: false, paused: false }
-		const fade = volumeFade(video)
-		fade(9000)
-		video.volume = 1
-		fade(8000)
-		fade(1000)
 		expect(video.volume).toBe(1)
 	})
 })

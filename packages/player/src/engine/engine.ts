@@ -1251,6 +1251,16 @@ export class Player {
 		)
 	}
 
+	/**
+	 * Keeps a video that was stopped for good paused when an AirPlay receiver leaves. One that failed to
+	 * start leaves the element paused, so no `pause` event tells `#resume`.
+	 */
+	public stayPaused(): void {
+		if (this.#airplay && this.#resume !== null) {
+			this.#resume.paused = true
+		}
+	}
+
 	/** The range playback can seek to; live streams move it. Empty before a load. */
 	public seekRange(): TimeRange {
 		if (this.#airplay) {
