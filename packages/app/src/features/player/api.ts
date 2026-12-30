@@ -55,6 +55,8 @@ export interface WatchVideo {
 	/** Ascending; empty for a live stream or a video without usable chapters. */
 	chapters: Chapter[]
 	aiLabel: boolean
+	/** The chat of a stream in progress, or the replay of a past one's; null without either. `cursor` is its first page's. */
+	chat: { isReplay: boolean; cursor: string } | null
 	license: string | null
 	familySafe: boolean | null
 	captions: { name: string; languageCode: string; kind: string }[]

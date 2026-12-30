@@ -1,0 +1,35 @@
+---
+import * as m from '#/server/i18n/paraglide/messages'
+
+import ChatCard from './chat-card.svelte'
+
+interface Props {
+	videoId: string
+	chat: { isReplay: boolean; cursor: string }
+}
+
+const { videoId, chat } = Astro.props
+
+const strings = {
+	title: chat.isReplay ? m.chat_replay_title() : m.chat_live_title(),
+	latest: m.chat_show_latest(),
+	status: {
+		waiting: chat.isReplay ? m.chat_replay_waiting() : m.chat_live_loading(),
+		ready: m.chat_no_messages(),
+		busy: m.chat_busy(),
+		error: m.chat_error(),
+		ended: m.chat_ended(),
+	},
+}
+---
+
+<div class="mt-section">
+	{/* The server renders the empty card, which keeps its height; it hydrates 400 px early, as the comments do. */}
+	<ChatCard
+		client:visible={{ rootMargin: '400px' }}
+		{videoId}
+		cursor={chat.cursor}
+		isReplay={chat.isReplay}
+		{strings}
+	/>
+</div>

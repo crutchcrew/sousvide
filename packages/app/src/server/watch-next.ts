@@ -3,7 +3,8 @@ import type { Chapter } from '@sousvide/player/chapters'
 import type { PlayerHeatmap } from '@sousvide/player/heatmap'
 import { Parser, YTNodes } from 'youtubei.js'
 
-import { cached, primeCached, recordYoutubeRequest } from './cache'
+import { cachedFor, primeCached, recordYoutubeRequest } from './cache'
+import { parseChatStart, type ChatStart } from './live-chat'
 import { guard } from './upstream'
 import { findNodes, object, text } from './video-document-next'
 import type { JsonObject } from './video-document-types'
@@ -22,6 +23,8 @@ export interface WatchNext {
 	aiLabel: boolean
 	/** The "Most replayed" graph; null when YouTube has none for the video. */
 	heatmap: PlayerHeatmap | null
+	/** Where the chat of a live or a past stream starts, null without one. */
+	chat: ChatStart | null
 }
 
 export const NO_WATCH_NEXT: WatchNext = {
@@ -29,6 +32,7 @@ export const NO_WATCH_NEXT: WatchNext = {
 	likeCount: null,
 	aiLabel: false,
 	heatmap: null,
+	chat: null,
 }
 
 /** The slice of youtubei.js's `Marker` node that chapter parsing reads. */
@@ -43,6 +47,17 @@ export interface ChapterMarker {
 }
 
 const WATCH_NEXT_TTL_MS = 6 * 60 * 60_000
+
+/*
+ * A live chat's token is worth nothing once the stream ends, when `/next` names a replay instead. It
+ * lives as long as the video document fetched with it can be served (10 minutes, and 10 more stale):
+ * whatever loads that document again also renews this, so the watch page never asks `/next` for it.
+ */
+const LIVE_CHAT_TTL_MS = 20 * 60_000
+
+function ttlFor({ chat }: WatchNext): number {
+	return chat?.isReplay === false ? LIVE_CHAT_TTL_MS : WATCH_NEXT_TTL_MS
+}
 
 function chaptersFromMarker(marker: ChapterMarker | undefined): Chapter[] {
 	const byStart = new Map<number, Chapter>()
@@ -178,12 +193,13 @@ function parseHeatmap(entities: readonly YTNodes.MacroMarkersListEntity[]): Play
 }
 
 /**
- * Chapters, the like count, the AI label and the heatmap from a raw `/next` response. Parsed from the raw JSON
- * rather than by `execute`: the AI label is read from it, and youtubei.js doesn't keep it.
+ * Chapters, the like count, the AI label, the heatmap and the start of the chat from a raw `/next` response.
+ * Parsed from the raw JSON rather than by `execute`: the AI label and the chat are read from it.
  */
 export function parseWatchNext(next: JsonObject): WatchNext {
 	const response = Parser.parseResponse(next)
 	const aiLabel = parseAiLabel(next)
+	const chat = parseChatStart(next)
 
 	const likeButtons = [
 		...(response.contents_memo?.getType(YTNodes.SegmentedLikeDislikeButtonView) ?? []),
@@ -201,13 +217,13 @@ export function parseWatchNext(next: JsonObject): WatchNext {
 	const overlays = response.player_overlays
 
 	if (overlays?.is_node !== true) {
-		return { chapters: [], likeCount, aiLabel, heatmap }
+		return { chapters: [], likeCount, aiLabel, heatmap, chat }
 	}
 
 	const overlay = overlays.item()
 
 	if (!(overlay instanceof YTNodes.PlayerOverlay)) {
-		return { chapters: [], likeCount, aiLabel, heatmap }
+		return { chapters: [], likeCount, aiLabel, heatmap, chat }
 	}
 
 	return {
@@ -215,6 +231,7 @@ export function parseWatchNext(next: JsonObject): WatchNext {
 		likeCount,
 		aiLabel,
 		heatmap,
+		chat,
 	}
 }
 
@@ -257,13 +274,15 @@ function cacheKey(videoId: string): string {
  */
 export function primeWatchNext(videoId: string, next: JsonObject): void {
 	try {
-		primeCached(cacheKey(videoId), WATCH_NEXT_TTL_MS, parseWatchNext(next))
+		const parsed = parseWatchNext(next)
+
+		primeCached(cacheKey(videoId), ttlFor(parsed), parsed)
 	} catch (error) {
 		invariant.warn('[watch-next]', videoId, error)
 	}
 }
 
-/** Chapters, like count, AI label and heatmap for a video, cached for 6 h. Any failure yields none. */
+/** Chapters, like count, AI label, heatmap and chat for a video, cached for 6 h, or 20 minutes with a live chat. Any failure yields none. */
 export async function getWatchNext(videoId: string): Promise<WatchNext> {
 	if (!isVideoId(videoId)) {
 		return NO_WATCH_NEXT
@@ -271,7 +290,7 @@ export async function getWatchNext(videoId: string): Promise<WatchNext> {
 
 	try {
 		// oxlint-disable-next-line typescript/promise-function-async -- Returns the cached promise as is.
-		return await cached(cacheKey(videoId), WATCH_NEXT_TTL_MS, () => fetchWatchNext(videoId))
+		return await cachedFor(cacheKey(videoId), ttlFor, () => fetchWatchNext(videoId))
 	} catch (error) {
 		invariant.warn('[watch-next]', videoId, error)
 

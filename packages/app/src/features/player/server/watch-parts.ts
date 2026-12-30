@@ -2,6 +2,7 @@ import type { VideoCardData } from '#/lib/video-card'
 import { config } from '#/server/config'
 import { DEFAULT_PREFERENCES } from '#/server/db/schema/users'
 import { getVideoState } from '#/server/library'
+import { chatOf } from '#/server/live-chat'
 import type { User } from '#/server/user'
 import { nativeVideoCard } from '#/server/video-card.native'
 import type { VideoDocument } from '#/server/video-document'
@@ -100,6 +101,7 @@ export async function videoPart({ videoId, images, sources }: WatchContext): Pro
 		live: liveState(document),
 		chapters: timed ? next.chapters : [],
 		aiLabel: next.aiLabel,
+		chat: chatOf(videoId, { liveNow: document.liveNow, chat: next.chat }),
 		license: info.license,
 		familySafe: info.familySafe,
 		captions: document.captionTracks.map(({ name, languageCode, kind }) => ({

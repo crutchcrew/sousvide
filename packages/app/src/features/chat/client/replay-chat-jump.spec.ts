@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, jest, mock } from 'bun:test'
+
+import { chatMessageFactory } from '#tests/factories/chat'
+
+import type { FetchChat } from './chat-api'
+import { ReplayChat } from './replay-chat'
+import { follow, pageFrom, shown } from './replay-chat-test-harness'
+
+describe('ReplayChat seeking forward', () => {
+	const fetchPage = mock<FetchChat>()
+
+	function requests() {
+		return fetchPage.mock.calls.map(([, { cursor, timeMs }]) => [cursor, timeMs])
+	}
+
+	function open() {
+		const chat = new ReplayChat({ videoId: 'pastVideo00', cursor: 'first', fetchPage })
+		chat.setActive(true)
+
+		return chat
+	}
+
+	beforeEach(() => {
+		jest.useFakeTimers()
+		fetchPage.mockReset()
+		fetchPage.mockImplementation(async (_, { cursor, timeMs }) =>
+			pageFrom(cursor === 'first' ? (timeMs ?? 0) : Number(cursor)),
+		)
+	})
+
+	afterEach(() => {
+		jest.useRealTimers()
+	})
+
+	it.each([
+		['playing', false],
+		['paused', true],
+	])('takes steps forward while %s for one jump once they pass a minute', async (_, paused) => {
+		const chat = open()
+
+		await follow(chat, 0)
+
+		for (let seconds = 10; seconds <= 60; seconds += 10) {
+			jest.advanceTimersByTime(500)
+			// oxlint-disable-next-line eslint/no-await-in-loop -- One step after another.
+			await follow(chat, seconds, paused)
+		}
+
+		expect(shown(chat)).toContain('at-0')
+		expect(requests().filter(([cursor]) => cursor === 'first')).toHaveLength(1)
+		jest.advanceTimersByTime(1000)
+		await follow(chat, 70, paused)
+		await follow(chat, 70)
+		expect(requests().at(-1)).toEqual(['first', 70_000])
+		expect(shown(chat)).toEqual(['at-70'])
+	})
+
+	it('takes a slow drag of the seek bar for one jump once it passes a minute', async () => {
+		const chat = open()
+
+		await follow(chat, 0)
+
+		for (let step = 1; step <= 122; step += 1) {
+			jest.advanceTimersByTime(16)
+			// oxlint-disable-next-line eslint/no-await-in-loop -- One step after another.
+			await follow(chat, step / 2)
+		}
+
+		expect(requests().at(-1)).toEqual(['first', 60_500])
+		expect(shown(chat)).not.toContain('at-0')
+	})
+
+	it.each([1, 3])('goes on through minutes of playback at %sx', async (rate) => {
+		const chat = open()
+
+		for (let tick = 0; tick <= 800; tick += 1) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- One report after another.
+			await follow(chat, (tick * rate) / 4)
+			jest.advanceTimersByTime(250)
+		}
+
+		expect(requests().filter(([cursor]) => cursor === 'first')).toHaveLength(1)
+		expect(shown(chat)).toContain('at-0')
+	})
+
+	it('does not add up steps forward with playback in between', async () => {
+		const chat = open()
+
+		await follow(chat, 0)
+
+		for (let seconds = 0; seconds < 200; seconds += 20) {
+			/* Ten seconds skipped, and ten played. */
+			for (let tick = 0; tick <= 40; tick += 1) {
+				jest.advanceTimersByTime(250)
+				// oxlint-disable-next-line eslint/no-await-in-loop -- One report after another.
+				await follow(chat, seconds + 10 + tick / 4)
+			}
+		}
+
+		expect(requests().filter(([cursor]) => cursor === 'first')).toHaveLength(1)
+		expect(shown(chat)).toContain('at-0')
+	})
+
+	it('shows what a short seek while paused reaches, and fetches nothing for it', async () => {
+		fetchPage.mockResolvedValueOnce({
+			kind: 'ok',
+			page: {
+				items: [
+					chatMessageFactory.build({ id: 'rude', offsetMs: 0 }),
+					chatMessageFactory.build({ id: 'kind', offsetMs: 5000 }),
+					{ kind: 'removal', messageId: 'rude', channelId: null, offsetMs: 6000 },
+					chatMessageFactory.build({ id: 'later', offsetMs: 20_000 }),
+				],
+				nextCursor: 'more',
+				waitMs: 5000,
+			},
+		})
+
+		const chat = open()
+
+		await follow(chat, 0)
+		expect(shown(chat)).toEqual(['rude'])
+		jest.advanceTimersByTime(5000)
+		await follow(chat, 10, true)
+		expect(shown(chat)).toEqual(['kind'])
+		expect(fetchPage).toHaveBeenCalledTimes(1)
+		await follow(chat, 5, true)
+		expect(shown(chat)).toEqual([])
+	})
+})

@@ -116,6 +116,7 @@ function spyOnVideo(videoId: string): void {
 		likeCount: 99,
 		aiLabel: true,
 		heatmap,
+		chat: null,
 	})
 }
 
