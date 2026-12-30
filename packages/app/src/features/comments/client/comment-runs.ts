@@ -25,6 +25,10 @@ function isInstancePath(url: string): boolean {
 	return url.startsWith('/') && url[1] !== '/' && url[1] !== '\\'
 }
 
+function hasPlaylist(path: string): boolean {
+	return new URL(path, 'http://instance.invalid').searchParams.has('list')
+}
+
 function isExternalUrl(url: string): boolean {
 	if (!URL.canParse(url)) {
 		return false
@@ -49,6 +53,11 @@ export function commentSegments(
 	}
 
 	return comment.runs.map(({ text, url, startSeconds }): Segment => {
+		// A seek stays on this page, so it would lose the playlist the link opens.
+		if (url !== undefined && isInstancePath(url) && hasPlaylist(url)) {
+			return { kind: 'link', text, href: url, external: false }
+		}
+
 		if (startSeconds !== undefined && Number.isFinite(startSeconds) && startSeconds >= 0) {
 			return { kind: 'seek', text, seconds: startSeconds }
 		}
