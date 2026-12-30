@@ -89,31 +89,46 @@ function isFullscreen(root: HTMLElement, video: HTMLVideoElement | null): boolea
 	return document.fullscreenElement === root || isNativeFullscreen(video)
 }
 
+/** The TypeScript DOM lib has it everywhere, but older browsers don't. */
+function screenOrientation(): ScreenOrientation | undefined {
+	return screen.orientation
+}
+
 /** Phones rotate the picture to fill the screen, as native players do, so the screen follows the video's shape. */
 function lockOrientation(video: HTMLVideoElement | null): void {
+	const orientation = screenOrientation()
+
 	if (!(
-		'lock' in screen.orientation &&
+		orientation !== undefined &&
+		'lock' in orientation &&
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- lock is missing from the TypeScript DOM lib and from many browsers.
-		typeof screen.orientation.lock === 'function'
+		typeof orientation.lock === 'function'
 	)) {
 		return
 	}
 
 	const landscape = video === null || video.videoWidth >= video.videoHeight
 
-	screen.orientation.lock(landscape ? 'landscape' : 'portrait').catch(() => {
+	orientation.lock(landscape ? 'landscape' : 'portrait').catch(() => {
 		// Desktops and browsers without orientation lock reject; the device keeps its own rotation.
 	})
 }
 
 /** Hands the screen back to the device's own rotation, since a lock would outlive the fullscreen. */
 function unlockOrientation(): void {
+	const orientation = screenOrientation()
+
 	if (
-		'unlock' in screen.orientation &&
+		orientation !== undefined &&
+		'unlock' in orientation &&
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- unlock is missing from the TypeScript DOM lib and from many browsers.
-		typeof screen.orientation.unlock === 'function'
+		typeof orientation.unlock === 'function'
 	) {
-		screen.orientation.unlock()
+		try {
+			orientation.unlock()
+		} catch {
+			// `unlock` throws while the page is hidden, which must not stop the caller's cleanup.
+		}
 	}
 }
 
@@ -142,7 +157,11 @@ function fullscreenChoice(video: HTMLVideoElement | null): FullscreenChoice {
 
 async function requestFullscreen(root: HTMLElement, video: HTMLVideoElement | null): Promise<void> {
 	await root.requestFullscreen()
-	lockOrientation(video)
+
+	// It can have ended by now, and nothing would unlock the screen after it.
+	if (document.fullscreenElement === root) {
+		lockOrientation(video)
+	}
 }
 
 async function exitFullscreen(video: HTMLVideoElement | null): Promise<void> {
@@ -888,6 +907,12 @@ export class PlayerState {
 		return () => {
 			this.#stop?.()
 			unwatch()
+
+			// The `fullscreenchange` of a root removed in fullscreen comes too late for the listener.
+			if (this.#s.fullscreen) {
+				unlockOrientation()
+			}
+
 			clearTimeout(this.#idleTimer)
 			clearTimeout(this.#volumeTimer)
 			this.#video = null
