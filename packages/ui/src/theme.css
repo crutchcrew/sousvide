@@ -144,8 +144,8 @@
 
 	/*
 	 * Media roles sit on video and thumbnails, so they are the same in both schemes: the text on
-	 * media, its tooltip fill, the two badge hues, the played part of a seek bar and the segment
-	 * highlight laid on its track.
+	 * media, its tooltip fill, the badge hues, the caption text colors, the played part of a seek
+	 * bar and the segment highlight laid on its track.
 	 */
 	--on-media: oklch(1 0 0);
 	--media-ink: oklch(0.168416 0 0);
@@ -153,6 +153,8 @@
 	--media-red: oklch(0.592296 0.224334 28.720234);
 	--media-blue: oklch(0.546 0.245 262.881);
 	--media-green: oklch(0.627 0.194 149.214);
+	--media-yellow: oklch(0.967983 0.211006 109.769232);
+	--media-cyan: oklch(0.905399 0.15455 194.768948);
 	/* A scheduled stream or premiere over a thumbnail. */
 	--upcoming: oklch(0 0 0 / 0.72);
 	--upcoming-foreground: var(--on-media);

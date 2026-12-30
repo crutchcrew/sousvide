@@ -11,7 +11,8 @@ import { isAdmin } from '#/server/admin'
 import { resolveAppearance } from '#/server/appearance'
 import { canaryStatus } from '#/server/canary'
 import { docsAccess } from '#/server/docs-access'
-import { getLocale, getTextDirection } from '#/server/i18n/paraglide/runtime'
+import { textDirection } from '#/server/i18n/locale'
+import { getLocale } from '#/server/i18n/paraglide/runtime'
 import { viewerKey } from '#/server/partials'
 import { needsSignIn } from '#/server/policy'
 import { shareMeta } from '#/server/share-meta'
@@ -64,7 +65,7 @@ const themeColor = scheme === 'system' ? null : THEME_COLORS[scheme]
 {/* The focus view locks scrolling only while its page is present, without changing the player's inline fullscreen lock. */}
 <html
 	lang={getLocale()}
-	dir={getTextDirection()}
+	dir={textDirection()}
 	data-scheme={scheme}
 	data-viewer={viewerKey(Astro.locals.user)}
 	class="has-data-watch-focus:overscroll-y-contain has-data-[watch-focus=on]:overflow-hidden [@media(display-mode:standalone)]:overscroll-y-contain"

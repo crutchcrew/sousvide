@@ -28,10 +28,15 @@ export function videoThumbnails(
 	}))
 }
 
+const AUTHOR_SIZES = [32, 48, 76, 100, 176, 512]
+
+/** `sizes` picks which to sign: signing is most of the cost, so a caller after one asks for one. */
+// oxlint-disable-next-line eslint/max-params -- `sizes` follows the optional clock every URL builder here ends with.
 export function authorThumbnails(
 	origin: string,
 	image: string | null,
 	now?: number,
+	sizes: readonly number[] = AUTHOR_SIZES,
 ): { url: string; width: number; height: number }[] {
 	if (image === null || image === '') {
 		return []
@@ -43,7 +48,7 @@ export function authorThumbnails(
 	const path = source.pathname.replace(/^\/img\/usr/u, '').replace(/^\/ggpht/u, '')
 	const clean = path.replace(/[=]s\d+[^/]*$/u, '')
 
-	return [32, 48, 76, 100, 176, 512].map((size) => ({
+	return sizes.map((size) => ({
 		url: auxUrl(origin, `/ggpht${clean}=s${size}`, now),
 		width: size,
 		height: size,

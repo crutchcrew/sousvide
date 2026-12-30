@@ -112,15 +112,7 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 	 * the feed was loaded in one: it recorded no impressions, so the click would go to an older one.
 	 * The feed is a partial that arrives after page load, so one delegated listener serves it.
 	 */
-	let bound = false
-
 	function bind() {
-		if (bound) {
-			return
-		}
-
-		bound = true
-
 		document.addEventListener('click', (e: Event) => {
 			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
 			const link = (e.target as Element).closest<HTMLAnchorElement>(
@@ -195,21 +187,31 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 		}
 	}
 
-	document.addEventListener('astro:page-load', async () => {
-		bind()
+	// The container whose feed was asked for, so that one page asks once.
+	let current: HTMLElement | null = null
 
+	function showFeed(): void {
 		const container = document.querySelector<HTMLElement>('[data-home-feed]')
 
 		// With pages loaded the visitor came back to it: the feed they left was put in before the swap.
-		if (!container || container.dataset.loadedPages !== undefined) {
+		if (!container || container === current || container.dataset.loadedPages !== undefined) {
 			return
 		}
+
+		current = container
 
 		// Going back shows the same feed, so a video seen next to the one opened is still there.
 		keepLists()
 		placeholder = [...container.childNodes].map((node) => node.cloneNode(true))
-		await loadFeed(container)
-	})
+		loadFeed(container)
+	}
+
+	bind()
+
+	// Right away on a full load, where `astro:page-load` waits for every image and stylesheet.
+	showFeed()
+
+	document.addEventListener('astro:page-load', showFeed)
 
 	document.addEventListener('click', async (event) => {
 		const retry = event.target instanceof Element && event.target.closest('[data-home-feed-retry]')

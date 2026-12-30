@@ -1,6 +1,6 @@
 /** Text of the drop zone and its files; `{size}` and `{name}` stand for the formatted size and the file's name. */
 export interface FileUploadStrings {
-	/** Accessible name of the empty drop zone. */
+	/** Accessible name of the empty drop zone. Starts with its headline, so voice control finds it by what it shows. */
 	dropzone: string
 	/** Headline while files are dragged over the zone. */
 	drop: string
