@@ -62,13 +62,21 @@
 	<Menu>
 		<MenuTrigger>
 			{#snippet child({ props })}
-				<Button {...props} variant="secondary" aria-label={label} class="max-md:w-9 max-md:px-0">
+				<!-- Below desktop the open search covers the row up to a button of the icon's width. -->
+				<Button
+					{...props}
+					variant="secondary"
+					aria-label={label}
+					class="max-desktop:group-data-search-open/header:w-9 max-desktop:group-data-search-open/header:px-0 max-md:w-9 max-md:px-0"
+				>
 					{#if unknown}
 						<CircleHelpIcon class="size-4.5" strokeWidth={1.75} aria-hidden="true" />
 					{:else}
 						<VenetianMaskIcon class="size-4.5" strokeWidth={1.75} aria-hidden="true" />
 					{/if}
-					<span class="max-md:hidden">{unknown ? label : 'Private'}</span>
+					<span class="max-desktop:group-data-search-open/header:hidden max-md:hidden">
+						{unknown ? label : 'Private'}
+					</span>
 				</Button>
 			{/snippet}
 		</MenuTrigger>

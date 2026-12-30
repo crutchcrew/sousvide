@@ -36,9 +36,12 @@ const signIn = signInUrl(Astro.url)
 const report = user !== null && channel !== null ? aislistReportState(channel.id) : null
 ---
 
-{/* Phone: the channel row spans the width and the actions take their own row. Tablet: one row. */}
-<div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 tablet:max-desktop:flex-nowrap tablet:max-desktop:gap-x-4">
-	<div class="flex min-w-0 items-center gap-3 max-tablet:basis-full tablet:max-desktop:flex-auto">
+{/*
+ * Phone: the channel row spans the width and the actions take their own row. Desktop: one row. Between them
+ * watch-bar.client.ts moves the actions to the header, and their place here goes with them.
+ */}
+<div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+	<div class="flex min-w-0 items-center gap-3 max-tablet:basis-full">
 		<Avatar src={channel?.avatarUrl ?? undefined} name={channel?.name ?? undefined} size="sm" />
 		<div class="flex min-w-0 flex-col max-tablet:flex-auto">
 			{channel && (
@@ -66,36 +69,45 @@ const report = user !== null && channel !== null ? aislistReportState(channel.id
 			/>
 		)}
 	</div>
-	<Toolbar role="toolbar" aria-label="Video actions" class="flex-nowrap max-tablet:basis-full">
-		<LikeButton
-			client:load
-			videoId={id}
-			initialRating={viewer?.rating ?? 0}
-			likeCount={likes === null ? null : formatCompact(likes)}
-			dislikeCount={dislikes === null ? null : formatCompact(dislikes)}
-			isAuthenticated={user !== null}
-			signInHref={signIn}
-		/>
-		<SaveToPlaylist
-			client:load
-			presentation="menu"
-			videoId={id}
-			initialSaved={viewer?.playlists.includes('WL') ?? false}
-			isAuthenticated={user !== null}
-			signInHref={signIn}
-		/>
-		<MoreButton
-			client:load
-			videoId={id}
-			title={video?.title ?? null}
-			transcriptMatches={pluralMessage((inputs) =>
-				m.transcript_matches({ ...inputs, matches: '{matches}' }),
-			)}
-			channelId={channel?.id ?? null}
-			channelName={channel?.name ?? null}
-			{report}
-			shareUrl={shareUrl}
-			isAuthenticated={user !== null}
-		/>
-	</Toolbar>
+	{/* Gone once the script has moved the toolbar to the header (watch-bar.client.ts), so without script the actions stay here at every width. */}
+	<div data-watch-actions-home class="not-has-[[data-watch-actions]]:hidden max-tablet:basis-full">
+		<Toolbar role="toolbar" aria-label="Video actions" data-watch-actions class="flex-nowrap">
+			<LikeButton
+				client:load
+				videoId={id}
+				initialRating={viewer?.rating ?? 0}
+				likeCount={likes === null ? null : formatCompact(likes)}
+				dislikeCount={dislikes === null ? null : formatCompact(dislikes)}
+				isAuthenticated={user !== null}
+				signInHref={signIn}
+			/>
+			<SaveToPlaylist
+				client:load
+				presentation="menu"
+				videoId={id}
+				initialSaved={viewer?.playlists.includes('WL') ?? false}
+				isAuthenticated={user !== null}
+				signInHref={signIn}
+			/>
+			<MoreButton
+				client:load
+				videoId={id}
+				title={video?.title ?? null}
+				transcriptMatches={pluralMessage((inputs) =>
+					m.transcript_matches({ ...inputs, matches: '{matches}' }),
+				)}
+				channelId={channel?.id ?? null}
+				channelName={channel?.name ?? null}
+				{report}
+				shareUrl={shareUrl}
+				isAuthenticated={user !== null}
+			/>
+		</Toolbar>
+	</div>
 </div>
+
+<script>
+	import { trackWatchBar } from './watch-bar.client'
+
+	trackWatchBar()
+</script>

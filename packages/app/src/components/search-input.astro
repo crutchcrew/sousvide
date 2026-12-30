@@ -4,7 +4,7 @@ import type { HTMLAttributes } from 'astro/types'
 
 import SearchSuggestions from './search-suggestions.astro'
 
-/* The header's search (`md`, folded below 426 px) or the search page's (`lg`). */
+/* The header's search (`md`, folded below desktop) or the search page's (`lg`). */
 type Props = Omit<HTMLAttributes<'form'>, 'action'> & {
 	size?: 'md' | 'lg'
 	/**
@@ -122,15 +122,11 @@ const query = pathname === action ? (searchParams.get('q') ?? '') : ''
 
 			&[data-size='md'] {
 				display: none;
-				width: calc(var(--spacing) * 60);
+				width: calc(var(--spacing) * 85);
 				height: calc(var(--spacing) * 10);
 
-				@variant xs {
+				@variant desktop {
 					display: flex;
-				}
-
-				@variant md {
-					width: calc(var(--spacing) * 85);
 				}
 
 				@variant lg {

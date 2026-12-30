@@ -172,7 +172,7 @@ const ticket = plays
 	share={!error && watch && video ? watchShareMeta({ ...watch, video }, Astro.url) : null}
 >
 	{error ? (
-		<Page>
+		<Page data-watch-page>
 			<ErrorState level={1} title={ERRORS[error].title} description={ERRORS[error].description}>
 				<Button slot="actions" size="lg" variant="outline" href="/">
 					Go home
@@ -186,7 +186,7 @@ const ticket = plays
 			<Page
 				size="full"
 				class="group/watch relative gap-0 p-0 [--header:3.5rem] md:pb-12 md:[--header:4rem] lg:pb-16"
-				data-header-tone="media"
+				data-watch-page
 				data-watch-focus={plays ? 'off' : undefined}
 			>
 				{/* The black band the header sits on, behind the ambient glow (-z-10). It only appears in the light theme; the dark theme shows the page background. It stops at the video's bottom edge, above the 3px strip, so the seek bar sits on the page. Stations keep the strip too, with nothing in it. */}

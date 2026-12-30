@@ -112,4 +112,23 @@ test.describe('private session indicator', () => {
 		await expect(search).toBeHidden()
 		await expect(banner.getByRole('button', { name: 'Search', exact: true })).toBeFocused()
 	})
+
+	test('the indicator gives its label up for the open search on a tablet', async () => {
+		await page.setViewportSize({ width: 834, height: 1112 })
+		await signUp(page, instance.database)
+		await startPrivate(page)
+
+		const banner = page.getByRole('banner')
+		const text = indicator(page).getByText('Private', { exact: true })
+
+		await expect(text).toBeVisible()
+		await banner.getByRole('button', { name: 'Search', exact: true }).click()
+		await expect(banner.getByRole('combobox', { name: 'Search' })).toBeFocused()
+		await expect(text).toBeHidden()
+
+		const form = await page.locator('#header-search').boundingBox()
+		const mask = await indicator(page).boundingBox()
+
+		expect((form?.x ?? 0) + (form?.width ?? 0)).toBeLessThanOrEqual(mask?.x ?? 0)
+	})
 })
