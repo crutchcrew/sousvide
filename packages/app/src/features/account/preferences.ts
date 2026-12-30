@@ -24,6 +24,11 @@ export const historyPreferenceFields = {
 	savePlayerPosition: booleanField,
 }
 
+/** The "Search suggestions" checkbox of Settings → Recommendations. */
+export const searchPreferenceFields = {
+	searchSuggestions: booleanField,
+}
+
 /** The "Hide watched" checkbox of the subscriptions feed. */
 export const feedPreferenceFields = {
 	hideWatched: booleanField,

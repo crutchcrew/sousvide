@@ -7,15 +7,18 @@ import { mock, type Mock } from 'bun:test'
 
 import { Window } from 'happy-dom'
 
-import type { PlayerBackend } from '../../src/backend'
-import type { PlayerEvents } from '../../src/engine/engine'
+import type { Player, PlayerEvents } from '../../src/engine/engine'
 
 /** The engines made so far, oldest first. */
 export const engines: FakeEngine[] = []
 
+type EngineArguments = ConstructorParameters<typeof Player>
+
 class FakeEngine {
 	public readonly load: Mock<(videoId: string, startTime?: number) => Promise<void>>
 	public readonly events: PlayerEvents
+	/** What the player says about keeping and resuming the video's position. */
+	public readonly positions: EngineArguments[4]
 	public readonly dispose = mock(async () => {
 		// Nothing loaded, so nothing to release.
 	})
@@ -35,8 +38,11 @@ class FakeEngine {
 
 	public readonly position: Mock<() => number | null>
 
-	public constructor(video: HTMLVideoElement, _backend: PlayerBackend, events: PlayerEvents = {}) {
+	public constructor(...args: EngineArguments) {
+		const { 0: video, 2: events = {}, 4: positions } = args
+
 		this.events = events
+		this.positions = positions
 		this.position = mock(() => video.currentTime)
 		this.load = mock(async () => {
 			events.onStatus?.('ready')

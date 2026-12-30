@@ -16,6 +16,34 @@ Para trazer o histórico de outro app, veja [importe seus dados](subscriptions.m
 instância guarda no máximo 50.000 entradas de histórico por usuário, mantendo as mais recentes; veja
 [limites de taxa e de tamanho](../operate/limits.md).
 
+## Sessão privada
+
+Para assistir a algo sem que fique registrado, abra o menu da conta e escolha **Start private
+session**. Ela vale só para aquela aba, mesmo ao mudar de página ou recarregar, até você abrir
+**Private** (um ícone de máscara em telas estreitas) no cabeçalho e escolher **End private
+session**. Suas configurações não mudam e suas outras abas continuam registrando.
+
+Durante a sessão, os vídeos que você assiste não entram no histórico, as posições salvas ficam como
+estavam e nada do que você vê ou abre no feed inicial afeta suas recomendações. O que já estava em
+andamento quando você iniciou a sessão, como uma posição sendo salva ou o feed inicial carregando,
+ainda é registrado. Um vídeo assistido na sessão continua sem registro depois que ela termina, até
+você abri-lo de novo. Um link aberto em uma nova aba não é privado e é registrado como de costume.
+Uma aba duplicada também pode começar privada: veja se **Private** aparece no cabeçalho.
+
+Se o navegador bloquear o armazenamento da aba, o aplicativo não consegue saber se ela é privada. O
+cabeçalho mostra então **Not recording** (um ponto de interrogação em telas estreitas), e nada é
+registrado naquela aba até você abri-lo e escolher **Record in this tab**. Isso funciona quando o
+navegador permite o armazenamento.
+
+Uma sessão privada não torna você anônimo. Ela não cobre:
+
+- O histórico do seu navegador.
+- Os logs do servidor e de um proxy na frente dele, nem os detalhes de vídeos que o servidor guarda em
+  cache para todos.
+- As requisições do servidor ao YouTube e a outros serviços.
+- O que você faz de propósito: salvar, curtir, ocultar ou se inscrever, **Mark as watched** e mudar as
+  configurações.
+
 ## Curtidas e Watch Later
 
 Curta um vídeo com o botão de curtir abaixo do player. Os vídeos curtidos aparecem em **Liked**.
