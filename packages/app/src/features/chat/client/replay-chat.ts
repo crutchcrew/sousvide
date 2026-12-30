@@ -1,0 +1,177 @@
+import type { Playhead } from '#/lib/playhead'
+
+import type { ChatItem, ChatPage } from '../shared/chat'
+import { ChatFeed } from './chat-feed'
+import { addItems } from './chat-lines'
+
+/** How far ahead of the playhead the messages are fetched. */
+const AHEAD_MS = 15_000
+
+/** A jump forward past this starts over; a shorter one shows what it skipped. */
+const JUMP_MS = 60_000
+
+/** An engine may correct its clock by a fraction of a second. Only more than this is a seek back. */
+const JITTER_MS = 1000
+
+/** The fastest a held player plays. Getting further than that between two reports is a seek forward. */
+const MAX_RATE = 3
+
+/** A playing player reports several times a second, so a longer silence is a stall. */
+const REPORT_MS = 1000
+
+/** How far ahead of that rate a report may be, as neither clock is exact. */
+const SLACK_MS = 250
+
+/** Seeks forward are one jump until this much has been played after the last of them. */
+const SETTLED_MS = 5000
+
+function offsetOf(item: ChatItem): number {
+	return item.offsetMs ?? 0
+}
+
+/**
+ * The chat of a past stream. It has no clock of its own: every `follow` shows the messages the player
+ * has reached and asks for the next page when they run short, so a paused player asks for nothing.
+ */
+export class ReplayChat extends ChatFeed {
+	/** Fetched, and not reached yet; oldest first. */
+	#ahead: ChatItem[] = []
+
+	/** The offset the pages reach to; null before the first one. */
+	#fetchedTo: number | null = null
+
+	/** Unix milliseconds until which a page that got no further holds up the next one. */
+	#idleUntil = 0
+
+	/** The time the messages on screen belong to. */
+	#timeMs: number | null = null
+
+	/** The furthest time shown since the last restart, so small steps back add up to a seek. */
+	#shownToMs = 0
+
+	/** Unix milliseconds of when the player got to `#timeMs`. */
+	#movedAt = 0
+
+	/** Where the jump that is under way began, so small steps forward add up to one; null outside a jump. */
+	#jumpFrom: number | null = null
+
+	/** How much was played since the last step of that jump. */
+	#playedMs = 0
+
+	/** The player's time, which moves on while nobody can see the chat. */
+	#playerMs: number | null = null
+
+	#paused = true
+
+	public follow({ seconds, paused }: Pick<Playhead, 'seconds' | 'paused'>): void {
+		this.#paused = paused
+		this.#playerMs = seconds * 1000
+
+		/* Out of sight `#timeMs` stays, so coming back is a seek like any other. */
+		if (this.active) {
+			this.#moveTo(this.#playerMs)
+		}
+	}
+
+	protected resumed(): void {
+		if (this.#playerMs !== null) {
+			this.#moveTo(this.#playerMs)
+		}
+	}
+
+	protected received({ items, waitMs }: ChatPage, anew: boolean, timeMs: number | null): void {
+		/* Asked for past what was fetched, so deletions in between may be missing. */
+		if (anew && this.#fetchedTo !== null && (timeMs ?? 0) > this.#fetchedTo) {
+			this.#clear()
+		}
+
+		this.#ahead = [...this.#ahead, ...items].toSorted((a, b) => offsetOf(a) - offsetOf(b))
+
+		const last = this.#ahead.at(-1)
+
+		/* A page that got further may be followed at once; one that didn't waits as long as it was told to. */
+		if (last !== undefined && offsetOf(last) > (this.#fetchedTo ?? -1)) {
+			this.#fetchedTo = offsetOf(last)
+			this.nextAt = 0
+		} else {
+			this.#idleUntil = Date.now() + waitMs
+		}
+	}
+
+	protected settled(): void {
+		if (this.#timeMs !== null) {
+			this.#moveTo(this.#timeMs)
+		}
+	}
+
+	#moveTo(timeMs: number): void {
+		const last = this.#timeMs
+
+		if (last !== null && last !== timeMs) {
+			this.#trackJump(last, timeMs)
+
+			if (timeMs < this.#shownToMs - JITTER_MS || timeMs > (this.#jumpFrom ?? last) + JUMP_MS) {
+				this.#restart()
+			}
+		}
+
+		if (last !== timeMs) {
+			this.#timeMs = timeMs
+			this.#movedAt = Date.now()
+		}
+
+		this.#shownToMs = Math.max(this.#shownToMs, timeMs)
+
+		const next = this.#ahead.findIndex((item) => offsetOf(item) > timeMs)
+		const count = next === -1 ? this.#ahead.length : next
+
+		if (count > 0) {
+			this.setLines(addItems(this.lines, this.#ahead.slice(0, count)))
+			this.#ahead = this.#ahead.slice(count)
+		}
+
+		if (
+			!this.#paused &&
+			(this.#fetchedTo === null || this.#fetchedTo < timeMs + AHEAD_MS) &&
+			Date.now() >= Math.max(this.nextAt, this.#idleUntil)
+		) {
+			// oxlint-disable-next-line eslint/no-void -- `load` never rejects.
+			void this.load(timeMs)
+		}
+	}
+
+	/** Begins a jump at the first seek forward, and ends it once the player has played on for a while. */
+	#trackJump(last: number, timeMs: number): void {
+		const elapsed = Math.min(Date.now() - this.#movedAt, REPORT_MS)
+		const playable = this.#paused ? 0 : elapsed * MAX_RATE + SLACK_MS
+
+		if (timeMs - last > playable) {
+			this.#jumpFrom ??= last
+			this.#playedMs = 0
+
+			return
+		}
+
+		this.#playedMs += Math.max(0, timeMs - last)
+
+		if (this.#playedMs >= SETTLED_MS) {
+			this.#jumpFrom = null
+		}
+	}
+
+	/** From the first token again: the only one that opens at any time of the video. */
+	#restart(): void {
+		this.cancel()
+		this.cursor = this.firstCursor
+		this.#idleUntil = 0
+		this.#shownToMs = 0
+		this.#jumpFrom = null
+		this.#clear()
+	}
+
+	#clear(): void {
+		this.#fetchedTo = null
+		this.#ahead = []
+		this.setLines([])
+	}
+}

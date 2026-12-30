@@ -4,9 +4,12 @@ import type { PlayerState } from './player.state'
 import { isCharacterKey, shortcutKey, usesOptionKey } from './shortcut-keys'
 import { PLAYER_SHORTCUTS, type Shortcut } from './shortcuts'
 
+/** The player's keys that scroll a focused log, such as the live chat; the others still act on the player. */
+const LOG_KEYS = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End'])
+
 /**
  * Whether a key press on `target` belongs to that element (typing, sliders, menus and the buttons
- * that open them), not the player. The seek bar is exempt: its arrows keep skipping by `seekStep`.
+ * that open them, scrolling a log), not the player. The seek bar is exempt: its arrows keep skipping by `seekStep`.
  */
 function ownsKey(target: EventTarget | null, key: string): boolean {
 	if (!(target instanceof HTMLElement)) {
@@ -19,6 +22,10 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
 
 	// A menu trigger only takes ArrowDown (it opens the menu); the other arrows still seek and set volume.
 	if (key === 'ArrowDown' && target.closest('[aria-haspopup="menu"]')) {
+		return true
+	}
+
+	if (LOG_KEYS.has(key) && target.closest('[role="log"]')) {
 		return true
 	}
 

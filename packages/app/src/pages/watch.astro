@@ -5,6 +5,7 @@ import { ErrorState } from '@sousvide/ui/error-state'
 import { Page } from '@sousvide/ui/page'
 import { PlayerNotice } from '@sousvide/ui/player-notice'
 
+import ChatSection from '#/features/chat/client/chat-section.astro'
 import CommentsSection from '#/features/comments/client/comments-section.astro'
 import { loadQueue } from '#/features/library/server/queue'
 import QueuePanel from '#/features/player/client/queue-panel.svelte'
@@ -283,11 +284,15 @@ const ticket = plays
 						shuffleOnStart={Astro.url.searchParams.get('shuffle') === '1'}
 					/>
 					<WatchDescription video={video} />
-					<CommentsSection
-						videoId={watch.id}
-						channelName={watch.channel?.name ?? ''}
-						live={video.live?.now === true}
-					/>
+					{plays && video.chat && <ChatSection videoId={watch.id} chat={video.chat} />}
+					{/* A live chat stands in for the comments, which a stream in progress doesn't have. */}
+					{!(plays && video.chat?.isReplay === false) && (
+						<CommentsSection
+							videoId={watch.id}
+							channelName={watch.channel?.name ?? ''}
+							live={video.live?.now === true}
+						/>
+					)}
 				</div>
 			</Page>
 		)

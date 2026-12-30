@@ -1,0 +1,93 @@
+{
+	"contents": {
+		"twoColumnWatchNextResults": {
+			"results": {
+				"results": {
+					"contents": [
+						{
+							"videoPrimaryInfoRenderer": {}
+						}
+					]
+				}
+			},
+			"conversationBar": {
+				"liveChatRenderer": {
+					"continuations": [
+						{
+							"reloadContinuationData": {
+								"continuation": "0ofMyAOEARpeQ2lrcUp3b1lWVU5G%3D%3D",
+								"clickTrackingParams": "CE0QxqYCIhMI"
+							}
+						}
+					],
+					"header": {
+						"liveChatHeaderRenderer": {
+							"viewSelector": {
+								"sortFilterSubMenuRenderer": {
+									"subMenuItems": [
+										{
+											"title": "Top chat",
+											"selected": true,
+											"continuation": {
+												"reloadContinuationData": {
+													"continuation": "0ofMyAOEARpeQ2lrcUp3b1lWVU5G%3D%3D"
+												}
+											}
+										},
+										{
+											"title": "Live chat",
+											"selected": false,
+											"continuation": {
+												"reloadContinuationData": {
+													"continuation": "allMessagesToken"
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"initialDisplayState": "LIVE_CHAT_DISPLAY_STATE_EXPANDED",
+					"clientMessages": {
+						"reconnectMessage": {
+							"runs": [
+								{
+									"text": "Chat disconnected. Please wait while we try to reconnect you."
+								}
+							]
+						},
+						"unableToReconnectMessage": {
+							"runs": [
+								{
+									"text": "Unable to connect to chat."
+								}
+							]
+						},
+						"fatalError": {
+							"runs": [
+								{
+									"text": "Chat failed to load."
+								}
+							]
+						},
+						"reconnectedMessage": {
+							"runs": [
+								{
+									"text": "You're back!"
+								}
+							]
+						},
+						"genericError": {
+							"runs": [
+								{
+									"text": "Unknown error."
+								}
+							]
+						}
+					}
+				}
+			}
+		}
+	}
+}
