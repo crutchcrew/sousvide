@@ -7,12 +7,17 @@
 
 	import { patchWatch } from './watch-parts'
 
+	/** Whether to record this video: not once it played in a private session. */
+	let { records }: { records: (videoId: string) => boolean } = $props()
+
 	const player = getPlayerContext()
 
 	$effect(() =>
 		player.on('firstplaying', ({ videoId }) => {
-			// oxlint-disable-next-line eslint/no-void -- History is best effort.
-			void patchWatch(videoId, { played: true })
+			if (records(videoId)) {
+				// oxlint-disable-next-line eslint/no-void -- History is best effort.
+				void patchWatch(videoId, { played: true })
+			}
 		}),
 	)
 </script>
