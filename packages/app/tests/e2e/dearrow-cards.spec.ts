@@ -6,11 +6,16 @@ import { join } from 'node:path'
 import { execPath } from 'node:process'
 
 import { expect, test, type Page } from '@playwright/test'
+import { type } from 'arktype'
 
 import { cardVideos } from './setup/dearrow-card-videos'
 import { register } from './setup/helpers'
 
 const { subscribed, found } = cardVideos
+
+const searchAnswer = type({
+	items: type({ item: { title: 'string', 'originalTitle?': 'string' } }).array(),
+})
 
 /** Runs `visit` against an instance of its own, whose YouTube and DeArrow are `setup/dearrow-cards.ts`. */
 async function withStubbedDeArrow(
@@ -92,6 +97,16 @@ test.describe('DeArrow titles on cards', () => {
 
 				await expect(result).toHaveText(found[titles])
 				await expect(result).toHaveAttribute('title', found.original)
+
+				const response = await page.request.get('/api/search?q=showers')
+
+				expect(response.ok()).toBe(true)
+
+				const { items } = searchAnswer.assert(await response.json())
+
+				expect(items.map(({ item }) => [item.title, item.originalTitle])).toEqual([
+					[found[titles], titles === 'voted' ? found.original : undefined],
+				])
 			}
 
 			await register(page)
