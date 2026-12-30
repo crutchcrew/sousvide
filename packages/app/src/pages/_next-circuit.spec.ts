@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
+import type { APIRoute } from 'astro'
 import type { Innertube } from 'youtubei.js'
 
 import { getComments } from '#/features/comments/server/comments'
+import * as poTokenModule from '#/features/player/server/po-token'
 import { searchPage } from '#/features/search/server/search'
 import { circuitStates, guard } from '#/server/upstream'
 import { fetchRelatedVideos } from '#/server/video'
@@ -10,6 +12,11 @@ import { fetchVideoDocument } from '#/server/video-document'
 import { fetchWatchNext } from '#/server/watch-next'
 import * as youtubeModule from '#/server/youtube'
 import { documentPlayerFactory } from '#tests/factories/video-document'
+import { apiContextStub } from '#tests/setup/astro'
+
+import { GET } from './readyz'
+
+const handleReadyz: APIRoute = GET
 
 const timeout = new DOMException('The operation timed out.', 'TimeoutError')
 
@@ -40,6 +47,12 @@ async function loadDocument(videoId: string) {
 		probe: async () => 'unknown',
 		loadInfo: async () => null,
 	})
+}
+
+async function readyzStatus(): Promise<number> {
+	const response = await handleReadyz(apiContextStub(new Request('http://localhost/readyz')))
+
+	return response.status
 }
 
 describe('the /next circuit', () => {
@@ -73,6 +86,24 @@ describe('the /next circuit', () => {
 			'innertube-player': 'closed',
 		})
 		expect(await searchPage('cats')).toMatchObject({ videos: [] })
+	})
+
+	it('keeps /readyz healthy while only the /next circuit is open', async () => {
+		spyOn(poTokenModule, 'minterStatus').mockReturnValue('ready')
+
+		// The database and migrations pass too, so only a circuit can change the answer below.
+		expect(await readyzStatus()).toBe(200)
+
+		await Promise.allSettled(
+			videoIds.map(async () =>
+				guard('innertube-next', async () => {
+					throw timeout
+				}),
+			),
+		)
+
+		expect(circuitStates()['innertube-next']).toBe('open')
+		expect(await readyzStatus()).toBe(200)
 	})
 
 	it('still asks for /next while the browse circuit is open', async () => {
