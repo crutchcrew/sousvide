@@ -19,12 +19,19 @@ export const FetchingChannels = story({
 
 export const WithoutLabel = story({
 	title: 'Without label',
-	description: 'An empty label hides the label row.',
-	args: { value: 0.64, label: '' },
+	description:
+		'An empty label hides the label row; `aria-label` names the bar ("Progress" by default).',
+	args: { value: 0.64, label: '', 'aria-label': 'Importing subscriptions' },
 })
 
 export const Indeterminate = story({
 	title: 'Indeterminate',
 	description: 'A null value pulses while progress is unknown.',
 	args: { value: null, label: 'Preparing your feed…' },
+})
+
+export const Translated = story({
+	title: 'Translated',
+	description: '`locale` formats the percentage ("64 %").',
+	args: { value: 0.64, label: 'Abos werden importiert', locale: 'de' },
 })

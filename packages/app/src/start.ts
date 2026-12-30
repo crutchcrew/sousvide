@@ -26,6 +26,7 @@ import { isAnnouncablePort } from './server/bonjour-records'
 import { config } from './server/config'
 import { createEarlyShutdown } from './server/early-shutdown'
 import { adapterPort, startHttpRedirect } from './server/http-redirect'
+import { loadPrecompressedAssets } from './server/precompressed-assets'
 import { isShutdownRequested, onProcessShutdown } from './server/shutdown-hooks'
 
 // Process entry (`bun src/start.ts`).
@@ -95,9 +96,8 @@ const autostart = env.ASTRO_NODE_AUTOSTART
 const guardColdShutdown =
 	config.bonjour !== undefined && isAnnouncablePort(port) && autostart !== 'disabled'
 
-if (guardColdShutdown) {
-	env.ASTRO_NODE_AUTOSTART = 'disabled'
-}
+// Started below instead, with this file's request listener in front of the adapter's.
+env.ASTRO_NODE_AUTOSTART = 'disabled'
 
 // oxlint-disable-next-line typescript/no-unsafe-assignment -- Astro emits this file from the Node adapter server entry.
 const entry: typeof nodeAdapter = await import(
@@ -106,12 +106,17 @@ const entry: typeof nodeAdapter = await import(
 
 let serverDone: Promise<void> | undefined
 
-if (guardColdShutdown) {
-	if (autostart === undefined) {
-		delete env.ASTRO_NODE_AUTOSTART
-	} else {
-		env.ASTRO_NODE_AUTOSTART = autostart
-	}
+if (autostart === undefined) {
+	delete env.ASTRO_NODE_AUTOSTART
+} else {
+	env.ASTRO_NODE_AUTOSTART = autostart
+}
+
+if (autostart !== 'disabled') {
+	const negotiateAsset = await loadPrecompressedAssets(
+		new URL('../dist/client/_astro/', import.meta.url),
+		'/_astro/',
+	)
 
 	const { server, done } = entry.startServer()
 
@@ -124,7 +129,7 @@ if (guardColdShutdown) {
 
 	httpServer.removeAllListeners('request')
 	httpServer.on('request', (request: IncomingMessage, response: ServerResponse) => {
-		if (isShutdownRequested()) {
+		if (guardColdShutdown && isShutdownRequested()) {
 			response.writeHead(503, {
 				'Retry-After': '5',
 				Connection: 'close',
@@ -135,6 +140,8 @@ if (guardColdShutdown) {
 
 			return
 		}
+
+		negotiateAsset(request, response)
 
 		// The standalone listener uses the runtime host and port when constructing requests.
 		for (const listener of listeners) {

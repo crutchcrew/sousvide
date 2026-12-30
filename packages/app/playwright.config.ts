@@ -26,6 +26,8 @@ const docsPort = env.E2E_DOCS_PORT ?? '4401'
 
 env.E2E_WEBSITE_PORT ??= '4402'
 
+env.E2E_DEARROW_PORT ??= '4403'
+
 // The nightly playback run (`--grep @youtube`) doesn't touch the docs or the website, so it skips their servers.
 const nightly = argv.some(
 	(argument, index) =>
@@ -70,6 +72,16 @@ const websiteServer: WebServer = {
 	timeout: 30_000,
 }
 
+// Stands in for DeArrow, so no run asks the real one and the voted title never changes.
+const dearrowServer: WebServer = {
+	command: 'bun ./tests/e2e/setup/serve-dearrow.ts',
+	url: `http://127.0.0.1:${env.E2E_DEARROW_PORT}/health`,
+	reuseExistingServer: false,
+	stdout: 'pipe',
+	stderr: 'pipe',
+	timeout: 30_000,
+}
+
 const halfCores = Math.floor(availableParallelism() / 2)
 
 const workers = env.CI === undefined ? Math.min(4, Math.max(2, halfCores)) : 2
@@ -90,9 +102,12 @@ export default defineConfig({
 		baseURL,
 		trace: 'retain-on-failure',
 		...devices['Desktop Chrome'],
+		// The specs find elements by their English text, whatever language the machine is set to
+		locale: 'en-US',
 		launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
 	},
 	webServer: [
+		dearrowServer,
 		{
 			// Playwright starts webServer before its globalSetup hook. Reset the DB here, before Bun opens it.
 			command: 'bun ./tests/e2e/setup/global-setup.ts && bun ./src/start.ts',
@@ -107,10 +122,11 @@ export default defineConfig({
 				SOUSVIDE_DATABASE_PATH: env.E2E_DATABASE_PATH,
 				SOUSVIDE_ACCESS: 'public',
 				SOUSVIDE_REGISTRATION: 'open',
+				SOUSVIDE_DEARROW_URL: `http://127.0.0.1:${env.E2E_DEARROW_PORT}`,
 				// Registration is limited to three per address; a spec that needs one more sends its own address.
 				SOUSVIDE_TRUST_PROXY: '127.0.0.1',
-				// Offers the unfinished Arabic catalog, for i18n.spec.ts
-				E2E_LOCALES: 'ar',
+				// Offers the unfinished catalogs, for i18n.spec.ts and docs.spec.ts, and the generated test languages, for pseudo-locale.spec.ts
+				E2E_LOCALES: 'ar,de,en-XA,en-XB',
 			},
 		},
 		...(nightly ? [] : [docsServer, websiteServer]),

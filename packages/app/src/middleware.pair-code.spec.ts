@@ -1,29 +1,7 @@
 import { beforeAll, describe, expect, it, mock } from 'bun:test'
 
-import { defineMiddleware } from 'astro/middleware'
-
 import { apiContextStub } from '#tests/setup/astro'
-
-import type * as middleware from './middleware'
-
-async function loadMiddleware(): Promise<typeof middleware> {
-	// Suppress process signal registration while importing the real request lifecycle.
-	const previousLifecycle = globalThis.sousvideLifecycle
-
-	globalThis.sousvideLifecycle ??= {
-		draining: false,
-		inFlight: 0,
-		shutdown: async () => {
-			await Promise.resolve()
-		},
-	}
-
-	const loaded = await import('./middleware')
-
-	globalThis.sousvideLifecycle = previousLifecycle
-
-	return loaded
-}
+import { loadMiddleware, mockMiddlewareModules } from '#tests/setup/middleware'
 
 /** What the middleware answers an anonymous page request with this `Sec-Fetch-Site`, and whether the page ran. */
 async function visit(path: string, routePattern: string, site: string) {
@@ -50,14 +28,7 @@ async function visit(path: string, routePattern: string, site: string) {
 }
 
 describe('middleware pairing code from another site', () => {
-	/* The mocks must be in place before the real middleware is imported. */
-	beforeAll(async () => {
-		await mock.module('astro:middleware', () => ({ defineMiddleware }))
-
-		await mock.module('./jobs', () => ({}))
-
-		await mock.module('./server/jobs', () => ({}))
-	})
+	beforeAll(mockMiddlewareModules)
 
 	it.each([
 		['/pair?code=KDBW-TXRM', '/pair', '/pair'],

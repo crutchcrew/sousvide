@@ -1,14 +1,12 @@
 import { expect, test } from '@playwright/test'
 
-import { credentialsFactory } from './setup/factories'
-import { openE2eDb, register, subscribeTo } from './setup/helpers'
+import { openE2eDb, ownAddress, signUp, subscribeTo, userIdOf } from './setup/helpers'
 import { stubWatchPage } from './setup/long-lists'
 
 test.describe('home feed', () => {
 	// Registration is limited to three per address, so each test registers from its own one.
 	test.beforeEach(async ({ page }) => {
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 	})
 
 	test('home feed loads after client-side navigation', async ({ page, baseURL }) => {
@@ -19,19 +17,11 @@ test.describe('home feed', () => {
 			await route.continue()
 		})
 
-		const testUser = credentialsFactory.build()
-		await register(page, testUser)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		// Skipping sets the marker first and then leaves, so wait for the feed before navigating on.
-		await expect(page).toHaveURL(/\/$/u)
+		const testUser = await signUp(page)
 
 		using db = openE2eDb()
 
-		const user = db
-			.query<{ id: string }, [string]>('select id from users where username = ?')
-			.get(testUser.username)
-
-		const userId = user?.id ?? ''
+		const userId = userIdOf(testUser.username)
 
 		expect(userId).not.toBe('')
 
@@ -55,18 +45,11 @@ test.describe('home feed', () => {
 	})
 
 	test('a home feed card keeps the views glyph inline with its count', async ({ page }) => {
-		const testUser = credentialsFactory.build()
-		await register(page, testUser)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		const testUser = await signUp(page)
 
 		using db = openE2eDb()
 
-		const user = db
-			.query<{ id: string }, [string]>('select id from users where username = ?')
-			.get(testUser.username)
-
-		const userId = user?.id ?? ''
+		const userId = userIdOf(testUser.username)
 
 		expect(userId).not.toBe('')
 
@@ -103,10 +86,7 @@ test.describe('home feed', () => {
 	test('a feed that cannot be loaded ends in an error with a retry, not in a skeleton', async ({
 		page,
 	}) => {
-		const testUser = credentialsFactory.build()
-		await register(page, testUser)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		const testUser = await signUp(page)
 		subscribeTo(testUser.username, 'UCHomeFeedFailureTestXYZ')
 
 		let failing = true
@@ -124,13 +104,54 @@ test.describe('home feed', () => {
 		await expect(page.getByRole('heading', { name: 'Nothing new to recommend' })).toBeVisible()
 	})
 
+	test('the feed is asked for once, without waiting for the images of the page', async ({
+		page,
+	}) => {
+		const testUser = await signUp(page)
+		subscribeTo(testUser.username, 'UCHomeFeedStartTestWXYZa')
+
+		const image = Promise.withResolvers<null>()
+		let requests = 0
+		let held = false
+
+		await page.route('**/partials/home-feed', async (route) => {
+			requests += 1
+			await route.continue()
+		})
+		await page.route('**/held.png', async (route) => {
+			held = true
+			await image.promise
+			await route.fulfill({ status: 404 })
+		})
+		await page.route('/', async (route) => {
+			const response = await route.fetch()
+			const html = await response.text()
+			await route.fulfill({
+				response,
+				body: html.replace('</body>', '<img src="/held.png" alt="" /></body>'),
+			})
+		})
+
+		await page.goto('/', { waitUntil: 'commit' })
+		await expect(page.getByRole('heading', { name: 'Nothing new to recommend' })).toBeVisible()
+		expect(held).toBe(true)
+
+		image.resolve(null)
+		await page.waitForLoadState('load')
+		// The page-load event follows the load event, and must not ask again.
+		await page.evaluate(
+			async () =>
+				new Promise((resolve) => {
+					setTimeout(resolve, 200)
+				}),
+		)
+		expect(requests).toBe(1)
+	})
+
 	test('Back shows the feed that was left, and the Home link shows other videos', async ({
 		page,
 	}) => {
-		const testUser = credentialsFactory.build()
-		await register(page, testUser)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		const testUser = await signUp(page)
 
 		const channelIds = Array.from({ length: 30 }, (_, index) =>
 			`UCHomeFeedBackTest${index}`.padEnd(24, 'x'),

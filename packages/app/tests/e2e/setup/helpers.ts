@@ -3,6 +3,8 @@ import { Database } from 'bun:sqlite'
 
 import { expect, type Locator, type Page } from '@playwright/test'
 
+import type { Credentials } from '#tests/factories/credentials'
+
 import { credentialsFactory } from './factories'
 
 // oxlint-disable-next-line typescript/explicit-module-boundary-types
@@ -19,6 +21,24 @@ export async function register(
 	// A new account lands on the onboarding page (ACUX-5).
 	await expect(page).toHaveURL(/\/welcome\/name$/u)
 	await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible()
+}
+
+export async function signUp(
+	page: Page,
+	testUser = credentialsFactory.build(),
+): Promise<Credentials> {
+	await register(page, testUser)
+	await page.getByRole('button', { name: 'Skip setup' }).click()
+	await expect(page).toHaveURL(/\/$/u)
+
+	return testUser
+}
+
+/* Separate addresses keep parallel registrations and sign-ins below the per-address rate limits. */
+export async function ownAddress(page: Page): Promise<void> {
+	const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
+
+	await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
 }
 
 /** Opens the account menu. It is an island: until it hydrates, a click on its button does nothing. */
@@ -84,10 +104,7 @@ export async function signInAsAdmin(page: Page, instance: 'main' | 'docs' = 'mai
 			? [env.E2E_DOCS_ADMIN_USERNAME, env.E2E_DOCS_ADMIN_PASSWORD]
 			: [env.E2E_ADMIN_USERNAME, env.E2E_ADMIN_PASSWORD]
 
-	const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-
-	// The main instance limits sign-ins to five a minute per address and account, so each comes from its own address.
-	await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+	await ownAddress(page)
 	await page.goto('/signin')
 	await page.getByLabel('Username').fill(username ?? '')
 	await page
@@ -138,15 +155,20 @@ export function openE2eDb(): Database {
 	return db
 }
 
+export function userIdOf(username: string): string {
+	using db = openE2eDb()
+
+	return (
+		db.query<{ id: string }, [string]>('select id from users where username = ?').get(username)
+			?.id ?? ''
+	)
+}
+
 /** Gives a registered user one subscription, so the home page builds a feed instead of the start-up prompt. */
 export function subscribeTo(username: string, channelId: string): void {
 	using db = openE2eDb()
 
-	const user = db
-		.query<{ id: string }, [string]>('select id from users where username = ?')
-		.get(username)
-
-	const userId = user?.id ?? ''
+	const userId = userIdOf(username)
 
 	expect(userId).not.toBe('')
 

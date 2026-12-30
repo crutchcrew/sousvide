@@ -1,7 +1,7 @@
 import { file } from 'bun'
 import { describe, expect, it } from 'bun:test'
 
-import { LOCALES } from '../i18n'
+import { LOCALES } from '../i18n/locales'
 import { parseCompare, tradeOffs } from './compare'
 
 const MARKETING = new URL('../../marketing/', import.meta.url).pathname

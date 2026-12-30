@@ -3,6 +3,7 @@ import { Avatar } from '@sousvide/ui/avatar'
 import { Button } from '@sousvide/ui/button'
 import { ListRow } from '@sousvide/ui/list-row'
 
+import { channelPath } from '#/lib/channel-path'
 import type { ListedChannel } from '#/server/hidden'
 import { userPictureUrl } from '#/server/proxy-url'
 
@@ -25,7 +26,7 @@ const { channel, status, showHandle = false, actionLabel, endpoint } = Astro.pro
 
 const name = channel.name ?? channel.id
 
-const href = channel.handle ? `/@${channel.handle}` : `/channel/${channel.id}`
+const href = channelPath(channel)
 
 const date = channel.addedAt.toLocaleDateString('en', { month: 'short', day: 'numeric' })
 ---

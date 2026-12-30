@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import GithubSlugger from 'github-slugger'
 
 import { parsePage, readPages, type Page } from './content'
-import { LOCALES } from './i18n'
+import { LOCALES } from './i18n/locales'
 import { buildLlmsFullTxt } from './llms'
 import { stripInline } from './page-text'
 import { parseMarkdownLink, resolvePageSlug } from './routes'

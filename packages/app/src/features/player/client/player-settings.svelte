@@ -17,6 +17,7 @@
 		type MinimumQuality,
 		type QualityPreference,
 	} from '#/features/player/shared/preferences'
+	import { savePreferences } from '#/lib/save-preferences'
 	import type { SponsorBlockPreferences } from '#/lib/sponsorblock'
 
 	import DeArrowSettings from './dearrow-settings.svelte'
@@ -141,28 +142,20 @@
 		message = 'Saving…'
 
 		try {
-			const response = await fetch('/api/account/preferences', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					playbackDiagnostics,
-					seekStep,
-					keyboardShortcuts,
-					quality,
-					cellularQuality,
-					minimumQuality,
-					/* Absent when the instance has no dislike source, so a hidden switch never saves. */
-					...(props.dislikesAvailable && { showDislikes }),
-					...sponsorblockFields(),
-					/* Like `showDislikes`: a switch the page doesn't show never saves. */
-					...(props.dearrowAvailable && { dearrowTitles, dearrowCasual }),
-					...(props.dearrowAvailable && props.dearrowThumbnailsAvailable && { dearrowThumbnails }),
-				}),
+			await savePreferences({
+				playbackDiagnostics,
+				seekStep,
+				keyboardShortcuts,
+				quality,
+				cellularQuality,
+				minimumQuality,
+				/* Absent when the instance has no dislike source, so a hidden switch never saves. */
+				...(props.dislikesAvailable && { showDislikes }),
+				...sponsorblockFields(),
+				/* Like `showDislikes`: a switch the page doesn't show never saves. */
+				...(props.dearrowAvailable && { dearrowTitles, dearrowCasual }),
+				...(props.dearrowAvailable && props.dearrowThumbnailsAvailable && { dearrowThumbnails }),
 			})
-
-			if (!response.ok) {
-				throw new Error('Could not save your changes')
-			}
 
 			message = 'Changes saved.'
 		} catch (error) {

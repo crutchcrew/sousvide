@@ -1,7 +1,8 @@
 import { env } from 'bun'
 
 import { expect, test } from '@playwright/test'
-import { LANGUAGE_TAGS, LOCALE_NAMES, t, type Locale } from '@sousvide/website/i18n'
+import { t } from '@sousvide/website/i18n'
+import { LANGUAGE_TAGS, LOCALE_NAMES, type Locale } from '@sousvide/website/i18n/locales'
 
 /* GitHub Pages answers every missing path with the website's one 404 page, localized by the path's prefix. */
 test.describe('the website 404 page', () => {

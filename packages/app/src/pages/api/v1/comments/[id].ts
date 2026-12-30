@@ -2,19 +2,13 @@ import { commentsJson } from '#/features/comments/server/comments.invidious'
 import { readComments } from '#/features/comments/server/read'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { INVIDIOUS_JSON, invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 import { isVideoId } from '#/server/youtube'
 
 /* The bucket of the native comments route: the search rule, in a key of its own. */
 export const GET = invidiousRoute(
 	{ access: 'instance', limit: { bucket: 'search', subject: 'user', key: 'comments' } },
-	async (ctx: {
-		request: Request
-		url: URL
-		params: { id?: string }
-		locals: { user: User | null }
-	}) => {
+	async (ctx: InvidiousRouteContext<'id'>) => {
 		const source = queryString(ctx.url, 'source') ?? 'youtube'
 
 		if (source === 'reddit') {

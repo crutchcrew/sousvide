@@ -75,11 +75,22 @@ chapters are also listed under the description. Chapters come from the creator's
 YouTube's automatic chapters. Hovering the seek bar also shows a preview picture of that moment,
 when the video has them.
 
+When YouTube has replay data for the video, a graph over the seek bar shows which parts people go back
+to. It appears while you hover the seek bar, focus it with the keyboard or drag it, and with the
+player's controls on a touch screen. At its peak the tooltip says **Most replayed**. Live streams have
+no graph.
+
 ## Captions and transcript
 
 Choose a caption track under **Captions** in the settings menu; auto-generated tracks are listed
 too. Captions are drawn over the bottom of the picture, at most two lines at a time, and move up
 while the controls show. Live streams have no captions.
+
+**Caption style**, above the tracks, sets the text size (50% to 200%), the text color (white, yellow
+or cyan) and the background opacity. At 0% the text gets a dark outline instead. On a small or
+portrait picture the larger sizes stop growing where the lines would no longer fit. The browser
+remembers the style for every video. The native fullscreen on iPhone follows the caption settings in
+iOS.
 
 **Show transcript** in the more-actions menu below the player lists a caption track as text with
 timestamps, and a language menu appears when the video has more than one track. Click a timestamp to
@@ -115,6 +126,13 @@ The server looks up segments, and your browser never contacts SponsorBlock. An o
 server at another SponsorBlock server or turn the feature off with
 [`SOUSVIDE_SPONSORBLOCK_URL`](../reference/environment-variables.md#sponsorblock). When it is off, the
 SponsorBlock section disappears from player settings. Choose categories in
+[player settings](settings.md#player).
+
+## DeArrow titles
+
+When DeArrow users voted for a better title than YouTube's, the watch page shows theirs. Select **Show
+original title** next to it to see YouTube's, and again to go back. The server looks titles up, and your
+browser never contacts DeArrow. Turn them off with **Use DeArrow titles** in
 [player settings](settings.md#player).
 
 ## Comments

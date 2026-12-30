@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, type Locale } from '#/i18n/index'
+import { DEFAULT_LOCALE, type Locale } from '#/i18n/locales'
 
 /*
  * Site paths: `/` and `/docs/install/docker` for English,

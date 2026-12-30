@@ -1,20 +1,22 @@
 <!-- A button that opens a left-anchored sheet: the docs sidebar on narrow screens, or any navigation. -->
+<script module lang="ts">
+	export const docsMobileNavKeys = ['docs.navigation', 'docs.openMenu', 'docs.closeMenu'] as const
+</script>
+
 <script lang="ts">
 	import { XIcon } from '@lucide/svelte'
 	import { Button } from '@sousvide/ui/button'
 	import { Dialog, DialogContent, DialogTitle } from '@sousvide/ui/dialog'
 	import type { Snippet } from 'svelte'
 
-	import { t, type Locale } from '../i18n'
-
 	let {
-		locale,
-		title = t(locale, 'docs.navigation'),
+		messages,
+		title = messages['docs.navigation'],
 		class: className,
 		children,
 		brand,
 	}: {
-		locale: Locale
+		messages: Record<(typeof docsMobileNavKeys)[number], string>
 		/** The sheet's accessible name. */
 		title?: string
 		class?: string
@@ -72,7 +74,7 @@
 	class={['group/menu max-md:size-11 max-md:min-h-11 pointer-coarse:size-11', className]}
 	aria-haspopup="dialog"
 	aria-expanded={open}
-	aria-label={t(locale, 'docs.openMenu')}
+	aria-label={messages['docs.openMenu']}
 	onclick={() => {
 		dialog?.showModal()
 		open = true
@@ -114,7 +116,7 @@
 				variant="ghost"
 				icon
 				class="pointer-coarse:size-11"
-				aria-label={t(locale, 'docs.closeMenu')}
+				aria-label={messages['docs.closeMenu']}
 				onclick={() => dialog?.close()}
 			>
 				<XIcon aria-hidden="true" class="size-5" />

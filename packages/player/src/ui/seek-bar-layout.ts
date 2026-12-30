@@ -1,4 +1,5 @@
 import { currentChapterIndex } from '../chapters'
+import type { PlayerHeatmap } from '../heatmap'
 
 export interface LayoutChapter {
 	start: number
@@ -134,13 +135,22 @@ export function layoutSeekBar({
 	return { runs, gaps, pieces }
 }
 
-/** What the hover pill names: the label of the segment piece under `time`, else the native chapter. */
+/**
+ * What the hover pill names: the label of the segment piece under `time`, else "Most replayed" inside
+ * the heatmap's `peak`, else the native chapter.
+ */
 export function pieceTitle(
-	layout: SeekBarLayout,
+	{ pieces, peak }: Pick<SeekBarLayout, 'pieces'> & { peak?: PlayerHeatmap['peak'] },
 	chapters: readonly LayoutChapter[],
 	time: number,
 ): string | undefined {
-	const piece = layout.pieces.find(({ start, end }) => time >= start && time < end)
+	const piece = pieces.find(({ start, end }) => time >= start && time < end)
 
-	return piece ? piece.label : chapters[currentChapterIndex(chapters, time)]?.title
+	if (piece) {
+		return piece.label
+	}
+
+	return peak && time >= peak.start && time < peak.end
+		? 'Most replayed'
+		: chapters[currentChapterIndex(chapters, time)]?.title
 }

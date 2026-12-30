@@ -2,18 +2,17 @@
 import { type } from 'arktype'
 
 import { searchPlaylistContract, searchVideoContract } from './search'
-
-const image = type({ '+': 'reject', url: 'string', width: 'number', height: 'number' })
+import { thumbnail } from './thumbnail'
 
 const choice = type({
 	'+': 'reject',
 	text: 'string',
-	'image?': image.array(),
+	'image?': thumbnail.array(),
 	'isCorrect?': 'boolean',
 })
 
-const attachment = type({ '+': 'reject', type: '"image"', imageThumbnails: image.array() })
-	.or({ '+': 'reject', type: '"multiImage"', images: image.array().array() })
+const attachment = type({ '+': 'reject', type: '"image"', imageThumbnails: thumbnail.array() })
+	.or({ '+': 'reject', type: '"multiImage"', images: thumbnail.array().array() })
 	.or({ '+': 'reject', type: '"poll"', totalVotes: 'number', choices: choice.array() })
 	.or({ '+': 'reject', type: '"quiz"', totalVotes: 'number', choices: choice.array() })
 	.or({ '+': 'reject', type: '"unknown"', error: 'string' })
@@ -23,7 +22,7 @@ const attachment = type({ '+': 'reject', type: '"image"', imageThumbnails: image
 export const communityPostContract = type({
 	'+': 'reject',
 	author: 'string',
-	authorThumbnails: image.array(),
+	authorThumbnails: thumbnail.array(),
 	authorId: 'string',
 	authorUrl: 'string',
 	isEdited: 'boolean',

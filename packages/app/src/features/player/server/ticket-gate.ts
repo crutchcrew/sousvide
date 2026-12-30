@@ -90,7 +90,7 @@ export function proxyGate(caller: Caller): Response | null {
 }
 
 /** The parts of the watch document that cost a PO token, a third party or a second YouTube request. */
-const GATED_PARTS = new Set<WatchPart>(['playback', 'ticket', 'segments', 'counts'])
+const GATED_PARTS = new Set<WatchPart>(['playback', 'ticket', 'segments', 'dearrow', 'counts'])
 
 const RATE_LIMITED: WatchPartError = {
 	code: 'RATE_LIMITED',

@@ -1,6 +1,7 @@
 import { Misc, YTNodes } from 'youtubei.js'
 
 import type { VideoCardData } from '#/lib/video-card'
+import { handleFromUrl } from '#/lib/youtube-handle'
 import { fromLockupVideo } from '#/server/video-card'
 import { parseDuration, parseRelativeDate, parseViewCount } from '#/server/youtube'
 
@@ -26,9 +27,6 @@ export function parseGridVideo(node: YTNodes.GridVideo, now = Date.now()): Video
 		(overlay) => overlay.is(YTNodes.ThumbnailOverlayTimeStatus) && overlay.style === 'LIVE',
 	)
 
-	const handle = /^\/@(?<handle>[^/?#]+)/u.exec(author?.endpoint?.metadata.url ?? '')?.groups
-		?.handle
-
 	return fromLockupVideo({
 		id: node.video_id,
 		title: node.title.text ?? '',
@@ -40,7 +38,7 @@ export function parseGridVideo(node: YTNodes.GridVideo, now = Date.now()): Video
 		uploadedAt: parseRelativeDate(node.published.text, now),
 		channelId: author?.id ?? null,
 		channelName: author?.name ?? null,
-		channelHandle: handle ?? null,
+		channelHandle: handleFromUrl(author?.endpoint?.metadata.url),
 		avatarUrl: null,
 	})
 }

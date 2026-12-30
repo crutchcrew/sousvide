@@ -10,7 +10,7 @@ step; the consuming app compiles them.
 | `@sousvide/player/playback`                | The playback document a server resolves for a video, and its SABR session                          |
 | `@sousvide/player/backend`                 | `PlayerBackend`: everything the engine asks the server, which the app wires                        |
 | `@sousvide/player/engine`                  | `Player`, the playback engine on Shaka; the app imports it lazily                                  |
-| `@sousvide/player/engine/storage`          | What the device remembers between videos: volume, protocol, bandwidth, decode limits, ambient glow |
+| `@sousvide/player/engine/storage`          | What the device remembers: volume, caption style, protocol, bandwidth, decode limits, ambient glow |
 | `@sousvide/player/engine/quality`          | Quality levels and the viewer's pick                                                               |
 | `@sousvide/player/engine/captions`         | Caption lines, placement and track choice, drawn by the page                                       |
 | `@sousvide/player/engine/native-captions`  | Captions as a text track, for when the browser shows the video outside the page                    |
@@ -21,6 +21,7 @@ step; the consuming app compiles them.
 | `@sousvide/player/errors`                  | `PlayerError` and `playerInvariant`, which every player failure goes through                       |
 | `@sousvide/player/chapters`                | The `Chapter` type and `currentChapterIndex`                                                       |
 | `@sousvide/player/storyboard`              | The `PlayerStoryboard` type: one level of a video's seek preview frames                            |
+| `@sousvide/player/heatmap`                 | The `PlayerHeatmap` type: how often each moment of a video is replayed                             |
 | `@sousvide/player/transcript`              | The caption cue and track types                                                                    |
 | `@sousvide/player/ump`                     | Readers for UMP varints, the framing of a SABR response                                            |
 | `@sousvide/player/ui/swipe-down`           | How far a touch moves before it counts as a drag, for gestures the page adds around the player     |
@@ -118,6 +119,7 @@ code.
 | `title`          | `string`                                                   | required | The player's accessible name                                                                                                                        |
 | `poster`         | `string`                                                   | required | The image shown while the video loads                                                                                                               |
 | `storyboard`     | `StoryboardSource \| null`                                 | `null`   | The frames `Player.ProgressBarPreview` shows                                                                                                        |
+| `heatmap`        | `PlayerHeatmap \| null`                                    | `null`   | The graph `Player.ProgressBarHeatmap` draws; the seek bar's label says "Most replayed" at its peak                                                  |
 | `captions`       | `readonly TranscriptTrack[]`                               | `[]`     | The video's caption tracks; none without `loadCues`                                                                                                 |
 | `startTime`      | `number`                                                   | none     | Where to start, in seconds; a live stream takes a negative offset from the edge                                                                     |
 | `resumePosition` | `number \| null`                                           | `null`   | Where to resume, in seconds, unless the viewer had all but finished the video. Read only with `localPosition={false}`, and `startTime` wins over it |
@@ -150,6 +152,7 @@ A part takes no props unless the table names them. All of them must sit inside `
 | `Player.QualityBadge`       | `height?: number \| string \| null`           | "HD", "2K" or "4K" for `height`, or for the level playing without it. `Player.Settings` already has one on its gear                                                                                                                              |
 | `Player.ProgressBar`        | `segmentsOnHover?`, `seekHover?`, `children?` | The seek bar along the player's bottom edge, under the row; none on a station. `segmentsOnHover` hides colored segments until it is hovered, focused or dragged (on touch they always show); `seekHover` shows the hover state without a pointer |
 | `Player.ProgressBarPreview` |                                               | The spec's `storyboard` frame under the pointer; goes inside `Player.ProgressBar`                                                                                                                                                                |
+| `Player.ProgressBarHeatmap` |                                               | The spec's `heatmap` as a graph above the seek bar while it is hovered, focused or dragged (on touch with the controls); nothing for a live stream. Goes inside `Player.ProgressBar`                                                             |
 | `Player.ProgressBarSegment` | `start`, `end`, `label?`, `color?`            | A range on the seek bar, in seconds: a chapter, or with a CSS `color` a marked range (a point when `start` equals `end`). Goes anywhere in the player                                                                                            |
 
 **Settings**
@@ -160,7 +163,7 @@ A part takes no props unless the table names them. All of them must sit inside `
 | `Player.SettingsQuality`    |                                    | The quality slider                                                  |
 | `Player.SettingsSpeed`      |                                    | The playback speed slider                                           |
 | `Player.SettingsStream`     |                                    | The protocol to stream over, when the video has more than one       |
-| `Player.SettingsCaptions`   |                                    | The caption track or Off, when the video has captions               |
+| `Player.SettingsCaptions`   |                                    | The caption track or Off, and the caption style, when there are any |
 | `Player.SettingsAudio`      |                                    | The audio language, when the video has more than one                |
 | `Player.SettingsAmbient`    |                                    | Turns the glow of `Player.Ambient` on and off, in dark mode         |
 | `Player.SettingsLoop`       |                                    | Loops a video; nothing for a live stream or a station               |

@@ -1,4 +1,5 @@
 import type { Chapter } from '@sousvide/player/chapters'
+import type { PlayerHeatmap } from '@sousvide/player/heatmap'
 import type { Playback } from '@sousvide/player/playback'
 import type { PlayerStoryboard } from '@sousvide/player/storyboard'
 
@@ -19,6 +20,7 @@ export const WATCH_PARTS = [
 	'playback',
 	'ticket',
 	'segments',
+	'dearrow',
 	'related',
 	'comments',
 ] as const
@@ -58,6 +60,8 @@ export interface WatchVideo {
 	captions: { name: string; languageCode: string; kind: string }[]
 	/** The frames the seek bar previews. `sheetUrl` is a template: fill `{sheet}` with a sheet index. */
 	storyboard: (PlayerStoryboard & { sheetUrl: string }) | null
+	/** YouTube's "Most replayed" graph; null for a live stream or a video without one. */
+	heatmap: PlayerHeatmap | null
 	thumbnails: { hqdefault: string; hq720: string; maxresdefault: string }
 	/** Whether the video can play at all; `reason` is YouTube's wording. */
 	playability: VideoDocument['playability']
@@ -115,7 +119,7 @@ export type WatchPreferences = Pick<
  * `GET /api/watch/<id>`: everything the watch screen and the player need. A part is present when
  * it was asked for. It is null when it failed (see `errors`), when it missed the time budget (see
  * `pending`; ask again), or when the part itself says so: `viewer` and `ticket` for a caller who
- * has none, `segments` with SponsorBlock off. `Teaser` is the comments feature's summary.
+ * has none, `segments` with SponsorBlock off, `dearrow` without a voted title. `Teaser` is the comments feature's summary.
  */
 export interface WatchDocument<Teaser = unknown> {
 	id: string
@@ -128,6 +132,8 @@ export interface WatchDocument<Teaser = unknown> {
 	/** Public mode, anonymous: the ticket the `/player/*` routes and `?parts=playback` require. */
 	ticket?: string | null
 	segments?: SponsorBlockSegment[] | null
+	/** The title DeArrow users voted for; null when there is none or the viewer or the instance turned titles off. */
+	dearrow?: { title: string } | null
 	related?: (VideoCardData & { thumbnailUrl: string; thumbnailLargeUrl: string })[] | null
 	comments?: Teaser | null
 	/** Parts whose slow lookups were not in when the document was ready. They keep loading: ask again. */

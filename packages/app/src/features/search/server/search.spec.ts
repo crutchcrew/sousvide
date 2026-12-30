@@ -60,6 +60,14 @@ describe('search server', () => {
 	// ---------------------------------------------------------------------------
 
 	describe('parseVideoRenderer', () => {
+		it('reads the exact view count over the rounded one', () => {
+			const raw = youtubeSearchVideoFactory
+				.transient({ views: '20K views', exactViews: '20,731 views' })
+				.build()
+
+			expect(parseVideoRenderer(Parser.parseItem(raw))?.views).toBe(20_731)
+		})
+
 		it('parses the generated video id', async () => {
 			const node = await loadVideoRenderer()
 			const result = parseVideoRenderer(node, { now: NOW })
@@ -82,6 +90,12 @@ describe('search server', () => {
 			expect(result!.channel.id).toBe('UCBur6ZOAqhjRs9PadDArozQ')
 			// oxlint-disable-next-line typescript/no-non-null-assertion
 			expect(result!.channel.handle).toBe('BocaBola_')
+		})
+
+		it('decodes the percent-encoded handle of a non-ASCII channel link', () => {
+			const raw = youtubeSearchVideoFactory.transient({ handle: '%C5%9Eafak' }).build()
+
+			expect(parseVideoRenderer(Parser.parseItem(raw))?.channel.handle).toBe('Şafak')
 		})
 
 		describe('collaboration video', () => {

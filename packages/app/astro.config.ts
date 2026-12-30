@@ -14,6 +14,9 @@ import {
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 
+import { layoutChunkGroups, skipEmptyChunks } from './src/server/layout-chunk'
+import { precompressAssets } from './src/server/precompress'
+
 export default defineConfig({
 	output: 'server',
 	adapter: node({ mode: 'standalone' }),
@@ -25,7 +28,7 @@ export default defineConfig({
 	 */
 	markdown: {
 		processor: unified({
-			remarkPlugins: [remarkRewriteLinks, remarkCallouts],
+			remarkPlugins: [[remarkRewriteLinks, { linkLocale: 'en' }], remarkCallouts],
 			rehypePlugins: [rehypeExternalLinks, rehypeHeadingAnchors, rehypeCodeBlocks, rehypeTables],
 		}),
 		shikiConfig: codeHighlighting.shikiConfig,
@@ -52,7 +55,7 @@ export default defineConfig({
 			styleDirective: { resources: ["'self'", "'unsafe-inline'"] },
 		},
 	},
-	integrations: [svelte()],
+	integrations: [svelte(), precompressAssets()],
 	image: {
 		remotePatterns: [{ protocol: 'https', hostname: 'i.ytimg.com' }],
 		// Same route as Astro's, with an on-disk transform cache in front of it.
@@ -63,24 +66,34 @@ export default defineConfig({
 			paraglideVitePlugin({ project: './project.inlang' }),
 			tailwindReference(`${import.meta.dirname}/src/main.css`),
 			tailwindcss(),
+			skipEmptyChunks(),
 		],
 		// The Svelte dependency crawl otherwise externalizes these source packages.
 		ssr: { noExternal: ['astro', '@sousvide/player', '@sousvide/ui', '@lucide/svelte'] },
 		// Ship hoisted scripts as files, never inline: ClientRouter appends a `data:` sentinel script
 		// after inline module scripts, which the script CSP (no `data:`) blocks on every navigation.
+		// Small component styles go into the page: each would hold up the first paint for a request of its own.
 		build: {
-			assetsInlineLimit: 0,
+			assetsInlineLimit: (path, content) => path.endsWith('.css') && content.length < 4096,
 			// Shaka (@crutchcrew/shaka) is one pre-pruned chunk, loaded only by watch; page budgets live in perf/js-size.ts.
 			chunkSizeWarningLimit: 1050,
-			rolldownOptions: {
-				output: {
-					codeSplitting: {
-						groups: [
-							{
-								name: 'shaka',
-								test: /@crutchcrew[\\/]shaka[\\/]index\.js$/u,
+		},
+		environments: {
+			client: {
+				build: {
+					rolldownOptions: {
+						output: {
+							codeSplitting: {
+								groups: [
+									{
+										name: 'shaka',
+										test: /@crutchcrew[\\/]shaka[\\/]index\.js$/u,
+										priority: 1,
+									},
+									...layoutChunkGroups(),
+								],
 							},
-						],
+						},
 					},
 				},
 			},

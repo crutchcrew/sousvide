@@ -50,7 +50,8 @@ en tiempo de compilación, así que siempre coinciden con la versión en ejecuci
   público.
 
 Añade `.md` a la ruta de una página para obtener su código Markdown, por ejemplo
-`/docs/install/docker.md`. La documentación de la instancia solo está en inglés.
+`/docs/install/docker.md`. Una instancia muestra su documentación en el
+idioma de la interfaz; las páginas sin traducción aparecen en inglés.
 
 ## /llms.txt y /llms-full.txt
 

@@ -1,14 +1,32 @@
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 
+const compactWhole = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 0 })
+
 const exact = new Intl.NumberFormat('en')
 
+const date = new Intl.DateTimeFormat('en-US', {
+	month: 'short',
+	day: 'numeric',
+	year: 'numeric',
+	timeZone: 'UTC',
+})
+
+const dateTime = new Intl.DateTimeFormat('en-US', {
+	month: 'short',
+	day: 'numeric',
+	year: 'numeric',
+	hour: 'numeric',
+	minute: '2-digit',
+	timeZone: 'UTC',
+})
+
 export function formatWatchers(n: number): string {
-	return `${compact.format(n)} watching`
+	return `${formatCompact(n)} watching`
 }
 
-/** Compact number without a unit suffix (e.g. "1.2K", "4.5M"). */
+/** Compact number with one decimal, dropped from 100K up to a million (e.g. "12.3K", "123K", "4.5M"). */
 export function formatCompact(n: number): string {
-	return compact.format(n)
+	return (n >= 100_000 && n < 1_000_000 ? compactWhole : compact).format(n)
 }
 
 /** Exact integer with locale grouping (e.g. "1,234,567"). */
@@ -24,19 +42,10 @@ export function formatDate(
 	timestamp: Date | number,
 	{ time = false }: { time?: boolean } = {},
 ): string {
-	const options: Intl.DateTimeFormatOptions = {
-		month: 'short',
-		day: 'numeric',
-		year: 'numeric',
-		timeZone: 'UTC',
-	}
+	const value = new Date(timestamp)
 
-	if (time) {
-		options.hour = 'numeric'
-		options.minute = '2-digit'
-	}
-
-	return new Date(timestamp).toLocaleDateString('en-US', options)
+	/* A formatter throws on an invalid date. */
+	return Number.isNaN(value.getTime()) ? value.toString() : (time ? dateTime : date).format(value)
 }
 
 /** Upcoming-stream headline, using the first two nonzero countdown units. */

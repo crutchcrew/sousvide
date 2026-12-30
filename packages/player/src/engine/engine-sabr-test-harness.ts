@@ -4,14 +4,12 @@ import { afterAll, afterEach, mock, spyOn, type Mock } from 'bun:test'
 
 import { Factory } from 'fishery'
 import { SabrStreamingAdapter } from 'googlevideo/sabr-streaming-adapter'
-import { Window } from 'happy-dom'
 
+import { installBrowserGlobals } from '../../tests/harness/browser-globals'
 import type { PlayerAccess } from '../backend'
 import type { Playback } from '../playback'
 
-const page = new Window({ url: 'http://localhost' })
-
-const browserGlobals = {
+const { restore } = installBrowserGlobals((page) => ({
 	window: page,
 	self: page,
 	document: page.document,
@@ -21,15 +19,7 @@ const browserGlobals = {
 	EventTarget: page.EventTarget,
 	addEventListener: page.addEventListener.bind(page),
 	ManagedMediaSource: page.EventTarget,
-}
-
-const originalGlobals = Object.keys(browserGlobals).map(
-	(name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-)
-
-for (const [name, value] of Object.entries(browserGlobals)) {
-	Object.defineProperty(globalThis, name, { configurable: true, value })
-}
+}))
 
 const { default: shaka } = await import('@crutchcrew/shaka')
 
@@ -86,15 +76,7 @@ afterAll(async () => {
 		spy.mockRestore()
 	}
 
-	for (const [name, descriptor] of originalGlobals) {
-		if (descriptor) {
-			Object.defineProperty(globalThis, name, descriptor)
-		} else {
-			Reflect.deleteProperty(globalThis, name)
-		}
-	}
-
-	await page.happyDOM.close()
+	await restore()
 })
 
 async function settleReload(): Promise<void> {

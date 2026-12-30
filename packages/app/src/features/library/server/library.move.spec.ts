@@ -2,10 +2,9 @@
 
 import { beforeAll, describe, expect, it } from 'bun:test'
 
-import { systemPlaylists } from '#/server/db/schema/library'
 import { playlistFactory } from '#tests/factories/playlist'
-import { userFactory, userRowFactory } from '#tests/factories/user'
 import { videoFactory } from '#tests/factories/video'
+import { libraryUsers, seedSystemPlaylists } from '#tests/helpers/library'
 import { refusal } from '#tests/helpers/refusal'
 import { createTestDb } from '#tests/setup/db'
 
@@ -14,13 +13,7 @@ import { listPlaylistEntries } from './playlist-entries'
 
 const { db } = createTestDb()
 
-const aliceRow = await userRowFactory.transient({ db }).create({ displayName: 'Alice' })
-
-const bobRow = await userRowFactory.transient({ db }).create({ displayName: 'Bob' })
-
-const alice = userFactory.build({ id: aliceRow.id })
-
-const bob = userFactory.build({ id: bobRow.id })
+const { alice, bob } = await libraryUsers(db)
 
 /** YouTube is never asked: every video the specs add is already stored. */
 async function noFetch(): Promise<object> {
@@ -35,10 +28,7 @@ function order(playlistId: string): string[] {
 
 describe('moveVideo', () => {
 	beforeAll(async () => {
-		for (const row of systemPlaylists(alice.id)) {
-			// oxlint-disable-next-line eslint/no-await-in-loop -- Three rows, seeded in order.
-			await playlistFactory.transient({ db }).create(row)
-		}
+		await seedSystemPlaylists(db, alice)
 
 		await playlistFactory
 			.transient({ db })

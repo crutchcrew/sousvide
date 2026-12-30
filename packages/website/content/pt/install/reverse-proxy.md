@@ -79,28 +79,15 @@ pode sobrescrever de propósito um limite herdado do server, como no exemplo aba
 
 ## Compressão das respostas
 
-O sousvide comprime com gzip as próprias respostas HTML, JSON e de texto quando o navegador aceita gzip, e não mexe em
-vídeo, imagens e respostas que já vêm codificadas. Atrás de um proxy, deixe só um dos lados comprimir. Se o seu
-proxy comprime as respostas, remova o cabeçalho `Accept-Encoding` do navegador da requisição que ele
-encaminha ao sousvide. O sousvide então envia os corpos sem compressão e o proxy os comprime uma única vez, com
-brotli ou zstd, quando oferece esses formatos. Esquecer isso não quebra as páginas, já que os proxies pulam
-as respostas que já trazem `Content-Encoding`, mas aí o trabalho roda dentro do event loop único
-do sousvide e os codecs melhores do proxy ficam sem uso.
+O sousvide comprime seus scripts, estilos, páginas e JSON com brotli ou gzip quando o navegador aceita.
+Os scripts e estilos são comprimidos uma única vez, quando o sousvide é compilado. Vídeos, imagens e
+respostas já codificadas ficam intactos. Deixe o sousvide comprimir: não altere nada no seu proxy e, se
+removeu o cabeçalho `Accept-Encoding` seguindo uma orientação anterior, volte a encaminhá-lo.
 
-Restrinja a compressão do proxy a tipos de texto e JSON, para que o vídeo de `/player/proxy` e as miniaturas de `/_image`
-passem intactos.
-
-- nginx: adicione `proxy_set_header Accept-Encoding "";` junto às outras linhas `proxy_set_header` no
-  server HTTPS e habilite `gzip on;`, `gzip_vary on;` e uma lista `gzip_types` com tipos de texto e JSON.
-  O `gzip_types` padrão já exclui vídeo e imagens.
-- Caddy: adicione `header_up -Accept-Encoding` dentro de `reverse_proxy` e uma diretiva `encode zstd gzip`
-  no bloco do site. Por padrão, `encode` só comprime tipos semelhantes a texto.
-- Traefik: associe um middleware `compress` com `includedcontenttypes` listando `text/html`,
-  `text/css`, `application/javascript` e `application/json`, e um middleware `headers` com
-  `customrequestheaders.Accept-Encoding=` (um valor vazio remove o cabeçalho).
-
-Se o proxy não comprime, não mude nada: o sousvide comprime e o proxy repassa o corpo
-em gzip.
+Para comprimir no proxy em vez disso, remova `Accept-Encoding` das requisições que ele encaminha ao
+sousvide e restrinja a compressão do proxy a tipos de texto e JSON, para que o vídeo de `/player/proxy`
+e as miniaturas de `/_image` passem intactos. Os scripts e estilos perderão então a compressão melhor,
+já pronta.
 
 ## Caddy
 
