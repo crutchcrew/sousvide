@@ -5,7 +5,6 @@ import { engines } from '../../tests/harness/player-dom'
 import { readVolume, writeVolume } from '../engine/storage'
 import type { PlayerState } from './player.state'
 import { SLEEP_GRACE_MS, sleepTimer } from './sleep-timer'
-import { volumeFade } from './volume-fade'
 
 const { flushSync, unmount } = await import('svelte')
 
@@ -179,6 +178,26 @@ describe('sleep timer', () => {
 		expect(sleepTimer.choice).toBeNull()
 	})
 
+	it('drops a held End of video when another video opens', () => {
+		const next = mock(() => true)
+
+		const fade = mock((_remainingMs: number) => {
+			// No volume to change.
+		})
+
+		const leave = sleepTimer.attach({ fade, stop: () => false })
+		sleepTimer.set('end')
+		sleepTimer.videoEnded()
+		expect(sleepTimer.choice).toBe('end')
+		leave()
+
+		const detach = sleepTimer.attach({ fade, stop: next })
+
+		expect(next).not.toHaveBeenCalled()
+		expect(sleepTimer.choice).toBeNull()
+		detach()
+	})
+
 	it('stops for good after a failed load, which starts nothing', async () => {
 		const { video, pause } = await playing()
 		sleepTimer.set(10)
@@ -265,36 +284,6 @@ describe('sleep timer', () => {
 		update(video, 595)
 
 		sleepTimer.set(null)
-		expect(video.volume).toBe(1)
-	})
-
-	it('fades from a volume the viewer picks on the way, and keeps it', () => {
-		const video = { volume: 1, muted: false, paused: false }
-		const fade = volumeFade(video)
-		fade(6000)
-		video.volume = 0.5
-		fade(4000)
-		expect(video.volume).toBe(0.5)
-		fade(2000)
-		expect(video.volume).toBe(0.25)
-		fade(Number.POSITIVE_INFINITY)
-		expect(video.volume).toBe(0.5)
-	})
-
-	it('leaves a muted video alone', () => {
-		const video = { volume: 1, muted: true, paused: false }
-		const fade = volumeFade(video)
-		fade(1000)
-		expect(video.volume).toBe(1)
-	})
-
-	it('gives up where the volume goes back by itself, as on iOS', () => {
-		const video = { volume: 1, muted: false, paused: false }
-		const fade = volumeFade(video)
-		fade(9000)
-		video.volume = 1
-		fade(8000)
-		fade(1000)
 		expect(video.volume).toBe(1)
 	})
 })

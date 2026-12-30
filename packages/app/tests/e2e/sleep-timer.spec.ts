@@ -163,6 +163,37 @@ test.describe('Sleep timer', () => {
 		await expectHint(page, /Off/u)
 	})
 
+	test('End of video picked during the countdown cancels it at once while a switch loads', async () => {
+		await playBlack(context, instance.baseURL, ['dash', 'hls'])
+		await page.goto(`/watch?v=${FIRST_VIDEO}&list=${PLAYLIST}`)
+		await expectPlaying(video)
+
+		// The switch waits for its lookup, so the old stream runs into its end meanwhile.
+		const lookup = Promise.withResolvers<boolean>()
+		await page.route(/\/api\/watch\/[^/]+\?parts=playback/u, async (route) => {
+			await lookup.promise
+			await route.fallback()
+		})
+		await openSettings(page)
+		await page.getByRole('menuitem', { name: /^Stream/u }).click()
+		await page.getByRole('menuitemradio', { name: 'HLS', exact: true }).click()
+		await closeSettings(page)
+
+		await openSleepTimer(page)
+		await playToTheEnd(video)
+		await expect(card).toBeVisible()
+		await page.getByRole('menuitemradio', { name: 'End of video', exact: true }).click()
+		await expect(card).toBeHidden({ timeout: 1000 })
+		await page.clock.runFor('00:10')
+		await expect(page).toHaveURL(new RegExp(`v=${FIRST_VIDEO}`, 'u'))
+
+		// The new stream plays the last moments again, and is stopped.
+		lookup.resolve(true)
+		await expect(notice).toBeVisible()
+		await expect(video).toHaveJSProperty('paused', true)
+		await expect(page).toHaveURL(new RegExp(`v=${FIRST_VIDEO}`, 'u'))
+	})
+
 	test('End of video stops a looping video in a playlist, with no countdown', async () => {
 		await page.goto(`/watch?v=${FIRST_VIDEO}&list=${PLAYLIST}`)
 		await expectPlaying(video)

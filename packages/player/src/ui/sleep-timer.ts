@@ -138,6 +138,11 @@ class SleepTimer {
 
 	/** Gives the timer the player on the page; returns the function that takes it away. */
 	public attach(player: SleepingPlayer): () => void {
+		// "End of video" that was still held meant the last player's video, not this one's.
+		if (this.#s.choice === 'end' && Number.isFinite(this.#deadline)) {
+			this.set(null)
+		}
+
 		// Before the player is there to be stopped: a stop nobody took in time is dropped.
 		this.check()
 		this.#player = player

@@ -183,6 +183,8 @@
 	// "End of video" picked during the countdown: the video it means has ended already.
 	$effect(() => {
 		if (remaining !== null && sleepTimer.choice === 'end') {
+			// The timer holds its stop while a load is under way, which the countdown wouldn't wait for.
+			stopCountdown()
 			sleepTimer.videoEnded()
 		}
 	})
