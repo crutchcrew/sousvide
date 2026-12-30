@@ -1617,6 +1617,8 @@ export class Player {
 
 			if (this.#isLive) {
 				this.#setupLiveEdgeMonitor()
+				// Only now: a load that failed must not start the stream by itself hours later.
+				this.#scheduleLiveRefresh(playback)
 			}
 
 			this.#setStatus('ready')
@@ -3249,7 +3251,6 @@ export class Player {
 
 		this.#playback = playback
 		this.#isLive = playback.mode === 'live'
-		this.#scheduleLiveRefresh(playback)
 		// VP9-in-TS cannot be transmuxed by Shaka.
 		player.configure({
 			preferredVideo:

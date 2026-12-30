@@ -189,6 +189,65 @@ test.describe('Sleep timer', () => {
 		await expectPlaying(video)
 	})
 
+	test('a live stream that failed to load stays stopped for good', async () => {
+		let lookups = 0
+
+		await page.route(/\/api\/watch\/[^/]+\?parts=playback/u, async (route) => {
+			lookups += 1
+
+			// Only the first manifest is refused: another lookup would get the black stream, and play it.
+			if (lookups > 1) {
+				await route.fallback()
+
+				return
+			}
+
+			const expires = Math.floor(Date.now() / 1000) + 6 * 60 * 60
+
+			await route.fulfill({
+				json: {
+					playback: {
+						videoId: LIVE_VIDEO,
+						mode: 'live',
+						protocol: 'dash',
+						sources: ['dash'],
+						manifest: {
+							kind: 'url',
+							url: `https://manifest.googlevideo.com/api/manifest/dash/expire/${expires}/id/live/`,
+							format: 'dash',
+						},
+						durationSecs: null,
+						live: null,
+						drm: null,
+						airplay: null,
+						sabr: null,
+						poToken: null,
+						poTokenMinted: false,
+						progressive: null,
+					},
+					segments: [],
+					pending: [],
+					errors: {},
+				},
+			})
+		})
+		await page.route('**/player/proxy/api/manifest/**', async (route) =>
+			route.fulfill({ status: 404 }),
+		)
+		await page.goto(`/watch?v=${LIVE_VIDEO}`)
+		await expect(page.getByText(/^Playback failed/u)).toBeVisible()
+		await pick(page, '10 min')
+		await closeSettings(page)
+		await page.clock.fastForward('10:00')
+		await expect(notice).toBeVisible()
+
+		// Past the time a stream that plays gets fresh URLs.
+		await page.clock.fastForward('06:00:00')
+		await page.clock.runFor('00:10')
+		await expect(video).toHaveJSProperty('paused', true)
+		expect(lookups).toBe(1)
+	})
+
 	test('a live stream has no End of video option', async () => {
 		// The black stream isn't live: without it, the player goes by what the page says of the video.
 		await page.route(/\/api\/watch\/[^/]+\?parts=playback/u, async (route) => route.abort())
