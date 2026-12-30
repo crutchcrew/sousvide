@@ -3,8 +3,7 @@ import { postCommentsJson } from '#/features/comments/server/post-comments.invid
 import { resolvePostChannel } from '#/features/search/server/community'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { INVIDIOUS_JSON, invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 import { isChannelId } from '#/server/youtube'
 
 /* YouTube answers 404 for a post id it does not know; upstream reads any failure as an invalid id. */
@@ -23,12 +22,7 @@ async function postChannel(id: string): Promise<string | null> {
  */
 export const GET = invidiousRoute(
 	{ access: 'instance', limit: { bucket: 'search', subject: 'user', key: 'comments' } },
-	async (ctx: {
-		request: Request
-		url: URL
-		params: { id?: string }
-		locals: { user: User | null }
-	}) => {
+	async (ctx: InvidiousRouteContext<'id'>) => {
 		/* HTML comment fragments are server-rendered by upstream's frontend only. */
 		if ((queryString(ctx.url, 'format') ?? 'json') !== 'json') {
 			return Response.json(

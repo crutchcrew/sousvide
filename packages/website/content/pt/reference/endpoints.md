@@ -48,7 +48,8 @@ o build, então sempre correspondem à versão em execução.
   recebem um 404. Isso vale também no modo de acesso público.
 
 Acrescente `.md` ao caminho de uma página para obter o código-fonte em Markdown dela, por exemplo
-`/docs/install/docker.md`. A documentação da instância está apenas em inglês.
+`/docs/install/docker.md`. Uma instância mostra sua documentação no idioma
+da interface; páginas sem tradução aparecem em inglês.
 
 ## /llms.txt e /llms-full.txt
 

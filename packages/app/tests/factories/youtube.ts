@@ -1,7 +1,7 @@
 // oxlint-disable eslint/max-lines
 
 import { Factory } from 'fishery'
-import { YT } from 'youtubei.js'
+import { Parser, YT } from 'youtubei.js'
 
 interface YoutubeLockupParams {
 	id?: string
@@ -162,6 +162,8 @@ interface YoutubeSearchVideoParams {
 	published?: string
 	duration?: string
 	views?: string
+	/** YouTube's unrounded count, sent next to the rounded one. */
+	exactViews?: string
 	/** Makes a collaboration video: the byline reads "<first channel> and N more" and opens a dialog. */
 	collaborators?: YoutubeCollaborator[]
 }
@@ -302,6 +304,9 @@ export const youtubeSearchVideoFactory = Factory.define<
 					},
 				},
 			],
+			...(transientParams.exactViews !== undefined && {
+				viewCountText: { simpleText: transientParams.exactViews },
+			}),
 			shortViewCountText: { simpleText: transientParams.views ?? '1.2M views' },
 		},
 	}
@@ -458,4 +463,25 @@ export const youtubeRssEntryFactory = Factory.define<{ xml: string }, YoutubeRss
 </entry>`,
 		}
 	},
+)
+
+export const youtubeSearchResponseFactory = Factory.define<ReturnType<typeof Parser.parseResponse>>(
+	() =>
+		Parser.parseResponse({
+			contents: {
+				twoColumnSearchResultsRenderer: {
+					primaryContents: {
+						sectionListRenderer: {
+							contents: [
+								{
+									itemSectionRenderer: {
+										contents: [youtubeSearchVideoFactory.transient({ id: 'search00004' }).build()],
+									},
+								},
+							],
+						},
+					},
+				},
+			},
+		}),
 )

@@ -1,17 +1,21 @@
 ---
 import type { HTMLAttributes } from 'astro/types'
 
-/* A field's label; `required` adds a "Required" marker that assistive technology skips (the control carries `required`). */
-type Props = HTMLAttributes<'label'> & { required?: boolean }
+/* A field's label; `required` adds a marker ("Required") that assistive technology skips (the control carries `required`). */
+type Props = HTMLAttributes<'label'> & {
+	required?: boolean
+	/** The marker's text. */
+	requiredLabel?: string
+}
 
-const { class: className, required = false, ...props } = Astro.props
+const { class: className, required = false, requiredLabel = 'Required', ...props } = Astro.props
 ---
 
 <label data-slot="field-label" class:list={['field-label', className]} {...props}>
 	<slot />
 	{required && (
 		<span aria-hidden="true" class="required">
-			Required
+			{requiredLabel}
 		</span>
 	)}
 </label>

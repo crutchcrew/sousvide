@@ -3,6 +3,8 @@ import { Database } from 'bun:sqlite'
 
 import { expect, type Locator, type Page } from '@playwright/test'
 
+import type { Credentials } from '#tests/factories/credentials'
+
 import { credentialsFactory } from './factories'
 
 // oxlint-disable-next-line typescript/explicit-module-boundary-types
@@ -21,12 +23,43 @@ export async function register(
 	await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible()
 }
 
+export async function signUp(
+	page: Page,
+	testUser = credentialsFactory.build(),
+): Promise<Credentials> {
+	await register(page, testUser)
+	await page.getByRole('button', { name: 'Skip setup' }).click()
+	await expect(page).toHaveURL(/\/$/u)
+
+	return testUser
+}
+
+/* Separate addresses keep parallel registrations and sign-ins below the per-address rate limits. */
+export async function ownAddress(page: Page): Promise<void> {
+	const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
+
+	await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+}
+
 /** Opens the account menu. It is an island: until it hydrates, a click on its button does nothing. */
 export async function openAccountMenu(page: Page): Promise<void> {
 	const button = page.getByRole('button', { name: 'Account menu' })
 
 	await expect(page.locator('astro-island', { has: button })).not.toHaveAttribute('ssr')
 	await button.click()
+}
+
+/** Opens the sidebar. Right after a redirect its script may not have run yet, and a press on Menu is lost: press again. */
+export async function openSidebar(page: Page): Promise<void> {
+	const menu = page.getByRole('button', { name: 'Menu', exact: true })
+
+	await expect(async () => {
+		if ((await menu.getAttribute('aria-expanded')) !== 'true') {
+			await menu.click()
+		}
+
+		await expect(menu).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 })
+	}).toPass({ timeout: 15_000 })
 }
 
 /**
@@ -71,10 +104,7 @@ export async function signInAsAdmin(page: Page, instance: 'main' | 'docs' = 'mai
 			? [env.E2E_DOCS_ADMIN_USERNAME, env.E2E_DOCS_ADMIN_PASSWORD]
 			: [env.E2E_ADMIN_USERNAME, env.E2E_ADMIN_PASSWORD]
 
-	const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-
-	// The main instance limits sign-ins to five a minute per address and account, so each comes from its own address.
-	await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+	await ownAddress(page)
 	await page.goto('/signin')
 	await page.getByLabel('Username').fill(username ?? '')
 	await page
@@ -116,16 +146,29 @@ export async function cacheControlOf(page: Page, path: string): Promise<string |
 	return headers['cache-control']
 }
 
+/** Opens the shared e2e SQLite database with a busy timeout so parallel workers never trip `SQLITE_BUSY`. */
+export function openE2eDb(): Database {
+	expect(env.E2E_DATABASE_PATH).toBeTruthy()
+	const db = new Database(env.E2E_DATABASE_PATH)
+	db.run('PRAGMA busy_timeout = 5000;')
+
+	return db
+}
+
+export function userIdOf(username: string): string {
+	using db = openE2eDb()
+
+	return (
+		db.query<{ id: string }, [string]>('select id from users where username = ?').get(username)
+			?.id ?? ''
+	)
+}
+
 /** Gives a registered user one subscription, so the home page builds a feed instead of the start-up prompt. */
 export function subscribeTo(username: string, channelId: string): void {
-	expect(env.E2E_DATABASE_PATH).toBeTruthy()
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 
-	const user = db
-		.query<{ id: string }, [string]>('select id from users where username = ?')
-		.get(username)
-
-	const userId = user?.id ?? ''
+	const userId = userIdOf(username)
 
 	expect(userId).not.toBe('')
 

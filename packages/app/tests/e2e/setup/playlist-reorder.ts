@@ -1,11 +1,8 @@
-import { env } from 'bun'
-import { Database } from 'bun:sqlite'
-
 import { expect, type CDPSession, type Locator, type Page } from '@playwright/test'
 import { generateNKeysBetween } from 'fractional-indexing'
 
 import { credentialsFactory } from './factories'
-import { register } from './helpers'
+import { openE2eDb, register, userIdOf } from './helpers'
 
 const CHANNEL_ID = 'UCPlaylistReorderE2eTst'
 
@@ -30,14 +27,12 @@ export async function openPlaylist(page: Page): Promise<string> {
 
 	await register(page, testUser)
 
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 	const now = Date.now()
 
-	const user = db
-		.query<{ id: string }, [string]>('select id from users where username = ?')
-		.get(testUser.username)
+	const userId = userIdOf(testUser.username)
 
-	const playlistId = `r${user?.id.slice(1) ?? ''}`
+	const playlistId = `r${userId.slice(1)}`
 
 	db.transaction(() => {
 		db.query(
@@ -45,7 +40,7 @@ export async function openPlaylist(page: Page): Promise<string> {
 		).run(CHANNEL_ID, 'Playlist reorder', now, now)
 		db.query(
 			"insert into playlists (id, userId, title, createdAt, updatedAt) values (?, ?, 'Order', ?, ?)",
-		).run(playlistId, user?.id ?? '', now, now)
+		).run(playlistId, userId, now, now)
 
 		for (const [index, rank] of generateNKeysBetween(null, null, COUNT).entries()) {
 			const id = videoIdAt(index)
@@ -71,7 +66,7 @@ export async function openPlaylist(page: Page): Promise<string> {
 
 /** The order the server saved. */
 export function savedOrder(playlistId: string): string[] {
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 
 	return db
 		.query<{ videoId: string }, [string]>(

@@ -2,14 +2,12 @@ import { file } from 'bun'
 import { beforeAll, describe, expect, it, mock, spyOn } from 'bun:test'
 
 import type { APIContext } from 'astro'
-import { defineMiddleware } from 'astro/middleware'
 
 import { startSession } from '#/server/auth/session'
 import { db } from '#/server/db'
 import { userRowFactory } from '#tests/factories/user'
 import { apiContextStub } from '#tests/setup/astro'
-
-import type * as middleware from './middleware'
+import { loadMiddleware, mockMiddlewareModules, serve } from '#tests/setup/middleware'
 
 const SHORTCUT_URLS = ['/feed/subscriptions', '/feed/history', '/playlist?list=WL', '/search']
 
@@ -21,43 +19,6 @@ function anonymous(path: string): APIContext {
 	return context(new Request(`http://localhost${path}`))
 }
 
-/* The real middleware loads once the mocks are in place, without starting the background jobs. */
-async function loadMiddleware(): Promise<typeof middleware> {
-	// Suppress process signal registration while importing the real request lifecycle.
-	const previousLifecycle = globalThis.sousvideLifecycle
-
-	globalThis.sousvideLifecycle ??= {
-		draining: false,
-		inFlight: 0,
-		shutdown: async () => {
-			await Promise.resolve()
-		},
-	}
-
-	const loaded = await import('./middleware')
-
-	globalThis.sousvideLifecycle = previousLifecycle
-
-	return loaded
-}
-
-/** What the middleware answers `ctx` when the next handler produces `response`. */
-async function serve(ctx: APIContext, response: Response): Promise<Response> {
-	const { onRequest } = await loadMiddleware()
-
-	const answer = await onRequest(ctx, async () => {
-		const ready = await Promise.resolve(response)
-
-		return ready
-	})
-
-	if (!(answer instanceof Response)) {
-		throw new TypeError('The middleware returned no response')
-	}
-
-	return answer
-}
-
 /** What the middleware answers an anonymous request for `path`. */
 async function respond(path: string): Promise<Response> {
 	const response = await serve(anonymous(path), new Response('ok'))
@@ -66,14 +27,7 @@ async function respond(path: string): Promise<Response> {
 }
 
 describe('middleware', () => {
-	/* The mocks must be in place before the real middleware is imported. */
-	beforeAll(async () => {
-		await mock.module('astro:middleware', () => ({ defineMiddleware }))
-
-		await mock.module('./jobs', () => ({}))
-
-		await mock.module('./server/jobs', () => ({}))
-	})
+	beforeAll(mockMiddlewareModules)
 
 	describe('middleware content security policy', () => {
 		it.each(["default-src 'self'", "default-src 'self';", "default-src 'self'; ; \t"])(

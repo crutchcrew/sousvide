@@ -3,7 +3,7 @@
 import { invariant } from '@crutchcrew/invariant'
 // The module has its own `type` locals, so arktype's builder takes another name.
 import { type as arkType } from 'arktype'
-import { and, desc, eq, gt, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
 import { XMLParser } from 'fast-xml-parser'
 import { Utils, YTNodes, type Helpers, type Misc } from 'youtubei.js'
 
@@ -629,6 +629,9 @@ async function confirmUnlistedTypes(
  * reaches back far enough to hold them, and `fillVideo` stores whether each is unlisted or gone. It skips the cached
  * `getVideoInfo`, whose answer may date from when the copy was still public.
  *
+ * A live stream that ends and is unlisted, deleted or made members-only at once is never listed as a
+ * past stream, so it would stay stored as live. It is asked about too, however old it is.
+ *
  * An upload marked gone that is listed again, such as one that was private for a while, is asked
  * about too: a listing can lag behind a deletion, so only the player clears `unavailable`.
  */
@@ -648,12 +651,19 @@ async function checkDelistedUploads(
 	const { fetchedAt } = videoDetailsTable
 	const dueForCheck = or(isNull(fetchedAt), lt(fetchedAt, new Date(now - DELISTED_RECHECK_MS)))
 
-	const delisted = and(
+	const upload = and(
 		gt(videosTable.publishedAt, since),
 		inArray(videosTable.type, ['video', 'vod', 'short']),
 		eq(videosTable.unlisted, false),
-		eq(videosTable.unavailable, false),
 		eq(videosTable.membersOnly, false),
+	)
+
+	/* Of any age: a stream that ended unseen stays stored as live until the player is asked. */
+	const live = and(eq(videosTable.type, 'livestream'), isNull(videosTable.scheduledAt))
+
+	const delisted = and(
+		or(upload, live),
+		eq(videosTable.unavailable, false),
 		notInArray(videosTable.id, listedIds),
 		dueForCheck,
 	)
@@ -665,7 +675,8 @@ async function checkDelistedUploads(
 		.from(videosTable)
 		.leftJoin(videoDetailsTable, eq(videoDetailsTable.videoId, videosTable.id))
 		.where(and(eq(videosTable.channelId, channelId), or(delisted, listedAgain)))
-		.orderBy(desc(videosTable.publishedAt))
+		/* Never asked first (SQLite sorts null lowest), so rows due again can't crowd the rest out. */
+		.orderBy(asc(fetchedAt), desc(videosTable.publishedAt))
 		.limit(DELISTED_CHECKS_MAX)
 
 	await mapLimit(rows, 4, async ({ id }) => {
@@ -881,21 +892,29 @@ export function mergeVideosTab(rss: Upload[], tab: Upload[]): Upload[] {
 
 const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@' })
 
-export async function fetchRss(id: string): Promise<Upload[]> {
+/** Prefixes of the playlists YouTube keeps for each kind of upload; the rest of the id is the channel's. */
+const UPLOAD_PLAYLISTS = { videos: 'UULF', shorts: 'UUSH', streams: 'UULV' } as const
+
+export type UploadKind = keyof typeof UPLOAD_PLAYLISTS
+
+/** The channel's 15 newest uploads, or the 15 newest of one `kind`. */
+export async function fetchRss(id: string, kind?: UploadKind): Promise<Upload[]> {
+	const source =
+		kind === undefined
+			? `channel_id=${id}`
+			: `playlist_id=${UPLOAD_PLAYLISTS[kind]}${id.slice('UC'.length)}`
+
 	return guard(
-		'rss',
+		kind === undefined ? 'rss' : 'rss-uploads',
 		async () => {
 			recordYoutubeRequest()
 
-			const response = await youtubeFetch(
-				`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`,
-				{
-					credentials: 'omit',
-					referrerPolicy: 'no-referrer',
-					redirect: 'error',
-					signal: AbortSignal.timeout(5000),
-				},
-			)
+			const response = await youtubeFetch(`https://www.youtube.com/feeds/videos.xml?${source}`, {
+				credentials: 'omit',
+				referrerPolicy: 'no-referrer',
+				redirect: 'error',
+				signal: AbortSignal.timeout(5000),
+			})
 
 			await captureResponse(response)
 

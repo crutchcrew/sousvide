@@ -15,9 +15,13 @@ collect('circuits', () => {
 
 export type Upstream =
 	| 'rss'
+	/** The feeds of one kind of upload: undocumented, so their failures never pause subscription refreshes. */
+	| 'rss-uploads'
 	| 'innertube-browse'
 	| 'innertube-player'
 	| 'innertube-player-ios'
+	/** The video document's `/player` calls: apart from browse, whose `/next` YouTube refuses, and from playback. */
+	| 'innertube-document'
 	| 'botguard'
 	| 'timedtext'
 
@@ -41,9 +45,11 @@ const DEFAULT_COOLDOWN_MS = 60_000
 
 const upstreams = [
 	'rss',
+	'rss-uploads',
 	'innertube-browse',
 	'innertube-player',
 	'innertube-player-ios',
+	'innertube-document',
 	'botguard',
 	'timedtext',
 ] as const satisfies Upstream[]

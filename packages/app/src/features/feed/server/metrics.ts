@@ -156,14 +156,16 @@ export function hasFeedEvents(userId: string, db: Db = defaultDb): boolean {
 	)
 }
 
-/**
- * Per-source CTR from the last 30 days, for the adaptive ratio.
- * Returns { subCTR, recCTR } — both may be 0 when there's no data.
- */
-export async function sourceCtr(
-	userId: string,
-	db: Db = defaultDb,
-): Promise<{ subImpressions: number; recImpressions: number; subCTR: number; recCTR: number }> {
+/** What the user was shown and opened, by source. */
+export interface SourceActivity {
+	subImpressions: number
+	subClicks: number
+	recImpressions: number
+	recClicks: number
+}
+
+/** Impressions and clicks per source from the last 30 days, for the adaptive ratio (`recommendationShare`). */
+export async function sourceCtr(userId: string, db: Db = defaultDb): Promise<SourceActivity> {
 	const cutoff = new Date(Date.now() - 30 * 86_400_000)
 
 	const rows = await db
@@ -194,17 +196,37 @@ export async function sourceCtr(
 		}
 	}
 
-	return {
-		subImpressions,
-		recImpressions,
-		subCTR: subImpressions > 0 ? subClicks / subImpressions : 0,
-		recCTR: recImpressions > 0 ? recClicks / recImpressions : 0,
+	return { subImpressions, subClicks, recImpressions, recClicks }
+}
+
+/** Recommendations' share of the home feed until the user's clicks say otherwise: 3 sub : 2 rec. */
+const DEFAULT_REC_SHARE = 0.4
+
+/** Clicks needed before the share adapts. One early click used to halve or raise it by itself. */
+const ADAPT_MIN_CLICKS = 10
+
+/** Impressions at the user's overall click rate added to each source, so few of its own say little. */
+const ADAPT_PRIOR_IMPRESSIONS = 100
+
+/** The share of the feed recommendations get: more when the user opens them more often, 0.2 to 0.6. */
+export function recommendationShare(activity: SourceActivity): number {
+	const { subImpressions, subClicks, recImpressions, recClicks } = activity
+	const clicks = subClicks + recClicks
+
+	if (clicks < ADAPT_MIN_CLICKS) {
+		return DEFAULT_REC_SHARE
 	}
+
+	const priorClicks = (ADAPT_PRIOR_IMPRESSIONS * clicks) / (subImpressions + recImpressions)
+	const subRate = (subClicks + priorClicks) / (subImpressions + ADAPT_PRIOR_IMPRESSIONS)
+	const recRate = (recClicks + priorClicks) / (recImpressions + ADAPT_PRIOR_IMPRESSIONS)
+
+	return Math.max(0.2, Math.min(0.6, DEFAULT_REC_SHARE * (recRate / subRate)))
 }
 
 /**
  * Channel ids from the recommendation half that have ≥3 impressions and 0 clicks
- * in the last 30 days for this user. These are "skipped channels" to drop.
+ * in the last 30 days for this user. Videos of these "skipped channels" are shown less often.
  */
 export async function skippedChannels(userId: string, db: Db = defaultDb): Promise<Set<string>> {
 	const cutoff = new Date(Date.now() - 30 * 86_400_000)

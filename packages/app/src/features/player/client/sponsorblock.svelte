@@ -170,12 +170,13 @@
 		// oxlint-disable-next-line eslint/no-unused-expressions -- Read to rerun the effect for a new video.
 		videoId
 
-		untrack(() => {
-			skipState = INITIAL_SKIP_STATE
-			prompt = null
-			highlight = null
-			duration = video ? readDuration(video) : 0
-		})
+		skipState = INITIAL_SKIP_STATE
+		prompt = null
+		highlight = null
+		asked = null
+		badge = false
+		// Not the element's, which still has the old video's until the new one reports its own.
+		duration = 0
 	})
 
 	/* A new set of segments (or new choices) is evaluated at once, so a prompt for the current position shows without waiting for playback. */

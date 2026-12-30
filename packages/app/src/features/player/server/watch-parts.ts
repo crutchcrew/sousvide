@@ -84,6 +84,9 @@ export async function videoPart({ videoId, images, sources }: WatchContext): Pro
 		sources.next(),
 	])
 
+	/* What marks the video's own times has no place on a live stream. */
+	const timed = !document.liveNow && document.lengthSeconds > 0
+
 	return {
 		title: document.title,
 		description: document.description,
@@ -95,7 +98,7 @@ export async function videoPart({ videoId, images, sources }: WatchContext): Pro
 		published: document.publishDate === '' ? null : document.publishDate,
 		type: info.type,
 		live: liveState(document),
-		chapters: document.liveNow || document.lengthSeconds <= 0 ? [] : next.chapters,
+		chapters: timed ? next.chapters : [],
 		aiLabel: next.aiLabel,
 		license: info.license,
 		familySafe: info.familySafe,
@@ -105,6 +108,7 @@ export async function videoPart({ videoId, images, sources }: WatchContext): Pro
 			kind,
 		})),
 		storyboard: storyboard(videoId, document),
+		heatmap: timed ? next.heatmap : null,
 		thumbnails: {
 			hqdefault: images.thumbnail(videoId, 'hqdefault'),
 			hq720: images.thumbnail(videoId, 'hq720'),
@@ -163,7 +167,12 @@ export async function relatedPart({
 	now,
 	sources,
 }: WatchContext): Promise<NonNullable<WatchDocument['related']>> {
-	const { recommended } = await sources.document()
+	const { recommended, nextMissing } = await sources.document()
+
+	if (nextMissing) {
+		throw new Error('YouTube recommendations could not be loaded')
+	}
+
 	const cards = recommended.map((video) => relatedCard(video))
 
 	return cards.map((card) => nativeVideoCard(card, { origin, now }))

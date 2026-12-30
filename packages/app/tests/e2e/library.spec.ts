@@ -1,10 +1,6 @@
-import { env } from 'bun'
-import { Database } from 'bun:sqlite'
-
 import { expect, test, type Page } from '@playwright/test'
 
-import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { openE2eDb, ownAddress, signUp, userIdOf } from './setup/helpers'
 
 /* Rows the server never has to ask YouTube about: titled videos of a channel refreshed just now. */
 const CHANNEL_ID = 'UCLibraryFlowsE2eTest000'
@@ -38,20 +34,12 @@ interface Seed {
  * related to what was watched and to what the user subscribes to.
  */
 async function signUpWithLibrary(page: Page, seed: Seed = {}): Promise<Library> {
-	const testUser = credentialsFactory.build()
+	const testUser = await signUp(page)
 
-	await register(page, testUser)
-	await page.getByRole('button', { name: 'Skip setup' }).click()
-	await expect(page).toHaveURL(/\/$/u)
-
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 	const now = Date.now()
 
-	const user = db
-		.query<{ id: string }, [string]>('select id from users where username = ?')
-		.get(testUser.username)
-
-	const userId = user?.id ?? ''
+	const userId = userIdOf(testUser.username)
 	const library = { tripId: `t${userId.slice(1)}`, takenId: `k${userId.slice(1)}` }
 
 	db.query(
@@ -109,8 +97,7 @@ async function rowTitles(page: Page): Promise<string[]> {
 test.describe('library', () => {
 	test.beforeEach(async ({ page, baseURL }) => {
 		// Registration is limited to three per address, so each test registers from its own one.
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 
 		// Fail on any external browser request: the local suite must stay offline.
 		await page.route('**/*', async (route) => {

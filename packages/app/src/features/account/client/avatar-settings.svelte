@@ -5,7 +5,7 @@
 	import { Button } from '@sousvide/ui/button'
 	import { FileUpload } from '@sousvide/ui/file-upload'
 	import { Input } from '@sousvide/ui/input'
-	import { onMount, type Snippet } from 'svelte'
+	import { onMount, type ComponentProps, type Snippet } from 'svelte'
 	import * as v from 'valibot'
 
 	import { EMAIL_HELPER } from '#/lib/email'
@@ -21,10 +21,19 @@
 		pendingGravatar?: boolean
 		/** Why the last post of one of these forms was refused. */
 		error?: string | null
+		/** The drop zone's text and the language of its file sizes. */
+		upload: Pick<ComponentProps<typeof FileUpload>, 'title' | 'strings' | 'locale'>
 		children: Snippet
 	}
 
-	let { source, hasStoredEmail, pendingGravatar = false, error = null, children }: Props = $props()
+	let {
+		source,
+		hasStoredEmail,
+		pendingGravatar = false,
+		error = null,
+		upload,
+		children,
+	}: Props = $props()
 
 	const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,image/avif'
 
@@ -172,6 +181,7 @@
 		/>
 		<!-- The drop zone needs script; without it the plain file field below is the picker. -->
 		<FileUpload
+			{...upload}
 			class="noscript:hidden"
 			accept={ACCEPT}
 			meta="JPEG, PNG, WebP, GIF or AVIF"

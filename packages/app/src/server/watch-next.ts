@@ -1,5 +1,6 @@
 import { invariant } from '@crutchcrew/invariant'
 import type { Chapter } from '@sousvide/player/chapters'
+import type { PlayerHeatmap } from '@sousvide/player/heatmap'
 import { Parser, YTNodes } from 'youtubei.js'
 
 import { cached, primeCached, recordYoutubeRequest } from './cache'
@@ -19,9 +20,16 @@ export interface WatchNext {
 	likeCount: number | null
 	/** YouTube's "Made with AI" label is present. */
 	aiLabel: boolean
+	/** The "Most replayed" graph; null when YouTube has none for the video. */
+	heatmap: PlayerHeatmap | null
 }
 
-export const NO_WATCH_NEXT: WatchNext = { chapters: [], likeCount: null, aiLabel: false }
+export const NO_WATCH_NEXT: WatchNext = {
+	chapters: [],
+	likeCount: null,
+	aiLabel: false,
+	heatmap: null,
+}
 
 /** The slice of youtubei.js's `Marker` node that chapter parsing reads. */
 export interface ChapterMarker {
@@ -115,8 +123,62 @@ export function parseAiLabel(next: JsonObject): boolean {
 	)
 }
 
+/** YouTube sends 100 markers; with fewer than this there is no graph to speak of. */
+const MIN_HEAT_MARKERS = 10
+
+/** The "Most replayed" graph from the markers entities of a `/next` response, or null without a usable one. */
+function parseHeatmap(entities: readonly YTNodes.MacroMarkersListEntity[]): PlayerHeatmap | null {
+	const entity = entities.find((candidate) => candidate.isHeatmap())
+
+	const markers = (entity?.markers ?? [])
+		.map((marker) => ({
+			start: marker.time_range_start_millis / 1000,
+			end: (marker.time_range_start_millis + marker.marker_duration_millis) / 1000,
+			intensity: marker.heat_marker_intensity_score_normalized,
+		}))
+		.toSorted((a, b) => a.start - b.start)
+
+	const first = markers.at(0)
+
+	if (
+		first === undefined ||
+		markers.length < MIN_HEAT_MARKERS ||
+		!markers.every((marker) => Object.values(marker).every((value) => Number.isFinite(value)))
+	) {
+		return null
+	}
+
+	const { start } = first
+	const end = Math.max(...markers.map((marker) => marker.end))
+
+	if (end <= start) {
+		return null
+	}
+
+	const highest = markers.reduce((top, marker) => (marker.intensity > top.intensity ? marker : top))
+
+	/* YouTube can label other high points of the graph too. The peak is the range around the highest one. */
+	const peak = entity?.timed_marker_decorations
+		.map((decoration) => ({
+			start: decoration.visible_time_range_start_millis / 1000,
+			end: decoration.visible_time_range_end_millis / 1000,
+		}))
+		.find((range) => range.start <= highest.start && highest.start < range.end)
+
+	return {
+		start,
+		end,
+		peak: peak ?? null,
+		/* Three decimals are finer than a pixel of the graph, and the page carries every marker. */
+		markers: markers.map((marker) => ({
+			start: marker.start,
+			intensity: Math.round(marker.intensity * 1000) / 1000,
+		})),
+	}
+}
+
 /**
- * Chapters, the like count and the AI label from a raw `/next` response. Parsed from the raw JSON
+ * Chapters, the like count, the AI label and the heatmap from a raw `/next` response. Parsed from the raw JSON
  * rather than by `execute`: the AI label is read from it, and youtubei.js doesn't keep it.
  */
 export function parseWatchNext(next: JsonObject): WatchNext {
@@ -131,27 +193,33 @@ export function parseWatchNext(next: JsonObject): WatchNext {
 	]
 
 	const likeCount = parseLikeCount(likeButtons)
+
+	const heatmap = parseHeatmap(
+		response.contents_memo?.getType(YTNodes.MacroMarkersListEntity) ?? [],
+	)
+
 	const overlays = response.player_overlays
 
 	if (overlays?.is_node !== true) {
-		return { chapters: [], likeCount, aiLabel }
+		return { chapters: [], likeCount, aiLabel, heatmap }
 	}
 
 	const overlay = overlays.item()
 
 	if (!(overlay instanceof YTNodes.PlayerOverlay)) {
-		return { chapters: [], likeCount, aiLabel }
+		return { chapters: [], likeCount, aiLabel, heatmap }
 	}
 
 	return {
 		chapters: parseChapters(overlay.decorated_player_bar?.player_bar?.markers_map),
 		likeCount,
 		aiLabel,
+		heatmap,
 	}
 }
 
 /**
- * Uncached `/next` fetch for chapters, the like count and the AI label. Calls `/next` only: `getInfo` would add
+ * Uncached `/next` fetch for chapters, the like count, the AI label and the heatmap. Calls `/next` only: `getInfo` would add
  * a second `/player` request to the playback latency path.
  */
 export async function fetchWatchNext(videoId: string): Promise<WatchNext> {
@@ -195,7 +263,7 @@ export function primeWatchNext(videoId: string, next: JsonObject): void {
 	}
 }
 
-/** Chapters, like count and AI label for a video, cached for 6 h. Any failure yields none. */
+/** Chapters, like count, AI label and heatmap for a video, cached for 6 h. Any failure yields none. */
 export async function getWatchNext(videoId: string): Promise<WatchNext> {
 	if (!isVideoId(videoId)) {
 		return NO_WATCH_NEXT

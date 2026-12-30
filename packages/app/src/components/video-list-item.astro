@@ -5,9 +5,11 @@ import { formatDuration, formatShortAge } from '@sousvide/ui/format'
 import { Skeleton } from '@sousvide/ui/skeleton'
 import { TrashIcon } from '@sousvide/ui/trash-icon'
 
+import { channelPath } from '#/lib/channel-path'
+import { THUMBNAIL_WIDTHS } from '#/lib/image-widths'
 import { hasViewCount, thumbnailBadge, type VideoCardData } from '#/lib/video-card'
 import { watchUrl } from '#/lib/video-query'
-import { getThumbnailUrl } from '#/server/image'
+import { thumbnailImage } from '#/server/thumbnail-image'
 
 import Thumbnail from './thumbnail.astro'
 import ViewCount from './view-count.astro'
@@ -76,18 +78,18 @@ const href = video ? watchUrl({ id: video.id }) : undefined
 const channel = video?.channel
 
 /* Library rows carry only the channel id; search and feed rows also have the handle. */
-function channelPath(target: typeof channel) {
-	if (target?.handle) {
-		return `/@${target.handle}`
-	}
+const channelHref =
+	channel?.handle || channel?.id
+		? channelPath({ id: channel.id ?? '', handle: channel.handle })
+		: undefined
 
-	return target?.id ? `/channel/${target.id}` : undefined
-}
-
-const channelHref = channelPath(channel)
-
-const thumbnailSrc = video
-	? getThumbnailUrl({ id: video.id, filename: 'mqdefault.jpg' }).href
+const thumbnail = video
+	? await thumbnailImage(video.id, {
+			filename: 'mqdefault.jpg',
+			width: 1280,
+			height: 720,
+			widths: THUMBNAIL_WIDTHS,
+		})
 	: undefined
 
 const isLive = video?.type === 'livestream' || video?.type === 'station'
@@ -127,11 +129,11 @@ const progress =
 			</span>
 		)}
 	</slot>
-	{!isLoading && video && thumbnailSrc ? (
+	{!isLoading && video && thumbnail ? (
 		<div class="relative w-(--thumb-width-narrow) shrink-0 tablet:w-(--thumb-width)">
 			<Thumbnail
 				size="sm"
-				src={thumbnailSrc}
+				image={thumbnail}
 				href={href}
 				seed={video.id}
 				sizes={`(min-width: 600px) ${thumbWidth ?? 168}px, ${narrowThumbWidth ?? 120}px`}

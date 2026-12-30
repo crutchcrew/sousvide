@@ -10,8 +10,8 @@ import { createBotGuardWindow, mintPoToken, reportIgnoredToken } from './po-toke
 type MinterFactory = NonNullable<Parameters<typeof mintPoToken>[1]>
 
 describe('createBotGuardWindow', () => {
-	it('lets a load listener remove itself through its window receiver', () => {
-		const window = createBotGuardWindow()
+	it('lets a load listener remove itself through its window receiver', async () => {
+		const window = await createBotGuardWindow()
 
 		try {
 			window.eval(
@@ -25,8 +25,8 @@ describe('createBotGuardWindow', () => {
 		}
 	})
 
-	it('lets the global proxy register an event listener', () => {
-		const window = createBotGuardWindow()
+	it('lets the global proxy register an event listener', async () => {
+		const window = await createBotGuardWindow()
 
 		try {
 			expect(window.eval('this')).toBe(window)
@@ -53,7 +53,7 @@ describe('createBotGuardWindow', () => {
 	})
 
 	describe('ignored PO tokens', () => {
-		let window: ReturnType<typeof createBotGuardWindow> | null = null
+		let window: Awaited<ReturnType<typeof createBotGuardWindow>> | null = null
 		const minters: Awaited<ReturnType<MinterFactory>>[] = []
 		let clock = Date.UTC(2030, 0, 1)
 		let token = ''
@@ -64,7 +64,7 @@ describe('createBotGuardWindow', () => {
 		beforeEach(async () => {
 			clock += 20 * 60_000
 			setSystemTime(clock)
-			const botguardWindow = createBotGuardWindow()
+			const botguardWindow = await createBotGuardWindow()
 			window = botguardWindow
 			minters.length = 0
 			factory = mock(async () => {

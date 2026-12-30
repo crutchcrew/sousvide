@@ -1,12 +1,13 @@
 import { WATCH_PARTS, type WatchPart } from '../api'
 
 /**
- * How long the watch document waits for SponsorBlock, Return YouTube Dislike and the channel page
- * once everything else is in. Measured on 2026-11-14 over 30 uncached lookups each: SponsorBlock
- * p50 272 ms, p95 395 ms, max 451 ms; RYD p50 18 ms, p95 142 ms, max 295 ms. 600 ms is the slowest
- * answer seen plus a third, and well under the 1.5 s each lookup allows itself before giving up.
- * The channel page answered in 223 to 586 ms in 17 of 18 cold loads and in 783 ms once, when it
- * was the only thing the document still waited for.
+ * How long after its start the watch document still waits for SponsorBlock, DeArrow, Return YouTube
+ * Dislike and the channel page. One that is in by the time everything else is always counts.
+ * Measured on 2026-11-14 over 30 uncached lookups each: SponsorBlock p50 272 ms, p95 395 ms, max
+ * 451 ms; RYD p50 18 ms, p95 142 ms, max 295 ms. 600 ms is the slowest answer seen plus a third,
+ * and well under the 1.5 s each lookup allows itself before giving up. The channel page answered in
+ * 223 to 586 ms in 17 of 18 cold loads and in 783 ms once, when it was the only thing the document
+ * still waited for.
  */
 export const WATCH_BUDGET_MS = 600
 
@@ -16,7 +17,7 @@ export const MISSED = Symbol('missed')
 export type Missed = typeof MISSED
 
 /** The parts whose lookups a document may leave behind. A request for nothing else waits for them. */
-const SLOW_PARTS = new Set<WatchPart>(['channel', 'counts', 'segments'])
+const SLOW_PARTS = new Set<WatchPart>(['channel', 'counts', 'segments', 'dearrow'])
 
 /** A promise that never settles: the deadline of a request that has nothing to hurry for. */
 // oxlint-disable-next-line eslint/no-empty-function -- Never resolved on purpose.

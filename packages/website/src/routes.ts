@@ -1,7 +1,10 @@
-import { DEFAULT_LOCALE, type Locale } from './i18n'
+import { DEFAULT_LOCALE, type Locale } from './i18n/locales'
 
 export interface RouteOptions {
-	/* The docs live under `/docs`, and a translated locale under `/<locale>/docs`, on the website and in the app alike. */
+	/*
+	 * The docs live under `/docs`, and on the website a translated locale under `/<locale>/docs`. An instance
+	 * serves every language at `/docs`, so it leaves this out.
+	 */
 	locale?: Locale
 }
 

@@ -3,15 +3,19 @@
  * ready as soon as it loads, so nothing streams. Each spec file runs in a fresh global
  * (`--isolate`), so the stand-ins stay in the file that imports this.
  */
-import { mock } from 'bun:test'
+import { mock, type Mock } from 'bun:test'
 
 import { Window } from 'happy-dom'
 
 import type { PlayerBackend } from '../../src/backend'
 import type { PlayerEvents } from '../../src/engine/engine'
 
+/** The engines made so far, oldest first. */
+export const engines: FakeEngine[] = []
+
 class FakeEngine {
-	public readonly load: () => Promise<void>
+	public readonly load: Mock<(videoId: string, startTime?: number) => Promise<void>>
+	public readonly events: PlayerEvents
 	public readonly dispose = mock(async () => {
 		// Nothing loaded, so nothing to release.
 	})
@@ -28,10 +32,15 @@ class FakeEngine {
 		// The fake keeps no autoplay record.
 	})
 
-	public constructor(_video: HTMLVideoElement, _backend: PlayerBackend, events: PlayerEvents = {}) {
+	public readonly position: Mock<() => number | null>
+
+	public constructor(video: HTMLVideoElement, _backend: PlayerBackend, events: PlayerEvents = {}) {
+		this.events = events
+		this.position = mock(() => video.currentTime)
 		this.load = mock(async () => {
 			events.onStatus?.('ready')
 		})
+		engines.push(this)
 	}
 }
 

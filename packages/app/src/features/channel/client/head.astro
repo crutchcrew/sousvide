@@ -7,6 +7,7 @@ import type { ChannelProfile, ChannelTab } from '#/features/channel/server'
 import { BANNER_HEIGHT, BANNER_WIDTH } from '#/lib/image-widths'
 import { aislistReportState } from '#/server/aislist-reports'
 import { signInUrl } from '#/server/auth/next-path'
+import { readCount } from '#/server/channel'
 import { userPictureUrl } from '#/server/proxy-url'
 import { isSubscribed } from '#/server/user'
 
@@ -52,6 +53,7 @@ const searchHref = profile.hasSearch ? tabPath(profile, 'search') : null
 <ChannelHeader
 	client:load
 	{profile}
+	totalViews={readCount(profile.about?.views ?? undefined)}
 	initialSubscribed={subscribed}
 	isAuthenticated={Boolean(user)}
 	{report}

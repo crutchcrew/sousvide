@@ -51,6 +51,20 @@ export const Fields = story({
 	},
 })
 
+export const TranslatedMarker = story({
+	title: 'Translated marker',
+	description: '`requiredLabel` replaces the text of the required marker.',
+	args: {
+		fields: [
+			{
+				label: 'Benutzername',
+				labelProps: { for: 'field-translated', required: true, requiredLabel: 'Pflichtfeld' },
+				input: { id: 'field-translated', required: true },
+			},
+		],
+	},
+})
+
 export const InputStates = story({
 	title: 'Input states',
 	description: 'Inputs show placeholder, disabled and read-only states.',

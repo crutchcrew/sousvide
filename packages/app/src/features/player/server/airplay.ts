@@ -10,11 +10,13 @@ import { checkLimits, LIMITS, subjectGroup, subjectKey, tooManyRequests } from '
 import { upstreamFetch } from '#/server/upstream-fetch'
 import { isVideoId } from '#/server/youtube'
 
-import { HlsRewriteError, rewritePlaylist } from './hls-rewrite'
+import { PlaylistBusyError, PlaylistSizeError, rewriteUpstream } from './airplay-playlist'
+import { HlsRewriteError } from './hls-rewrite'
 import { isMedia, matchTarget, proxyStreamSlot, relay } from './proxy'
 import { fail } from './route-helpers'
 
-const MAX_PLAYLIST_BYTES = 2 * 1024 * 1024
+/** Seconds a receiver is told to wait when too many long playlists are being rewritten. */
+const PLAYLIST_BUSY_RETRY_AFTER = 2
 
 function segmentContentType(name: AirplayName): string | undefined {
 	switch (name) {
@@ -73,33 +75,45 @@ function allowedTarget(target: URL, name: AirplayName): boolean {
 async function playlistResponse(
 	request: Request,
 	target: URL,
-	{ videoId, exp, name, path }: AirplayClaims & { path: typeof airplayPath },
+	{
+		videoId,
+		exp,
+		name,
+		path,
+		subject,
+	}: Omit<AirplayClaims, 'upstream'> & { path: typeof airplayPath; subject: string },
 ): Promise<Response> {
-	const controller = new AbortController()
-
 	try {
-		const response = await upstreamFetch(target, {
-			method: 'GET',
-			headers: new Headers(),
-			signal: AbortSignal.any([request.signal, AbortSignal.timeout(30_000), controller.signal]),
+		const body = await rewriteUpstream({
+			async fetch(signal) {
+				const response = await upstreamFetch(target, {
+					method: 'GET',
+					headers: new Headers(),
+					signal,
+				})
+
+				if (response.status !== 200) {
+					// The target is a signed URL, so only the playlist's name goes in the log.
+					invariant.warn('[airplay]', videoId, `${name}: upstream answered ${response.status}`)
+					await response.body?.cancel()
+
+					throw new Error(`Upstream answered ${response.status}`)
+				}
+
+				return response
+			},
+			receiver: request.signal,
+			options: {
+				videoId,
+				exp,
+				playlistUrl: target,
+				kind: name === 'master.m3u8' ? 'master' : 'media',
+				sign: airplayUrls.sign,
+				path,
+			},
 		})
 
-		if (response.status !== 200) {
-			await response.body?.cancel()
-
-			return new Response(null, { status: 502 })
-		}
-
-		const text = rewritePlaylist(await readPlaylist(response, controller), {
-			videoId,
-			exp,
-			playlistUrl: target,
-			kind: name === 'master.m3u8' ? 'master' : 'media',
-			sign: airplayUrls.sign,
-			path,
-		})
-
-		return new Response(request.method === 'HEAD' ? null : text, {
+		return new Response(request.method === 'HEAD' ? null : body, {
 			headers: {
 				'content-type': 'application/vnd.apple.mpegurl',
 				'cache-control': 'no-store',
@@ -108,46 +122,17 @@ async function playlistResponse(
 			},
 		})
 	} catch (error) {
-		if (error instanceof HlsRewriteError) {
-			invariant.warn('[airplay]', videoId, error)
+		if (error instanceof PlaylistBusyError) {
+			logLimit('airplay-playlists', subject, PLAYLIST_BUSY_RETRY_AFTER)
+
+			return tooManyRequests(PLAYLIST_BUSY_RETRY_AFTER)
+		}
+
+		if (error instanceof HlsRewriteError || error instanceof PlaylistSizeError) {
+			invariant.warn('[airplay]', videoId, name, error)
 		}
 
 		return new Response(null, { status: 502 })
-	}
-}
-
-async function readPlaylist(response: Response, controller: AbortController): Promise<string> {
-	const reader = response.body?.getReader()
-
-	if (reader === undefined) {
-		return ''
-	}
-
-	const bytes = new Uint8Array(MAX_PLAYLIST_BYTES)
-	let size = 0
-
-	try {
-		for (;;) {
-			// oxlint-disable-next-line eslint/no-await-in-loop -- count each chunk before reading more
-			const { done, value } = await reader.read()
-
-			if (done) {
-				return new TextDecoder().decode(bytes.subarray(0, size))
-			}
-
-			if (size + value.byteLength > MAX_PLAYLIST_BYTES) {
-				controller.abort()
-				// oxlint-disable-next-line eslint/no-await-in-loop -- cancel before releasing the stream reader
-				await reader.cancel()
-
-				throw new Error('Playlist exceeds byte limit')
-			}
-
-			bytes.set(value, size)
-			size += value.byteLength
-		}
-	} finally {
-		reader.releaseLock()
 	}
 }
 
@@ -218,7 +203,7 @@ export async function airplayRelayCore(
 	}
 
 	try {
-		return await playlistResponse(request, target, { videoId, exp, name, upstream, path })
+		return await playlistResponse(request, target, { videoId, exp, name, path, subject })
 	} finally {
 		release?.()
 	}

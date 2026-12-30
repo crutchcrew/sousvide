@@ -1,7 +1,7 @@
 import { addVideo, removeVideo } from '#/features/library/server/library'
 import { isVideoId } from '#/lib/video-query'
 import { invidiousAuthRoute } from '#/server/auth/invidious/route'
-import { HttpError } from '#/server/http'
+import { HttpError, noContent } from '#/server/http'
 
 function videoId(id: string | undefined): string {
 	if (id === undefined || !isVideoId(id)) {
@@ -19,7 +19,7 @@ export const POST = invidiousAuthRoute(
 	async ({ user, params }) => {
 		await addVideo(user, { playlistId: 'HL', videoId: videoId(params.id) })
 
-		return new Response(null, { status: 204 })
+		return noContent()
 	},
 	{ limit: { bucket: 'progress', subject: 'user' } },
 )
@@ -27,7 +27,7 @@ export const POST = invidiousAuthRoute(
 export const DELETE = invidiousAuthRoute(({ user, params }) => {
 	removeVideo(user, { playlistId: 'HL', videoId: videoId(params.id) })
 
-	return new Response(null, { status: 204 })
+	return noContent()
 })
 
 export { invidiousOptions as OPTIONS } from '#/server/invidious/http'

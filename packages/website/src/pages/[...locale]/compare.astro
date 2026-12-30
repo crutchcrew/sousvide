@@ -13,7 +13,8 @@ import { Button } from '@sousvide/ui/button'
 import type { GetStaticPaths } from 'astro'
 import { getEntry } from 'astro:content'
 
-import { LANGUAGE_TAGS, LOCALES, t, type Locale } from '#/i18n/index'
+import { t } from '#/i18n/index'
+import { LANGUAGE_TAGS, LOCALES, type Locale } from '#/i18n/locales'
 import { rehypeExternalLinks } from '#/markdown'
 import { docsRoute } from '#/routes'
 
