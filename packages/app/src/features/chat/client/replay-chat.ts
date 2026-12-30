@@ -78,6 +78,11 @@ export class ReplayChat extends ChatFeed {
 		this.#paused = paused
 		this.#playerMs = seconds * 1000
 
+		/* It stood still while paused, so none of that time counts as played. */
+		if (this.#rateBefore === 0 && this.#playerMs === this.#timeMs) {
+			this.#movedAt = Date.now()
+		}
+
 		/* Out of sight `#timeMs` stays, so coming back is a seek like any other. */
 		if (this.active) {
 			this.#moveTo(this.#playerMs)
