@@ -7,6 +7,7 @@ import { registrationState } from '#/server/auth'
 import { authPageUrl, safeNextPath } from '#/server/auth/next-path'
 import { submitSignUpForm, type SignUpRender } from '#/server/auth/signup-form'
 import * as m from '#/server/i18n/paraglide/messages'
+import { getLocale } from '#/server/i18n/paraglide/runtime'
 
 let next = safeNextPath(Astro.url.searchParams.get('next'))
 
@@ -81,6 +82,7 @@ const action = authPageUrl('/signup', next)
 					linked={linked && view.error === null}
 					error={view.error}
 					retryAfter={view.retryAfter ?? null}
+					locale={getLocale()}
 				/>
 			) : (
 				<RegistrationForm
@@ -93,6 +95,7 @@ const action = authPageUrl('/signup', next)
 					error={view.error}
 					retryAfter={view.retryAfter ?? null}
 					signInHref={authPageUrl('/signin', next)}
+					locale={getLocale()}
 					passwordReveal={{ showLabel: m.password_show(), hideLabel: m.password_hide() }}
 					repeatPasswordReveal={{
 						showLabel: m.password_repeat_show(),

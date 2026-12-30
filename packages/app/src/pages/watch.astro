@@ -2,7 +2,6 @@
 import { ClockIcon, LockIcon } from '@lucide/svelte'
 import { Button } from '@sousvide/ui/button'
 import { ErrorState } from '@sousvide/ui/error-state'
-import { formatCountdown } from '@sousvide/ui/format'
 import { Page } from '@sousvide/ui/page'
 import { PlayerNotice } from '@sousvide/ui/player-notice'
 
@@ -22,6 +21,9 @@ import { isListId, relatedItem } from '#/lib/queue'
 import { isVideoId, watchUrl } from '#/lib/video-query'
 import { siteOrigin } from '#/server/csrf'
 import { hiddenIds } from '#/server/hidden'
+import { formatCountdown, formatDate } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
+import { getLocale } from '#/server/i18n/paraglide/runtime'
 import { thumbnailUrl, userPictureUrl } from '#/server/proxy-url'
 
 import { watchLookups } from './api/watch/_lookups'
@@ -153,6 +155,8 @@ const scheduledAt =
 		? Date.parse(video.live.scheduledAt)
 		: null
 
+const startsIn = scheduledAt === null ? null : formatCountdown(scheduledAt)
+
 const membersOnly = video?.playability.status === 'members_only'
 
 const plays = !error && !membersOnly && scheduledAt === null
@@ -202,14 +206,20 @@ const ticket = plays
 				) : scheduledAt !== null ? (
 					<PlayerNotice
 						title="Upcoming stream"
-						headline={formatCountdown(scheduledAt)}
-						description={
-							new Intl.DateTimeFormat('en-US', {
-								dateStyle: 'full',
-								timeStyle: 'short',
-								timeZone: 'UTC',
-							}).format(scheduledAt) + ' UTC'
+						headline={
+							startsIn === null
+								? m.stream_starts_soon()
+								: m.stream_starts_in({ duration: startsIn })
 						}
+						description={formatDate(scheduledAt, {
+							weekday: 'long',
+							year: 'numeric',
+							month: 'long',
+							day: 'numeric',
+							hour: 'numeric',
+							minute: '2-digit',
+							timeZoneName: 'short',
+						})}
 						poster={video.thumbnails.maxresdefault}
 					>
 						<ClockIcon slot="icon" class="size-3.5 stroke-2" aria-hidden="true" />
@@ -239,6 +249,7 @@ const ticket = plays
 								recordHistory={user?.preferences.watchHistory ?? false}
 								isAuthenticated={user !== null}
 								ticket={ticket}
+								locale={getLocale()}
 								savePosition={savesPosition}
 								chapters={video.chapters}
 								seekStep={preferences.seekStep}

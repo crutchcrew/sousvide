@@ -17,9 +17,11 @@
 		type ImportResult,
 		type ImportSection,
 	} from '#/lib/imports'
+	import { exactText } from '#/lib/plural'
 
 	import TonalNotice from '#/components/tonal-notice.svelte'
 
+	import type { ImportMessages } from '../shared/messages'
 	import {
 		cancelWarming,
 		readEvents,
@@ -64,6 +66,8 @@
 		| { name: 'finished'; picked: Picked; result: ImportResult }
 		/** `preview` is null when reading failed, and set when the import did, so Try again repeats the right request. */
 		| { name: 'failed'; picked: Picked; message: string; preview: ImportPreview | null }
+
+	const { messages, locale }: { messages: ImportMessages; locale: string } = $props()
 
 	const id = $props.id()
 
@@ -131,7 +135,7 @@
 		const size = files.reduce((total, file) => total + file.size, 0)
 
 		if (size > MAX_UPLOAD_BYTES) {
-			pickProblem = `${uploadName(files)} is over ${formatSize(MAX_UPLOAD_BYTES)}, the most one import takes.`
+			pickProblem = `${uploadName(files, messages)} is over ${formatSize(MAX_UPLOAD_BYTES, locale)}, the most one import takes.`
 
 			return
 		}
@@ -140,7 +144,7 @@
 			const loose = needsPacking(files) || (await isLooseTakeout(files[0]))
 			const body = loose ? await takeoutBody(files) : files[0]
 
-			await read({ body, name: uploadName(files), size })
+			await read({ body, name: uploadName(files, messages), size })
 		} catch (error) {
 			pickProblem = error instanceof Error ? error.message : 'Could not read that file'
 		}
@@ -255,7 +259,7 @@
 		}
 
 		const { preview } = stage
-		const holds = found.map((section) => countText(section, preview.counts[section] ?? 0))
+		const holds = found.map((section) => countText(section, preview.counts[section] ?? 0, messages))
 
 		return holds.length === 0
 			? `${preview.format} export recognized. Nothing to import.`
@@ -341,7 +345,7 @@
 			<TonalNotice tone="error" role="alert">{pickProblem}</TonalNotice>
 		{/if}
 	{:else if stage.name === 'reading'}
-		{@render fileBox(stage.picked, formatSize(stage.picked.size))}
+		{@render fileBox(stage.picked, formatSize(stage.picked.size, locale))}
 		<div role="status" class="flex flex-col gap-2">
 			<Progress value={null} label="Reading {stage.picked.name}…" />
 			<div>
@@ -370,13 +374,11 @@
 	{:else if stage.name === 'preview'}
 		{@const preview = stage.preview}
 		{@const picked = stage.picked}
-		{@render fileBox(picked, `${preview.format} export · ${formatSize(picked.size)}`)}
+		{@render fileBox(picked, `${preview.format} export · ${formatSize(picked.size, locale)}`)}
 		{#if preview.format === 'TubeHaus'}
 			<p class="m-0 text-field-note text-muted-foreground">
 				{#if preview.positions}
-					Watch history includes {preview.positions === 1
-						? '1 saved position'
-						: `${preview.positions} saved positions`}.
+					{exactText(messages.positions, preview.positions)}
 				{/if}
 				Subscription groups, Shorts recommendations and YouTube Music activity stay in TubeHaus.
 			</p>
@@ -400,7 +402,7 @@
 					>
 						<span>{SECTION_LABELS[found[0]]}</span>
 						<span class="text-field-note font-normal text-muted-foreground tabular-nums">
-							{countText(found[0], preview.counts[found[0]] ?? 0)}
+							{countText(found[0], preview.counts[found[0]] ?? 0, messages)}
 						</span>
 					</div>
 				</div>
@@ -424,7 +426,7 @@
 									<span class="flex flex-1 items-center justify-between gap-3">
 										<span>{SECTION_LABELS[section]}</span>
 										<span class="text-field-note font-normal text-muted-foreground tabular-nums">
-											{countText(section, preview.counts[section] ?? 0)}
+											{countText(section, preview.counts[section] ?? 0, messages)}
 										</span>
 									</span>
 								</Checkbox>
@@ -457,10 +459,10 @@
 			</TonalNotice>
 		{/if}
 	{:else if stage.name === 'importing' || stage.name === 'warming'}
-		{@render fileBox(stage.picked, formatSize(stage.picked.size))}
+		{@render fileBox(stage.picked, formatSize(stage.picked.size, locale))}
 		<div role="status" aria-label="Import progress" class="flex flex-col gap-2">
 			{#if stage.name === 'warming'}
-				<WarmingProgress class="max-w-none" progress={stage.progress} />
+				<WarmingProgress class="max-w-none" progress={stage.progress} {locale} />
 				<p class="m-0 text-field-note text-muted-foreground">
 					Saved. You can leave this page; the channels keep loading in the background.
 				</p>
@@ -478,7 +480,7 @@
 		{@const result = stage.result}
 		{@render fileBox(
 			stage.picked,
-			`${result.format ?? ''} export · ${formatSize(stage.picked.size)}`,
+			`${result.format ?? ''} export · ${formatSize(stage.picked.size, locale)}`,
 		)}
 		<TonalNotice tone="ok" role="status">
 			<strong>Import finished.</strong> These were added to your library on this instance.
@@ -489,7 +491,7 @@
 				{#if counts}
 					<li class="flex items-center justify-between gap-3 border-b py-2 last:border-b-0">
 						<span>{SECTION_LABELS[section]}</span>
-						<span class="text-muted-foreground">{reportLine(counts)}</span>
+						<span class="text-muted-foreground">{reportLine(counts, messages)}</span>
 					</li>
 				{/if}
 			{/each}
@@ -512,7 +514,7 @@
 	{:else}
 		{@const picked = stage.picked}
 		{@const failedPreview = stage.preview}
-		{@render fileBox(picked, formatSize(picked.size))}
+		{@render fileBox(picked, formatSize(picked.size, locale))}
 		<TonalNotice tone="error" role="alert">
 			<strong>We couldn’t {failedPreview === null ? 'read' : 'import'} {picked.name}.</strong>
 			Nothing was added.

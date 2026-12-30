@@ -50,21 +50,21 @@ export function exportUrl(format: ExportFormatId, unticked: readonly ImportSecti
 }
 
 /** "Subscriptions, Playlists and Watch later". */
-function listOf(sections: readonly ImportSection[]): string {
-	return new Intl.ListFormat('en').format(sections.map((section) => SECTION_LABELS[section]))
+function listOf(sections: readonly ImportSection[], locale: string): string {
+	return new Intl.ListFormat(locale).format(sections.map((section) => SECTION_LABELS[section]))
 }
 
 /** Said after another format is picked: what changed below the menu. */
-export function describeFormat(format: ExportFormatId): string {
+export function describeFormat(format: ExportFormatId, locale: string): string {
 	const { title } = EXPORT_FORMATS[format]
 
 	const dropped = choices(format)
 		.filter(({ reason }) => reason !== null)
 		.map(({ section }) => section)
 
-	const keeps = `${title} keeps ${listOf(chosen(format, []))}.`
+	const keeps = `${title} keeps ${listOf(chosen(format, []), locale)}.`
 
-	return dropped.length === 0 ? keeps : `${keeps} It leaves out ${listOf(dropped)}.`
+	return dropped.length === 0 ? keeps : `${keeps} It leaves out ${listOf(dropped, locale)}.`
 }
 
 /** The link's text: the file it downloads, so that it makes sense on its own. */

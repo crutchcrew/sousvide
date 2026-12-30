@@ -52,6 +52,8 @@
 		sponsorblock?: SponsorBlockPreferences | null
 		/** Keep SponsorBlock segments off the seek bar until it is hovered, focused or dragged. */
 		segmentsOnHover?: boolean
+		/** The page's language, for the numbers and names the player shows. */
+		locale: string
 		/** Public mode, anonymous: the signed ticket `/player/*` requires. */
 		ticket?: string | null
 		chapters?: readonly Chapter[]
@@ -73,6 +75,7 @@
 		playbackDiagnostics = false,
 		sponsorblock = null,
 		segmentsOnHover = false,
+		locale,
 		ticket = null,
 		chapters = [],
 		class: className,
@@ -226,6 +229,7 @@
 	{minimumQuality}
 	diagnostics={playbackDiagnostics ? loadDiagnostics : undefined}
 	{loadCues}
+	{locale}
 	class={className}
 >
 	{#if ambient}

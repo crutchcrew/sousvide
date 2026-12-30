@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { ImportPreview } from '#/lib/imports'
+import { exactText } from '#/lib/plural'
+import { inLocale } from '#tests/helpers/locale'
+import { importMessages } from '#tests/helpers/messages'
 
 import {
 	countText,
@@ -38,7 +41,17 @@ describe('import state', () => {
 			['history', 2310, '2,310 videos'],
 			['history', 1, '1 video'],
 		] as const)('writes %s × %i as %s', (section, count, text) => {
-			expect(countText(section, count)).toBe(text)
+			expect(countText(section, count, importMessages())).toBe(text)
+		})
+
+		it.each([
+			['en', 1, 'Watch history includes 1 saved position.'],
+			['en', 1234, 'Watch history includes 1,234 saved positions.'],
+			['ar', 3, 'يتضمن سجل المشاهدة 3 مواضع محفوظة.'],
+			['ar', 11, 'يتضمن سجل المشاهدة 11 موضعًا محفوظًا.'],
+			['ar', 1234, 'يتضمن سجل المشاهدة 1,234 موضعًا محفوظًا.'],
+		])('writes the saved positions in %s: %i', (locale, count, text) => {
+			expect(exactText(inLocale(locale, importMessages).positions, count)).toBe(text)
 		})
 	})
 
@@ -51,7 +64,7 @@ describe('import state', () => {
 		})
 
 		it('reports each kind as added, already there and skipped', () => {
-			expect(reportLine({ added: 133, existing: 6, skipped: 3 })).toBe(
+			expect(reportLine({ added: 133, existing: 6, skipped: 3 }, importMessages())).toBe(
 				'133 added · 6 already there · 3 skipped',
 			)
 		})
@@ -72,14 +85,17 @@ describe('import state', () => {
 		})
 
 		it('names one file by its name and several by how many', () => {
-			expect(uploadName([{ name: 'takeout.zip' }])).toBe('takeout.zip')
-			expect(uploadName([{ name: 'a.csv' }, { name: 'b.csv' }, { name: 'c.csv' }])).toBe('3 files')
+			expect(uploadName([{ name: 'takeout.zip' }], importMessages())).toBe('takeout.zip')
+			expect(
+				uploadName([{ name: 'a.csv' }, { name: 'b.csv' }, { name: 'c.csv' }], importMessages()),
+			).toBe('3 files')
 		})
 
 		it('formats sizes', () => {
-			expect(formatSize(100)).toBe('1 KB')
-			expect(formatSize(12 * 1024)).toBe('12 KB')
-			expect(formatSize(3 * 1024 * 1024)).toBe('3 MB')
+			expect(formatSize(100, 'en')).toBe('1 kB')
+			expect(formatSize(12 * 1024, 'en')).toBe('12 kB')
+			expect(formatSize(3 * 1024 * 1024, 'en')).toBe('3 MB')
+			expect(formatSize(3 * 1024 * 1024, 'ru')).toMatch(/^3\sМБ$/u)
 		})
 	})
 })

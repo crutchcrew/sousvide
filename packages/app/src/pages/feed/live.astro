@@ -10,6 +10,7 @@ import { fetchLiveVideos, liveChannelCount } from '#/features/feed/server/feed'
 import ImportInProgress from '#/features/import/client/import-in-progress.svelte'
 import Layout from '#/layouts/layout.astro'
 import { signInUrl } from '#/server/auth/next-path'
+import { getLocale } from '#/server/i18n/paraglide/runtime'
 import { warmingProgress } from '#/server/import-warming'
 import { getSubscriptions } from '#/server/user'
 
@@ -47,7 +48,7 @@ const { liveVideos, pastStreams, caughtUp } =
 		<FeedFreshnessNotice />
 		{importing ? (
 			<>
-				<ImportInProgress client:load progress={importing} />
+				<ImportInProgress client:load progress={importing} locale={getLocale()} />
 				<div class="grid grid-cols-1 gap-x-4 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
 					{Array.from({ length: 6 }, () => (
 						<VideoCardSkeleton />

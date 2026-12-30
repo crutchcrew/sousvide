@@ -3,9 +3,10 @@ import { InboxIcon, MessageSquareIcon, ThumbsUpIcon } from '@lucide/svelte'
 import { Avatar } from '@sousvide/ui/avatar'
 import { EmptyState } from '@sousvide/ui/empty-state'
 import { ErrorState } from '@sousvide/ui/error-state'
-import { formatCompact } from '@sousvide/ui/format'
 
 import { linkify } from '#/lib/linkify'
+import { formatCompact } from '#/server/i18n/format'
+import { localizeYoutubeText } from '#/server/i18n/youtube-text'
 
 import PlaylistCard from '#/components/playlist-card.astro'
 import VideoCard from '#/components/video-card.astro'
@@ -52,7 +53,9 @@ function postImage(image: NativeImage | null) {
 					<Avatar size="xs" src={localPath(post.authorImage)} name={post.author} />
 					<div class="min-w-0">
 						<p class="truncate text-label">{post.author}</p>
-						<p class="text-caption text-muted-foreground">{post.publishedText}</p>
+						<p class="text-caption text-muted-foreground">
+							{localizeYoutubeText(post.publishedText)}
+						</p>
 					</div>
 				</header>
 				{post.content && (
@@ -111,7 +114,9 @@ function postImage(image: NativeImage | null) {
 								</div>
 							)
 						})}
-						<p class="text-caption text-muted-foreground">{post.attachment.totalVotes}</p>
+						<p class="text-caption text-muted-foreground">
+							{localizeYoutubeText(post.attachment.totalVotes)}
+						</p>
 					</div>
 				)}
 				{post.attachment?.kind === 'video' && (
