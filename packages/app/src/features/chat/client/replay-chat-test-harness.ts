@@ -18,9 +18,16 @@ export function pageFrom(startMs: number): ChatResult {
 	return { kind: 'ok', page: { items, nextCursor: `${startMs + PAGE_MS}`, waitMs: 5000 } }
 }
 
-/** Reports the player's time, and lets the requests that follow from it finish. */
+/** Reports the player's time at normal speed, and lets the requests that follow from it finish. */
 export async function follow(chat: ReplayChat, seconds: number, paused = false): Promise<void> {
-	chat.follow({ seconds, paused })
+	await report(chat, { seconds, paused, rate: 1 })
+}
+
+export async function report(
+	chat: ReplayChat,
+	playhead: Parameters<ReplayChat['follow']>[0],
+): Promise<void> {
+	chat.follow(playhead)
 
 	for (let turn = 0; turn < 10; turn += 1) {
 		// oxlint-disable-next-line eslint/no-await-in-loop -- Lets the chain of promises run out.

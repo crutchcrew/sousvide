@@ -7,7 +7,7 @@
 	const player = getPlayerContext()
 
 	$effect(() => {
-		const { videoId, currentTime, paused } = player
+		const { videoId, currentTime, paused, playbackRate: rate } = player
 
 		// Read for its changes only: it is 0 before the video starts from its position, and again while the stream reloads.
 		// oxlint-disable-next-line eslint/no-unused-expressions -- See above.
@@ -16,7 +16,7 @@
 		const seconds = player.position()
 
 		if (videoId !== null && seconds !== null) {
-			reportPlayhead({ videoId, seconds, paused })
+			reportPlayhead({ videoId, seconds, paused, rate })
 		}
 	})
 
