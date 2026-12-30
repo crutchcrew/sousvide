@@ -13,3 +13,7 @@ playwright-report/
 test-results/
 # Parser canary diagnostic captures
 /canary/
+
+# Test-only languages, generated from en.json when the messages are compiled
+/messages/en-XA.json
+/messages/en-XB.json
