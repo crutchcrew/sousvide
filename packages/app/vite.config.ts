@@ -9,13 +9,17 @@ export default defineConfig({
 			'i18n:check:en': {
 				command:
 					'bun --bun inlang check --project ./project.inlang --missing-translations --locales en',
+				// The compile regenerates the test-only languages, which these checks read
+				dependsOn: ['compile-i18n'],
 				cache: { input: [{ auto: true }, 'project.inlang/**', 'messages/**'] },
 			},
 			'i18n:check:rules': {
 				command:
 					'bun --bun inlang check --project ./project.inlang --empty-translations --empty-variants --missing-variables --unknown-variables --missing-markup --missing-variants --missing-selectors',
+				dependsOn: ['compile-i18n'],
 				cache: { input: [{ auto: true }, 'project.inlang/**', 'messages/**'] },
 			},
+			'i18n:check:unused': { command: 'bun scripts/check-unused-messages.ts' },
 			// The root `vp check` (tsrs) checks `.ts` files; these scoped checks cover `.astro` and `.svelte` in parallel
 			'typecheck:astro': {
 				command: 'bun --bun astro check --tsconfig ./tsconfig.astro.json',
@@ -46,7 +50,13 @@ export default defineConfig({
 			typecheck: {
 				command: 'true',
 				cache: false,
-				dependsOn: ['i18n:check:en', 'i18n:check:rules', 'typecheck:astro', 'typecheck:svelte'],
+				dependsOn: [
+					'i18n:check:en',
+					'i18n:check:rules',
+					'i18n:check:unused',
+					'typecheck:astro',
+					'typecheck:svelte',
+				],
 			},
 			test: {
 				command: 'bun test',
