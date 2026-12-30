@@ -90,6 +90,57 @@ test.describe('HLS playback', () => {
 		await expect(page.getByRole('alert')).toHaveCount(0)
 	})
 
+	test('a live stream starts during an ad', async ({ page }) => {
+		await open(page, 'cue')
+		await expectPlaying(page)
+		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
+
+	// From Auto: one press picks 720p, two in a row 480p, three 360p.
+	for (const [presses, height] of [
+		[1, 720],
+		[2, 480],
+		[3, 360],
+	] as const) {
+		test(`a live stream plays on after ${presses} quick quality changes`, async ({ page }) => {
+			await open(page, 'ladder')
+			await expectPlaying(page)
+			await page.getByRole('button', { name: 'Settings' }).click()
+			const quality = page.getByRole('slider', { name: 'Quality' })
+			await quality.focus()
+
+			for (let press = 0; press < presses; press += 1) {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- one key press after another
+				await page.keyboard.press('ArrowLeft')
+			}
+
+			await expect(quality).toHaveAttribute('aria-valuetext', `${height}p`)
+			const picked = await read(page)
+
+			// More than the live buffer holds, so it can't be what was loaded before the pick.
+			await expect
+				.poll(
+					async () => {
+						const now = await read(page)
+
+						return now.time - picked.time
+					},
+					{ timeout: 30_000 },
+				)
+				.toBeGreaterThan(15)
+
+			// Shaka refreshes the playlists of what it plays, and of nothing else.
+			const refreshed: string[] = []
+			page.on('request', (request) => {
+				if (request.url().includes('/video.m3u8')) {
+					refreshed.push(new URL(request.url()).search)
+				}
+			})
+			await expect.poll(() => refreshed.length).toBeGreaterThan(1)
+			expect(new Set(refreshed)).toEqual(new Set([`?height=${height}`]))
+		})
+	}
+
 	test('a recorded video plays, seeks and pauses', async ({ page }) => {
 		await open(page, 'recorded')
 		await expectPlaying(page)

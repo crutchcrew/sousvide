@@ -22,6 +22,9 @@
 		<Player.PlayButton />
 		<Player.LiveButton />
 		<Player.ProgressBar />
+		<Player.Settings>
+			<Player.SettingsQuality />
+		</Player.Settings>
 	</Player.Controls>
 	<Player.Keyboard />
 </Player>

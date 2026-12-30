@@ -10,9 +10,10 @@ import * as innertube from './innertube'
 import * as poToken from './po-token'
 import { resolvePlayback } from './resolve'
 
-/** Resolves a live stream for which YouTube gives each client only these manifests, and the others nothing. */
+/** Resolves a live stream, or one in this state, for which YouTube gives each client only these manifests, and the others nothing. */
 async function resolveLive(
 	manifests: Record<'VISIONOS' | 'WEB', { dashManifestUrl?: string; hlsManifestUrl?: string }>,
+	state: 'isLive' | 'isPostLiveDvr' = 'isLive',
 ): Promise<ResolvedPlayback> {
 	// SAFETY: with the requests below faked, only the session's optional player is read from it.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a whole Innertube needs the network
@@ -27,7 +28,7 @@ async function resolveLive(
 
 		const data = {
 			playabilityStatus: { status: 'OK' },
-			videoDetails: { isLive: true },
+			videoDetails: { [state]: true },
 			streamingData: {
 				expiresInSeconds: '21540',
 				formats: [],
@@ -63,18 +64,27 @@ describe('resolving playback', () => {
 		expect(await resolvePlayback('dQw4w9WgXcQ').catch(String)).toBe('Error: stop here')
 	})
 
-	it("plays an HLS-only live stream from the direct client, whose segments WEB's HLS is refused", async () => {
-		const playback = await resolveLive({
-			VISIONOS: { hlsManifestUrl: 'https://manifest.example/visionos.m3u8' },
-			WEB: { hlsManifestUrl: 'https://manifest.example/web.m3u8' },
-		})
+	it.each([
+		['live', 'isLive'],
+		['post-live', 'isPostLiveDvr'],
+	] as const)(
+		"plays an HLS-only %s stream from the direct client, whose segments WEB's HLS is refused",
+		async (mode, state) => {
+			const playback = await resolveLive(
+				{
+					VISIONOS: { hlsManifestUrl: 'https://manifest.example/visionos.m3u8' },
+					WEB: { hlsManifestUrl: 'https://manifest.example/web.m3u8' },
+				},
+				state,
+			)
 
-		expect(playback).toMatchObject({
-			mode: 'live',
-			protocol: 'hls',
-			manifest: { url: 'https://manifest.example/visionos.m3u8' },
-		})
-	})
+			expect(playback).toMatchObject({
+				mode,
+				protocol: 'hls',
+				manifest: { url: 'https://manifest.example/visionos.m3u8' },
+			})
+		},
+	)
 
 	it("prefers WEB's DASH to the direct client's HLS", async () => {
 		const playback = await resolveLive({
