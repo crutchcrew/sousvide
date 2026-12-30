@@ -102,19 +102,24 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 </Layout>
 
 <script>
+	import { isPrivateSession } from '#/lib/private-session'
+
 	import { keepLists } from '#/components/kept-lists'
 
 	/*
 	 * Click beacon: when the user navigates to a watch page from the home feed, send the video id to
-	 * /api/feed/click so clickedAt is recorded in feed_events. The feed is a partial that arrives
-	 * after page load, so one delegated listener serves it.
+	 * /api/feed/click so clickedAt is recorded in feed_events, unless the tab is in a private session or
+	 * the feed was loaded in one: it recorded no impressions, so the click would go to an older one.
+	 * The feed is a partial that arrives after page load, so one delegated listener serves it.
 	 */
 	function bind() {
 		document.addEventListener('click', (e: Event) => {
 			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
-			const link = (e.target as Element).closest<HTMLAnchorElement>('[data-feed-grid] a[href]')
+			const link = (e.target as Element).closest<HTMLAnchorElement>(
+				'[data-feed-grid]:not([data-private]) a[href]',
+			)
 
-			if (!link) {
+			if (!link || isPrivateSession()) {
 				return
 			}
 
@@ -154,7 +159,10 @@ const subscriptions = user && !importing ? await getSubscriptions(user) : []
 	 */
 	async function loadFeed(container: HTMLElement) {
 		try {
-			const response = await fetch('/partials/home-feed')
+			// The mode goes with the request: a feed asked for in a private session isn't recorded even if it renders later.
+			const response = await fetch(
+				isPrivateSession() ? '/partials/home-feed?private=1' : '/partials/home-feed',
+			)
 
 			if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) {
 				throw new Error(`The feed answered ${response.status}`)

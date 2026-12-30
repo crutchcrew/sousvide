@@ -15,7 +15,7 @@
 		"admin": "bun scripts/admin.ts",
 		"canary": "bun scripts/canary.ts",
 		"i18n:compile": "bun --bun paraglide-js compile --project ./project.inlang --silent",
-		"i18n:check": "bun --bun inlang check --project ./project.inlang --missing-translations --locales en && bun --bun inlang check --project ./project.inlang --empty-translations --empty-variants --missing-variables --unknown-variables --missing-markup --missing-variants --missing-selectors",
+		"i18n:check": "bun run i18n:compile && bun --bun inlang check --project ./project.inlang --missing-translations --locales en && bun --bun inlang check --project ./project.inlang --empty-translations --empty-variants --missing-variables --unknown-variables --missing-markup --missing-variants --missing-selectors && bun scripts/check-unused-messages.ts",
 		"notices": "bun scripts/generate-notices.ts",
 		"db:generate": "bun --bun drizzle-kit generate",
 		"mermaid": "for f in src/server/db/diagrams/*.mmd; do bunx @mermaid-js/mermaid-cli -i \"$f\" -o \"${f%.mmd}.svg\"; done",

@@ -10,11 +10,13 @@ import { isWirelessTarget } from '../engine/airplay'
 import {
 	captionSelector,
 	DEFAULT_CAPTION_ANCHOR,
+	DEFAULT_CAPTION_STYLE,
 	linesAt,
 	pictureBox,
 	trackLabel,
 	type Box,
 	type CaptionAnchor,
+	type CaptionStyle,
 } from '../engine/captions'
 import type { DiagnosticsListener } from '../engine/diagnostics'
 import type { AudioLanguage, PlaybackStatus, Player, TimeRange } from '../engine/engine'
@@ -22,9 +24,11 @@ import { isPresentedNatively } from '../engine/native-captions'
 import type { QualityLevel, QualitySelection } from '../engine/quality'
 import {
 	readAmbient,
+	readCaptionStyle,
 	readProtocol,
 	readVolume,
 	writeAmbient,
+	writeCaptionStyle,
 	writeProtocol,
 	writeVolume,
 	type PlaybackKind,
@@ -209,8 +213,8 @@ export interface PlayerOptions {
 	minimumQuality: string
 	/** Loads what the engine reports playback diagnostics to; it plays without them if this fails. */
 	diagnostics?: (() => Promise<DiagnosticsListener>) | undefined
-	/** Keep the viewer's positions in this browser and resume from them, not from `resumePosition`. */
-	localPosition?: boolean
+	/** Whether to keep the viewer's position in a video in this browser and resume from it, not from `resumePosition`. */
+	localPosition?: ((videoId: string) => boolean) | undefined
 	/** The cues of one of a video's caption tracks. */
 	loadCues?: ((videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
 }
@@ -260,6 +264,7 @@ interface State {
 	/** The cues of `captionTrack`; empty while they load. */
 	cues: TranscriptCue[]
 	captionAnchor: CaptionAnchor
+	captionStyle: CaptionStyle
 	audioLanguages: AudioLanguage[]
 	playbackRate: number
 	/** A press-and-hold is playing at `HOLD_RATE`. */
@@ -331,6 +336,7 @@ export class PlayerState {
 		captionTrack: null,
 		cues: [],
 		captionAnchor: DEFAULT_CAPTION_ANCHOR,
+		captionStyle: DEFAULT_CAPTION_STYLE,
 		audioLanguages: [],
 		playbackRate: 1,
 		speedHeld: false,
@@ -595,6 +601,9 @@ export class PlayerState {
 	public get captionAnchor(): CaptionAnchor {
 		return this.#s.captionAnchor
 	}
+	public get captionStyle(): CaptionStyle {
+		return this.#s.captionStyle
+	}
 	/** The cues the browser draws: the shown track's while it presents the video outside the page, else none. */
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	get nativeCaptionCues(): readonly TranscriptCue[] {
@@ -773,7 +782,7 @@ export class PlayerState {
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly minimumQuality: string
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
-	readonly localPosition: boolean
+	readonly localPosition: (videoId: string) => boolean
 	readonly #loadCues: PlayerOptions['loadCues']
 	/** Selects a caption track of the mounted video; null while nothing is mounted. */
 	#selectCaptions: ((track: TranscriptTrack | null) => Promise<void>) | null = null
@@ -815,10 +824,11 @@ export class PlayerState {
 		this.#diagnostics = options.diagnostics
 		this.seekStep = options.seekStep
 		this.#s.ambientLight = readAmbient()
+		this.#s.captionStyle = readCaptionStyle()
 		this.quality = options.quality
 		this.cellularQuality = options.cellularQuality
 		this.minimumQuality = options.minimumQuality
-		this.localPosition = options.localPosition ?? true
+		this.localPosition = options.localPosition ?? (() => true)
 		const saved = readVolume()
 		this.#s.volume = saved.level
 		this.#s.muted = saved.muted
@@ -1162,6 +1172,8 @@ export class PlayerState {
 					listen()
 				}
 
+				const { localPosition } = this
+
 				const engine = new Player(
 					video,
 					this.#backend,
@@ -1201,7 +1213,10 @@ export class PlayerState {
 						minimum: this.minimumQuality,
 					},
 					{
-						local: this.localPosition,
+						// Read at each save: a private session can start while the video is loaded.
+						get local() {
+							return localPosition(videoId)
+						},
 						resume:
 							spec.resumePosition === undefined || spec.resumePosition === null
 								? null
@@ -1666,6 +1681,13 @@ export class PlayerState {
 
 	public placeCaptions(anchor: CaptionAnchor): void {
 		this.#s.captionAnchor = anchor
+	}
+
+	/** Changes how captions look; remembered across visits. */
+	public setCaptionStyle(change: Partial<CaptionStyle>): void {
+		const style = { ...this.#s.captionStyle, ...change }
+		this.#s.captionStyle = style
+		writeCaptionStyle(style)
 	}
 
 	// oxlint-disable-next-line typescript/explicit-member-accessibility, typescript/explicit-module-boundary-types
