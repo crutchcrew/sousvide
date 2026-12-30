@@ -89,34 +89,43 @@ function isFullscreen(root: HTMLElement, video: HTMLVideoElement | null): boolea
 	return document.fullscreenElement === root || isNativeFullscreen(video)
 }
 
+/** The TypeScript DOM lib has it everywhere, but older browsers don't. */
+function screenOrientation(): ScreenOrientation | undefined {
+	return screen.orientation
+}
+
 /** Phones rotate the picture to fill the screen, as native players do, so the screen follows the video's shape. */
 function lockOrientation(video: HTMLVideoElement | null): void {
+	const orientation = screenOrientation()
+
 	if (!(
-		'orientation' in screen &&
-		'lock' in screen.orientation &&
+		orientation !== undefined &&
+		'lock' in orientation &&
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- lock is missing from the TypeScript DOM lib and from many browsers.
-		typeof screen.orientation.lock === 'function'
+		typeof orientation.lock === 'function'
 	)) {
 		return
 	}
 
 	const landscape = video === null || video.videoWidth >= video.videoHeight
 
-	screen.orientation.lock(landscape ? 'landscape' : 'portrait').catch(() => {
+	orientation.lock(landscape ? 'landscape' : 'portrait').catch(() => {
 		// Desktops and browsers without orientation lock reject; the device keeps its own rotation.
 	})
 }
 
 /** Hands the screen back to the device's own rotation, since a lock would outlive the fullscreen. */
 function unlockOrientation(): void {
+	const orientation = screenOrientation()
+
 	if (
-		'orientation' in screen &&
-		'unlock' in screen.orientation &&
+		orientation !== undefined &&
+		'unlock' in orientation &&
 		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- unlock is missing from the TypeScript DOM lib and from many browsers.
-		typeof screen.orientation.unlock === 'function'
+		typeof orientation.unlock === 'function'
 	) {
 		try {
-			screen.orientation.unlock()
+			orientation.unlock()
 		} catch {
 			// `unlock` throws while the page is hidden, which must not stop the caller's cleanup.
 		}

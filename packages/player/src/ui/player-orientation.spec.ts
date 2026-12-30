@@ -107,8 +107,7 @@ describe('PlayerState orientation lock', () => {
 	})
 
 	it('finishes unmounting in every kind of fullscreen without the Screen Orientation API', () => {
-		// Happy-dom has no screen.orientation, like older browsers.
-		expect('orientation' in screen).toBe(false)
+		Object.defineProperty(screen, 'orientation', { configurable: true, value: undefined })
 
 		const enter = {
 			page(_player: Player, _video: HTMLVideoElement, root: HTMLElement) {
