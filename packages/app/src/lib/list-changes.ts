@@ -9,6 +9,9 @@ export const PLAYLIST_CHANGED = 'sousvide:playlist-changed'
 /** Sent on `document` when the viewer subscribed to a channel or unsubscribed from it. */
 export const SUBSCRIPTION_CHANGED = 'sousvide:subscription-changed'
 
+/** Sent on `document` when the viewer turned DeArrow titles on or off, which any list may show. */
+export const TITLES_CHANGED = 'sousvide:titles-changed'
+
 export interface PlaylistChange {
 	/** Can be the bare prefix of the viewer's own system playlist (`WL`, `LL`, `HL`). */
 	playlistId: string
@@ -25,6 +28,7 @@ declare global {
 	interface DocumentEventMap {
 		[PLAYLIST_CHANGED]: CustomEvent<PlaylistChange>
 		[SUBSCRIPTION_CHANGED]: CustomEvent<SubscriptionChange>
+		[TITLES_CHANGED]: CustomEvent
 	}
 }
 
@@ -49,4 +53,8 @@ export function onPlaylistChange(handler: (event: CustomEvent<PlaylistChange>) =
 
 export function announceSubscription(change: SubscriptionChange): void {
 	announce(new CustomEvent(SUBSCRIPTION_CHANGED, { detail: change }))
+}
+
+export function announceTitlesChange(): void {
+	announce(new CustomEvent(TITLES_CHANGED))
 }

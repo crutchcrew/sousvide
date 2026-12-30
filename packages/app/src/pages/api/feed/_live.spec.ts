@@ -4,6 +4,7 @@ import { type } from 'arktype'
 
 import { playlistsTable, systemPlaylistId, systemPlaylists } from '#/server/db/schema/library'
 import { DEFAULT_PREFERENCES } from '#/server/db/schema/users'
+import * as dearrowTitles from '#/server/dearrow-titles'
 import * as importWarming from '#/server/import-warming'
 import type { User } from '#/server/user'
 import { channelFactory } from '#tests/factories/channel'
@@ -106,6 +107,7 @@ describe('GET /api/feed/live', () => {
 				}),
 			])
 
+			using titleLookups = spyOn(dearrowTitles, 'withDeArrowTitles')
 			const response = await get(carolUser, '', fetchStreams)
 			const body = liveDocument.assert(await response.json())
 
@@ -117,6 +119,11 @@ describe('GET /api/feed/live', () => {
 			})
 			expect(body.live).toMatchObject([{ id: stream.id, views: 23_890_468, liveViewers: 7900 }])
 			expect(body.items.map(({ id }) => id)).toEqual([vod.id])
+			// The lookups share a queue, so the live stream's title has to be asked for first.
+			expect(titleLookups.mock.calls.map(([, cards]) => cards.map(({ id }) => id))).toEqual([
+				[stream.id],
+				[vod.id],
+			])
 			expect(body.nextCursor).toBeNull()
 			expect(body.live[0]?.thumbnailUrl).toMatch(
 				new RegExp(`^https://video\\.example/vi/${stream.id}/hqdefault\\.jpg\\?`, 'u'),

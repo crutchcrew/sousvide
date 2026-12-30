@@ -62,9 +62,10 @@ export function createGetHandler(
 			const caughtUp =
 				firstPage && (await isCaughtUp(user, { query: pastStreamsQuery(), page }, db))
 
-			const [items, liveItems] = await Promise.all([
-				withDeArrowTitles(user, page.videos),
+			// Live first: the lookups queue in this order, and a list waits only so long for its titles.
+			const [liveItems, items] = await Promise.all([
 				withDeArrowTitles(user, live),
+				withDeArrowTitles(user, page.videos),
 			])
 
 			return Response.json({
