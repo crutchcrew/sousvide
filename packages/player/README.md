@@ -10,7 +10,7 @@ step; the consuming app compiles them.
 | `@sousvide/player/playback`                | The playback document a server resolves for a video, and its SABR session                          |
 | `@sousvide/player/backend`                 | `PlayerBackend`: everything the engine asks the server, which the app wires                        |
 | `@sousvide/player/engine`                  | `Player`, the playback engine on Shaka; the app imports it lazily                                  |
-| `@sousvide/player/engine/storage`          | What the device remembers between videos: volume, protocol, bandwidth, decode limits, ambient glow |
+| `@sousvide/player/engine/storage`          | What the device remembers: volume, caption style, protocol, bandwidth, decode limits, ambient glow |
 | `@sousvide/player/engine/quality`          | Quality levels and the viewer's pick                                                               |
 | `@sousvide/player/engine/captions`         | Caption lines, placement and track choice, drawn by the page                                       |
 | `@sousvide/player/engine/native-captions`  | Captions as a text track, for when the browser shows the video outside the page                    |
@@ -163,7 +163,7 @@ A part takes no props unless the table names them. All of them must sit inside `
 | `Player.SettingsQuality`    |                                    | The quality slider                                                  |
 | `Player.SettingsSpeed`      |                                    | The playback speed slider                                           |
 | `Player.SettingsStream`     |                                    | The protocol to stream over, when the video has more than one       |
-| `Player.SettingsCaptions`   |                                    | The caption track or Off, when the video has captions               |
+| `Player.SettingsCaptions`   |                                    | The caption track or Off, and the caption style, when there are any |
 | `Player.SettingsAudio`      |                                    | The audio language, when the video has more than one                |
 | `Player.SettingsAmbient`    |                                    | Turns the glow of `Player.Ambient` on and off, in dark mode         |
 | `Player.SettingsLoop`       |                                    | Loops a video; nothing for a live stream or a station               |
