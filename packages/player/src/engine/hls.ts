@@ -19,14 +19,20 @@ export function withoutDateRanges(data: ArrayBuffer | ArrayBufferView): ArrayBuf
 	return kept === playlist ? null : new TextEncoder().encode(kept).buffer
 }
 
-function streamsOf(player: shaka.Player, id: number | undefined): shaka.extern.Stream[] {
-	const variant = player.getManifest()?.variants.find((candidate) => candidate.id === id)
+/** A player and what its `getManifest()` returned: that logs a warning on every call, so a pick reads it once. */
+export interface LoadedStream {
+	player: shaka.Player
+	manifest: shaka.extern.Manifest | null
+}
+
+function streamsOf({ manifest }: LoadedStream, id: number | undefined): shaka.extern.Stream[] {
+	const variant = manifest?.variants.find((candidate) => candidate.id === id)
 
 	return [variant?.video ?? null, variant?.audio ?? null].filter((stream) => stream !== null)
 }
 
-function activeStreams(player: shaka.Player): shaka.extern.Stream[] {
-	return streamsOf(player, player.getVariantTracks().find(({ active }) => active)?.id)
+function activeStreams(loaded: LoadedStream): shaka.extern.Stream[] {
+	return streamsOf(loaded, loaded.player.getVariantTracks().find(({ active }) => active)?.id)
 }
 
 /**
@@ -38,12 +44,12 @@ function activeStreams(player: shaka.Player): shaka.extern.Stream[] {
  * comes. A playlist that fails is left to Shaka, which retries it in the switch.
  */
 export async function loadPlaylists(
-	player: shaka.Player,
+	loaded: LoadedStream,
 	id: number,
 	isCurrent: () => boolean,
 ): Promise<void> {
 	for (let round = 0; round < MAX_ROUNDS && isCurrent(); round += 1) {
-		const streams = new Set([...activeStreams(player), ...streamsOf(player, id)])
+		const streams = new Set([...activeStreams(loaded), ...streamsOf(loaded, id)])
 		// oxlint-disable-next-line eslint/no-await-in-loop -- each round looks at what the last one left
 		await Promise.allSettled(
 			[...streams].map(async (stream) => {
@@ -56,7 +62,7 @@ export async function loadPlaylists(
 			setTimeout(resolve, 0)
 		})
 
-		const wanted = [...activeStreams(player), ...streamsOf(player, id)]
+		const wanted = [...activeStreams(loaded), ...streamsOf(loaded, id)]
 
 		if (wanted.every(({ segmentIndex }) => segmentIndex !== null)) {
 			return
@@ -66,13 +72,13 @@ export async function loadPlaylists(
 
 /** Lets go of variant `id`'s playlists, which Shaka refreshes while they are open, but for those in use. */
 export function closePlaylists(
-	player: shaka.Player,
+	loaded: LoadedStream,
 	id: number,
 	next: { id: number } | null,
 ): void {
-	const used = new Set([...activeStreams(player), ...streamsOf(player, next?.id)])
+	const used = new Set([...activeStreams(loaded), ...streamsOf(loaded, next?.id)])
 
-	for (const stream of streamsOf(player, id)) {
+	for (const stream of streamsOf(loaded, id)) {
 		if (!used.has(stream)) {
 			stream.closeSegmentIndex?.()
 		}

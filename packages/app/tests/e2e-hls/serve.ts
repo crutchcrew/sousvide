@@ -58,13 +58,16 @@ const bundle = await build({
 const [script] = bundle.outputs
 
 const VARIANT =
-	'#EXT-X-STREAM-INF:BANDWIDTH=200000,CODECS="avc1.4d400a,mp4a.40.2",RESOLUTION=160x90,FRAME-RATE=12.5'
+	'#EXT-X-STREAM-INF:BANDWIDTH=200000,CODECS="avc1.4d400c,mp4a.40.2",RESOLUTION=160x90,FRAME-RATE=12.5'
 
-/** The sizes the `ladder` stream says it has. All carry the same picture: only the switching matters. */
+/**
+ * The sizes the `ladder` stream says it has, each with another H.264 profile, as YouTube's live
+ * ladder mixes them. All carry the same picture: only the switching matters.
+ */
 const LADDER = [
-	[640, 360],
-	[854, 480],
-	[1280, 720],
+	[640, 360, 'avc1.42c00c'],
+	[854, 480, 'avc1.4d400c'],
+	[1280, 720, 'avc1.64000c'],
 ] as const
 
 /** How long a `ladder` playlist takes, so that a second pick lands while the first is loading. */
@@ -83,8 +86,8 @@ const LIVE_MASTER = [
 const LADDER_MASTER = [
 	'#EXTM3U',
 	'#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="234",NAME="Default",DEFAULT=YES,AUTOSELECT=YES,URI="audio.m3u8"',
-	...LADDER.flatMap(([width, height]) => [
-		`#EXT-X-STREAM-INF:BANDWIDTH=${height * 1000},CODECS="avc1.4d400a,mp4a.40.2",RESOLUTION=${width}x${height},FRAME-RATE=12.5,AUDIO="234"`,
+	...LADDER.flatMap(([width, height, codec]) => [
+		`#EXT-X-STREAM-INF:BANDWIDTH=${height * 1000},CODECS="${codec},mp4a.40.2",RESOLUTION=${width}x${height},FRAME-RATE=12.5,AUDIO="234"`,
 		`video.m3u8?height=${height}`,
 	]),
 	'',
