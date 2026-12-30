@@ -23,11 +23,13 @@
 		linked: boolean
 		/** How the page answered the last check: a code from `SIGNUP_ERRORS`, or null. */
 		error: string | null
+		/** The page's language, for the wait. */
+		locale: string
 		/** The wait the server asked for, in seconds, when `error` is `RATE_LIMITED`. */
 		retryAfter: number | null
 	}
 
-	let { action, next, linked, error, retryAfter: wait }: Props = $props()
+	let { action, next, linked, error, retryAfter: wait, locale }: Props = $props()
 
 	const id = $props.id()
 
@@ -220,7 +222,7 @@
 				</p>
 			{:else if status === 'limited'}
 				<p class="m-0 text-field-note font-medium text-destructive">
-					Please wait {waitText(retryAfter)} before checking another invitation.
+					Please wait {waitText(retryAfter, locale)} before checking another invitation.
 				</p>
 			{:else if status === 'error'}
 				<p class="m-0 text-field-note font-medium text-destructive">{GENERIC_SIGNUP_ERROR}</p>

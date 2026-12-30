@@ -3,6 +3,7 @@ import { describe, expect, it, spyOn } from 'bun:test'
 import type { ResolvedPlayback } from '@sousvide/player/playback'
 
 import * as channels from '#/server/channel'
+import * as dearrow from '#/server/dearrow'
 import * as dislikeCounts from '#/server/dislikes'
 import * as sponsorblock from '#/server/sponsorblock'
 import * as videos from '#/server/video'
@@ -35,6 +36,17 @@ describe('the watch document time budget', () => {
 			})
 
 			expect(elapsed).toBeLessThan(500)
+		})
+
+		it('keeps the original title when DeArrow misses the budget, and lists it as pending', async () => {
+			spyOn(dearrow, 'getDeArrowBranding').mockReturnValue(deferred<never>().promise)
+
+			expect(await loaded(null, { parts: ['video', 'dearrow'], budgetMs: 20 })).toMatchObject({
+				video: { title: 'Transformers' },
+				dearrow: null,
+				pending: ['dearrow'],
+				errors: {},
+			})
 		})
 
 		it('takes a slow lookup that lands while the rest is still loading', async () => {
@@ -135,13 +147,24 @@ describe('the watch document time budget', () => {
 
 		it('skips the lookups a viewer turned off', async () => {
 			const viewer = userFactory.build()
-			viewer.preferences = { ...viewer.preferences, showDislikes: false, sponsorblock: false }
+			viewer.preferences = {
+				...viewer.preferences,
+				showDislikes: false,
+				sponsorblock: false,
+				dearrowTitles: false,
+			}
 
-			const document = await loaded(viewer, { parts: ['counts', 'segments'] })
+			const document = await loaded(viewer, { parts: ['counts', 'segments', 'dearrow'] })
 
-			expect(document).toMatchObject({ counts: { dislikes: null }, segments: null, pending: [] })
+			expect(document).toMatchObject({
+				counts: { dislikes: null },
+				segments: null,
+				dearrow: null,
+				pending: [],
+			})
 			expect(dislikeCounts.getDislikeCount).not.toHaveBeenCalled()
 			expect(sponsorblock.getSponsorBlockSegments).not.toHaveBeenCalled()
+			expect(dearrow.getDeArrowBranding).not.toHaveBeenCalled()
 		})
 	})
 })

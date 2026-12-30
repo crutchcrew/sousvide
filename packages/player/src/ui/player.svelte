@@ -16,8 +16,8 @@
 		spec: PlayerSpec
 		/** Everything the engine asks the server. */
 		backend: PlayerBackend
-		/** Keep the viewer's positions in this browser and resume from them. */
-		localPosition?: boolean
+		/** Whether to keep the viewer's position in a video in this browser and resume from it. Read at each save. */
+		localPosition?: ((videoId: string) => boolean) | undefined
 		/** Seconds the arrow keys, media keys and side taps skip. */
 		seekStep?: number
 		quality?: string
@@ -27,6 +27,8 @@
 		diagnostics?: (() => Promise<DiagnosticsListener>) | undefined
 		/** The cues of one of a video's caption tracks. */
 		loadCues?: ((videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
+		/** The language of the numbers, durations and language names the player shows, as a BCP 47 tag. */
+		locale?: string
 		class?: string
 		/** The player's parts, and features that read its context. */
 		children?: Snippet
@@ -35,13 +37,14 @@
 	let {
 		spec,
 		backend,
-		localPosition = true,
+		localPosition,
 		seekStep = 10,
 		quality = 'auto',
 		cellularQuality = 'auto',
 		minimumQuality = '144p',
 		diagnostics,
 		loadCues,
+		locale = 'en',
 		class: className,
 		children,
 	}: Props = $props()
@@ -58,6 +61,7 @@
 			diagnostics,
 			localPosition,
 			loadCues,
+			locale,
 		}),
 	)
 

@@ -892,21 +892,29 @@ export function mergeVideosTab(rss: Upload[], tab: Upload[]): Upload[] {
 
 const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@' })
 
-export async function fetchRss(id: string): Promise<Upload[]> {
+/** Prefixes of the playlists YouTube keeps for each kind of upload; the rest of the id is the channel's. */
+const UPLOAD_PLAYLISTS = { videos: 'UULF', shorts: 'UUSH', streams: 'UULV' } as const
+
+export type UploadKind = keyof typeof UPLOAD_PLAYLISTS
+
+/** The channel's 15 newest uploads, or the 15 newest of one `kind`. */
+export async function fetchRss(id: string, kind?: UploadKind): Promise<Upload[]> {
+	const source =
+		kind === undefined
+			? `channel_id=${id}`
+			: `playlist_id=${UPLOAD_PLAYLISTS[kind]}${id.slice('UC'.length)}`
+
 	return guard(
-		'rss',
+		kind === undefined ? 'rss' : 'rss-uploads',
 		async () => {
 			recordYoutubeRequest()
 
-			const response = await youtubeFetch(
-				`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`,
-				{
-					credentials: 'omit',
-					referrerPolicy: 'no-referrer',
-					redirect: 'error',
-					signal: AbortSignal.timeout(5000),
-				},
-			)
+			const response = await youtubeFetch(`https://www.youtube.com/feeds/videos.xml?${source}`, {
+				credentials: 'omit',
+				referrerPolicy: 'no-referrer',
+				redirect: 'error',
+				signal: AbortSignal.timeout(5000),
+			})
 
 			await captureResponse(response)
 

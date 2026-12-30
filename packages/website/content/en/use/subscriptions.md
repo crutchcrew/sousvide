@@ -22,6 +22,11 @@ recommendations: videos related to what you watch and like, which can come from 
 subscribe to. When there is nothing new, the page says so and links to search and your
 subscriptions. With no subscriptions it suggests subscribing or importing.
 
+Each refresh shows other videos first. One you were shown and didn't open comes back after three
+days, or sooner when there is nothing else left to show. This needs **Watch History** on, in
+[recommendation settings](settings.md#recommendations); with it off, a refresh only reshuffles.
+Going back to the home page from a video brings back the feed you left.
+
 Channels on the community [AiSList](../reference/environment-variables.md#aislist-filter) of AI-generated
 content are not recommended unless you turn off **Hide AI-generated channels** in
 [recommendation settings](settings.md#recommendations); if you subscribe to one, its videos still show in

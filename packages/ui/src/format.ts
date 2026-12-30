@@ -1,91 +1,197 @@
-const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+/** One formatter per language, since building one is far slower than using it. */
+function perLocale<Formatter>(
+	create: (locale: string) => Formatter,
+): (locale: string) => Formatter {
+	const formatters = new Map<string, Formatter>()
 
-const exact = new Intl.NumberFormat('en')
+	return (locale) => {
+		const formatter = formatters.get(locale) ?? create(locale)
+		formatters.set(locale, formatter)
 
-export function formatWatchers(n: number): string {
-	return `${compact.format(n)} watching`
+		return formatter
+	}
 }
 
-/** Compact number without a unit suffix (e.g. "1.2K", "4.5M"). */
-export function formatCompact(n: number): string {
-	return compact.format(n)
+const compact = perLocale(
+	(locale) => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }),
+)
+
+const compactWhole = perLocale(
+	(locale) => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 0 }),
+)
+
+const exact = perLocale((locale) => new Intl.NumberFormat(locale))
+
+const percent = perLocale((locale) => new Intl.NumberFormat(locale, { style: 'percent' }))
+
+/*
+ * English takes the narrow style ("3h ago"), as the iOS client does. Other languages take the short one:
+ * their narrow style can be a bare "-3 h", which doesn't read as an age.
+ */
+const shortAge = perLocale(
+	(locale) =>
+		new Intl.RelativeTimeFormat(locale, { style: isEnglish(locale) ? 'narrow' : 'short' }),
+)
+
+const now = perLocale((locale) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }))
+
+const relative = perLocale((locale) => new Intl.RelativeTimeFormat(locale))
+
+function isEnglish(locale: string): boolean {
+	return `${locale}-`.startsWith('en-')
 }
 
-/** Exact integer with locale grouping (e.g. "1,234,567"). */
-export function formatExact(n: number): string {
-	return exact.format(n)
+/** Compact number with one decimal, dropped from 100K up to a million (e.g. "12.3K", "123K", "4.5M"). */
+export function formatCompact(n: number, locale: string): string {
+	return (n >= 100_000 && n < 1_000_000 ? compactWhole : compact)(locale).format(n)
+}
+
+/** Exact number with the language's grouping (e.g. "1,234,567"). */
+export function formatExact(n: number, locale: string): string {
+	return exact(locale).format(n)
+}
+
+/** A share between 0 and 1 as a whole percentage (e.g. "45%"). */
+export function formatPercent(share: number, locale: string): string {
+	return percent(locale).format(share)
+}
+
+let lastDate: { key: string; formatter: Intl.DateTimeFormat } | undefined
+
+/** Keeps the last formatter only: a list writes all its dates alike, and viewers bring any number of time zones. */
+function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+	const key = JSON.stringify([locale, options])
+
+	if (lastDate?.key !== key) {
+		lastDate = { key, formatter: new Intl.DateTimeFormat(locale, options) }
+	}
+
+	return lastDate.formatter
 }
 
 /**
- * Short date string in the "en-US" locale, UTC timezone.
- * Pass `{ time: true }` to include hours and minutes (e.g. for scheduled streams).
+ * A date such as "Mar 5, 2026". The time zone is always named, because the server's and the browser's own
+ * differ; `options` replaces the parts shown.
  */
 export function formatDate(
 	timestamp: Date | number,
-	{ time = false }: { time?: boolean } = {},
+	locale: string,
+	{ timeZone, ...options }: Intl.DateTimeFormatOptions & { timeZone: string },
 ): string {
-	const options: Intl.DateTimeFormatOptions = {
-		month: 'short',
-		day: 'numeric',
-		year: 'numeric',
-		timeZone: 'UTC',
-	}
+	const parts =
+		Object.keys(options).length > 0
+			? options
+			: ({ month: 'short', day: 'numeric', year: 'numeric' } as const)
 
-	if (time) {
-		options.hour = 'numeric'
-		options.minute = '2-digit'
-	}
+	const value = new Date(timestamp)
 
-	return new Date(timestamp).toLocaleDateString('en-US', options)
+	/* A formatter throws on an invalid date. */
+	return Number.isNaN(value.getTime())
+		? value.toString()
+		: dateFormatter(locale, { ...parts, timeZone }).format(value)
 }
 
-/** Upcoming-stream headline, using the first two nonzero countdown units. */
-export function formatCountdown(timestamp: Date | number, now = Date.now()): string {
-	let remaining = Math.max(0, new Date(timestamp).getTime() - now)
-	const parts: string[] = []
+const DURATION_UNITS = [
+	['days', 86_400],
+	['hours', 3600],
+	['minutes', 60],
+	['seconds', 1],
+] as const
 
-	for (const [unit, ms] of [
-		['day', 86_400_000],
-		['hour', 3_600_000],
-		['minute', 60_000],
-	] as const) {
-		const count = Math.floor(remaining / ms)
-		remaining %= ms
+type DurationUnit = (typeof DURATION_UNITS)[number][0]
 
-		if (count > 0) {
-			parts.push(`${count} ${unit}${count === 1 ? '' : 's'}`)
-		}
-	}
+/** Splits whole seconds into their nonzero units, largest first. */
+function durationParts(totalSeconds: number): [DurationUnit, number][] {
+	let remaining = Math.max(0, Math.floor(totalSeconds))
 
-	return parts.length > 0 ? `Starts in ${parts.slice(0, 2).join(', ')}` : 'Starts soon'
+	return DURATION_UNITS.flatMap(([unit, size]): [DurationUnit, number][] => {
+		const count = Math.floor(remaining / size)
+		remaining %= size
+
+		return count > 0 ? [[unit, count]] : []
+	})
 }
 
-// "mo" for months so they never read as minutes.
-const UNITS = [
-	[31_536_000_000, 'y'],
-	[2_592_000_000, 'mo'],
-	[604_800_000, 'w'],
-	[86_400_000, 'd'],
-	[3_600_000, 'h'],
-	[60_000, 'm'],
-] as const satisfies readonly (readonly [number, string])[]
+/** The wait until `timestamp` in its first two nonzero units ("1 day, 2 hours"), or null within a minute of it. */
+export function formatCountdown(
+	timestamp: Date | number,
+	locale: string,
+	currentTime = Date.now(),
+): string | null {
+	const parts = durationParts((new Date(timestamp).getTime() - currentTime) / 1000)
+		.filter(([unit]) => unit !== 'seconds')
+		.slice(0, 2)
 
-/**
- * Age as a meta line writes it: the largest unit that fits, abbreviated ("3h ago", "in 2d",
- * "5mo ago", "just now"). Matches the iOS client.
- */
-export function formatShortAge(timestamp: number, now = Date.now()): string {
-	const diff = timestamp - now
+	return parts.length === 0
+		? null
+		: new Intl.DurationFormat(locale, { style: 'long' }).format(Object.fromEntries(parts))
+}
 
-	for (const [ms, suffix] of UNITS) {
+const spoken = perLocale(
+	(locale) => new Intl.DurationFormat(locale, { style: 'long', secondsDisplay: 'auto' }),
+)
+
+/** A duration as a screen reader should say it: "1 hour, 2 minutes, 3 seconds". */
+export function formatSpokenDuration(totalSeconds: number, locale: string): string {
+	// Browsers from before 2025 lack it, and a player has to work there: they get the clock
+	if (!('DurationFormat' in Intl)) {
+		return formatDuration(totalSeconds)
+	}
+
+	const parts = durationParts(totalSeconds)
+
+	return parts.length === 0
+		? formatUnit(0, 'second', locale)
+		: spoken(locale).format(Object.fromEntries(parts))
+}
+
+/** A count of one unit in words: "1 second", "30 days". */
+export function formatUnit(
+	count: number,
+	unit: 'second' | 'minute' | 'hour' | 'day',
+	locale: string,
+): string {
+	return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(count)
+}
+
+/** Seconds in brief, for a control's label: "10 sec". */
+export function formatSeconds(count: number, locale: string): string {
+	return new Intl.NumberFormat(locale, { style: 'unit', unit: 'second' }).format(count)
+}
+
+const AGE_UNITS = [
+	[31_536_000_000, 'year'],
+	[2_592_000_000, 'month'],
+	[604_800_000, 'week'],
+	[86_400_000, 'day'],
+	[3_600_000, 'hour'],
+	[60_000, 'minute'],
+] as const satisfies readonly (readonly [number, Intl.RelativeTimeFormatUnit])[]
+
+/** Age as a meta line writes it: the largest unit that fits, abbreviated ("3h ago", "in 2d", "just now"). */
+export function formatShortAge(
+	timestamp: number,
+	locale: string,
+	currentTime = Date.now(),
+): string {
+	const diff = timestamp - currentTime
+
+	for (const [ms, unit] of AGE_UNITS) {
 		if (Math.abs(diff) >= ms) {
-			const amount = `${Math.round(Math.abs(diff) / ms)}${suffix}`
-
-			return diff > 0 ? `in ${amount}` : `${amount} ago`
+			return shortAge(locale).format(Math.sign(diff) * Math.round(Math.abs(diff) / ms), unit)
 		}
 	}
 
-	return 'just now'
+	return isEnglish(locale) ? 'just now' : now(locale).format(0, 'second')
+}
+
+/** An age in one unit, in words: "3 days ago". */
+export function formatAge(
+	count: number,
+	unit: Intl.RelativeTimeFormatUnit,
+	locale: string,
+): string {
+	return relative(locale).format(-count, unit)
 }
 
 /**

@@ -67,14 +67,27 @@ test.describe('page cache policy', () => {
 				)
 			})
 
-			test('a static asset keeps its long-lived cache', async ({ page }) => {
+			test('a static asset negotiates compression and keeps its cache', async ({ page }) => {
 				await signInAsAdmin(page, instance)
-
 				const { asset } = await linkedFromHome(page)
-				const response = await page.request.get(asset)
 
-				expect(response.status()).toBe(200)
-				expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable')
+				await Promise.all(
+					['br', 'gzip', ''].map(async (encoding) => {
+						const headers = { 'Accept-Encoding': encoding }
+						const response = await page.request.get(asset, { headers })
+						expect(response.status()).toBe(200)
+						expect(response.headers()['content-encoding']).toBe(encoding || undefined)
+						expect(response.headers()['content-type']).toContain('javascript')
+						expect(response.headers().vary).toContain('Accept-Encoding')
+						expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable')
+
+						const cached = await page.request.get(asset, {
+							headers: { ...headers, 'If-None-Match': response.headers().etag },
+						})
+
+						expect(cached.status()).toBe(304)
+					}),
+				)
 			})
 
 			test('an anonymous page is no-store, as it renders the visitor cookies', async ({ page }) => {

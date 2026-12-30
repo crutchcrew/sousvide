@@ -1,9 +1,9 @@
 ---
-//
-// Day boundaries use the server's local timezone (UTC in production).
-
 import { SectionHeading } from '@sousvide/ui/section-heading'
 
+import { formatDate } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
+import { getTimeZone } from '#/server/i18n/time-zone'
 import type { PlaylistVideoRow } from '#/server/library'
 
 import RemovableVideoRow from './removable-video-row.astro'
@@ -19,24 +19,24 @@ interface Props {
 
 const { videos, playlistId } = Astro.props
 
-// Group by calendar day (server timezone = UTC in production).
-function dayKey(date: Date): string {
-	return date.toISOString().slice(0, 10)
-}
+/* A day is the viewer's calendar day. Swedish writes a date as `2026-03-05`, which `Date.parse` reads. */
+const dayFormat = new Intl.DateTimeFormat('sv', { timeZone: getTimeZone() })
+
+const today = dayFormat.format(new Date())
+
+/* A day before the date, not 24 hours before now: a day the clocks change on is an hour longer or shorter. */
+const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10)
 
 function dayLabel(key: string): string {
-	const today = dayKey(new Date())
-	const yesterday = dayKey(new Date(Date.now() - 86_400_000))
-
 	if (key === today) {
-		return 'Today'
+		return m.history_today()
 	}
 
 	if (key === yesterday) {
-		return 'Yesterday'
+		return m.history_yesterday()
 	}
 
-	return new Date(`${key}T00:00:00Z`).toLocaleDateString('en-US', {
+	return formatDate(Date.parse(key), {
 		year: 'numeric',
 		month: 'long',
 		day: 'numeric',
@@ -44,7 +44,7 @@ function dayLabel(key: string): string {
 	})
 }
 
-const days = Map.groupBy(videos, (video) => dayKey(video.addedAt))
+const days = Map.groupBy(videos, (video) => dayFormat.format(video.addedAt))
 ---
 
 <div

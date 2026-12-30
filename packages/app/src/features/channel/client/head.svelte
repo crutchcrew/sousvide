@@ -19,19 +19,16 @@
 		displayName: string | null
 		handle: string | null
 		description: string
-		subscribers: number | null
-		videos: number | null
 		about: {
 			description: string
 			links: { title: string; url: string }[]
 			country: string | null
-			joined: string | null
-			views: string | null
 		} | null
 	}
 
 	let {
 		profile,
+		meta,
 		initialSubscribed,
 		isAuthenticated,
 		report = null,
@@ -45,6 +42,8 @@
 		tabs,
 	}: {
 		profile: Profile
+		/** The line of counts and the joined date, in the page's language. */
+		meta: string
 		initialSubscribed: boolean
 		isAuthenticated: boolean
 		/** Null when the channel can't be reported to AiSList from here. */
@@ -60,19 +59,6 @@
 		/* Astro types every slot as `children`; the named slots above arrive as props. */
 		children?: Snippet
 	} = $props()
-
-	const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
-
-	const meta = $derived(
-		[
-			profile.subscribers === null ? null : `${compact.format(profile.subscribers)} subscribers`,
-			profile.videos === null ? null : `${compact.format(profile.videos)} videos`,
-			profile.about?.views ?? null,
-			profile.about?.joined ? `Joined ${profile.about.joined.replace(/^Joined\s+/u, '')}` : null,
-		]
-			.filter((value) => value !== null)
-			.join(' • '),
-	)
 
 	/* YouTube flattens the header's own description to one line and cuts it short, links included. */
 	const description = $derived((profile.about?.description || profile.description).trim())

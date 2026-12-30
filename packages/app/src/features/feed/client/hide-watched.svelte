@@ -2,6 +2,8 @@
 <script lang="ts">
 	import { Checkbox } from '@sousvide/ui/checkbox'
 
+	import { savePreferences } from '#/lib/save-preferences'
+
 	interface Props {
 		hideWatched: boolean
 	}
@@ -22,15 +24,7 @@
 		message = ''
 
 		try {
-			const response = await fetch('/api/account/preferences', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ hideWatched: wanted }),
-			})
-
-			if (!response.ok) {
-				throw new Error('Could not save your changes')
-			}
+			await savePreferences({ hideWatched: wanted })
 
 			location.reload()
 		} catch (error) {

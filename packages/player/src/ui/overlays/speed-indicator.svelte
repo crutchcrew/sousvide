@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { FastForwardIcon } from '@lucide/svelte'
+	import { formatExact } from '@sousvide/ui/format'
 
 	import { getPlayerContext } from '../player.state'
 
@@ -17,6 +18,8 @@
 		class="absolute top-[6cqh] left-1/2 flex -translate-x-1/2 items-center gap-[1.5cqh] rounded-full bg-media-tooltip px-[3cqh] py-[1.5cqh] text-on-media drop-shadow-media transition-opacity duration-slow data-[active=false]:opacity-0 motion-reduce:transition-none"
 	>
 		<FastForwardIcon strokeWidth={2.5} class="size-[5cqh]" />
-		<span class="text-[4cqh] font-semibold tabular-nums">{player.revealedRate}x</span>
+		<span class="text-[4cqh] font-semibold tabular-nums">
+			{formatExact(player.revealedRate, player.locale)}x
+		</span>
 	</div>
 </div>

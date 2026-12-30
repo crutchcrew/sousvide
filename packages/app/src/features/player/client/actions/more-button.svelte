@@ -19,6 +19,7 @@
 
 	import { REPORT_LABELS, type AislistReportState } from '#/lib/aislist-report'
 	import { markWithUndo } from '#/lib/feed-marks'
+	import type { PluralMessage } from '#/lib/plural'
 
 	import ReportChannelDialog from '#/components/report-channel-dialog.svelte'
 
@@ -27,6 +28,7 @@
 	let {
 		videoId,
 		title,
+		transcriptMatches,
 		channelId,
 		channelName,
 		report,
@@ -36,6 +38,8 @@
 		videoId: string
 		/** Null when the watch document has no video part. */
 		title: string | null
+		/** "2 of 40 lines", for the transcript's search. */
+		transcriptMatches: PluralMessage
 		channelId: string | null
 		channelName: string | null
 		/** Null when the channel can't be reported to AiSList from here. */
@@ -129,6 +133,7 @@
 	bind:this={transcript}
 	{videoId}
 	{title}
+	matchesMessage={transcriptMatches}
 	onclose={() => trigger?.focus({ preventScroll: true })}
 />
 

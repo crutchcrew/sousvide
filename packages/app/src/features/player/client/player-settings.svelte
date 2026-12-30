@@ -7,6 +7,7 @@
 	import { qualityBadge } from '@sousvide/player/engine/quality'
 	import { Button } from '@sousvide/ui/button'
 	import { Checkbox } from '@sousvide/ui/checkbox'
+	import { formatSeconds } from '@sousvide/ui/format'
 	import { Select } from '@sousvide/ui/select'
 	import { Slider } from '@sousvide/ui/slider'
 
@@ -17,6 +18,7 @@
 		type MinimumQuality,
 		type QualityPreference,
 	} from '#/features/player/shared/preferences'
+	import { savePreferences } from '#/lib/save-preferences'
 	import type { SponsorBlockPreferences } from '#/lib/sponsorblock'
 
 	import DeArrowSettings from './dearrow-settings.svelte'
@@ -24,6 +26,8 @@
 
 	interface Props {
 		playbackDiagnostics: boolean
+		/** The page's language, for the length of a skip. */
+		locale: string
 		seekStep: number
 		keyboardShortcuts: boolean
 		quality: QualityPreference
@@ -98,7 +102,10 @@
 	let saving = $state(false)
 
 	/* 5 to 60 seconds in steps of 5. */
-	const seekStops = Array.from({ length: 12 }, (_, index) => `${(index + 1) * 5} sec`)
+	// svelte-ignore state_referenced_locally
+	const seekStops = Array.from({ length: 12 }, (_, index) =>
+		formatSeconds((index + 1) * 5, props.locale),
+	)
 
 	/* The slider reads high quality on the left, so its index counts from the end. */
 	const minimumStops = MINIMUM_QUALITIES.toReversed().map((value) => qualityLabel(value))
@@ -141,28 +148,20 @@
 		message = 'Saving…'
 
 		try {
-			const response = await fetch('/api/account/preferences', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					playbackDiagnostics,
-					seekStep,
-					keyboardShortcuts,
-					quality,
-					cellularQuality,
-					minimumQuality,
-					/* Absent when the instance has no dislike source, so a hidden switch never saves. */
-					...(props.dislikesAvailable && { showDislikes }),
-					...sponsorblockFields(),
-					/* Like `showDislikes`: a switch the page doesn't show never saves. */
-					...(props.dearrowAvailable && { dearrowTitles, dearrowCasual }),
-					...(props.dearrowAvailable && props.dearrowThumbnailsAvailable && { dearrowThumbnails }),
-				}),
+			await savePreferences({
+				playbackDiagnostics,
+				seekStep,
+				keyboardShortcuts,
+				quality,
+				cellularQuality,
+				minimumQuality,
+				/* Absent when the instance has no dislike source, so a hidden switch never saves. */
+				...(props.dislikesAvailable && { showDislikes }),
+				...sponsorblockFields(),
+				/* Like `showDislikes`: a switch the page doesn't show never saves. */
+				...(props.dearrowAvailable && { dearrowTitles, dearrowCasual }),
+				...(props.dearrowAvailable && props.dearrowThumbnailsAvailable && { dearrowThumbnails }),
 			})
-
-			if (!response.ok) {
-				throw new Error('Could not save your changes')
-			}
 
 			message = 'Changes saved.'
 		} catch (error) {

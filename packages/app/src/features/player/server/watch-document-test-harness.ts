@@ -3,6 +3,7 @@ import { afterEach, beforeEach, mock, spyOn } from 'bun:test'
 import type { ResolvedPlayback } from '@sousvide/player/playback'
 
 import * as channels from '#/server/channel'
+import * as dearrow from '#/server/dearrow'
 import * as dislikeCounts from '#/server/dislikes'
 import * as library from '#/server/library'
 import * as sponsorblock from '#/server/sponsorblock'
@@ -47,6 +48,13 @@ export const progressiveFormat = {
 	width: 640,
 	height: 360,
 	url: 'https://rr1.googlevideo.com/videoplayback?itag=18&id=abc&sig=xyz&expire=2000000000',
+}
+
+export const heatmap = {
+	start: 0,
+	end: 60,
+	peak: { start: 30, end: 36 },
+	markers: Array.from({ length: 10 }, (_, index) => ({ start: index * 6, intensity: index / 9 })),
 }
 
 export const segment = { id: 'a', category: 'sponsor', action: 'skip', start: 1, end: 2 } as const
@@ -107,6 +115,7 @@ function spyOnVideo(videoId: string): void {
 		],
 		likeCount: 99,
 		aiLabel: true,
+		heatmap,
 	})
 }
 
@@ -123,6 +132,7 @@ function spyOnTheRest(videoId: string): void {
 	spyOn(channels, 'getChannelSubscribers').mockResolvedValue(5000)
 	spyOn(dislikeCounts, 'getDislikeCount').mockResolvedValue(3)
 	spyOn(sponsorblock, 'getSponsorBlockSegments').mockResolvedValue([segment])
+	spyOn(dearrow, 'getDeArrowBranding').mockResolvedValue(new Map())
 	spyOn(resolve, 'resolvePlayback').mockResolvedValue({ ...playback, videoId })
 	spyOn(liveViewers, 'getLiveStatus').mockResolvedValue({ viewers: 42, title: 'Renamed' })
 	spyOn(poTokens, 'warmUpPoTokens').mockReturnValue()

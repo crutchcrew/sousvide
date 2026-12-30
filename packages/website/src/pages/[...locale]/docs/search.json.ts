@@ -1,6 +1,6 @@
 import type { GetStaticPaths } from 'astro'
 
-import { LOCALES, type Locale } from '#/i18n/index'
+import { LOCALES, type Locale } from '#/i18n/locales'
 import { buildSearchIndex } from '#/search'
 
 import { docPages, toSearchPage } from '../../../lib/docs'

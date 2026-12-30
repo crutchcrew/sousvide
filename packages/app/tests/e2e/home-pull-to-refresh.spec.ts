@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { credentialsFactory } from './setup/factories'
-import { register, subscribeTo } from './setup/helpers'
+import { ownAddress, signUp, subscribeTo } from './setup/helpers'
 import { installAsApp, pull } from './setup/pull-to-refresh'
 
 test.describe('pull to refresh on the home page', () => {
@@ -9,17 +8,13 @@ test.describe('pull to refresh on the home page', () => {
 
 	// Registration is limited to three per address, so each test registers from its own one.
 	test.beforeEach(async ({ page }) => {
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 	})
 
 	test('a pull whose feed cannot be loaded ends in an error with a retry, not in a skeleton', async ({
 		page,
 	}) => {
-		const testUser = credentialsFactory.build()
-		await register(page, testUser)
-		await page.getByRole('button', { name: 'Skip setup' }).click()
-		await expect(page).toHaveURL(/\/$/u)
+		const testUser = await signUp(page)
 		subscribeTo(testUser.username, 'UCPullFeedFailureTestXYZ')
 
 		let failing = false

@@ -9,33 +9,17 @@ import {
 	UMPPartId,
 	VideoPlaybackAbrRequest,
 } from 'googlevideo/protos'
-import type { RequestFilter } from 'googlevideo/sabr-streaming-adapter'
+import type { RequestFilter, SabrRequestMetadata } from 'googlevideo/sabr-streaming-adapter'
 import { CompositeBuffer, UmpWriter } from 'googlevideo/ump'
-import { Window } from 'happy-dom'
 
 import { CacheManager, RequestMetadataManager } from 'googlevideo/utils'
 
+import { installBrowserGlobals } from '../../tests/harness/browser-globals'
 import { PlaybackDiagnostics } from './diagnostics'
 import { discardDiagnostics } from './engine-backend-test-harness'
 
 // Shaka reads browser globals when its bundle loads; requests below use a fake networking engine.
-const page = new Window({ url: 'http://localhost' })
-
-const browserGlobals = {
-	window: page,
-	self: page,
-	document: page.document,
-	navigator: page.navigator,
-	location: page.location,
-}
-
-const originalGlobals = Object.keys(browserGlobals).map(
-	(name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-)
-
-for (const [name, value] of Object.entries(browserGlobals)) {
-	Object.defineProperty(globalThis, name, { configurable: true, value })
-}
+const { restore } = installBrowserGlobals()
 
 const { default: shaka } = await import('@crutchcrew/shaka')
 
@@ -137,15 +121,7 @@ async function requestFailure(
 }
 
 export async function cleanupShakaGlobals(): Promise<void> {
-	for (const [name, descriptor] of originalGlobals) {
-		if (descriptor) {
-			Object.defineProperty(globalThis, name, descriptor)
-		} else {
-			Reflect.deleteProperty(globalThis, name)
-		}
-	}
-
-	await page.happyDOM.close()
+	await restore()
 }
 
 export {
@@ -155,6 +131,44 @@ export {
 	queueResponses,
 	requestFailure,
 	protectionResponse,
+}
+
+export async function withAdapterRequest(
+	requestMetadata: SabrRequestMetadata,
+	retryParameters: Partial<Shaka.extern.RetryParameters>,
+	run: (context: {
+		metadata: RequestMetadataManager
+		uri: string
+		networking: Shaka.net.NetworkingEngine
+		request: Shaka.extern.Request
+	}) => Promise<void>,
+): Promise<void> {
+	const player = new shaka.Player()
+	const metadata = new RequestMetadataManager()
+	const cache = new CacheManager()
+	const adapter = new ShakaPlayerAdapter()
+	const uri = 'https://rr1.googlevideo.com/videoplayback?rn=1'
+	metadata.setRequestMetadata(uri, requestMetadata)
+	adapter.initialize(player, metadata, cache)
+
+	try {
+		const networking = player.getNetworkingEngine()
+
+		if (!networking) {
+			throw new Error('Networking engine missing')
+		}
+
+		const request = shaka.net.NetworkingEngine.makeRequest([uri], {
+			...shaka.net.NetworkingEngine.defaultRetryParameters(),
+			...retryParameters,
+		})
+
+		await run({ metadata, uri, networking, request })
+	} finally {
+		adapter.dispose()
+		cache.dispose()
+		await player.destroy()
+	}
 }
 
 export async function emptyResponseDiagnostics(streaming: boolean): Promise<void> {
@@ -214,55 +228,38 @@ export async function staleProtectionResponse(streaming: boolean): Promise<void>
 	const fetchSpy = spyOn(globalThis, 'fetch')
 	queueResponses(fetchSpy, streaming, { bytes: protectionResponse(2, 0), count: 1 })
 	queueResponses(fetchSpy, streaming, { bytes: new Uint8Array(), count: 1 })
-	const player = new shaka.Player()
-	const metadata = new RequestMetadataManager()
-	const cache = new CacheManager()
-	const adapter = new ShakaPlayerAdapter()
-	const uri = 'https://rr1.googlevideo.com/videoplayback?rn=1'
-	metadata.setRequestMetadata(uri, { isSABR: true, timestamp: Date.now() })
-	adapter.initialize(player, metadata, cache)
 
 	try {
-		const networking = player.getNetworkingEngine()
+		await withAdapterRequest(
+			{ isSABR: true, timestamp: Date.now() },
+			{ maxAttempts: 8, baseDelay: 0, timeout: 0 },
+			async ({ metadata, uri, networking, request }) => {
+				request.body = VideoPlaybackAbrRequest.encode({
+					clientAbrState: { playerTimeMs: '60000' },
+					initializationFormatIds: [],
+					selectedAudioFormatIds: [],
+					selectedVideoFormatIds: [],
+					selectedCaptionFormatIds: [],
+					ssapPlaybackInfos: [],
+					bufferedRanges: [],
+					field1000: [],
+					partialSegments: [],
+				}).finish()
 
-		if (!networking) {
-			throw new Error('Networking engine missing')
-		}
+				const failure = await requestFailure(
+					networking.request(shaka.net.NetworkingEngine.RequestType.SEGMENT, request),
+				)
 
-		const request = shaka.net.NetworkingEngine.makeRequest([uri], {
-			...shaka.net.NetworkingEngine.defaultRetryParameters(),
-			maxAttempts: 8,
-			baseDelay: 0,
-			timeout: 0,
-		})
-
-		request.body = VideoPlaybackAbrRequest.encode({
-			clientAbrState: { playerTimeMs: '60000' },
-			initializationFormatIds: [],
-			selectedAudioFormatIds: [],
-			selectedVideoFormatIds: [],
-			selectedCaptionFormatIds: [],
-			ssapPlaybackInfos: [],
-			bufferedRanges: [],
-			field1000: [],
-			partialSegments: [],
-		}).finish()
-
-		const failure = await requestFailure(
-			networking.request(shaka.net.NetworkingEngine.RequestType.SEGMENT, request),
+				expect(failure.severity).toBe(shaka.util.Error.Severity.CRITICAL)
+				expect(isSabrAttestationStall(failure)).toBe(false)
+				expect(fetchSpy).toHaveBeenCalledTimes(2)
+				expect(metadata.getRequestMetadata(uri)).toMatchObject({
+					streamInfo: undefined,
+					error: undefined,
+				})
+			},
 		)
-
-		expect(failure.severity).toBe(shaka.util.Error.Severity.CRITICAL)
-		expect(isSabrAttestationStall(failure)).toBe(false)
-		expect(fetchSpy).toHaveBeenCalledTimes(2)
-		expect(metadata.getRequestMetadata(uri)).toMatchObject({
-			streamInfo: undefined,
-			error: undefined,
-		})
 	} finally {
-		adapter.dispose()
-		cache.dispose()
-		await player.destroy()
 		fetchSpy.mockRestore()
 	}
 }

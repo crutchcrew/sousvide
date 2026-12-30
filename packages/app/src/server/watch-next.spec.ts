@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
+import type { JsonObject } from './video-document-types'
 import {
 	getWatchNext,
 	parseChapters,
 	parseLikeCount,
+	parseWatchNext,
 	primeWatchNext,
 	type ChapterMarker,
 } from './watch-next'
@@ -21,7 +23,90 @@ function marker(key: string, starts: [string, number][]): ChapterMarker {
 	}
 }
 
+/** Ten markers of 2 s from 0:00, the highest at 0:06, as `/next` sends them: times are strings. */
+const heatMarkers = Array.from({ length: 10 }, (_, index) => ({
+	startMillis: `${index * 2000}`,
+	durationMillis: '2000',
+	intensityScoreNormalized: index === 3 ? 1 : index / 20,
+}))
+
+function decoration(start: number, end: number) {
+	return {
+		visibleTimeRangeStartMillis: start,
+		visibleTimeRangeEndMillis: end,
+		decorationTimeMillis: start,
+		label: { runs: [{ text: 'Most replayed' }] },
+		icon: 'UNKNOWN',
+	}
+}
+
+/** A `/next` response with one `macroMarkersListEntity` mutation. */
+function nextWithMarkers(markers: JsonObject[], markerType = 'MARKER_TYPE_HEATMAP') {
+	return {
+		contents: { videoPrimaryInfoRenderer: {} },
+		frameworkUpdates: {
+			entityBatchUpdate: {
+				mutations: [
+					{
+						payload: {
+							macroMarkersListEntity: {
+								key: 'markers',
+								externalVideoId: 'heatmapAAAA',
+								markersList: {
+									markerType,
+									markers,
+									markersMetadata: {
+										heatmapMetadata: { maxHeightDp: 40, minHeightDp: 4 },
+									},
+									markersDecoration: {
+										timedMarkerDecorations: [decoration(14_000, 18_000), decoration(4000, 10_000)],
+									},
+								},
+							},
+						},
+					},
+				],
+			},
+		},
+	}
+}
+
 describe('watch-next', () => {
+	describe('parseWatchNext', () => {
+		it('reads the heatmap by start time, in seconds, with the range around its highest marker', () => {
+			const { heatmap } = parseWatchNext(nextWithMarkers(heatMarkers.toReversed()))
+
+			expect(heatmap).toEqual({
+				start: 0,
+				end: 20,
+				peak: { start: 4, end: 10 },
+				markers: [0, 0.05, 0.1, 1, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45].map((intensity, index) => ({
+					start: index * 2,
+					intensity,
+				})),
+			})
+		})
+
+		it('has no heatmap without the mutation, or with markers of another type', () => {
+			expect(parseWatchNext({ contents: { videoPrimaryInfoRenderer: {} } }).heatmap).toBeNull()
+			expect(
+				parseWatchNext(nextWithMarkers(heatMarkers, 'MARKER_TYPE_TIMESTAMPS')).heatmap,
+			).toBeNull()
+		})
+
+		it.each([
+			['fewer than 10 markers', heatMarkers.slice(1)],
+			[
+				'a zero span',
+				heatMarkers.map((heat) => ({ ...heat, startMillis: '0', durationMillis: '0' })),
+			],
+			['a time that is not a number', [...heatMarkers, { ...heatMarkers[0], startMillis: 'x' }]],
+			['a missing intensity', [...heatMarkers, { startMillis: '20000', durationMillis: '2000' }]],
+		])('has no heatmap with %s', (_, markers) => {
+			expect(parseWatchNext(nextWithMarkers(markers)).heatmap).toBeNull()
+		})
+	})
+
 	describe('parseChapters', () => {
 		it('prefers creator chapters over auto chapters', () => {
 			const creator = marker('DESCRIPTION_CHAPTERS', [
@@ -132,6 +217,7 @@ describe('watch-next', () => {
 				chapters: [],
 				likeCount: null,
 				aiLabel: true,
+				heatmap: null,
 			})
 
 			expect(client).not.toHaveBeenCalled()

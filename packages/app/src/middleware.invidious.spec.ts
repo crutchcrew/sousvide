@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it, mock } from 'bun:test'
 
 import type { APIContext } from 'astro'
-import { defineMiddleware } from 'astro/middleware'
 
 import { apiContextStub } from '#tests/setup/astro'
+import { loadMiddleware, mockMiddlewareModules } from '#tests/setup/middleware'
 
 import type * as middleware from './middleware'
 
@@ -16,14 +16,8 @@ describe('middleware Invidious compatibility', () => {
 	let onRequest: typeof middleware.onRequest
 
 	beforeAll(async () => {
-		await mock.module('astro:middleware', () => ({ defineMiddleware }))
-		await mock.module('./jobs', () => ({}))
-		await mock.module('./server/jobs', () => ({}))
-		const previousLifecycle = globalThis.sousvideLifecycle
-		// oxlint-disable-next-line eslint/no-empty-function
-		globalThis.sousvideLifecycle ??= { draining: false, inFlight: 0, shutdown: async () => {} }
-		;({ onRequest } = await import('./middleware'))
-		globalThis.sousvideLifecycle = previousLifecycle
+		await mockMiddlewareModules()
+		;({ onRequest } = await loadMiddleware())
 	})
 
 	it.each(['GET', 'POST', 'DELETE', 'PATCH', 'OPTIONS'])(

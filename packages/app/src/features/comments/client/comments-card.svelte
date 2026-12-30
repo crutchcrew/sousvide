@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { ChevronDownIcon } from '@lucide/svelte'
 	import { AvatarPreview } from '@sousvide/ui/avatar'
-	import { formatCompact, formatExact } from '@sousvide/ui/format'
+	import { formatCompact } from '@sousvide/ui/format'
 	import { Skeleton } from '@sousvide/ui/skeleton'
 
+	import { exactText } from '#/lib/plural'
+
 	import type { NativeComment } from '../shared/comments'
+	import { getCommentsMessages } from './comments-messages'
 
 	interface Props {
 		/** `idle` and `loading` both mean the first page is still to come. */
@@ -26,6 +29,8 @@
 		controls,
 		onexpand,
 	}: Props = $props()
+
+	const { comments } = getCommentsMessages()
 
 	const waiting = $derived((status === 'idle' || status === 'loading') && preview === null)
 </script>
@@ -52,8 +57,8 @@
 		<span class="flex items-center gap-1 font-semibold">
 			Comments
 			{#if count !== null}
-				<span class="text-muted-foreground tabular-nums" title="{formatExact(count)} comments">
-					{formatCompact(count)}
+				<span class="text-muted-foreground tabular-nums" title={exactText(comments, count)}>
+					{formatCompact(count, comments.locale)}
 				</span>
 			{/if}
 			<ChevronDownIcon class="ml-auto size-5 text-muted-foreground" aria-hidden="true" />

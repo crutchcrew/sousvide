@@ -12,7 +12,7 @@ export const GET = route.public(async ({ request, url, locals }: APIContext) => 
 		return denial
 	}
 
-	const pages = await docPages()
+	const pages = await docPages('en')
 
 	return new Response(
 		buildLlmsFullTxt(

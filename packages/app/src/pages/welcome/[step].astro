@@ -9,10 +9,12 @@ import { getOnboardingProgress } from '#/features/account/onboarding'
 import { submitWelcomeStep } from '#/features/account/welcome-form'
 import type { WelcomeRender } from '#/features/account/welcome-types'
 import ImportFile from '#/features/import/client/import-file.svelte'
+import { importMessages } from '#/features/import/server/messages'
 import Layout from '#/layouts/layout.astro'
 import { isStepId, stepUrl } from '#/lib/welcome-steps'
 import { safeNextPath, signInUrl } from '#/server/auth/next-path'
 import { config } from '#/server/config'
+import { getLocale } from '#/server/i18n/paraglide/runtime'
 
 /*
  * One step of the first-sign-in flow. The step is a plain form: a post saves (or skips) it and
@@ -101,7 +103,7 @@ const { preferences } = user
 			)}
 			{step === 'import' && (
 				<WelcomeImportStep>
-					<ImportFile client:load />
+					<ImportFile client:load messages={importMessages()} locale={getLocale()} />
 				</WelcomeImportStep>
 			)}
 			{step === 'player' && (
@@ -111,6 +113,7 @@ const { preferences } = user
 					seekStep={preferences.seekStep}
 					sponsorblock={preferences.sponsorblock}
 					sponsorblockAvailable={config.sponsorblockUrl !== ''}
+					locale={getLocale()}
 				/>
 			)}
 			{step === 'recommendations' && (

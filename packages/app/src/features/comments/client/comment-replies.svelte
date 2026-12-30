@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { ChevronDownIcon, ChevronUpIcon } from '@lucide/svelte'
 	import { Button } from '@sousvide/ui/button'
-	import { formatCompact } from '@sousvide/ui/format'
+
+	import { compactCount, pluralText } from '#/lib/plural'
 
 	import type { NativeComment } from '../shared/comments'
 	import CommentItem from './comment-item.svelte'
 	import CommentSkeleton from './comment-skeleton.svelte'
+	import { getCommentsMessages } from './comments-messages'
 	import type { CommentsState } from './comments.state'
 	import InlineError from './inline-error.svelte'
 
@@ -22,9 +24,9 @@
 
 	const thread = $derived(list.threads[comment.id])
 
-	const count = $derived(
-		comment.replyCount === 1 ? '1 reply' : `${formatCompact(comment.replyCount)} replies`,
-	)
+	const { replies } = getCommentsMessages()
+
+	const count = $derived(pluralText(replies, compactCount(comment.replyCount, replies.locale)))
 
 	const failed = $derived(thread?.status === 'error' || thread?.status === 'busy')
 </script>

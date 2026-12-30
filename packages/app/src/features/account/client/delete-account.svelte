@@ -13,17 +13,19 @@
 		DialogTitle,
 	} from '@sousvide/ui/dialog'
 	import { Input } from '@sousvide/ui/input'
-	import { onMount } from 'svelte'
+	import { onMount, type ComponentProps } from 'svelte'
 
 	interface Props {
 		username: string
+		/** Names the button that shows and hides the password, in the page's language. */
+		passwordReveal: Pick<ComponentProps<typeof Input>, 'showLabel' | 'hideLabel'>
 		/** Why the last post was refused; the dialog opens on it. */
 		error?: string | null
 		/** The username typed into the refused post. */
 		typed?: string
 	}
 
-	let { username, error = null, typed = '' }: Props = $props()
+	let { username, passwordReveal, error = null, typed = '' }: Props = $props()
 
 	let dialog = $state<HTMLDialogElement | null>(null)
 
@@ -97,6 +99,7 @@
 					id="{id}-password"
 					name="password"
 					type="password"
+					{...passwordReveal}
 					autocomplete="current-password"
 					required
 				/>

@@ -4,7 +4,7 @@
   inside it. A station has nothing to seek, so it shows none.
 -->
 <script lang="ts">
-	import { formatDuration } from '@sousvide/ui/format'
+	import { formatDuration, formatSpokenDuration } from '@sousvide/ui/format'
 	import type { Snippet } from 'svelte'
 
 	import { getPlayerContext } from '../player.state'
@@ -95,13 +95,21 @@
 		'transition-opacity duration-hover group-has-focus-visible/seek:opacity-0 group-data-dragging/seek:opacity-0 group-data-hover/seek:opacity-0 pointer-coarse:opacity-0 motion-reduce:transition-none'
 
 	// The title under the pointer; VODs only, so live never shows one.
-	const hoverTitle = $derived(player.live ? undefined : pieceTitle(layout, chapters, labelTime))
+	const hoverTitle = $derived(
+		player.live
+			? undefined
+			: pieceTitle({ ...layout, peak: player.heatmap?.peak ?? null }, chapters, labelTime),
+	)
 
 	// Live shows how far behind the edge the pointer is; a video shows the time itself.
-	function offsetLabel(time: number) {
+	function offsetLabel(time: number, format = formatDuration) {
 		const behind = max - time
 
-		return behind < 1 ? 'Live' : `-${formatDuration(behind)}`
+		return behind < 1 ? 'Live' : `-${format(behind)}`
+	}
+
+	function spoken(seconds: number) {
+		return formatSpokenDuration(seconds, player.locale)
 	}
 
 	const label = $derived(player.live ? offsetLabel(labelTime) : formatDuration(labelTime))
@@ -109,10 +117,10 @@
 	// Screen readers get the playhead's offset from the edge on live, the absolute time on a video.
 	function playheadLabel() {
 		if (!player.live) {
-			return formatDuration(player.currentTime)
+			return spoken(player.currentTime)
 		}
 
-		return player.atLiveEdge ? 'Live' : offsetLabel(player.currentTime)
+		return player.atLiveEdge ? 'Live' : offsetLabel(player.currentTime, spoken)
 	}
 
 	const valueText = $derived(playheadLabel())

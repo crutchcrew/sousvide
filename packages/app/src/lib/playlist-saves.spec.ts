@@ -1,8 +1,11 @@
 import { describe, expect, it, mock } from 'bun:test'
 
+import { saveMessages } from '#tests/helpers/messages'
+
 import {
 	applyChanges,
 	createPlaylist,
+	failedMessage,
 	listPlaylists,
 	removeFromWatchLater,
 	saveAtOnce,
@@ -99,7 +102,7 @@ describe('playlist saves', () => {
 					keptPlaylist,
 				],
 				applied: [tripChange, takenChange],
-				error: null,
+				failed: [],
 			})
 		})
 
@@ -114,8 +117,11 @@ describe('playlist saves', () => {
 				expect(failed).toEqual({
 					playlists: [{ ...tripPlaylist, contains: false }, takenPlaylist],
 					applied: [tripChange],
-					error: "Couldn't save to “Taken”. Try again.",
+					failed: [takenChange],
 				})
+				expect(failedMessage(failed.failed, saveMessages())).toBe(
+					"Couldn't save to “Taken”. Try again.",
+				)
 
 				const retry = sendAnswering(204)
 
@@ -134,7 +140,9 @@ describe('playlist saves', () => {
 				sendAnswering(500, 500),
 			)
 
-			expect(failed.error).toBe("Couldn't update 2 playlists. Try again.")
+			expect(failedMessage(failed.failed, saveMessages())).toBe(
+				"Couldn't update 2 playlists. Try again.",
+			)
 		})
 	})
 
@@ -147,8 +155,12 @@ describe('playlist saves', () => {
 			[[tripChange], 'Removed from “Road trip”'],
 			[[takenChange, tripChange], 'Saved to “Taken”, removed from “Road trip”'],
 			[[tripChange, { ...tripChange, add: true }], 'Saved to “Road trip”'],
+			[
+				[takenChange, tripChange, { ...tripChange, id: 'other' }],
+				'Saved to “Taken”, removed from 2 playlists',
+			],
 		])('says where the video went: %j', (applied, message) => {
-			expect(savedMessage(applied)).toBe(message)
+			expect(savedMessage(applied, saveMessages())).toBe(message)
 		})
 	})
 

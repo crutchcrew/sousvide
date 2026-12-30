@@ -1,12 +1,11 @@
-import { env } from 'bun'
-import { Database } from 'bun:sqlite'
+import { Buffer } from 'node:buffer'
 
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
 import { credentialsFactory } from './setup/factories'
-import { register, signInAsAdmin } from './setup/helpers'
+import { openE2eDb, register, signInAsAdmin } from './setup/helpers'
 
-/* The not-found page is translated; the servers run with E2E_LOCALES=ar (playwright.config.ts). */
+/* The not-found page is translated; the servers run with E2E_LOCALES=ar,de (playwright.config.ts). */
 const PAGE = '/no-such-page'
 
 const text = {
@@ -54,7 +53,7 @@ test.describe('interface language', () => {
 		await register(page, user)
 
 		// Nothing writes the preference yet (#58): store it, then save another one so the server reads the row again
-		using db = new Database(env.E2E_DATABASE_PATH)
+		using db = openE2eDb()
 		db.query(
 			"update users set preferences = json_set(preferences, '$.language', 'ar') where username = ?",
 		).run(user.username)
@@ -127,5 +126,57 @@ test.describe('interface language', () => {
 		await expect(page.getByRole('heading', { name: text.ar.title })).toBeVisible()
 		await expect(page.getByText("The page you're looking for")).toBeVisible()
 		expect(problems).toEqual([])
+	})
+
+	test('password fields take their text from the catalog', async ({ page }) => {
+		// A click before an island hydrates does nothing
+		const hydrating = page.locator('astro-island[ssr]')
+
+		await page.goto('/signup?hl=ar')
+		await expect(hydrating).toHaveCount(0)
+		await page.getByRole('button', { name: 'إظهار تكرار كلمة المرور' }).click()
+		await expect(page.getByRole('button', { name: 'إخفاء تكرار كلمة المرور' })).toBeVisible()
+
+		await page.goto('/signin?hl=ar')
+		await expect(hydrating).toHaveCount(0)
+		await page.getByRole('button', { name: 'إظهار كلمة المرور' }).click()
+		await expect(page.getByRole('button', { name: 'إخفاء كلمة المرور' })).toBeVisible()
+
+		await signInAsAdmin(page)
+
+		await page.goto('/account/security?hl=ar')
+		await expect(hydrating).toHaveCount(0)
+		await expect(page.locator('label[for="currentPassword"]')).toContainText('مطلوب')
+		await expect(page.getByRole('button', { name: 'إظهار كلمة المرور' })).toHaveCount(3)
+		await page.getByRole('button', { name: 'Delete account…' }).click()
+		await expect(
+			page.getByRole('dialog').getByRole('button', { name: 'إظهار كلمة المرور' }),
+		).toBeVisible()
+	})
+
+	test('the avatar drop zone takes its text from the catalog', async ({ page }) => {
+		await signInAsAdmin(page)
+		await page.goto('/account?hl=ar')
+		await expect(page.locator('astro-island[ssr]')).toHaveCount(0)
+
+		const upload = page.locator('[data-slot="file-upload"]')
+		const picker = upload.locator('input[type="file"]')
+		await expect(
+			upload.getByRole('button', { name: 'اسحب وأفلت أو انقر للرفع. اضغط لاختيار ملف' }),
+		).toContainText('اسحب وأفلت أو انقر للرفع')
+		await expect(upload).toContainText(/الحد الأقصى 2\sم\.ب/u)
+
+		const file = { name: '$& me.png', mimeType: 'image/png' }
+		await picker.setInputFiles({ ...file, buffer: Buffer.alloc(2 * 1024 * 1024 + 1) })
+		await expect(upload.getByRole('alert')).toHaveText(/^لم تُضف الملفات التي تتجاوز 2\sم\.ب$/u)
+
+		await picker.setInputFiles({ ...file, buffer: Buffer.alloc(1536) })
+		await expect(upload).toContainText(/1\.5\sكيلوبايت/u)
+		await expect(
+			upload.getByRole('button', { name: '$& me.png. أفلت ملفًا أو اضغط لاستبداله' }),
+		).toBeVisible()
+		await upload.getByRole('button', { name: 'إزالة $& me.png' }).click()
+		await expect(upload.getByRole('alert')).toHaveCount(0)
+		await expect(upload).toContainText('اسحب وأفلت أو انقر للرفع')
 	})
 })

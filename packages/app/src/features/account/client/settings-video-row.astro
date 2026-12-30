@@ -4,6 +4,7 @@ import { formatDuration } from '@sousvide/ui/format'
 import { ListRow } from '@sousvide/ui/list-row'
 
 import type { ListedVideo } from '#/server/hidden'
+import { formatDate } from '#/server/i18n/format'
 import { thumbnailUrl } from '#/server/proxy-url'
 
 import Thumbnail from '#/components/thumbnail.astro'
@@ -28,14 +29,14 @@ const title = video.title ?? 'Video not available offline'
 
 const href = `/watch?v=${video.id}`
 
-const date = video.addedAt.toLocaleDateString('en', { month: 'short', day: 'numeric' })
+const date = formatDate(video.addedAt, { month: 'short', day: 'numeric' })
 ---
 
 <ListRow data-row class="items-stretch rounded-xl p-1.5">
 	<div slot="leading" class="w-30 shrink-0 tablet:w-42">
 		<Thumbnail
 			size="sm"
-			src={thumbnailUrl(video.id)}
+			image={{ src: thumbnailUrl(video.id) }}
 			href={href}
 			seed={video.id}
 			sizes="(min-width: 600px) 168px, 120px"

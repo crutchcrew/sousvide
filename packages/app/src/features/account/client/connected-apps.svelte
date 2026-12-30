@@ -1,12 +1,18 @@
 <script lang="ts">
 	import { Button } from '@sousvide/ui/button'
 
+	/** A time and its date as the page shows it, written on the server in the viewer's language and time zone. */
+	interface Moment {
+		at: string
+		date: string
+	}
+
 	interface ConnectedApp {
 		id: string
 		label: string
 		scopes: string[]
-		createdAt: string
-		lastUsedAt: string
+		created: Moment
+		lastUsed: Moment
 	}
 
 	let { apps }: { apps: ConnectedApp[] } = $props()
@@ -53,11 +59,9 @@
 				<p class="text-body font-medium break-words">{app.label}</p>
 				<p class="text-body break-all text-muted-foreground">{app.scopes.join(', ')}</p>
 				<p class="text-body text-muted-foreground">
-					Created <time datetime={app.createdAt}>
-						{new Date(app.createdAt).toLocaleDateString()}
-					</time>
+					Created <time datetime={app.created.at}>{app.created.date}</time>
 					· Last used
-					<time datetime={app.lastUsedAt}>{new Date(app.lastUsedAt).toLocaleDateString()}</time>
+					<time datetime={app.lastUsed.at}>{app.lastUsed.date}</time>
 				</p>
 			</div>
 			<Button

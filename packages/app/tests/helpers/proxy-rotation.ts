@@ -4,6 +4,7 @@ import { expect, spyOn } from 'bun:test'
 
 import { Utils } from 'youtubei.js'
 
+import { render } from '#/server/metrics'
 import { createProxyRotation } from '#/server/youtube-proxy-rotation'
 
 /** A `typeof fetch` stand-in: Bun's type also wants its `preconnect` static. */
@@ -30,4 +31,18 @@ export async function rotateProxy(): Promise<void> {
 	} finally {
 		fetcher.mockRestore()
 	}
+}
+
+export const HOOK = 'http://proxy.test/rotate'
+
+export function respond(factory: () => Response): typeof fetch {
+	return stubFetch(async () => factory())
+}
+
+export function count(result: string): number {
+	const line = render()
+		.split('\n')
+		.find((row) => row.startsWith(`sousvide_youtube_proxy_rotations_total{result="${result}"}`))
+
+	return Number(line?.split(' ').at(-1) ?? 0)
 }
