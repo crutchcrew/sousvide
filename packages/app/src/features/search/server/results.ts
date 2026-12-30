@@ -1,3 +1,4 @@
+import { withDeArrowTitles } from '#/server/dearrow-titles'
 import { withWatchProgress } from '#/server/library'
 import { checkLimits, LIMITS, subjectGroup, subjectKey, tooManyRequests } from '#/server/limits'
 import { isSubscribed, type User } from '#/server/user'
@@ -27,13 +28,13 @@ export function searchLimitDenial(
 	return limited === null ? null : tooManyRequests(limited)
 }
 
-/** A page of results with the viewer's own watch progress and subscriptions. Throws when YouTube fails. */
+/** A page of results with the viewer's own watch progress, titles and subscriptions. Throws when YouTube fails. */
 export async function loadSearchResults(
 	user: User | null,
 	{ text, cursor, type }: { text: string; cursor?: string; type: SearchType | null },
 ): Promise<SearchResults> {
 	const page = await retrySearchOnNewAddress(async () => searchPage(text, cursor, type))
-	const videos = await withWatchProgress(user, page.videos)
+	const videos = await withDeArrowTitles(user, await withWatchProgress(user, page.videos))
 
 	const states = await Promise.all(
 		user === null

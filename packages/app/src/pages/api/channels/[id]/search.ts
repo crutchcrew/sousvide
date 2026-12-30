@@ -5,7 +5,7 @@ import { channelSearchCursor, cursorPage, nextPageCursor } from '#/features/sear
 import { siteOrigin } from '#/server/csrf'
 import { channelIdParam, queryString, route } from '#/server/http'
 import { badRequest } from '#/server/native-api'
-import { nativeSearchItem, withItemProgress } from '#/server/search-item.native'
+import { nativeSearchItem, withViewerItems } from '#/server/search-item.native'
 
 const MAX_QUERY_LENGTH = 200
 
@@ -27,7 +27,7 @@ export const GET: APIRoute = route.public(async ({ params, request, locals }) =>
 	const found = await searchChannelPage({ query, channelId, page })
 
 	return Response.json({
-		items: await withItemProgress(
+		items: await withViewerItems(
 			locals.user,
 			found.items.map((entry) => nativeSearchItem(entry, options)),
 		),

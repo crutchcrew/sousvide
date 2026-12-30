@@ -76,6 +76,7 @@ export function nativePlaylistEntry(
 		addedAt: row.addedAt,
 		progress: row.progress,
 		title: row.title,
+		originalTitle: row.originalTitle,
 		channelId: row.channelId,
 		channelTitle: row.channelTitle,
 		duration: row.duration,

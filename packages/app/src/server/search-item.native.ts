@@ -1,4 +1,5 @@
 import type { LibraryDb } from './db/types'
+import { withDeArrowTitles } from './dearrow-titles'
 import { auxUrl } from './invidious/media-urls'
 import type { SearchItem } from './invidious/search-types'
 import { playlistThumbnail } from './invidious/urls'
@@ -76,10 +77,10 @@ export function nativeSearchItem(entry: SearchItem, options: ImageOptions): Nati
 }
 
 /**
- * The results with the viewer's watch progress on their videos and shorts (null when anonymous).
- * Apply it after `nativeSearchItem`, so the cached loader output stays unpersonalized.
+ * The results with the viewer's watch progress (null when anonymous) and DeArrow's titles on their
+ * videos and shorts. Apply it after `nativeSearchItem`, so the cached loader output stays unpersonalized.
  */
-export async function withItemProgress(
+export async function withViewerItems(
 	user: User | null,
 	items: NativeSearchItem[],
 	db?: LibraryDb,
@@ -88,12 +89,12 @@ export async function withItemProgress(
 		entry.kind === 'video' || entry.kind === 'shorts' ? [entry.item] : [],
 	)
 
-	const withProgress = await withWatchProgress(user, cards, db)
-	const progressed = new Map(withProgress.map((card) => [card.id, card]))
+	const viewed = await withDeArrowTitles(user, await withWatchProgress(user, cards, db))
+	const byId = new Map(viewed.map((card) => [card.id, card]))
 
 	return items.map((entry) =>
 		entry.kind === 'video' || entry.kind === 'shorts'
-			? { kind: entry.kind, item: progressed.get(entry.item.id) ?? entry.item }
+			? { kind: entry.kind, item: byId.get(entry.item.id) ?? entry.item }
 			: entry,
 	)
 }

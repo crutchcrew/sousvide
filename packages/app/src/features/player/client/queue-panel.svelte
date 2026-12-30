@@ -417,7 +417,9 @@
 				<p class="text-caption font-semibold tracking-[0.05em] text-muted-foreground uppercase">
 					Up next
 				</p>
-				<p class="line-clamp-2 text-body leading-[1.3] font-semibold">{upNext.title}</p>
+				<p class="line-clamp-2 text-body leading-[1.3] font-semibold" title={upNext.originalTitle}>
+					{upNext.title}
+				</p>
 				<p class="truncate text-caption text-muted-foreground">{upNext.channel}</p>
 			</div>
 		</div>

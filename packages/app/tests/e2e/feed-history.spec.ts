@@ -66,6 +66,7 @@ async function withIsolatedServer(
 			SOUSVIDE_ACCESS: 'public',
 			SOUSVIDE_REGISTRATION: 'open',
 			SOUSVIDE_TRUST_PROXY: '127.0.0.1',
+			SOUSVIDE_DEARROW_URL: '',
 		},
 	})
 

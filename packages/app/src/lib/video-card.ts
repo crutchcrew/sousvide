@@ -3,6 +3,8 @@ import type { VideoType } from '#/lib/video-type'
 export interface VideoCardData {
 	id: string
 	title: string
+	/** YouTube's title, set only when `title` is the one DeArrow users voted for. */
+	originalTitle?: string
 	type: VideoType
 	/** Seconds; null for shorts (no badge) and ongoing live streams. */
 	duration: number | null

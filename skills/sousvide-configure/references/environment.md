@@ -89,10 +89,10 @@ It needs outbound UDP. If the build cannot find `git`, install it on the Docker 
 
 ## DeArrow
 
-| Variable                         | Type / allowed values                                        | Default                          | Meaning                                                                                                                         |
-| -------------------------------- | ------------------------------------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `SOUSVIDE_DEARROW_URL`           | `http(s)` URL without query or fragment, or empty to disable | `https://sponsor.ajay.app`       | Base URL of the DeArrow server for voted titles and thumbnails. Empty turns lookups off. The watch page shows the voted titles. |
-| `SOUSVIDE_DEARROW_THUMBNAIL_URL` | `http(s)` URL without query or fragment, or empty to disable | `https://dearrow-thumb.ajay.app` | Base URL of the DeArrow thumbnail server. Empty hides the thumbnails setting. No page shows them yet.                           |
+| Variable                         | Type / allowed values                                        | Default                          | Meaning                                                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOUSVIDE_DEARROW_URL`           | `http(s)` URL without query or fragment, or empty to disable | `https://sponsor.ajay.app`       | Base URL of the DeArrow server for voted titles and thumbnails. Empty turns lookups off. The watch page and video cards show the titles. |
+| `SOUSVIDE_DEARROW_THUMBNAIL_URL` | `http(s)` URL without query or fragment, or empty to disable | `https://dearrow-thumb.ajay.app` | Base URL of the DeArrow thumbnail server. Empty hides the thumbnails setting. No page shows them yet.                                    |
 
 ## YouTube dislikes
 
