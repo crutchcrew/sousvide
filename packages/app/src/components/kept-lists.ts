@@ -1,4 +1,4 @@
-import { PLAYLIST_CHANGED, SUBSCRIPTION_CHANGED } from '#/lib/list-changes'
+import { PLAYLIST_CHANGED, SUBSCRIPTION_CHANGED, TITLES_CHANGED } from '#/lib/list-changes'
 
 /*
  * The router puts the scroll position back right after it swaps a page in, when a list that had
@@ -206,6 +206,10 @@ export function keepLists(onRestored?: OnRestored): void {
 				setSubscribed(island, subscribed)
 			}
 		}
+	})
+
+	document.addEventListener(TITLES_CHANGED, () => {
+		kept.clear()
 	})
 
 	document.addEventListener('astro:before-preparation', (event) => {

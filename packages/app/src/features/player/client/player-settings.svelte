@@ -18,6 +18,7 @@
 		type MinimumQuality,
 		type QualityPreference,
 	} from '#/features/player/shared/preferences'
+	import { announceTitlesChange } from '#/lib/list-changes'
 	import { savePreferences } from '#/lib/save-preferences'
 	import type { SponsorBlockPreferences } from '#/lib/sponsorblock'
 
@@ -87,6 +88,10 @@
 
 	// svelte-ignore state_referenced_locally
 	let dearrowTitles = $state(props.dearrowTitles)
+
+	/* What the server has, to tell when a save changes it. */
+	// svelte-ignore state_referenced_locally
+	let savedDearrowTitles = props.dearrowTitles
 
 	// svelte-ignore state_referenced_locally
 	let dearrowThumbnails = $state(props.dearrowThumbnails)
@@ -162,6 +167,11 @@
 				...(props.dearrowAvailable && { dearrowTitles, dearrowCasual }),
 				...(props.dearrowAvailable && props.dearrowThumbnailsAvailable && { dearrowThumbnails }),
 			})
+
+			if (dearrowTitles !== savedDearrowTitles) {
+				savedDearrowTitles = dearrowTitles
+				announceTitlesChange()
+			}
 
 			message = 'Changes saved.'
 		} catch (error) {

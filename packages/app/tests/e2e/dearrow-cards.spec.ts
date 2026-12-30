@@ -121,10 +121,21 @@ test.describe('DeArrow titles on cards', () => {
 				subscribed.original,
 			)
 
-			await page.goto('/account/player')
+			// By links, not `goto`: a full load drops the lists kept for going back.
+			await page.getByRole('button', { name: 'Account menu' }).click()
+			await page.getByRole('menuitem', { name: 'Settings' }).click()
+			await page
+				.getByRole('navigation', { name: 'Settings' })
+				.getByRole('link', { name: 'Player' })
+				.click()
 			await page.getByRole('checkbox', { name: 'Use DeArrow titles' }).uncheck()
 			await page.getByRole('button', { name: 'Save player settings' }).click()
 			await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible()
+			await page.goBack()
+			await expect(page).toHaveURL(/\/account$/u)
+			await page.goBack()
+			await expect(page).toHaveURL(/\/$/u)
+			await expect(page.locator('[data-feed-grid] h3 a')).toHaveText(subscribed.original)
 			await expectCards('original')
 			await context.close()
 		})
