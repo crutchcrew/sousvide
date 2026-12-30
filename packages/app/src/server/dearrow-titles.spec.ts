@@ -82,7 +82,7 @@ describe('DeArrow titles on cards', () => {
 	it('replaces titles on copies, for an anonymous viewer too', async () => {
 		const cached = structuredClone(cards)
 
-		expect(await titles(null, cached, BASE)).toEqual([
+		expect(await titles(null, cached, { baseUrl: BASE })).toEqual([
 			['A music video', 'YOU WONT BELIEVE THIS'],
 			['A review', 'I TRIED IT'],
 		])
@@ -90,11 +90,14 @@ describe('DeArrow titles on cards', () => {
 	})
 
 	it('asks nothing and changes nothing with titles off, for the viewer or the instance', async () => {
-		expect(await withDeArrowTitles(viewer(false), cards, BASE)).toEqual(cards)
-		expect(await withDeArrowTitles(viewer(true), cards, '')).toEqual(cards)
+		expect(await withDeArrowTitles(viewer(false), cards, { baseUrl: BASE })).toEqual(cards)
+		expect(await withDeArrowTitles(viewer(true), cards, { baseUrl: '' })).toEqual(cards)
 		expect(requests).toBe(0)
 
-		expect(await titles(viewer(true), cards, BASE)).toContainEqual(['A review', 'I TRIED IT'])
+		expect(await titles(viewer(true), cards, { baseUrl: BASE })).toContainEqual([
+			'A review',
+			'I TRIED IT',
+		])
 	})
 
 	it('keeps the original title of a card that misses the budget, and has the voted one next time', async () => {
@@ -102,7 +105,7 @@ describe('DeArrow titles on cards', () => {
 
 		slowReply = slow.promise
 
-		expect(await titles(null, cards, BASE)).toEqual([
+		expect(await titles(null, cards, { baseUrl: BASE })).toEqual([
 			['A music video', 'YOU WONT BELIEVE THIS'],
 			['I TRIED IT', undefined],
 		])
@@ -110,8 +113,24 @@ describe('DeArrow titles on cards', () => {
 		slow.resolve(true)
 		await setImmediate()
 
-		expect(await titles(null, cards, BASE)).toContainEqual(['A review', 'I TRIED IT'])
+		expect(await titles(null, cards, { baseUrl: BASE })).toContainEqual([
+			'A review',
+			'I TRIED IT',
+		])
 		expect(requests).toBe(2)
+	})
+
+	it('waits past the budget of a list for a caller with a deadline of its own', async () => {
+		const slow = Promise.withResolvers<true>()
+
+		slowReply = slow.promise
+
+		setTimeout(slow.resolve, 400, true)
+
+		expect(await titles(null, cards, { baseUrl: BASE, budgetMs: null })).toContainEqual([
+			'A review',
+			'I TRIED IT',
+		])
 	})
 
 	it('replaces the titles of playlist rows, except of a row that has none to show', async () => {

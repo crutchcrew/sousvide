@@ -12,17 +12,23 @@ import type { PlaylistVideoRow } from './library'
  */
 const BUDGET_MS = 300
 
+interface Lookup {
+	baseUrl: string
+	/** Null for a caller with a deadline of its own. */
+	budgetMs: number | null
+}
+
 /** The voted titles by video ID; empty, without a request, for a viewer or an instance that has them off. */
 async function votedTitles(
 	user: Pick<User, 'preferences'> | null,
 	videoIds: readonly string[],
-	baseUrl: string,
+	{ baseUrl, budgetMs }: Lookup,
 ): Promise<Map<string, string>> {
 	if (!(user?.preferences ?? DEFAULT_PREFERENCES).dearrowTitles) {
 		return new Map()
 	}
 
-	const branding = await getDeArrowBranding(videoIds, baseUrl, BUDGET_MS)
+	const branding = await getDeArrowBranding(videoIds, baseUrl, budgetMs ?? undefined)
 
 	return new Map(
 		[...branding].flatMap(([id, { title }]) => (title === null ? [] : [[id, title] as const])),
@@ -49,12 +55,12 @@ export async function withDeArrowTitles<
 >(
 	user: Pick<User, 'preferences'> | null,
 	cards: Card[],
-	baseUrl = config.dearrowUrl,
+	{ baseUrl = config.dearrowUrl, budgetMs = BUDGET_MS }: Partial<Lookup> = {},
 ): Promise<Card[]> {
 	const voted = await votedTitles(
 		user,
 		cards.map(({ id }) => id),
-		baseUrl,
+		{ baseUrl, budgetMs },
 	)
 
 	return cards.map((card) => retitled(card, voted.get(card.id)))
@@ -70,7 +76,7 @@ export async function withDeArrowRowTitles(
 		user,
 		// A row without a title is a placeholder until its metadata is fetched.
 		rows.flatMap((row) => (row.unavailable || row.title === null ? [] : [row.videoId])),
-		baseUrl,
+		{ baseUrl, budgetMs: BUDGET_MS },
 	)
 
 	return rows.map((row) => retitled(row, voted.get(row.videoId)))

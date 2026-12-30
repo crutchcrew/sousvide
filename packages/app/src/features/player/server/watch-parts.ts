@@ -184,8 +184,10 @@ export async function relatedPart(
 	const all = recommended.map((video) => relatedCard(video))
 	const picked = pick?.(all)
 	const shown = pick ? all.filter(({ id }) => id === picked) : all
-	const titles = withDeArrowTitles(viewer, shown)
-	const titled = await (pick ? deadlines.budgeted('related', titles) : titles)
+
+	const titled = await (pick
+		? deadlines.budgeted('related', withDeArrowTitles(viewer, shown, { budgetMs: null }))
+		: withDeArrowTitles(viewer, shown))
 
 	return (titled === MISSED ? shown : titled).map((card) => nativeVideoCard(card, { origin, now }))
 }

@@ -71,7 +71,10 @@ describe('the watch document time budget', () => {
 			expect(await loaded(null, options)).toMatchObject({
 				related: [{ id: 'related0002', title: 'Voted', originalTitle: 'As uploaded' }],
 			})
-			expect(lookup.mock.calls.map(([videoIds]) => videoIds)).toEqual([['related0002']])
+			// No budget of the lookup's own: a list's would end it before the document's does.
+			expect(lookup.mock.calls.map(([videoIds, , budgetMs]) => [videoIds, budgetMs])).toEqual([
+				[['related0002'], undefined],
+			])
 
 			lookup.mockReturnValue(deferred<never>().promise)
 
