@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { SearchIcon, XIcon } from '@lucide/svelte'
 	import { Chip } from '@sousvide/ui/chip'
-	import { formatCompact } from '@sousvide/ui/format'
 	import { tick, type Snippet } from 'svelte'
 	import { cubicOut } from 'svelte/easing'
 	import { MediaQuery } from 'svelte/reactivity'
@@ -20,19 +19,16 @@
 		displayName: string | null
 		handle: string | null
 		description: string
-		subscribers: number | null
-		videos: number | null
 		about: {
 			description: string
 			links: { title: string; url: string }[]
 			country: string | null
-			joined: string | null
 		} | null
 	}
 
 	let {
 		profile,
-		totalViews,
+		meta,
 		initialSubscribed,
 		isAuthenticated,
 		report = null,
@@ -46,7 +42,8 @@
 		tabs,
 	}: {
 		profile: Profile
-		totalViews: number | null
+		/** The line of counts and the joined date, in the page's language. */
+		meta: string
 		initialSubscribed: boolean
 		isAuthenticated: boolean
 		/** Null when the channel can't be reported to AiSList from here. */
@@ -62,19 +59,6 @@
 		/* Astro types every slot as `children`; the named slots above arrive as props. */
 		children?: Snippet
 	} = $props()
-
-	const meta = $derived(
-		[
-			profile.subscribers === null ? null : `${formatCompact(profile.subscribers)} subscribers`,
-			profile.videos === null ? null : `${formatCompact(profile.videos)} videos`,
-			totalViews === null
-				? null
-				: `${formatCompact(totalViews)} ${totalViews === 1 ? 'view' : 'views'}`,
-			profile.about?.joined ? `Joined ${profile.about.joined.replace(/^Joined\s+/u, '')}` : null,
-		]
-			.filter((value) => value !== null)
-			.join(' • '),
-	)
 
 	/* YouTube flattens the header's own description to one line and cuts it short, links included. */
 	const description = $derived((profile.about?.description || profile.description).trim())

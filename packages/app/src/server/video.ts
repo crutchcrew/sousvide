@@ -5,6 +5,8 @@ import { type } from 'arktype'
 import { eq } from 'drizzle-orm'
 import { Utils, YTNodes } from 'youtubei.js'
 
+import { isCalendarDay } from '#/lib/calendar-day'
+
 import { withoutAislistChannels, type AislistOptions } from './aislist'
 import { cached, recordYoutubeRequest } from './cache'
 import { db as defaultDb } from './db'
@@ -28,6 +30,8 @@ import {
 } from './youtube'
 import { retryOnNewAddress } from './youtube-proxy-retry'
 
+const DAY_MS = 86_400_000
+
 export interface RelatedVideo extends LockupVideo {
 	uploadedAt: number
 	channelId: string
@@ -47,6 +51,8 @@ export interface VideoInfo {
 	type: VideoType
 	scheduledAt: number | null
 	publishedAt: number | null
+	/** YouTube gave the day without a time, so `publishedAt` is its midnight in UTC and not an instant. */
+	publishedDayOnly: boolean
 	/**
 	 * Always null from getVideoInfo: likes exist only in the /next request, which it
 	 * deliberately omits to keep the request count low. The watch page fills it from
@@ -277,6 +283,7 @@ async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
 	const publishedAt = microformat?.publish_date ? Date.parse(microformat.publish_date) : null
+	const publishedDayOnly = isCalendarDay(microformat?.publish_date ?? '')
 
 	// `category` and is_family_safe are merged into basic_info by MediaInfo.
 	// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
@@ -310,6 +317,7 @@ async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 		type: videoType,
 		scheduledAt,
 		publishedAt,
+		publishedDayOnly,
 		likeCount: null,
 		membersOnly,
 		unlisted: basic_info.is_unlisted ?? null,
@@ -323,7 +331,13 @@ async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 
 /** Persists a fresh fetch: upserts `videos` and `video_details` in a single transaction. */
 function persistVideoInfo(info: VideoInfo, database: Db): void {
-	const extraInfo = { genre: info.genre, license: info.license, familySafe: info.familySafe }
+	const extraInfo = {
+		genre: info.genre,
+		license: info.license,
+		familySafe: info.familySafe,
+		publishedDayOnly: info.publishedDayOnly,
+	}
+
 	database.transaction((tx) => {
 		upsertVideoInTx(videoInfoToLibraryVideoInfo(info), tx)
 		tx.insert(videoDetailsTable)
@@ -389,6 +403,7 @@ export async function readFreshVideo(
 	}
 
 	const extra = row.details.info
+	const publishedAt = row.video.publishedAt?.getTime() ?? null
 
 	return {
 		id: row.video.id,
@@ -401,7 +416,11 @@ export async function readFreshVideo(
 		isLive: false,
 		type: row.video.type,
 		scheduledAt: row.video.scheduledAt?.getTime() ?? null,
-		publishedAt: row.video.publishedAt?.getTime() ?? null,
+		publishedAt,
+		// The feed may have replaced the day with the exact time since. A row from before the flag was
+		// stored has none, and its midnight is taken for a day
+		publishedDayOnly:
+			extra?.publishedDayOnly !== false && publishedAt !== null && publishedAt % DAY_MS === 0,
 		likeCount: null,
 		membersOnly: row.video.membersOnly,
 		unlisted: row.video.unlisted,

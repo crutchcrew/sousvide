@@ -5,6 +5,7 @@ import { Button } from '@sousvide/ui/button'
 import { Input } from '@sousvide/ui/input'
 
 import { AVATAR_TYPES } from '#/lib/welcome-steps'
+import { getLocale } from '#/server/i18n/paraglide/runtime'
 
 import TonalNotice from '#/components/tonal-notice.svelte'
 
@@ -164,7 +165,8 @@ const { shownName, avatarUrl, error, gravatar, gravatarFormId } = Astro.props
 				)}
 				{gravatar.status === 'limited' && (
 					<TonalNotice tone="warn" role="alert">
-						Too many lookups. Try again in {waitText(gravatar.retryAfter)}, or upload a picture.
+						Too many lookups. Try again in {waitText(gravatar.retryAfter, getLocale())}, or upload a
+						picture.
 					</TonalNotice>
 				)}
 				{gravatar.status === 'error' && (

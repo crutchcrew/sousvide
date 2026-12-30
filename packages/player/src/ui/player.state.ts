@@ -1,6 +1,7 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
+import { formatExact } from '@sousvide/ui/format'
 import { reactive } from '@sousvide/ui/reactive'
 import { getContext, setContext } from 'svelte'
 
@@ -217,6 +218,8 @@ export interface PlayerOptions {
 	localPosition?: ((videoId: string) => boolean) | undefined
 	/** The cues of one of a video's caption tracks. */
 	loadCues?: ((videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
+	/** The language of the numbers, durations and language names the player shows. */
+	locale?: string
 }
 
 /** What the player tells the features around it. */
@@ -784,6 +787,8 @@ export class PlayerState {
 	// oxlint-disable-next-line typescript/explicit-member-accessibility
 	readonly localPosition: (videoId: string) => boolean
 	readonly #loadCues: PlayerOptions['loadCues']
+
+	public readonly locale: string
 	/** Selects a caption track of the mounted video; null while nothing is mounted. */
 	#selectCaptions: ((track: TranscriptTrack | null) => Promise<void>) | null = null
 
@@ -821,6 +826,7 @@ export class PlayerState {
 	constructor(options: PlayerOptions) {
 		this.#backend = options.backend
 		this.#loadCues = options.loadCues
+		this.locale = options.locale ?? 'en'
 		this.#diagnostics = options.diagnostics
 		this.seekStep = options.seekStep
 		this.#s.ambientLight = readAmbient()
@@ -1602,7 +1608,7 @@ export class PlayerState {
 		this.#speedTimer = setTimeout(() => {
 			this.#s.speedRevealed = false
 		}, SPEED_REVEAL_MS)
-		this.announce(`Speed ${rate}x`)
+		this.announce(`Speed ${formatExact(rate, this.locale)}x`)
 	}
 
 	/** Has screen readers say `message` when they are done with what they are reading. */

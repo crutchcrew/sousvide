@@ -36,7 +36,7 @@ describe('export choices', () => {
 	})
 
 	it('says what a format keeps and leaves out', () => {
-		expect(describeFormat('opml')).toBe(
+		expect(describeFormat('opml', 'en')).toBe(
 			'OPML keeps Subscriptions. It leaves out Playlists, Liked videos, Watch later, and Watch history.',
 		)
 	})

@@ -23,6 +23,9 @@
 		onlyInBackup,
 	} from './export-choice'
 
+	/** The page's language, for lists of what a format holds. */
+	const { locale }: { locale: string } = $props()
+
 	const id = $props.id()
 
 	/* Until script runs a choice changes nothing, and one made earlier would stay on show without being asked for. */
@@ -55,7 +58,7 @@
 	function pick(value: string) {
 		if (isExportFormat(value)) {
 			format = value
-			announcement = describeFormat(value)
+			announcement = describeFormat(value, locale)
 		}
 	}
 

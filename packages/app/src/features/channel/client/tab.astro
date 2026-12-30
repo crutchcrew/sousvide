@@ -5,6 +5,8 @@ import { EmptyState } from '@sousvide/ui/empty-state'
 import { ErrorState } from '@sousvide/ui/error-state'
 
 import { withDeArrowTitles } from '#/server/dearrow-titles'
+import { formatExact } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import { withWatchProgress } from '#/server/library'
 
 import LoadMore from '#/components/load-more.astro'
@@ -107,9 +109,12 @@ const TAB_NAMES: Record<typeof tab, string> = {
 		) : searchVideos.length ? (
 			<>
 				<p class="mt-2 text-body text-muted-foreground">
-					{searchVideos.length}
-					{more ? '+' : ''}
-					{searchVideos.length === 1 && !more ? ' video' : ' videos'} matching “{searchText}”
+					{m.channel_search_matches({
+						// "1+" stands for several
+						count: more ? Math.max(2, searchVideos.length) : searchVideos.length,
+						number: `${formatExact(searchVideos.length)}${more ? '+' : ''}`,
+						query: searchText,
+					})}
 				</p>
 				<SearchResults videos={searchVideos} />
 				{more && (

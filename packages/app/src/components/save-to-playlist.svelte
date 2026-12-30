@@ -33,6 +33,7 @@
 
 	import {
 		createPlaylist,
+		failedMessage,
 		listPlaylists,
 		saveAtOnce,
 		savedMessage,
@@ -40,11 +41,13 @@
 		saveToNewPlaylist,
 		type PlaylistItem,
 		type SaveChange,
+		type SaveMessages,
 	} from '#/lib/playlist-saves'
 
 	let {
 		presentation,
 		videoId,
+		messages,
 		onClose,
 		initialSaved = false,
 		isAuthenticated = true,
@@ -53,6 +56,8 @@
 		presentation: 'dialog' | 'menu'
 		/** The video to save. The dialog is closed while it is null. */
 		videoId: string | null
+		/** Dialog: what it says about several playlists. */
+		messages?: SaveMessages
 		/** Dialog: called when it closes, so the owner can clear `videoId`. */
 		onClose?: () => void
 		/** Menu: whether the video is in Watch later when the page renders. */
@@ -196,7 +201,7 @@
 
 	/* Dialog: confirms what was saved, or says what was not when it closed before the answer came. */
 	function announce(error: string | null = null) {
-		const message = error ?? savedMessage(applied)
+		const message = error ?? (messages ? savedMessage(applied, messages) : null)
 
 		applied = []
 
@@ -216,7 +221,8 @@
 		saving = true
 		saveError = null
 
-		const { playlists: marked, error, ...result } = await saveMarks(videoId, rows)
+		const { playlists: marked, failed, ...result } = await saveMarks(videoId, rows)
+		const error = messages && failed.length > 0 ? failedMessage(failed, messages) : null
 
 		saving = false
 		applied = [...applied, ...result.applied]

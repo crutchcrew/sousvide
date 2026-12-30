@@ -1,6 +1,8 @@
 ---
 import { Button } from '@sousvide/ui/button'
 
+import { pluralMessage } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import { listPartialUrl } from '#/server/partials'
 
 /*
@@ -25,6 +27,7 @@ const attributes = {
 	rel: 'next',
 	'data-load-more': '',
 	'data-partial': listPartialUrl(partial, Astro.locals.user),
+	'data-loaded-message': JSON.stringify(pluralMessage(m.load_more_count)),
 	// Hovering would otherwise fetch the whole page that the script loads a part of.
 	'data-astro-prefetch': 'false',
 }

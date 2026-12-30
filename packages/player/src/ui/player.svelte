@@ -27,6 +27,8 @@
 		diagnostics?: (() => Promise<DiagnosticsListener>) | undefined
 		/** The cues of one of a video's caption tracks. */
 		loadCues?: ((videoId: string, track: TranscriptTrack) => Promise<TranscriptCue[]>) | undefined
+		/** The language of the numbers, durations and language names the player shows, as a BCP 47 tag. */
+		locale?: string
 		class?: string
 		/** The player's parts, and features that read its context. */
 		children?: Snippet
@@ -42,6 +44,7 @@
 		minimumQuality = '144p',
 		diagnostics,
 		loadCues,
+		locale = 'en',
 		class: className,
 		children,
 	}: Props = $props()
@@ -58,6 +61,7 @@
 			diagnostics,
 			localPosition,
 			loadCues,
+			locale,
 		}),
 	)
 

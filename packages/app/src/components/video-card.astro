@@ -2,7 +2,7 @@
 import { EllipsisVerticalIcon } from '@lucide/svelte'
 import { Avatar } from '@sousvide/ui/avatar'
 import { Button } from '@sousvide/ui/button'
-import { formatDuration, formatShortAge, formatWatchers } from '@sousvide/ui/format'
+import { formatDuration } from '@sousvide/ui/format'
 import type { ComponentProps } from 'astro/types'
 
 import { channelPath } from '#/lib/channel-path'
@@ -13,6 +13,8 @@ import {
 } from '#/lib/image-widths'
 import { hasViewCount, thumbnailBadge, type VideoCardData } from '#/lib/video-card'
 import { watchUrl } from '#/lib/video-query'
+import { compactCount, formatShortAge } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import { thumbnailImage } from '#/server/thumbnail-image'
 
 import Thumbnail from './thumbnail.astro'
@@ -107,8 +109,8 @@ const watchers = video?.liveViewers ?? (showViews ? video?.views : undefined)
 
 const liveMeta = isWatching
 	? [
-			watchers === undefined ? null : formatWatchers(watchers),
-			video?.startedAt ? `Started ${formatShortAge(video.startedAt)}` : null,
+			watchers === undefined ? null : m.watching_count(compactCount(watchers)),
+			video?.startedAt ? m.video_started({ when: formatShortAge(video.startedAt) }) : null,
 		]
 			.filter(Boolean)
 			.join(' · ')

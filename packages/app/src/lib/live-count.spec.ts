@@ -1,18 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
-import { isLiveCountDue, liveCountLabel, pageLiveCount } from './live-count'
+import { isLiveCountDue, pageLiveCount } from './live-count'
 
 describe('live count helpers', () => {
-	describe('liveCountLabel', () => {
-		it.each([
-			[1, '1 channel live'],
-			[2, '2 channels live'],
-			[0, '0 channels live'],
-		])('names %d as "%s"', (count, label) => {
-			expect(liveCountLabel(count)).toBe(label)
-		})
-	})
-
 	describe('isLiveCountDue', () => {
 		it('is due once the gap has passed', () => {
 			expect(isLiveCountDue(40_000, 10_000, 30_000)).toBe(true)

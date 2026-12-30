@@ -21,7 +21,7 @@
 	/* `GET /api/imports/status`: the running import's progress, or `null` once feeds are ready. */
 	const statusSchema = v.object({ progress: v.nullable(progressSchema) })
 
-	let { progress: initial }: { progress: ImportProgress } = $props()
+	let { progress: initial, locale }: { progress: ImportProgress; locale: string } = $props()
 
 	// svelte-ignore state_referenced_locally
 	let progress = $state(initial)
@@ -78,5 +78,5 @@
 			ready.
 		</p>
 	</div>
-	<WarmingProgress {progress} />
+	<WarmingProgress {progress} {locale} />
 </section>

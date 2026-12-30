@@ -7,6 +7,7 @@
 	import { qualityBadge } from '@sousvide/player/engine/quality'
 	import { Button } from '@sousvide/ui/button'
 	import { Checkbox } from '@sousvide/ui/checkbox'
+	import { formatSeconds } from '@sousvide/ui/format'
 	import { Select } from '@sousvide/ui/select'
 	import { Slider } from '@sousvide/ui/slider'
 
@@ -25,6 +26,8 @@
 
 	interface Props {
 		playbackDiagnostics: boolean
+		/** The page's language, for the length of a skip. */
+		locale: string
 		seekStep: number
 		keyboardShortcuts: boolean
 		quality: QualityPreference
@@ -99,7 +102,10 @@
 	let saving = $state(false)
 
 	/* 5 to 60 seconds in steps of 5. */
-	const seekStops = Array.from({ length: 12 }, (_, index) => `${(index + 1) * 5} sec`)
+	// svelte-ignore state_referenced_locally
+	const seekStops = Array.from({ length: 12 }, (_, index) =>
+		formatSeconds((index + 1) * 5, props.locale),
+	)
 
 	/* The slider reads high quality on the left, so its index counts from the end. */
 	const minimumStops = MINIMUM_QUALITIES.toReversed().map((value) => qualityLabel(value))

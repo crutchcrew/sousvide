@@ -4,7 +4,7 @@
   inside it. A station has nothing to seek, so it shows none.
 -->
 <script lang="ts">
-	import { formatDuration } from '@sousvide/ui/format'
+	import { formatDuration, formatSpokenDuration } from '@sousvide/ui/format'
 	import type { Snippet } from 'svelte'
 
 	import { getPlayerContext } from '../player.state'
@@ -102,10 +102,14 @@
 	)
 
 	// Live shows how far behind the edge the pointer is; a video shows the time itself.
-	function offsetLabel(time: number) {
+	function offsetLabel(time: number, format = formatDuration) {
 		const behind = max - time
 
-		return behind < 1 ? 'Live' : `-${formatDuration(behind)}`
+		return behind < 1 ? 'Live' : `-${format(behind)}`
+	}
+
+	function spoken(seconds: number) {
+		return formatSpokenDuration(seconds, player.locale)
 	}
 
 	const label = $derived(player.live ? offsetLabel(labelTime) : formatDuration(labelTime))
@@ -113,10 +117,10 @@
 	// Screen readers get the playhead's offset from the edge on live, the absolute time on a video.
 	function playheadLabel() {
 		if (!player.live) {
-			return formatDuration(player.currentTime)
+			return spoken(player.currentTime)
 		}
 
-		return player.atLiveEdge ? 'Live' : offsetLabel(player.currentTime)
+		return player.atLiveEdge ? 'Live' : offsetLabel(player.currentTime, spoken)
 	}
 
 	const valueText = $derived(playheadLabel())
