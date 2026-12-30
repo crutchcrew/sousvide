@@ -13,6 +13,18 @@ const JUMP_MS = 60_000
 /** An engine may correct its clock by a fraction of a second. Only more than this is a seek back. */
 const JITTER_MS = 1000
 
+/** The fastest a held player plays. Getting further than that between two reports is a seek forward. */
+const MAX_RATE = 3
+
+/** A playing player reports several times a second, so a longer silence is a stall. */
+const REPORT_MS = 1000
+
+/** How far ahead of that rate a report may be, as neither clock is exact. */
+const SLACK_MS = 250
+
+/** Seeks forward are one jump until this much has been played after the last of them. */
+const SETTLED_MS = 5000
+
 function offsetOf(item: ChatItem): number {
 	return item.offsetMs ?? 0
 }
@@ -36,6 +48,15 @@ export class ReplayChat extends ChatFeed {
 
 	/** The furthest time shown since the last restart, so small steps back add up to a seek. */
 	#shownToMs = 0
+
+	/** Unix milliseconds of when the player got to `#timeMs`. */
+	#movedAt = 0
+
+	/** Where the jump that is under way began, so small steps forward add up to one; null outside a jump. */
+	#jumpFrom: number | null = null
+
+	/** How much was played since the last step of that jump. */
+	#playedMs = 0
 
 	/** The player's time, which moves on while nobody can see the chat. */
 	#playerMs: number | null = null
@@ -86,14 +107,17 @@ export class ReplayChat extends ChatFeed {
 	#moveTo(timeMs: number): void {
 		const last = this.#timeMs
 
-		if (last !== null && (timeMs < this.#shownToMs - JITTER_MS || timeMs > last + JUMP_MS)) {
-			this.#restart()
+		if (last !== null && last !== timeMs) {
+			this.#trackJump(last, timeMs)
+
+			if (timeMs < this.#shownToMs - JITTER_MS || timeMs > (this.#jumpFrom ?? last) + JUMP_MS) {
+				this.#restart()
+			}
 		}
 
-		this.#timeMs = timeMs
-
-		if (this.#paused) {
-			return
+		if (last !== timeMs) {
+			this.#timeMs = timeMs
+			this.#movedAt = Date.now()
 		}
 
 		this.#shownToMs = Math.max(this.#shownToMs, timeMs)
@@ -107,11 +131,31 @@ export class ReplayChat extends ChatFeed {
 		}
 
 		if (
+			!this.#paused &&
 			(this.#fetchedTo === null || this.#fetchedTo < timeMs + AHEAD_MS) &&
 			Date.now() >= Math.max(this.nextAt, this.#idleUntil)
 		) {
 			// oxlint-disable-next-line eslint/no-void -- `load` never rejects.
 			void this.load(timeMs)
+		}
+	}
+
+	/** Begins a jump at the first seek forward, and ends it once the player has played on for a while. */
+	#trackJump(last: number, timeMs: number): void {
+		const elapsed = Math.min(Date.now() - this.#movedAt, REPORT_MS)
+		const playable = this.#paused ? 0 : elapsed * MAX_RATE + SLACK_MS
+
+		if (timeMs - last > playable) {
+			this.#jumpFrom ??= last
+			this.#playedMs = 0
+
+			return
+		}
+
+		this.#playedMs += Math.max(0, timeMs - last)
+
+		if (this.#playedMs >= SETTLED_MS) {
+			this.#jumpFrom = null
 		}
 	}
 
@@ -121,6 +165,7 @@ export class ReplayChat extends ChatFeed {
 		this.cursor = this.firstCursor
 		this.#idleUntil = 0
 		this.#shownToMs = 0
+		this.#jumpFrom = null
 		this.#clear()
 	}
 

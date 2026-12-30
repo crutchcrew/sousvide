@@ -58,7 +58,7 @@ function signedImage(url: string | null, { origin, now }: ImageOptions): string 
 	/* The size YouTube asked for: `=s64-c-k…` for an avatar, `=w48-h48-c-k-nd` for an emoji. */
 	const path = new URL(url).pathname.replace(/[=][^/]*$/u, '')
 
-	return authorThumbnails(origin, path, now).find(({ width }) => width === IMAGE_SIZE)?.url ?? null
+	return authorThumbnails(origin, path, now, [IMAGE_SIZE]).at(0)?.url ?? null
 }
 
 function nativeItem(item: ChatItem, options: ImageOptions): ChatItem {

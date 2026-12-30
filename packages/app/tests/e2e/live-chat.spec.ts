@@ -1,40 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { chatMessageFactory } from '../factories/chat'
 import { playBlack } from './setup/black-stream'
 import { LIVE_VIDEO, PAST_VIDEO, PLAIN_VIDEO, startChatInstance } from './setup/live-chat'
+import { message, mockChat } from './setup/live-chat-route'
 
 type Instance = Awaited<ReturnType<typeof startChatInstance>>
 
 let instance: Instance
-
-interface ChatRequest {
-	cursor: string
-	t: number | null
-}
-
-/** Answers the chat route with `answer`, and returns the requests made to it. */
-async function mockChat(
-	page: Page,
-	answer: (request: ChatRequest, count: number) => object,
-): Promise<ChatRequest[]> {
-	const requests: ChatRequest[] = []
-
-	await page.route(/\/api\/watch\/[^/]+\/chat\?/u, async (route) => {
-		const { searchParams } = new URL(route.request().url())
-		const t = searchParams.get('t')
-		const request = { cursor: searchParams.get('cursor') ?? '', t: t === null ? null : Number(t) }
-
-		requests.push(request)
-		await route.fulfill({ json: answer(request, requests.length) })
-	})
-
-	return requests
-}
-
-function message(text: string, offsetMs: number | null = null) {
-	return chatMessageFactory.build({ id: text, runs: [{ text }], offsetMs })
-}
 
 /** Playwright's tabs are never hidden, so the page is told that it is. */
 async function setVisibility(page: Page, state: DocumentVisibilityState): Promise<void> {
@@ -268,6 +240,40 @@ test.describe('live chat', () => {
 		expect(requests).toHaveLength(2)
 		await expect(page.getByRole('heading', { name: 'Comments', exact: true })).toBeAttached()
 		expect([...origins]).toEqual([instance.baseURL])
+	})
+
+	test('the button to the latest messages goes once there is nothing to scroll to', async ({
+		page,
+	}) => {
+		/* Enough lines to scroll at the start of the video, and later on only one. */
+		await mockChat(page, ({ t }) => ({
+			items:
+				(t ?? 0) < 60_000
+					? Array.from({ length: 60 }, (_, index) => message(`Early line ${index}`, 0))
+					: [message('Late line', t)],
+			nextCursor: null,
+			waitMs: 5000,
+		}))
+
+		await page.goto(`${instance.baseURL}/watch?v=${PAST_VIDEO}&t=10`)
+
+		const log = page.getByRole('log', { name: 'Chat replay' })
+		const latest = page.getByRole('button', { name: 'Show the latest messages' })
+
+		await log.scrollIntoViewIfNeeded()
+		await expect(log.getByText('Early line 59')).toBeInViewport()
+
+		await expect(async () => {
+			await log.press('Home')
+			await expect(latest).toBeVisible({ timeout: 1000 })
+		}).toPass()
+		await expect(log.getByText('Early line 0')).toBeInViewport()
+
+		await page.locator('video').evaluate((element: HTMLVideoElement) => {
+			element.currentTime = 200
+		})
+		await expect(log.getByText('Late line')).toBeVisible()
+		await expect(latest).toBeHidden()
 	})
 
 	test('a regular video has no chat', async ({ page }) => {

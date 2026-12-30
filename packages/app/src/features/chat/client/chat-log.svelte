@@ -27,10 +27,19 @@
 	}
 
 	$effect(() => {
-		if (lines.length > 0 && following) {
+		if (lines.length === 0) {
+			// Emptying a log that is at its top fires no scroll event.
+			following = true
+		} else if (following) {
 			toEnd()
 		}
 	})
+
+	function showLatest() {
+		// Lines that all fit don't scroll, so there may be no event to say so.
+		following = true
+		toEnd()
+	}
 
 	function onscroll() {
 		if (log) {
@@ -63,7 +72,7 @@
 			icon
 			class="absolute bottom-2 left-1/2 -translate-x-1/2"
 			aria-label={latestLabel}
-			onclick={toEnd}
+			onclick={showLatest}
 		>
 			<ArrowDownIcon class="size-4" aria-hidden="true" />
 		</Button>

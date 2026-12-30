@@ -1,37 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest, mock } from 'bun:test'
 
-import { chatMessageFactory } from '#tests/factories/chat'
-
 import type { ChatResult, FetchChat } from './chat-api'
 import { ReplayChat } from './replay-chat'
-
-/** One message every five seconds, and ten to a page: `first` opens at the asked time, `<ms>` goes on from there. */
-const EVERY_MS = 5000
-
-const PAGE_MS = 50_000
-
-function pageFrom(startMs: number): ChatResult {
-	const items = Array.from({ length: PAGE_MS / EVERY_MS }, (_, index) => {
-		const offsetMs = startMs + index * EVERY_MS
-
-		return chatMessageFactory.build({ id: `at-${offsetMs / 1000}`, offsetMs })
-	})
-
-	return { kind: 'ok', page: { items, nextCursor: `${startMs + PAGE_MS}`, waitMs: 5000 } }
-}
-
-async function follow(chat: ReplayChat, seconds: number, paused = false) {
-	chat.follow({ seconds, paused })
-
-	for (let turn = 0; turn < 10; turn += 1) {
-		// oxlint-disable-next-line eslint/no-await-in-loop -- Lets the chain of promises run out.
-		await Promise.resolve()
-	}
-}
-
-function shown(chat: ReplayChat) {
-	return chat.lines.map(({ id }) => id)
-}
+import { follow, pageFrom, shown } from './replay-chat-test-harness'
 
 describe('ReplayChat', () => {
 	const fetchPage = mock<FetchChat>()
