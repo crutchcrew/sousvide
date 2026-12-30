@@ -90,9 +90,10 @@ the instance has the AiSList off.
 
 **Search suggestions** suggests searches while you type in the site's search fields. It is on by
 default. The server then sends the unfinished query to YouTube, and your browser contacts only the
-server; a pasted link is not sent. Turn it off to send nothing until you search. On a public
-instance, signed-out visitors have the same checkbox at the bottom of every page, and it is kept in
-their browser.
+server; a pasted YouTube link, or an address that starts with `http://` or `https://`, is not sent,
+but any other address is. Turn it off to send nothing until you search. On a public instance,
+signed-out visitors have the same checkbox at the bottom of every page, and it is kept in their
+browser.
 
 This tab also lists the channels and videos you told sousvide not to recommend, with an **Allow**
 action for each.

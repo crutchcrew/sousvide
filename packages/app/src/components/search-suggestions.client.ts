@@ -29,6 +29,9 @@ let timer: ReturnType<typeof setTimeout> | undefined
 
 let request: AbortController | null = null
 
+/** Whether a press on an option dropped an answer that was still on its way. */
+let droppedByPress = false
+
 /** Until when a 429 asked to wait. */
 let pausedUntil = 0
 
@@ -43,8 +46,18 @@ export function suggestionsEnabled(): boolean {
 /** Drops the answer that is still on its way. */
 function cancelRequest() {
 	clearTimeout(timer)
+	timer = undefined
 	request?.abort()
 	request = null
+	droppedByPress = false
+}
+
+/** A late answer would replace the list, and the option under the pointer with it. */
+function pressOption() {
+	const dropped = droppedByPress || timer !== undefined || request !== null
+
+	cancelRequest()
+	droppedByPress = dropped
 }
 
 /** Closes the list and drops what is still on its way. */
@@ -103,9 +116,15 @@ async function ask(input: HTMLInputElement, text: string) {
 	}
 
 	if (!signal.aborted) {
+		request = null
 		showList(input, suggestions.slice(0, MAX_SUGGESTIONS), {
-			// A late answer would replace the list, and the option under the pointer with it.
-			press: cancelRequest,
+			press: pressOption,
+			cancel: () => {
+				// The press picked nothing, so what it dropped is asked for again.
+				if (droppedByPress) {
+					suggestFor(input)
+				}
+			},
 			choose: (option) => {
 				choose(input, option)
 			},
@@ -127,6 +146,8 @@ function suggestFor(input: HTMLInputElement) {
 	narrowList(text)
 	timer = setTimeout(
 		() => {
+			timer = undefined
+
 			// Leaving the field in the middle of a composition ends it, which looks like typing.
 			if (document.activeElement === input) {
 				// Never rejects: a request that fails suggests nothing.

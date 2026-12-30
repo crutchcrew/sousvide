@@ -3,6 +3,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { register } from './setup/helpers'
 import { expectAsked, openField, options, stubServer } from './setup/search-suggestions'
 
+/** The setting's script. A failed load is retried with a query. */
+const SCRIPT = /\/_astro\/search-suggestions-setting\.[^/]*\.js/u
+
 /** Registers an account and opens its setting. Registration is limited to three per address, so each test has its own. */
 async function openAccountSetting(page: Page, address: string): Promise<Locator> {
 	await page.setExtraHTTPHeaders({ 'x-forwarded-for': address })
@@ -41,6 +44,35 @@ test.describe('search suggestions setting', () => {
 		await page.getByRole('link', { name: 'Sign In', exact: true }).click()
 		await expect(page).toHaveURL(/\/signin$/u)
 		await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible()
+	})
+
+	test('can be changed only once its script is there', async ({ page }) => {
+		const arrival = Promise.withResolvers<undefined>()
+
+		await page.route(SCRIPT, async (route) => {
+			await arrival.promise
+			await route.continue()
+		})
+
+		const asked = await stubServer(page)
+		// Some browsers hold the load event for the script too.
+		await page.goto('/', { waitUntil: 'domcontentloaded' })
+
+		const setting = page.getByRole('checkbox', { name: 'Search suggestions' })
+		await expect(setting).toBeDisabled()
+		// A real click on the row: a choice made now would be lost, so it has to leave the box as it is.
+		await page.getByText('Search suggestions', { exact: true }).click({ force: true })
+		await expect(setting).toBeChecked()
+
+		arrival.resolve()
+		await expect(setting).toBeEnabled()
+		await expect(setting).toBeChecked()
+		await setting.uncheck()
+		await page.reload()
+		await expect(setting).toBeEnabled()
+		await expect(setting).not.toBeChecked()
+		await page.getByRole('searchbox', { name: 'Search' }).fill('cats')
+		await expectAsked(page, asked, [])
 	})
 
 	test('can be turned off on the account', async ({ page }) => {

@@ -22,6 +22,16 @@
 	// svelte-ignore state_referenced_locally
 	let enabled = $state(props.enabled)
 
+	/* Until script runs a choice is not saved, so it can't be made. */
+	let mounted = $state(false)
+
+	/* Dims the disabled checkbox only after a second: at once would flicker on every load. */
+	const waiting = $derived(
+		mounted
+			? undefined
+			: '**:transition-opacity **:delay-1000 **:duration-fade **:starting:opacity-100',
+	)
+
 	let saving = $state(false)
 
 	let message = $state('')
@@ -39,6 +49,7 @@
 		const observer = new MutationObserver(followPage)
 
 		followPage()
+		mounted = true
 		observer.observe(document.documentElement, { attributeFilter: ['data-search-suggestions'] })
 
 		return () => {
@@ -79,12 +90,13 @@
 	}
 </script>
 
-<div class={['flex flex-col gap-1', props.class]}>
+<div class={['flex flex-col gap-1', waiting, props.class]}>
 	<Checkbox
 		class="min-h-6.25"
 		aria-describedby="{id}-note"
 		bind:checked={enabled}
-		disabled={saving}
+		disabled={!mounted || saving}
+		autocomplete="off"
 		onchange={save}
 	>
 		Search suggestions

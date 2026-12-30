@@ -36,6 +36,11 @@ function announceCount(input: HTMLInputElement, count: number) {
 	announce(input, `${count} ${count === 1 ? 'suggestion' : 'suggestions'}`)
 }
 
+/** The option an event happened on; null for the padding around the options. */
+function optionAt({ target }: Event): Element | null {
+	return target instanceof Element ? target.closest('[role="option"]') : null
+}
+
 /** Takes the list off the page. */
 export function closeList(): void {
 	if (!open) {
@@ -54,12 +59,17 @@ export function closeList(): void {
 
 /**
  * Lists `suggestions` under the field in place of what it listed before; none closes the list.
- * `press` runs when a mouse or finger goes down on the list, `choose` once it has clicked an option.
+ * `press` runs when a mouse or finger goes down on an option, `choose` once it has clicked one, and
+ * `cancel` when the browser takes the press over, as it does when a touch turns into a scroll.
  */
 export function showList(
 	input: HTMLInputElement,
 	suggestions: string[],
-	{ press, choose }: { press: () => void; choose: (option: Element) => void },
+	{
+		press,
+		cancel,
+		choose,
+	}: { press: () => void; cancel: () => void; choose: (option: Element) => void },
 ): void {
 	closeList()
 
@@ -92,13 +102,18 @@ export function showList(
 		}),
 	)
 
-	list.addEventListener('pointerdown', press)
+	list.addEventListener('pointerdown', (event) => {
+		if (optionAt(event)) {
+			press()
+		}
+	})
+	list.addEventListener('pointercancel', cancel)
 	// A press on the list keeps the focus, and the phone's keyboard, in the field.
 	list.addEventListener('mousedown', (event) => {
 		event.preventDefault()
 	})
 	list.addEventListener('click', (event) => {
-		const option = event.target instanceof Element ? event.target.closest('[role="option"]') : null
+		const option = optionAt(event)
 
 		if (option) {
 			choose(option)
