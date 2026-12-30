@@ -79,6 +79,63 @@ describe('linkify helpers', () => {
 			expect(rewriteYoutubeUrl('https://www.youtube.com/c/MrBeast')).toBe('/c/MrBeast')
 			expect(rewriteYoutubeUrl('https://www.youtube.com/user/MrBeast')).toBe('/user/MrBeast')
 		})
+		it('writes the start time as the seconds /watch takes', () => {
+			for (const [url, route] of [
+				['https://youtu.be/DLOQOUWmRpI?t=1m30s', '/watch?v=DLOQOUWmRpI&t=90'],
+				['https://youtu.be/DLOQOUWmRpI?si=abc&t=90s', '/watch?v=DLOQOUWmRpI&t=90'],
+				['https://www.youtube.com/watch?v=DLOQOUWmRpI&t=1h2m3s', '/watch?v=DLOQOUWmRpI&t=3723'],
+				/* 0 starts over a saved position, and a live start counts back from the edge. */
+				['https://youtu.be/DLOQOUWmRpI?t=0', '/watch?v=DLOQOUWmRpI&t=0'],
+				['https://www.youtube.com/watch?v=DLOQOUWmRpI&t=-30', '/watch?v=DLOQOUWmRpI&t=-30'],
+				['https://youtu.be/DLOQOUWmRpI?t=soon', '/watch?v=DLOQOUWmRpI'],
+				['https://youtu.be/DLOQOUWmRpI?t=', '/watch?v=DLOQOUWmRpI'],
+				['https://youtu.be/DLOQOUWmRpI?t=1%26list%3DPLabc', '/watch?v=DLOQOUWmRpI'],
+			]) {
+				expect(rewriteYoutubeUrl(url)).toBe(route)
+			}
+		})
+		it('keeps the playlist of any video link, unless /watch would refuse it', () => {
+			for (const [url, route] of [
+				['https://youtu.be/DLOQOUWmRpI?list=PLabc&t=1m30s', '/watch?v=DLOQOUWmRpI&list=PLabc&t=90'],
+				['https://www.youtube.com/live/DLOQOUWmRpI?list=PLabc', '/watch?v=DLOQOUWmRpI&list=PLabc'],
+				['https://youtu.be/DLOQOUWmRpI?list=PL%22%3E%3Cb%3E', '/watch?v=DLOQOUWmRpI'],
+			]) {
+				expect(rewriteYoutubeUrl(url)).toBe(route)
+			}
+		})
+		it('rewrites /live/<id>', () => {
+			expect(rewriteYoutubeUrl('https://www.youtube.com/live/DLOQOUWmRpI?si=abc')).toBe(
+				'/watch?v=DLOQOUWmRpI',
+			)
+		})
+		it('reads parameters after `&` in a youtu.be path, as YouTube does', () => {
+			expect(rewriteYoutubeUrl('https://youtu.be/DLOQOUWmRpI&t=1m30s')).toBe(
+				'/watch?v=DLOQOUWmRpI&t=90',
+			)
+			expect(rewriteYoutubeUrl('https://youtu.be/DLOQOUWmRpI&feature=youtu.be?list=PLabc')).toBe(
+				'/watch?v=DLOQOUWmRpI&list=PLabc',
+			)
+		})
+		it('keeps a link with a malformed video id on the instance', () => {
+			expect(rewriteYoutubeUrl('https://www.youtube.com/shorts/abc')).toBe('/watch?v=abc')
+		})
+		it('returns null for a host that only looks like YouTube', () => {
+			for (const url of [
+				'https://youtu.be.example.com/DLOQOUWmRpI',
+				'https://notyoutube.com/live/DLOQOUWmRpI',
+				'https://youtube.com@example.com/live/DLOQOUWmRpI',
+				'https://example.com/live/DLOQOUWmRpI?u=youtube.com',
+			]) {
+				expect(rewriteYoutubeUrl(url)).toBeNull()
+			}
+		})
+		it('returns null for a YouTube page without a video', () => {
+			expect(rewriteYoutubeUrl('https://youtu.be/')).toBeNull()
+
+			for (const path of ['', 'watch', 'live', 'embed/videoseries?list=PLabc']) {
+				expect(rewriteYoutubeUrl(`https://www.youtube.com/${path}`)).toBeNull()
+			}
+		})
 		it('returns null for non-YouTube URLs', () => {
 			expect(rewriteYoutubeUrl('https://example.com/page')).toBeNull()
 		})
