@@ -3,6 +3,8 @@ export interface Playhead {
 	videoId: string
 	seconds: number
 	paused: boolean
+	/** The speed it plays at when it isn't paused. */
+	rate: number
 }
 
 type Listener = (playhead: Playhead) => void
