@@ -107,6 +107,7 @@ export type PublicPreferences = Pick<
 	| 'watchHistory'
 	| 'savePlayerPosition'
 	| 'hideWatched'
+	| 'searchSuggestions'
 	| 'onboarded'
 	| 'captions'
 	| 'speed'
@@ -140,6 +141,7 @@ export function publicPreferences(preferences: Preferences): PublicPreferences {
 		watchHistory: preferences.watchHistory,
 		savePlayerPosition: preferences.savePlayerPosition,
 		hideWatched: preferences.hideWatched,
+		searchSuggestions: preferences.searchSuggestions,
 		onboarded: preferences.onboarded,
 		captions: preferences.captions,
 		speed: preferences.speed,
