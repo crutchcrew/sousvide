@@ -389,6 +389,54 @@ describe('video', () => {
 			})
 		})
 
+		it('keeps what it knew about the publish date when a refresh brings none', async () => {
+			const midnight = Date.UTC(2026, 2, 6)
+
+			async function refresh(id: string) {
+				const info = videoInfoFactory.build({ id, publishedAt: null, publishedDayOnly: false })
+				await fillVideo(id, { db: testDb, fetch: async () => info })
+
+				return readFreshVideo(id, testDb)
+			}
+
+			async function fillThenRefresh(id: string, publishedDayOnly: boolean) {
+				const info = videoInfoFactory.build({ id, publishedAt: midnight, publishedDayOnly })
+				await fillVideo(id, { db: testDb, fetch: async () => info })
+
+				return refresh(id)
+			}
+
+			expect(await fillThenRefresh('datelessDay', true)).toMatchObject({
+				publishedAt: midnight,
+				publishedDayOnly: true,
+			})
+			expect(await fillThenRefresh('datelessNow', false)).toMatchObject({
+				publishedAt: midnight,
+				publishedDayOnly: false,
+			})
+
+			// Pruning the cache drops the details and keeps the video
+			testDb.delete(videoDetailsTable).where(eq(videoDetailsTable.videoId, 'datelessDay')).run()
+			expect(await refresh('datelessDay')).toMatchObject({
+				publishedAt: midnight,
+				publishedDayOnly: true,
+			})
+
+			// A row from before the flag was stored
+			testDb
+				.insert(videosTable)
+				.values({ id: 'datelessOld', channelId: 'UCgvitest', publishedAt: new Date(midnight) })
+				.run()
+			testDb
+				.insert(videoDetailsTable)
+				.values({ videoId: 'datelessOld', description: '', info: {}, fetchedAt: new Date(0) })
+				.run()
+			expect(await refresh('datelessOld')).toMatchObject({
+				publishedAt: midnight,
+				publishedDayOnly: true,
+			})
+		})
+
 		it('a stale (or missing) video_details row triggers a fetch and upserts both tables', async () => {
 			const videoId = 'staleVideo1'
 			testDb

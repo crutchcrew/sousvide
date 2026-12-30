@@ -1,0 +1,30 @@
+{
+	"contents": {
+		"twoColumnWatchNextResults": {
+			"results": {
+				"results": {
+					"contents": [
+						{
+							"videoPrimaryInfoRenderer": {}
+						}
+					]
+				}
+			},
+			"conversationBar": {
+				"conversationBarRenderer": {
+					"availabilityMessage": {
+						"messageRenderer": {
+							"text": {
+								"runs": [
+									{
+										"text": "Live chat replay is not available for this video."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,6 +1,6 @@
 <!--
   The watch page's player: the package's parts with the app's backend, and the app's features in it
-  (history, saved position, SponsorBlock, chapters, comment timestamps, the Autoplay switch and the keyboard shortcuts).
+  (history, saved position, SponsorBlock, chapters, comment timestamps, the chat replay's clock, the Autoplay switch and the keyboard shortcuts).
 -->
 <script lang="ts">
 	import { KeyboardIcon } from '@lucide/svelte'
@@ -18,6 +18,7 @@
 	import { takeAdvance } from './advance'
 	import AutoplayButton from './autoplay-button.svelte'
 	import { AppPlayerBackend, type AppPlayerBackendOptions } from './backend'
+	import Playhead from './playhead.svelte'
 	import RouterSwap from './router-swap.svelte'
 	import SavedPosition from './saved-position.svelte'
 	import SeekRequests from './seek-requests.svelte'
@@ -264,6 +265,7 @@
 	{#if isAuthenticated && savePosition && !live}<SavedPosition {records} />{/if}
 
 	<SeekRequests />
+	<Playhead />
 	<RouterSwap />
 
 	<Player.Loading />
