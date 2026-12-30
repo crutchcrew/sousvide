@@ -758,6 +758,10 @@ export class PlayerState {
 	public get settling(): boolean {
 		return this.#engine?.loading ?? this.status !== 'error'
 	}
+	/** Keeps the paused video paused, also when a receiver that failed to start it leaves. */
+	public stayPaused(): void {
+		this.#engine?.stayPaused()
+	}
 	/** The loaded video's id; null before the first `load`. */
 	public get videoId(): string | null {
 		return this.#s.spec?.videoId ?? null

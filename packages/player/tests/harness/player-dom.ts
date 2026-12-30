@@ -32,6 +32,10 @@ class FakeEngine {
 		// Nothing streams, so nothing stalls.
 	})
 
+	public readonly stayPaused = mock(() => {
+		// The fake has no receiver to come back from.
+	})
+
 	public readonly markAutoplayed = mock(() => {
 		// The fake keeps no autoplay record.
 	})

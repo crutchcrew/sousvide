@@ -97,21 +97,22 @@ describe('sleep timer', () => {
 	})
 
 	it("says what's left", () => {
-		expect(sleepTimer.hint).toBe('Off')
+		expect(sleepTimer.hint('en')).toBe('Off')
 
 		sleepTimer.set(30)
-		expect(sleepTimer.hint).toBe('30 min')
+		expect(sleepTimer.hint('en')).toBe('30 min')
+		expect(sleepTimer.hint('ru')).toBe('30 мин')
 
 		after(7 * MINUTE_MS + 1)
 		sleepTimer.check()
-		expect(sleepTimer.hint).toBe('23 min')
+		expect(sleepTimer.hint('en')).toBe('23 min')
 
 		after(30 * MINUTE_MS - 1)
 		sleepTimer.check()
-		expect(sleepTimer.hint).toBe('1 min')
+		expect(sleepTimer.hint('en')).toBe('1 min')
 
 		sleepTimer.set('end')
-		expect(sleepTimer.hint).toBe('End of video')
+		expect(sleepTimer.hint('en')).toBe('End of video')
 	})
 
 	it('starts over with another pick, and Off clears it', async () => {
@@ -160,6 +161,24 @@ describe('sleep timer', () => {
 		expect(sleepTimer.choice).toBeNull()
 	})
 
+	it('stops at the end of the video only once a switch that is still loading has started', async () => {
+		const { video, pause, play, notice } = await playing()
+		const [engine] = engines
+		sleepTimer.set('end')
+		engine.loading = true
+		video.dispatchEvent(new Event('ended'))
+		expect(notice()).toBe('')
+		expect(sleepTimer.choice).toBe('end')
+
+		// The new stream plays the last moments again.
+		engine.loading = false
+		play()
+		expect(pause).toHaveBeenCalledTimes(2)
+		expect(video.paused).toBe(true)
+		expect(notice()).toBe('Sleep timer ended')
+		expect(sleepTimer.choice).toBeNull()
+	})
+
 	it('stops for good after a failed load, which starts nothing', async () => {
 		const { video, pause } = await playing()
 		sleepTimer.set(10)
@@ -168,6 +187,7 @@ describe('sleep timer', () => {
 		after(10 * MINUTE_MS)
 		update(video, 600)
 		expect(pause).toHaveBeenCalledTimes(1)
+		expect(engines[0]?.stayPaused).toHaveBeenCalledTimes(1)
 		expect(sleepTimer.choice).toBeNull()
 	})
 

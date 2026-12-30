@@ -159,6 +159,11 @@ export function formatSeconds(count: number, locale: string): string {
 	return new Intl.NumberFormat(locale, { style: 'unit', unit: 'second' }).format(count)
 }
 
+/** Minutes in brief, for a control's label: "10 min". */
+export function formatMinutes(count: number, locale: string): string {
+	return new Intl.NumberFormat(locale, { style: 'unit', unit: 'minute' }).format(count)
+}
+
 const AGE_UNITS = [
 	[31_536_000_000, 'year'],
 	[2_592_000_000, 'month'],

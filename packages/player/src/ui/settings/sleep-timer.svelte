@@ -1,6 +1,7 @@
 <!-- `Player.SettingsSleepTimer`: when `Player.SleepTimer` stops the video; a live stream or a station has no end to stop at. -->
 <script lang="ts">
 	import { MoonIcon } from '@lucide/svelte'
+	import { formatMinutes } from '@sousvide/ui/format'
 	import { MenuRadioItem, MenuSub } from '@sousvide/ui/menu'
 
 	import { getPlayerContext } from '../player.state'
@@ -10,7 +11,7 @@
 	const player = getPlayerContext()
 </script>
 
-<MenuSub class={row} hint={sleepTimer.hint} title="Sleep timer">
+<MenuSub class={row} hint={sleepTimer.hint(player.locale)} title="Sleep timer">
 	{#snippet label()}<MoonIcon class={rowIcon} />Sleep timer{/snippet}
 	<MenuRadioItem
 		class={row}
@@ -25,7 +26,7 @@
 			checked={sleepTimer.choice === minutes}
 			onSelect={() => sleepTimer.set(minutes)}
 		>
-			{minutes} min
+			{formatMinutes(minutes, player.locale)}
 		</MenuRadioItem>
 	{/each}
 	{#if !player.live && !player.station}
