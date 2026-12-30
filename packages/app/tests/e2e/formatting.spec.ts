@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test'
 
 import { signUpWithLibrary, startFormattingInstance } from './setup/formatting'
 import { FORMATTING_CHANNEL, FORMATTING_VIDEOS } from './setup/formatting-ids'
+import { chooseImportFile } from './setup/import-section'
 
 /* Written by the Bun that also runs the server: whether Arabic puts a comma in it depends on the platform's ICU. */
 const date = new Intl.DateTimeFormat('ar', { dateStyle: 'long', timeZone: 'UTC' }).format(
@@ -93,6 +94,11 @@ test.describe('numbers, dates and plurals', () => {
 		await expect(page.getByText('قبل 3 سنوات')).toBeVisible()
 		await expect(page.getByRole('img', { name: '11 إعجابًا' })).toBeVisible()
 		await expect(page.getByRole('button', { name: '4 ردود' })).toBeVisible()
+
+		// Importing counts in the browser too: the backup's preview comes after the page
+		await page.goto('/account/data')
+		await chooseImportFile(page, 'tests/fixtures/tubehaus-browser.json')
+		await expect(page.getByText('يتضمن سجل المشاهدة 2 موضع محفوظ.')).toBeVisible()
 
 		expect(problems).toEqual([])
 		await unhydrated.close()

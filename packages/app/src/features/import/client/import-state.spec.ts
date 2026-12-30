@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { ImportPreview } from '#/lib/imports'
+import { exactText } from '#/lib/plural'
+import { inLocale } from '#tests/helpers/locale'
 import { importMessages } from '#tests/helpers/messages'
 
 import {
@@ -40,6 +42,16 @@ describe('import state', () => {
 			['history', 1, '1 video'],
 		] as const)('writes %s × %i as %s', (section, count, text) => {
 			expect(countText(section, count, importMessages())).toBe(text)
+		})
+
+		it.each([
+			['en', 1, 'Watch history includes 1 saved position.'],
+			['en', 1234, 'Watch history includes 1,234 saved positions.'],
+			['ar', 3, 'يتضمن سجل المشاهدة 3 مواضع محفوظة.'],
+			['ar', 11, 'يتضمن سجل المشاهدة 11 موضعًا محفوظًا.'],
+			['ar', 1234, 'يتضمن سجل المشاهدة 1,234 موضعًا محفوظًا.'],
+		])('writes the saved positions in %s: %i', (locale, count, text) => {
+			expect(exactText(inLocale(locale, importMessages).positions, count)).toBe(text)
 		})
 	})
 

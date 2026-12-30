@@ -17,6 +17,7 @@
 		type ImportResult,
 		type ImportSection,
 	} from '#/lib/imports'
+	import { exactText } from '#/lib/plural'
 
 	import TonalNotice from '#/components/tonal-notice.svelte'
 
@@ -377,9 +378,7 @@
 		{#if preview.format === 'TubeHaus'}
 			<p class="m-0 text-field-note text-muted-foreground">
 				{#if preview.positions}
-					Watch history includes {preview.positions === 1
-						? '1 saved position'
-						: `${preview.positions} saved positions`}.
+					{exactText(messages.positions, preview.positions)}
 				{/if}
 				Subscription groups, Shorts recommendations and YouTube Music activity stay in TubeHaus.
 			</p>

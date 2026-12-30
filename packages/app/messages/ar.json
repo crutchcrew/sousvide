@@ -18,6 +18,7 @@
 	"history_yesterday": "أمس",
 	"import_added_count": "{count, plural, zero {أُضيف {number}} one {أُضيف {number}} two {أُضيف {number}} few {أُضيف {number}} many {أُضيف {number}} other {أُضيف {number}}}",
 	"import_existing_count": "{count, plural, zero {{number} موجود مسبقًا} one {{number} موجود مسبقًا} two {{number} موجود مسبقًا} few {{number} موجود مسبقًا} many {{number} موجود مسبقًا} other {{number} موجود مسبقًا}}",
+	"import_positions_count": "{count, plural, zero {يتضمن سجل المشاهدة {number} موضع محفوظ.} one {يتضمن سجل المشاهدة {number} موضع محفوظ.} two {يتضمن سجل المشاهدة {number} موضع محفوظ.} few {يتضمن سجل المشاهدة {number} مواضع محفوظة.} many {يتضمن سجل المشاهدة {number} موضعًا محفوظًا.} other {يتضمن سجل المشاهدة {number} موضع محفوظ.}}",
 	"import_skipped_count": "{count, plural, zero {تم تخطي {number}} one {تم تخطي {number}} two {تم تخطي {number}} few {تم تخطي {number}} many {تم تخطي {number}} other {تم تخطي {number}}}",
 	"likes_count": "{count, plural, zero {{number} إعجاب} one {{number} إعجاب} two {{number} إعجاب} few {{number} إعجابات} many {{number} إعجابًا} other {{number} إعجاب}}",
 	"live_channels_count": "{count, plural, zero {{number} قناة تبث مباشرة} one {{number} قناة تبث مباشرة} two {{number} قناة تبث مباشرة} few {{number} قنوات تبث مباشرة} many {{number} قناة تبث مباشرة} other {{number} قناة تبث مباشرة}}",

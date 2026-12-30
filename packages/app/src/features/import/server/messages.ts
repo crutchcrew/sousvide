@@ -9,6 +9,7 @@ export function importMessages(): ImportMessages {
 		channels: pluralMessage(m.channels_count),
 		playlists: pluralMessage(m.playlists_count),
 		videos: pluralMessage(m.videos_count),
+		positions: pluralMessage(m.import_positions_count),
 		files: pluralMessage(m.files_count),
 		added: pluralMessage(m.import_added_count),
 		existing: pluralMessage(m.import_existing_count),

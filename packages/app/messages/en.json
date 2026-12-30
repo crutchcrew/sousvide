@@ -19,6 +19,7 @@
 	"history_yesterday": "Yesterday",
 	"import_added_count": "{count, plural, one {{number} added} other {{number} added}}",
 	"import_existing_count": "{count, plural, one {{number} already there} other {{number} already there}}",
+	"import_positions_count": "{count, plural, one {Watch history includes {number} saved position.} other {Watch history includes {number} saved positions.}}",
 	"import_skipped_count": "{count, plural, one {{number} skipped} other {{number} skipped}}",
 	"likes_count": "{count, plural, one {{number} like} other {{number} likes}}",
 	"live_channels_count": "{count, plural, one {{number} channel live} other {{number} channels live}}",

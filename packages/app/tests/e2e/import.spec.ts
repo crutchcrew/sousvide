@@ -70,7 +70,7 @@ test.describe('file-first import', () => {
 		await chooseImportFile(page, 'tests/fixtures/tubehaus-server.json')
 		await expect(page.getByText(/^TubeHaus export · /u)).toBeVisible()
 		await expect(page.getByText(/1 saved position/u)).toContainText(
-			'Subscription groups, Shorts recommendations and YouTube Music',
+			'Watch history includes 1 saved position. Subscription groups, Shorts recommendations and YouTube Music',
 		)
 		await expect(
 			importing(page).getByRole('checkbox', { name: /Watch later 2 videos/u }),
