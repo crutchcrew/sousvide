@@ -14,7 +14,7 @@ import { db } from '#/server/db'
 import { channelsTable, videoDetailsTable, videosTable } from '#/server/db/schema/youtube'
 import type { LibraryDb as Db } from '#/server/db/types'
 import { upsertVideos, type VideoInfo as LibraryVideoInfo } from '#/server/library'
-import { guard, isYoutubeDegraded, UpstreamHttpError } from '#/server/upstream'
+import { guard, isYoutubeDegraded, type Upstream, UpstreamHttpError } from '#/server/upstream'
 import { fillVideo, getVideoInfo, UnavailableVideoError } from '#/server/video'
 import {
 	isChannelId,
@@ -95,9 +95,12 @@ const RSS_FEED_SIZE = 15
 const DELISTED_CHECKS_MAX = 5
 
 // oxlint-disable-next-line typescript/promise-function-async
-export function browse<T>(fn: () => Promise<T>): Promise<T> {
+export function browse<T>(
+	fn: () => Promise<T>,
+	upstream: Upstream = 'innertube-browse',
+): Promise<T> {
 	return guard(
-		'innertube-browse',
+		upstream,
 		// oxlint-disable-next-line typescript/promise-function-async
 		() => {
 			recordYoutubeRequest()

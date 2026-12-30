@@ -535,7 +535,7 @@ export async function fetchRelatedVideos(videoId: string): Promise<RelatedVideo[
 
 	// `getInfo` hits both /player and /next, unlike getBasicInfo (/player only).
 	const info = await guard(
-		'innertube-browse',
+		'innertube-next',
 		// oxlint-disable-next-line typescript/promise-function-async
 		() => {
 			recordYoutubeRequest(2)

@@ -59,7 +59,7 @@ export function queueTopImport(videoId: string, database: Db = defaultDb): void 
 		return
 	}
 
-	if (circuitStates()['innertube-browse'] === 'open') {
+	if (circuitStates()['innertube-next'] === 'open') {
 		return
 	}
 

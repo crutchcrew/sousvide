@@ -57,7 +57,7 @@ describe('fetchVideoDocument video info', () => {
 		}
 	})
 
-	it('still asks for the player and the progressive format while the browse and playback circuits are open', async () => {
+	it('still asks for the player and the progressive format while the /next and playback circuits are open', async () => {
 		const timeout = new DOMException('The operation timed out.', 'TimeoutError')
 
 		async function fail(): Promise<never> {
@@ -66,7 +66,7 @@ describe('fetchVideoDocument video info', () => {
 
 		for (let attempt = 0; attempt < 5; attempt += 1) {
 			// oxlint-disable-next-line eslint/no-await-in-loop -- Each round advances both circuits.
-			await Promise.allSettled([guard('innertube-browse', fail), guard('innertube-player', fail)])
+			await Promise.allSettled([guard('innertube-next', fail), guard('innertube-player', fail)])
 		}
 
 		const execute = mock(async () => ({ data: visionosPlayer }))

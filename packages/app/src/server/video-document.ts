@@ -135,7 +135,7 @@ async function requestVideo(
 ): Promise<DocumentResponse> {
 	const innertube = await youtube()
 
-	return guard(path === '/player' ? 'innertube-document' : 'innertube-browse', async () => {
+	return guard(path === '/player' ? 'innertube-document' : 'innertube-next', async () => {
 		recordYoutubeRequest()
 
 		const response = await withTimeout(

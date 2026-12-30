@@ -245,7 +245,7 @@ export async function fetchWatchNext(videoId: string): Promise<WatchNext> {
 	}
 
 	const raw = await guard(
-		'innertube-browse',
+		'innertube-next',
 		// oxlint-disable-next-line typescript/promise-function-async
 		() => {
 			recordYoutubeRequest(1)
