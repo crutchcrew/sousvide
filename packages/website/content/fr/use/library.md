@@ -18,6 +18,36 @@ Pour récupérer l'historique d'une autre application, voir
 entrées d'historique par utilisateur, en gardant les plus récentes ; voir
 [limites de débit et de taille](../operate/limits.md).
 
+## Session privée
+
+Pour regarder quelque chose sans l'enregistrer, ouvrez le menu du compte et choisissez **Start
+private session**. La session ne concerne que cet onglet, d'une page à l'autre et après un
+rechargement, jusqu'à ce que vous ouvriez **Private** (une icône de masque sur un écran étroit) dans
+l'en-tête et choisissiez **End private session**. Vos paramètres ne changent pas et vos autres
+onglets continuent d'enregistrer.
+
+Pendant la session, les vidéos regardées ne sont pas ajoutées à l'historique, les positions
+enregistrées restent telles quelles, et rien de ce que vous voyez ou ouvrez dans le fil d'accueil
+n'influence vos recommandations. Ce qui était déjà en cours au début de la session, comme
+l'enregistrement d'une position ou le chargement du fil d'accueil, est tout de même enregistré. Une
+vidéo regardée pendant la session reste non enregistrée après sa fin, jusqu'à ce que vous l'ouvriez
+de nouveau. Un lien ouvert dans un nouvel onglet n'est pas privé et est enregistré comme d'habitude.
+Un onglet dupliqué peut aussi démarrer en privé : vérifiez si **Private** apparaît dans l'en-tête.
+
+Si le navigateur bloque le stockage de l'onglet, l'application ne peut pas savoir si l'onglet est
+privé. L'en-tête affiche alors **Not recording** (un point d'interrogation sur un écran étroit), et
+rien n'est enregistré dans cet onglet jusqu'à ce que vous l'ouvriez et choisissiez **Record in this
+tab**. Cela fonctionne dès que le navigateur autorise le stockage.
+
+Une session privée ne vous rend pas anonyme. Elle ne couvre pas :
+
+- L'historique de votre navigateur.
+- Les journaux du serveur et d'un proxy placé devant lui, ni les détails des vidéos que le serveur met en
+  cache pour tout le monde.
+- Les requêtes du serveur vers YouTube et d'autres services.
+- Ce que vous faites volontairement : enregistrer, aimer, masquer ou vous abonner, **Mark as watched**, et
+  modifier les paramètres.
+
 ## J'aime et À regarder plus tard
 
 Aimez une vidéo avec le bouton « j'aime » sous le lecteur. Les vidéos aimées sont listées sous

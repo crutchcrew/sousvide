@@ -92,4 +92,81 @@ test.describe('Watch actions in the bar', () => {
 		await expect(page).toHaveURL(`/watch?v=${videoId}`)
 		await expectActionsIn(page, bar)
 	})
+
+	test('the focus stays on its action through every move @youtube', async ({ page }) => {
+		await page.goto(`/watch?v=${videoId}`)
+		await expectActionsIn(page, bar)
+
+		const more = page.getByRole('button', { name: 'More actions' })
+
+		await expect(page.locator('astro-island', { has: more })).not.toHaveAttribute('ssr')
+		await more.focus()
+
+		await page.setViewportSize({ width: 390, height: 844 })
+		await expectActionsIn(page, home)
+		await expect(more).toBeFocused()
+
+		await page.setViewportSize({ width: 669, height: 951 })
+		await expectActionsIn(page, bar)
+		await expect(more).toBeFocused()
+
+		// An open menu closes for the move, and its button gets the focus.
+		await more.press('Enter')
+		await expect(page.getByRole('menuitem', { name: 'Share' })).toBeFocused()
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await expectActionsIn(page, home)
+		await expect(more).toBeFocused()
+	})
+
+	test('a dialog keeps the focus inside it through a move @youtube', async ({ page }) => {
+		await page.goto(`/watch?v=${videoId}`)
+		await expectActionsIn(page, bar)
+
+		const more = page.getByRole('button', { name: 'More actions' })
+
+		await expect(page.locator('astro-island', { has: more })).not.toHaveAttribute('ssr')
+		await more.click()
+		await page.getByRole('menuitem', { name: 'Show transcript' }).click()
+
+		const dialog = page.getByRole('dialog')
+		const close = dialog.getByRole('button', { name: 'Close' })
+
+		await close.focus()
+		await page.setViewportSize({ width: 390, height: 844 })
+		await expect(dialog).toBeVisible()
+		await expect(close).toBeFocused()
+	})
+
+	test.describe('without script', () => {
+		test.use({ javaScriptEnabled: false })
+
+		test('the actions stay on the page @youtube', async ({ page }) => {
+			await page.goto(`/watch?v=${videoId}`)
+			await expectActionsIn(page, home)
+		})
+	})
+
+	test('Back goes to the previous page from a video that fails to load', async ({ page }) => {
+		await page.goto('/')
+
+		const header = page.getByRole('banner')
+		const back = header.getByRole('link', { name: 'Back', exact: true })
+
+		await expect(back).toBeHidden()
+		await page.goto('/watch?v=bad')
+		await expect(back).toBeVisible()
+
+		// The open search starts beside Back, not over it.
+		await header.getByRole('button', { name: 'Search', exact: true }).click()
+
+		const form = await page.locator('#header-search').boundingBox()
+		const button = await back.boundingBox()
+
+		expect(form?.x).toBe((button?.x ?? 0) + (button?.width ?? 0) + 8)
+		await page.keyboard.press('Escape')
+
+		await back.click()
+		await expect(page).toHaveURL('/')
+		await expect(back).toBeHidden()
+	})
 })

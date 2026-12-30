@@ -1,11 +1,7 @@
-import { env } from 'bun'
-import { Database } from 'bun:sqlite'
-
 import { expect, test, type Page } from '@playwright/test'
 import { generateNKeysBetween } from 'fractional-indexing'
 
-import { credentialsFactory } from './setup/factories'
-import { register } from './setup/helpers'
+import { openE2eDb, ownAddress, signUp, userIdOf } from './setup/helpers'
 import { failThenRetry, scrollToCount, stubWatchPage, watchAndReturn } from './setup/long-lists'
 
 const CHANNEL_ID = 'UCInfiniteScrollE2eTest0'
@@ -29,20 +25,12 @@ function videoIdAt(index: number): string {
  * id it returns. Every video has fresh details, so nothing sends the server to YouTube.
  */
 async function signUpWithVideos(page: Page, count: number): Promise<string> {
-	const testUser = credentialsFactory.build()
+	const testUser = await signUp(page)
 
-	await register(page, testUser)
-	await page.getByRole('button', { name: 'Skip setup' }).click()
-	await expect(page).toHaveURL(/\/$/u)
-
-	using db = new Database(env.E2E_DATABASE_PATH)
+	using db = openE2eDb()
 	const now = Date.now()
 
-	const user = db
-		.query<{ id: string }, [string]>('select id from users where username = ?')
-		.get(testUser.username)
-
-	const userId = user?.id ?? ''
+	const userId = userIdOf(testUser.username)
 	const playlistId = `s${userId.slice(1)}`
 	const ranks = generateNKeysBetween(null, null, count)
 
@@ -94,8 +82,7 @@ function firstIds(count: number): string[] {
 test.describe('infinite scroll', () => {
 	test.beforeEach(async ({ page }) => {
 		// Registration is limited to three per address, so each test registers from its own one.
-		const [first = 0, second = 0, third = 0] = crypto.getRandomValues(new Uint8Array(3))
-		await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${first}.${second}.${third}` })
+		await ownAddress(page)
 	})
 
 	test('history loads on scroll, and back from a video returns to its row', async ({ page }) => {

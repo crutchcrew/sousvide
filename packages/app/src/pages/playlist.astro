@@ -26,6 +26,8 @@ import Layout from '#/layouts/layout.astro'
 import { queueWatchUrl } from '#/lib/queue'
 import { signInUrl } from '#/server/auth/next-path'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
+import { exactCount, formatDate } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 
 import LoadMore from '#/components/load-more.astro'
 import TonalNotice from '#/components/tonal-notice.svelte'
@@ -128,7 +130,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						<div class="text-body leading-[1.4] text-muted-foreground">
 							<p>
 								{page.header.author && <span>{page.header.author} &middot; </span>}
-								{page.header.videoCount} video{page.header.videoCount !== 1 ? 's' : ''}
+								{m.videos_count(exactCount(page.header.videoCount))}
 							</p>
 						</div>
 					</header>
@@ -176,18 +178,9 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						<h1 class="text-page-title wrap-break-word">{page.title}</h1>
 						<div class="text-body leading-[1.4] text-muted-foreground">
 							<p>
-								{page.videoCount} video{page.videoCount !== 1 ? 's' : ''}
+								{m.videos_count(exactCount(page.videoCount))}
 								{page.updatedAt && (
-									<>
-										{' '}
-										&middot; Updated{' '}
-										{page.updatedAt.toLocaleDateString('en-US', {
-											month: 'short',
-											day: 'numeric',
-											year: 'numeric',
-											timeZone: 'UTC',
-										})}
-									</>
+									<> &middot; {m.playlist_updated({ when: formatDate(page.updatedAt) })}</>
 								)}
 								{page.canEdit && !isSystem && (
 									<>
@@ -246,7 +239,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 						<input type="hidden" name="intent" value="edit" />
 						<FieldGroup>
 							<Field>
-								<FieldLabel for="pl-title" required>
+								<FieldLabel for="pl-title" required requiredLabel={m.field_required()}>
 									Title
 								</FieldLabel>
 								<Input
@@ -342,8 +335,8 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 </Layout>
 
 <script>
+	import { bindRemove } from '#/features/library/client/playlist-remove'
 	import { bindReorder } from '#/features/library/client/playlist-reorder'
-	import { announcePlaylistChange } from '#/lib/list-changes'
 
 	function bind() {
 		// ---- Remove video ----
@@ -352,43 +345,7 @@ const shuffleHref = randomVideoId ? `${queueWatchUrl(randomVideoId, list)}&shuff
 		if (list && !list.dataset.bound) {
 			list.dataset.bound = '1'
 
-			list.addEventListener('click', async (e) => {
-				// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
-				const target = e.target as Element
-
-				// Remove button
-				const removeBtn = target.closest('[data-remove-btn]')
-
-				if (removeBtn) {
-					// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion
-					const form = removeBtn.closest('[data-remove-form]') as HTMLElement | null
-
-					if (!form) {
-						return
-					}
-
-					const { playlistId, videoId } = form.dataset
-
-					if (!playlistId || !videoId) {
-						return
-					}
-
-					removeBtn.setAttribute('disabled', '')
-
-					try {
-						const res = await fetch(`/api/playlists/${playlistId}/videos/${videoId}`, {
-							method: 'DELETE',
-						})
-
-						if (res.ok) {
-							form.closest('li[data-video-id]')?.remove()
-							announcePlaylistChange(playlistId, videoId)
-						}
-					} finally {
-						removeBtn.removeAttribute('disabled')
-					}
-				}
-			})
+			bindRemove(list)
 
 			bindReorder(list)
 		}

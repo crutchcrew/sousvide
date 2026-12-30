@@ -16,6 +16,35 @@ Aby przenieść historię z innej aplikacji, zobacz [zaimportuj swoje dane](subs
 Instancja przechowuje najwyżej 50 000 wpisów historii na użytkownika, zachowując najnowsze; zobacz
 [limity liczby żądań i rozmiaru](../operate/limits.md).
 
+## Sesja prywatna
+
+Aby obejrzeć coś bez zapisywania, otwórz menu konta i wybierz **Start private session**. Sesja
+dotyczy tylko tej karty, także po przejściu na inną stronę i po odświeżeniu, dopóki nie otworzysz
+**Private** (na wąskim ekranie ikona maski) w nagłówku i nie wybierzesz **End private session**.
+Twoje ustawienia się nie zmieniają, a pozostałe karty nadal zapisują.
+
+Podczas sesji oglądane filmy nie trafiają do historii, zapisane pozycje pozostają bez zmian, a nic,
+co widzisz lub otwierasz na stronie głównej, nie wpływa na twoje rekomendacje. To, co trwało już w
+chwili rozpoczęcia sesji, na przykład zapisywanie pozycji lub wczytywanie strony głównej, i tak
+zostaje zapisane. Film oglądany w trakcie sesji pozostaje niezapisany także po jej zakończeniu,
+dopóki nie otworzysz go ponownie. Link otwarty w nowej karcie nie jest prywatny i jest zapisywany
+jak zwykle. Zduplikowana karta też może zacząć jako prywatna: sprawdź, czy w nagłówku jest
+**Private**.
+
+Jeśli przeglądarka blokuje pamięć karty, aplikacja nie wie, czy karta jest prywatna. W nagłówku
+pojawia się wtedy **Not recording** (na wąskim ekranie znak zapytania) i w tej karcie nic nie jest
+zapisywane, dopóki go nie otworzysz i nie wybierzesz **Record in this tab**. Zadziała to, gdy
+przeglądarka zezwoli na pamięć.
+
+Sesja prywatna nie zapewnia anonimowości. Nie obejmuje:
+
+- Historii twojej przeglądarki.
+- Dzienników serwera i stojącego przed nim proxy ani szczegółów filmów, które serwer przechowuje w pamięci
+  podręcznej dla wszystkich.
+- Żądań serwera do YouTube i innych usług.
+- Tego, co robisz celowo: zapisywania, polubień, ukrywania i subskrybowania, **Mark as watched** oraz
+  zmiany ustawień.
+
 ## Polubienia i Watch Later
 
 Polub film przyciskiem polubienia pod odtwarzaczem. Polubione filmy są wymienione w **Liked**.

@@ -7,11 +7,13 @@
 	import { CheckIcon, LoaderCircleIcon } from '@lucide/svelte'
 	import { Button } from '@sousvide/ui/button'
 	import { Input } from '@sousvide/ui/input'
-	import { tick } from 'svelte'
+	import { tick, type ComponentProps } from 'svelte'
 
 	import { SIGNUP_ERRORS, signupErrorMessage } from '#/lib/signup-errors'
 
 	import { waitText } from './wait-text'
+
+	type RevealLabels = Pick<ComponentProps<typeof Input>, 'showLabel' | 'hideLabel'>
 
 	interface Props {
 		/** Where the form posts: the sign-up page, with the page the visitor was headed to. */
@@ -28,6 +30,11 @@
 		/** The wait the server asked for, in seconds, when `error` is `RATE_LIMITED`. */
 		retryAfter: number | null
 		signInHref: string
+		/** The page's language, for the wait. */
+		locale: string
+		/** Name the buttons that show and hide each password, in the page's language. */
+		passwordReveal: RevealLabels
+		repeatPasswordReveal: RevealLabels
 	}
 
 	let {
@@ -39,6 +46,9 @@
 		error,
 		retryAfter,
 		signInHref,
+		locale,
+		passwordReveal,
+		repeatPasswordReveal,
 	}: Props = $props()
 
 	const id = $props.id()
@@ -170,7 +180,7 @@
 		}
 
 		return error === 'RATE_LIMITED' && retryAfter !== null
-			? `Too many attempts. Wait ${waitText(retryAfter)} and try again.`
+			? `Too many attempts. Wait ${waitText(retryAfter, locale)} and try again.`
 			: signupErrorMessage(error)
 	}
 
@@ -272,6 +282,7 @@
 			id="{id}-password"
 			name="password"
 			type="password"
+			{...passwordReveal}
 			autocomplete="new-password"
 			required
 			bind:value={password}
@@ -294,7 +305,7 @@
 			id="{id}-repeatPassword"
 			name="repeatPassword"
 			type="password"
-			revealName="repeat password"
+			{...repeatPasswordReveal}
 			autocomplete="new-password"
 			required
 			bind:value={repeatPassword}

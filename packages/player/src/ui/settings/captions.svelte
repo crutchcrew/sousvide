@@ -1,9 +1,10 @@
-<!-- `Player.SettingsCaptions`: the caption track, or Off, when the video has captions. -->
+<!-- `Player.SettingsCaptions`: the caption track, or Off, and how captions look, when the video has captions. -->
 <script lang="ts">
 	import { ClosedCaptionIcon } from '@lucide/svelte'
-	import { MenuRadioItem, MenuSub } from '@sousvide/ui/menu'
+	import { MenuRadioItem, MenuSeparator, MenuSub } from '@sousvide/ui/menu'
 
 	import { getPlayerContext } from '../player.state'
+	import CaptionStyle from './caption-style.svelte'
 	import { row, rowIcon } from './rows'
 
 	const player = getPlayerContext()
@@ -16,6 +17,11 @@
 {#if player.textTracks.length > 0}
 	<MenuSub class={row} {hint} title="Captions">
 		{#snippet label()}<ClosedCaptionIcon class={rowIcon} />Captions{/snippet}
+		<!-- Above the tracks, which can fill the menu many times over. -->
+		<MenuSub class={row} label="Caption style" title="Caption style">
+			<CaptionStyle />
+		</MenuSub>
+		<MenuSeparator />
 		<MenuRadioItem
 			checked={player.activeTextTrack === null}
 			onSelect={() => player.setTextTrack(null)}

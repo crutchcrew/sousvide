@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { videoId } from './setup/helpers'
+import { playerWithCaptions, visibleBox } from './setup/captions'
 
 /** The horizontal centre and the vertical edges of an element on the page. */
 async function boxOf(locator: Locator): Promise<{ centre: number; top: number; bottom: number }> {
@@ -11,50 +11,6 @@ async function boxOf(locator: Locator): Promise<{ centre: number; top: number; b
 	const { x, y, width, height } = box!
 
 	return { centre: x + width / 2, top: y, bottom: y + height }
-}
-
-/*
- * The player with the video started, paused (so its controls stay up) and captions on. It stops at
- * 20.5 s, inside a line: on the boundary between two, Chromium counts the cue that just ended as active.
- */
-async function playerWithCaptions(page: Page): Promise<{ player: Locator; video: Locator }> {
-	await page.goto(`/watch?v=${videoId}`)
-
-	const player = page.getByRole('region').filter({ has: page.locator('video') })
-	const video = player.locator('video')
-
-	await video.evaluate((element: HTMLVideoElement) => {
-		element.muted = true
-		// oxlint-disable-next-line eslint/no-void
-		void element.play()
-	})
-	await expect
-		// oxlint-disable-next-line typescript/promise-function-async
-		.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime), {
-			timeout: 60_000,
-		})
-		.toBeGreaterThan(0)
-	await video.evaluate((element: HTMLVideoElement) => {
-		element.pause()
-	})
-	await player.getByRole('button', { name: 'Settings' }).click()
-	await page.getByRole('menuitem', { name: /^Captions/u }).click()
-	await page.getByRole('menuitemradio', { name: 'English (auto-generated)' }).click()
-	await video.evaluate((element: HTMLVideoElement) => {
-		element.currentTime = 20.5
-	})
-
-	return { player, video }
-}
-
-async function visibleBox(locator: Locator) {
-	const box = await locator.boundingBox()
-
-	if (box === null) {
-		throw new Error(`No visible box for ${locator.toString()}`)
-	}
-
-	return box
 }
 
 async function dragFromBox(
@@ -262,5 +218,83 @@ test.describe('Captions', () => {
 			await exitFullscreen.click()
 			await expect(page.locator(':fullscreen')).toHaveCount(0)
 		})
+	})
+
+	test('every row of long words fits a portrait picture on a phone while the controls are up @youtube', async ({
+		browser,
+	}) => {
+		test.setTimeout(180_000)
+
+		// Touch lifts the captions higher.
+		const context = await browser.newContext({
+			viewport: { width: 375, height: 667 },
+			hasTouch: true,
+		})
+
+		const page = await context.newPage()
+
+		// The picture takes its shape from these, so the test needs no portrait video.
+		await page.addInitScript(() => {
+			Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { get: () => 1080 })
+			Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', { get: () => 1920 })
+		})
+		await page.route('**/api/watch/*/transcript**', async (route) => {
+			const track = { languageCode: 'en', name: 'English (auto-generated)', kind: 'asr' }
+
+			const cues = [
+				'something wonderful happened yes',
+				'everybody remembers yesterday evening',
+			].map((text) => ({ startMs: 0, durationMs: 3_600_000, text }))
+
+			await route.fulfill({ json: { tracks: [track], track, cues } })
+		})
+
+		const { player } = await playerWithCaptions(page)
+		const stack = player.locator('[data-player-captions]')
+
+		await expect(stack).toHaveAttribute('data-controls', 'true')
+		await expect(stack.locator('span')).toHaveCount(2)
+		await expect(stack).toHaveCSS('font-size', '15px')
+
+		const picture = await visibleBox(stack.locator('..'))
+		const captions = await visibleBox(stack)
+
+		expect(picture.width).toBeLessThan(120)
+		expect(captions.y).toBeGreaterThanOrEqual(picture.y)
+		await context.close()
+	})
+
+	test('the caption style survives a reload and leaves the captions draggable @youtube', async ({
+		page,
+	}) => {
+		test.setTimeout(240_000)
+		// Narrow enough for a line at 200% to need wrapping, and wide enough for the full 200%.
+		await page.setViewportSize({ width: 480, height: 844 })
+		const { player, video } = await playerWithCaptions(page)
+		const stack = player.locator('[data-player-captions]')
+		const line = stack.locator('span').first()
+
+		async function expectStyled() {
+			await expect(line).toHaveCSS('font-size', '30px')
+			await expect(line).toHaveCSS('color', /^oklch\(0\.905/u)
+			await expect(line).toHaveCSS('background-color', /[,/] 0\)$/u)
+			await expect(line).not.toHaveCSS('-webkit-text-stroke-width', '0px')
+		}
+
+		await player.getByRole('button', { name: 'Settings' }).click()
+		await page.getByRole('menuitem', { name: /^Captions/u }).click()
+		await page.getByRole('menuitem', { name: 'Caption style' }).click()
+		await page.getByRole('slider', { name: 'Text size' }).press('End')
+		await page.getByText('Cyan', { exact: true }).click()
+		await page.getByRole('slider', { name: 'Background opacity' }).press('Home')
+		await expectStyled()
+		// Loads the page again.
+		await playerWithCaptions(page)
+		await expectStyled()
+		const picture = await visibleBox(video)
+		await dragFromBox(page, await visibleBox(stack), { x: picture.x - 100, y: picture.y - 100 })
+		const dragged = await visibleBox(stack)
+		expect(Math.hypot(dragged.x - picture.x, dragged.y - picture.y)).toBeLessThanOrEqual(1)
+		expect(dragged.width).toBeLessThanOrEqual(picture.width)
 	})
 })

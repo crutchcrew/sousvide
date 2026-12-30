@@ -1,4 +1,6 @@
 import { getChannelInfo, getChannelSubscribers, type ChannelInfo } from '#/server/channel'
+import { DEFAULT_PREFERENCES } from '#/server/db/schema/users'
+import { getDeArrowBranding } from '#/server/dearrow'
 import { getDislikeCount } from '#/server/dislikes'
 import { getSponsorBlockSegments } from '#/server/sponsorblock'
 import { parseViewCount } from '#/server/youtube'
@@ -14,6 +16,7 @@ export interface SlowLookups {
 	dislikes: Promise<number | null>
 	live: Promise<LiveStatus | null>
 	segments: Promise<NonNullable<WatchDocument['segments']>> | null
+	dearrow: Promise<NonNullable<WatchDocument['dearrow']> | null>
 }
 
 /** What the channel page adds to the video's own author data; null where it failed. */
@@ -43,6 +46,21 @@ async function liveStatus({ videoId, sources }: WatchContext): Promise<LiveStatu
 	return status
 }
 
+/** The voted title, looked up only for a viewer who wants DeArrow's titles. */
+async function dearrowTitle({
+	videoId,
+	viewer,
+}: WatchContext): Promise<NonNullable<WatchDocument['dearrow']> | null> {
+	if (!(viewer?.preferences ?? DEFAULT_PREFERENCES).dearrowTitles) {
+		return null
+	}
+
+	const branding = await getDeArrowBranding([videoId])
+	const title = branding.get(videoId)?.title ?? null
+
+	return title === null ? null : { title }
+}
+
 /**
  * Starts the slow lookups of the parts in `wanted`. A viewer or an instance that turned a source
  * off never reaches it: `dislikes` is null and `segments` is null (the part's own null).
@@ -50,7 +68,7 @@ async function liveStatus({ videoId, sources }: WatchContext): Promise<LiveStatu
 export function startSlowLookups(
 	context: WatchContext,
 	preferences: WatchPreferences,
-	wanted: { channel: boolean; counts: boolean; segments: boolean },
+	wanted: { channel: boolean; counts: boolean; segments: boolean; dearrow: boolean },
 ): SlowLookups {
 	const channel = wanted.channel ? channelPage(context) : Promise.resolve(NO_CHANNEL_PAGE)
 	const live = wanted.counts ? liveStatus(context) : Promise.resolve(null)
@@ -70,6 +88,7 @@ export function startSlowLookups(
 		live,
 		segments:
 			wanted.segments && preferences.sponsorblock ? getSponsorBlockSegments(context.videoId) : null,
+		dearrow: wanted.dearrow ? dearrowTitle(context) : Promise.resolve(null),
 	}
 }
 
@@ -144,4 +163,14 @@ export async function segmentsPart(
 	const segments = await deadlines.budgeted('segments', lookups.segments)
 
 	return segments === MISSED ? null : segments
+}
+
+/** The `dearrow` part: null without a voted title, and null (listed as missed) past the budget. */
+export async function dearrowPart(
+	lookups: SlowLookups,
+	deadlines: Deadlines,
+): Promise<WatchDocument['dearrow']> {
+	const voted = await deadlines.budgeted('dearrow', lookups.dearrow)
+
+	return voted === MISSED ? null : voted
 }

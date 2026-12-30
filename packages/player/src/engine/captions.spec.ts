@@ -157,7 +157,7 @@ describe('captions', () => {
 				top: undefined,
 				bottom: 'max(0%, var(--caption-floor))',
 				translate: '-50% 0',
-				maxWidth: 'min(calc(100% - 2 * var(--spacing-gutter)), 100%)',
+				maxWidth: 'min(calc(100% - 2 * var(--caption-gutter)), 100%)',
 				alignItems: 'center',
 			})
 		})
@@ -169,7 +169,7 @@ describe('captions', () => {
 				top: '15%',
 				bottom: undefined,
 				translate: '0 0',
-				maxWidth: 'calc(70% - var(--spacing-gutter))',
+				maxWidth: 'calc(70% - var(--caption-gutter))',
 				alignItems: 'flex-start',
 			})
 		})
@@ -181,7 +181,7 @@ describe('captions', () => {
 				top: '55%',
 				bottom: undefined,
 				translate: '0 -50%',
-				maxWidth: 'calc(90% - var(--spacing-gutter))',
+				maxWidth: 'calc(90% - var(--caption-gutter))',
 				alignItems: 'flex-end',
 			})
 		})
@@ -189,7 +189,7 @@ describe('captions', () => {
 		it('limits the width of a centered block using the closer edge', () => {
 			expect(captionPlacement({ column: 'center', row: 'middle', x: 20, y: 50 })).toMatchObject({
 				translate: '-50% -50%',
-				maxWidth: 'min(calc(100% - 2 * var(--spacing-gutter)), 40%)',
+				maxWidth: 'min(calc(100% - 2 * var(--caption-gutter)), 40%)',
 			})
 		})
 
@@ -200,7 +200,7 @@ describe('captions', () => {
 			const { maxWidth } = captionPlacement(anchorFor(block, picture))
 			const edgePercent = 97.5
 
-			expect(maxWidth).toBe(`min(calc(100% - 2 * var(--spacing-gutter)), ${edgePercent}%)`)
+			expect(maxWidth).toBe(`min(calc(100% - 2 * var(--caption-gutter)), ${edgePercent}%)`)
 			expect(Math.min(fullWidth, (edgePercent / 100) * picture.width)).toBe(block.width)
 		})
 	})

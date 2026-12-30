@@ -1,13 +1,13 @@
 ---
 import { Clock4Icon, ImageIcon, RadioIcon, UserRoundPlusIcon } from '@lucide/svelte'
-import { Image } from 'astro:assets'
 
-import { SHORT_THUMBNAIL_WIDTHS, THUMBNAIL_WIDTHS } from '#/lib/image-widths'
+import type { ThumbnailImage } from '#/server/thumbnail-image'
 
 interface Props {
 	/** Shorts are 9:16; every other video is 16:9. */
 	orientation?: 'landscape' | 'portrait'
-	src?: string | null
+	/** From `thumbnailImage`, at the orientation's full size. */
+	image?: ThumbnailImage | null
 	href?: string | null
 	seed?: string | null
 	duration?: string | null
@@ -17,8 +17,8 @@ interface Props {
 	progress?: number | null
 	eager?: boolean
 	sizes?: string
-	fallbackSrc?: string | null
-	fallbackSrcset?: string | null
+	/** Shown when `image` fails to load. */
+	fallback?: ThumbnailImage | null
 	size?: 'sm' | 'lg'
 	placeholder?: 'image' | 'icon'
 	loading?: boolean
@@ -26,7 +26,7 @@ interface Props {
 }
 
 const {
-	src,
+	image,
 	href,
 	seed,
 	duration,
@@ -35,8 +35,7 @@ const {
 	progress,
 	eager = false,
 	sizes = '100vw',
-	fallbackSrc,
-	fallbackSrcset,
+	fallback,
 	size = 'lg',
 	placeholder = 'image',
 	loading = false,
@@ -81,7 +80,7 @@ const percentage = Math.max(0, Math.min(100, Number(progress) || 0))
 	{!loading && (
 		<>
 			<a href={href ?? undefined} tabindex="-1" aria-hidden="true" class="absolute inset-0 block">
-				{!src && placeholder === 'icon' ? (
+				{!image && placeholder === 'icon' ? (
 					<span class="pointer-events-none absolute inset-0 flex items-center justify-center text-thumbnail-icon">
 						<ImageIcon
 							strokeWidth={1.75}
@@ -89,18 +88,19 @@ const percentage = Math.max(0, Math.min(100, Number(progress) || 0))
 						/>
 					</span>
 				) : null}
-				{src && (
-					<Image
-						src={src}
+				{image && (
+					<img
+						src={image.src}
+						srcset={image.srcset}
 						alt=""
-						width={portrait ? 720 : 1280}
-						height={portrait ? 1280 : 720}
-						widths={portrait ? SHORT_THUMBNAIL_WIDTHS : THUMBNAIL_WIDTHS}
 						sizes={sizes}
 						loading={eager ? 'eager' : 'lazy'}
 						data-slot="image"
-						data-fallback-src={fallbackSrc}
-						data-fallback-srcset={fallbackSrcset}
+						data-fallback-src={fallback?.src}
+						data-fallback-srcset={fallback?.srcset}
+						decoding="async"
+						width={portrait ? 720 : 1280}
+						height={portrait ? 1280 : 720}
 						class="absolute inset-0 block size-full object-cover opacity-0 data-loaded:opacity-100"
 					/>
 				)}

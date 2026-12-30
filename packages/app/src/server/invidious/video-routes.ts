@@ -1,6 +1,7 @@
 import { hidesAiChannels } from '../aislist'
 import { siteOrigin } from '../csrf'
 import { HttpError, queryInt } from '../http'
+import { timedtextUrl } from '../timedtext'
 import { upstreamFetch } from '../upstream-fetch'
 import { getVideoDocument } from '../video-document'
 import { invidiousVideo } from '../video.invidious'
@@ -60,19 +61,7 @@ export const captions = mediaRoute('instance', async (ctx) => {
 		throw new HttpError(404, 'NOT_FOUND', 'Requested caption does not exist')
 	}
 
-	const target = new URL(track.baseUrl)
-
-	if (
-		target.protocol !== 'https:' ||
-		!['www.youtube.com', 'youtube.com'].includes(target.hostname) ||
-		target.pathname !== '/api/timedtext' ||
-		target.port ||
-		target.username ||
-		target.password
-	) {
-		throw new HttpError(500, 'UPSTREAM', 'Invalid caption URL')
-	}
-
+	const target = timedtextUrl(track.baseUrl)
 	target.searchParams.set('fmt', 'vtt')
 	const tlang = ctx.url.searchParams.get('tlang')
 

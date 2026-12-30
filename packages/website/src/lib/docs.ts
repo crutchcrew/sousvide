@@ -1,6 +1,6 @@
 import { getCollection, type CollectionEntry } from 'astro:content'
 
-import { DEFAULT_LOCALE, LOCALES, type Locale } from '#/i18n/index'
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '#/i18n/locales'
 import type { LlmsPage } from '#/llms'
 import type { SearchPage } from '#/search'
 import { PAGE_SLUGS } from '#/sidebar'

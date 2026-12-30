@@ -1,11 +1,10 @@
-import { beforeAll, describe, expect, it, mock } from 'bun:test'
-
-import { defineMiddleware } from 'astro/middleware'
+import { beforeAll, describe, expect, it } from 'bun:test'
 
 import { startSession } from '#/server/auth/session'
 import { db } from '#/server/db'
 import { userRowFactory } from '#tests/factories/user'
 import { apiContextStub } from '#tests/setup/astro'
+import { loadMiddleware, mockMiddlewareModules } from '#tests/setup/middleware'
 
 import type * as middleware from './middleware'
 
@@ -46,14 +45,8 @@ async function policyOf(
 
 describe('middleware page cache policy', () => {
 	beforeAll(async () => {
-		await mock.module('astro:middleware', () => ({ defineMiddleware }))
-		await mock.module('./jobs', () => ({}))
-		await mock.module('./server/jobs', () => ({}))
-		const previousLifecycle = globalThis.sousvideLifecycle
-		// oxlint-disable-next-line eslint/no-empty-function -- shutdown is never called while importing.
-		globalThis.sousvideLifecycle ??= { draining: false, inFlight: 0, shutdown: async () => {} }
-		;({ onRequest } = await import('./middleware'))
-		globalThis.sousvideLifecycle = previousLifecycle
+		await mockMiddlewareModules()
+		;({ onRequest } = await loadMiddleware())
 	})
 
 	it.each([

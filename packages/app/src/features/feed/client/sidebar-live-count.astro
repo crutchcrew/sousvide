@@ -2,7 +2,8 @@
 import { invariant } from '@crutchcrew/invariant'
 
 import { countLiveChannels } from '#/features/feed/server/feed'
-import { liveCountLabel } from '#/lib/live-count'
+import { exactCount, formatExact, pluralMessage } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 
 const { user } = Astro.locals
 
@@ -29,11 +30,12 @@ try {
 	<span
 		data-live-count
 		data-live-count-at={countedAt}
+		data-live-count-message={JSON.stringify(pluralMessage(m.live_channels_count))}
 		hidden={count === 0}
 		role="img"
-		aria-label={liveCountLabel(count)}
+		aria-label={m.live_channels_count(exactCount(count))}
 		class="badge badge-count badge-red badge-lg font-semibold [&[hidden]]:hidden"
 	>
-		{count}
+		{formatExact(count)}
 	</span>
 )}

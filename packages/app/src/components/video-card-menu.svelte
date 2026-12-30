@@ -35,7 +35,7 @@
 
 	import { markWithUndo, type MarkKind, type MarkList } from '#/lib/feed-marks'
 	import { announcePlaylistChange } from '#/lib/list-changes'
-	import { removeFromWatchLater, saveToWatchLater } from '#/lib/playlist-saves'
+	import { removeFromWatchLater, saveToWatchLater, type SaveMessages } from '#/lib/playlist-saves'
 	import { addToQueue } from '#/lib/queue-storage'
 
 	import SaveToPlaylist from './save-to-playlist.svelte'
@@ -51,7 +51,14 @@
 		trigger: HTMLElement
 	}
 
-	let { isAuthenticated }: { isAuthenticated: boolean } = $props()
+	let {
+		isAuthenticated,
+		saveMessages,
+	}: {
+		isAuthenticated: boolean
+		/** What the Save video dialog says about several playlists. */
+		saveMessages: SaveMessages
+	} = $props()
 
 	let open = $state(false)
 
@@ -283,4 +290,9 @@
 		{/if}
 	</MenuContent>
 </Menu>
-<SaveToPlaylist presentation="dialog" videoId={saveVideoId} onClose={() => (saveVideoId = null)} />
+<SaveToPlaylist
+	presentation="dialog"
+	videoId={saveVideoId}
+	messages={saveMessages}
+	onClose={() => (saveVideoId = null)}
+/>

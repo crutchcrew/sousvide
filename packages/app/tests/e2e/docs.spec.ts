@@ -32,14 +32,76 @@ test.describe('documentation at /docs', () => {
 			expect(markdown.headers()['content-type']).toContain('text/markdown')
 
 			// Admin-only docs must not be stored by a shared cache.
-			for (const path of ['/docs', '/docs/install/docker.md', '/docs/search.json', '/llms.txt']) {
+			for (const path of ['/docs', '/llms.txt']) {
 				// oxlint-disable-next-line eslint/no-await-in-loop
 				expect(await cacheControlOf(page, path)).toBe('private')
 			}
 
+			// These two depend on the language of the request, so no cache may store them at all.
+			expect(markdown.headers()['cache-control']).toBe('no-store')
+			expect(await cacheControlOf(page, '/docs/search.json')).toBe('no-store')
+
 			const llms = await page.request.get('/llms.txt')
 			expect(llms.status()).toBe(200)
 			expect(await llms.text()).toContain('/docs/install/docker.md')
+		})
+
+		/* The interface languages this server adds are in playwright.config.ts. */
+		test('German docs open in German, and their links, search and Markdown stay German', async ({
+			page,
+		}) => {
+			await signInAsAdmin(page)
+			// No cookie or header names German, so the search index and the Markdown have to be told
+			await page.goto('/docs/install/docker?hl=de')
+
+			await expect(page).toHaveTitle('Docker und Compose · Dokumentation · sousvide')
+			await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+			await expect(
+				page.getByRole('heading', { level: 1, name: 'Docker und Compose' }),
+			).toBeVisible()
+			await expect(page.getByText(/^Du liest die Dokumentation für Version/u)).toBeVisible()
+			await expect(page.getByRole('link', { name: 'Zur aktuellen Doku' })).toHaveAttribute(
+				'href',
+				/\/de\/docs$/u,
+			)
+
+			// The website's German pages are under /de/docs; an instance has only /docs
+			await expect(page.locator('a[href^="/de/"]')).toHaveCount(0)
+			await expect(
+				page.getByRole('article').locator('a[href^="/docs/install/reverse-proxy"]').first(),
+			).toBeVisible()
+
+			await page.getByRole('button', { name: 'Weitere Seitenaktionen' }).click()
+
+			const markdownUrl = await page
+				.getByRole('menuitem', { name: 'Als Markdown anzeigen' })
+				.getAttribute('href')
+
+			const markdown = await page.request.get(markdownUrl ?? '')
+			expect(markdown.headers()['content-language']).toBe('de')
+			expect(await markdown.text()).toContain('# Docker und Compose')
+			await page.keyboard.press('Escape')
+
+			await page.keyboard.press('ControlOrMeta+k')
+			await page.getByRole('combobox', { name: 'Dokumentation durchsuchen' }).fill('Schnellstart')
+			await expect(page.getByRole('option').first()).toHaveAttribute(
+				'href',
+				'/docs/getting-started/quick-start',
+			)
+		})
+
+		test('a language without docs reads them in English', async ({ page }) => {
+			await signInAsAdmin(page)
+			await page.goto('/docs/install/docker?hl=ar')
+			await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
+
+			const article = page.getByRole('article')
+			await expect(article.getByRole('heading', { name: 'Docker and Compose' })).toBeVisible()
+			await expect(article).toHaveAttribute('lang', 'en')
+			await expect(article).toHaveCSS('direction', 'ltr')
+
+			const markdown = await page.request.get('/docs/install/docker.md?hl=ar')
+			expect(markdown.headers()['content-language']).toBe('en')
 		})
 
 		test.describe('for a signed-in user who is not an admin', () => {
@@ -101,6 +163,8 @@ test.describe('documentation at /docs', () => {
 			}
 
 			expect(await cacheControlOf(page, '/docs')).not.toBe('private')
+			// Its language depends on the request, so a shared cache must not hand it to someone else.
+			expect(await cacheControlOf(page, '/docs/index.md')).toBe('no-store')
 
 			// An unknown page is a 404 here, not a redirect to sign in.
 			const missing = await page.goto('/docs/no-such-page')

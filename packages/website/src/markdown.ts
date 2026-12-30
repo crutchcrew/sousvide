@@ -5,7 +5,8 @@ import type { ShikiTransformer, ThemeRegistration } from 'shiki'
 import { visit } from 'unist-util-visit'
 import type { VFile } from 'vfile'
 
-import { DEFAULT_LOCALE, isLocale, t, type Locale } from './i18n'
+import { t } from './i18n'
+import { DEFAULT_LOCALE, isLocale, type Locale } from './i18n/locales'
 import { docsRoute, parseMarkdownLink, resolvePageSlug } from './routes'
 
 /*
@@ -26,8 +27,12 @@ function pageLocale(file: VFile): Locale {
 /*
  * Pages link to each other with relative `.md` links so the links work on GitHub. This turns them
  * into routes of the page's own locale, keeping the `#hash`. Other links stay as they are.
+ * `linkLocale` leads every page to that locale's routes instead: an instance has only `/docs`.
  */
-export function remarkRewriteLinks(): (tree: MdastRoot, file: VFile) => void {
+export function remarkRewriteLinks({ linkLocale }: { linkLocale?: Locale } = {}): (
+	tree: MdastRoot,
+	file: VFile,
+) => void {
 	return (tree, file) => {
 		const match = PAGE_PATH.exec(file.path)
 		const slug = match?.groups?.slug
@@ -37,7 +42,7 @@ export function remarkRewriteLinks(): (tree: MdastRoot, file: VFile) => void {
 			return
 		}
 
-		const locale: Locale = isLocale(localeName) ? localeName : DEFAULT_LOCALE
+		const locale = linkLocale ?? (isLocale(localeName) ? localeName : DEFAULT_LOCALE)
 
 		visit(tree, ['link', 'definition'], (node) => {
 			if (node.type !== 'link' && node.type !== 'definition') {

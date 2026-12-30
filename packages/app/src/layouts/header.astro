@@ -10,6 +10,7 @@ import { resolveAppearance } from '#/server/appearance'
 import { registrationState } from '#/server/auth'
 import { docsAccess } from '#/server/docs-access'
 
+import PrivateSessionIndicator from '#/components/private-session-indicator.svelte'
 import SearchInput from '#/components/search-input.astro'
 import UserMenu from '#/components/user-menu.svelte'
 
@@ -32,8 +33,8 @@ const inviteOnly = !user && registrationState() === 'invite'
  * Back for a visitor on the watch page, and none, so the padding edge, for a visitor elsewhere.
  */
 const foldedSearchLeft = user
-	? 'max-desktop:left-13 max-desktop:[body:has([data-header-tone=media])_&]:left-23'
-	: 'max-desktop:left-2 max-desktop:[body:has([data-header-tone=media])_&]:left-13'
+	? 'max-desktop:left-13 max-desktop:[body:has([data-watch-page])_&]:left-23'
+	: 'max-desktop:left-2 max-desktop:[body:has([data-watch-page])_&]:left-13'
 ---
 
 {/*
@@ -65,7 +66,7 @@ const foldedSearchLeft = user
 				href="/"
 				data-back
 				aria-label="Back"
-				class="hidden max-desktop:[body:has([data-header-tone=media])_&]:inline-flex"
+				class="hidden max-desktop:[body:has([data-watch-page])_&]:inline-flex"
 			>
 				<ArrowLeftIcon aria-hidden="true" class="size-5" />
 			</Button>
@@ -84,21 +85,24 @@ const foldedSearchLeft = user
 			</a>
 		</div>
 		<div class="flex items-center justify-center [body:has([data-search-hero])_&]:hidden">
-			{/* Below desktop the form opens over the row, from just right of the buttons before the logo to the right padding edge. */}
+			{/* Below desktop the form opens over the row, from just right of the buttons before the logo to the right padding edge, or to the private session's button there. */}
 			<SearchInput
 				id="header-search"
-				class={`group-data-search-open/header:flex max-desktop:absolute max-desktop:top-1/2 max-desktop:right-2 max-desktop:z-1 max-desktop:h-9 max-desktop:w-auto max-desktop:-translate-y-1/2 ${foldedSearchLeft}`}
+				class={`group-data-search-open/header:flex max-desktop:absolute max-desktop:top-1/2 max-desktop:right-2 max-desktop:z-1 max-desktop:h-9 max-desktop:w-auto max-desktop:-translate-y-1/2 max-desktop:group-has-[[data-private-session]_button]/header:right-12.5 ${foldedSearchLeft}`}
 			/>
 		</div>
 		<div
 			class:list={[
-				'col-start-3 flex items-center gap-1.5 justify-self-end max-desktop:group-data-search-open/header:hidden md:gap-2',
-				// The 40px avatar has 6px above and below, so it sits 2px further out than the 36px buttons.
-				user && 'max-desktop:-mr-0.5',
+				'col-start-3 flex items-center gap-1.5 justify-self-end md:gap-2',
+				// The 40px avatar has 6px above and below, so it sits 2px further out than the 36px buttons. The open search hides it.
+				user && 'max-desktop:group-not-data-search-open/header:-mr-0.5',
 			]}
 		>
 			{/* From tablet to desktop the watch page moves its video actions here (watch-bar.client.ts); empty everywhere else. */}
-			<div data-watch-bar class="hidden items-center tablet:max-desktop:not-empty:flex"></div>
+			<div
+				data-watch-bar
+				class="hidden items-center tablet:max-desktop:group-not-data-search-open/header:not-empty:flex"
+			></div>
 			{/* Below desktop the form folds into this toggle, placed beside the avatar; it stays hidden on hero-search pages with the form. */}
 			<Button
 				variant="ghost"
@@ -108,54 +112,60 @@ const foldedSearchLeft = user
 				aria-label="Search"
 				aria-controls="header-search"
 				aria-expanded="false"
-				class="group-data-search-open/header:invisible desktop:hidden [body:has([data-search-hero])_&]:hidden"
+				class="group-data-search-open/header:hidden desktop:hidden [body:has([data-search-hero])_&]:hidden"
 			>
 				<SearchIcon aria-hidden="true" class="size-5" />
 			</Button>
-			{user ? (
-				<>
-					{/* The account menu needs script to open; without it, this form is the way to sign out. */}
-					<noscript>
-						<form method="post" action="/signout">
-							<Button type="submit" variant="secondary">
-								Sign out
-							</Button>
-						</form>
-					</noscript>
-					<UserMenu
-						client:load
-						name={user.displayName}
-						handle={user.username}
-						scheme={scheme}
-						docs={docsAccess(user) === 'allow'}
-						themeStrings={themeStrings()}
-					>
-						<Avatar
-							size="sm"
-							src={user.avatarUrl}
-							name={user.displayName || user.username}
-							stored
-						/>
-					</UserMenu>
-				</>
-			) : (
-				<div class="flex gap-1.5 md:gap-2">
-					<Button
-						href="/signin"
-						variant={inviteOnly ? 'primary' : 'secondary'}
-						class="text-control-sm md:text-body"
-					>
-						Sign In
-					</Button>
-					<Button
-						href="/signup"
-						variant={inviteOnly ? 'secondary' : 'primary'}
-						class="text-control-sm md:text-body"
-					>
-						Sign Up
-					</Button>
-				</div>
-			)}
+			{/* Stays beside the open search: the tab never hides that it is private. */}
+			<div data-private-session class="contents">
+				<PrivateSessionIndicator client:load />
+			</div>
+			<div class="contents max-desktop:group-data-search-open/header:hidden">
+				{user ? (
+					<>
+						{/* The account menu needs script to open; without it, this form is the way to sign out. */}
+						<noscript>
+							<form method="post" action="/signout">
+								<Button type="submit" variant="secondary">
+									Sign out
+								</Button>
+							</form>
+						</noscript>
+						<UserMenu
+							client:load
+							name={user.displayName}
+							handle={user.username}
+							scheme={scheme}
+							docs={docsAccess(user) === 'allow'}
+							themeStrings={themeStrings()}
+						>
+							<Avatar
+								size="sm"
+								src={user.avatarUrl}
+								name={user.displayName || user.username}
+								stored
+							/>
+						</UserMenu>
+					</>
+				) : (
+					<div class="flex gap-1.5 md:gap-2">
+						<Button
+							href="/signin"
+							variant={inviteOnly ? 'primary' : 'secondary'}
+							class="text-control-sm md:text-body"
+						>
+							Sign In
+						</Button>
+						<Button
+							href="/signup"
+							variant={inviteOnly ? 'secondary' : 'primary'}
+							class="text-control-sm md:text-body"
+						>
+							Sign Up
+						</Button>
+					</div>
+				)}
+			</div>
 		</div>
 	</div>
 </header>
@@ -273,7 +283,7 @@ const foldedSearchLeft = user
 		if (
 			isSearchOpen() &&
 			event.target instanceof Element &&
-			!event.target.closest('#header-search')
+			!event.target.closest('#header-search, [data-private-session]')
 		) {
 			setSearchOpen(false)
 		}

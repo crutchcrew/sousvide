@@ -2,8 +2,7 @@ import { getHashtagPage } from '#/features/search/server/hashtag'
 import { invidiousSearch } from '#/features/search/server/search.invidious'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { INVIDIOUS_JSON, invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 
 /* Crystal's to_i? ignores malformed numbers instead of failing, and so does upstream's route. */
 function lenientPage(url: URL): number {
@@ -14,12 +13,7 @@ function lenientPage(url: URL): number {
 
 export const GET = invidiousRoute(
 	{ access: 'instance' },
-	async (ctx: {
-		request: Request
-		url: URL
-		params: { tag?: string }
-		locals: { user: User | null }
-	}) => {
+	async (ctx: InvidiousRouteContext<'tag'>) => {
 		try {
 			const items = await getHashtagPage(ctx.params.tag ?? '', lenientPage(ctx.url))
 

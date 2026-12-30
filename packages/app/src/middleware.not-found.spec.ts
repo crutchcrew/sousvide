@@ -1,32 +1,10 @@
-import { beforeAll, describe, expect, it, mock } from 'bun:test'
-
-import { defineMiddleware } from 'astro/middleware'
+import { beforeAll, describe, expect, it } from 'bun:test'
 
 import { openAppSession } from '#/server/auth/session'
 import { db } from '#/server/db'
 import { userRowFactory } from '#tests/factories/user'
 import { apiContextStub } from '#tests/setup/astro'
-
-import type * as middleware from './middleware'
-
-async function loadMiddleware(): Promise<typeof middleware> {
-	// Suppress process signal registration while importing the real request lifecycle.
-	const previousLifecycle = globalThis.sousvideLifecycle
-
-	globalThis.sousvideLifecycle ??= {
-		draining: false,
-		inFlight: 0,
-		shutdown: async () => {
-			await Promise.resolve()
-		},
-	}
-
-	const loaded = await import('./middleware')
-
-	globalThis.sousvideLifecycle = previousLifecycle
-
-	return loaded
-}
+import { loadMiddleware, mockMiddlewareModules } from '#tests/setup/middleware'
 
 /** What the middleware answers a request no route matches: Astro hands it the not-found page. */
 async function unmatched(path: string, method = 'GET', headers: HeadersInit = {}) {
@@ -61,13 +39,7 @@ async function signedIn() {
 }
 
 describe('middleware for a path the native API does not have', () => {
-	beforeAll(async () => {
-		await mock.module('astro:middleware', () => ({ defineMiddleware }))
-
-		await mock.module('./jobs', () => ({}))
-
-		await mock.module('./server/jobs', () => ({}))
-	})
+	beforeAll(mockMiddlewareModules)
 
 	it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])(
 		'answers a signed-in %s with the 404 envelope',

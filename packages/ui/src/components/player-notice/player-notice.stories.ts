@@ -15,7 +15,7 @@ export const UpcomingStream = story({
 	description: 'The upcoming-stream notice from PageWatchUpcoming at 390, 768 and 1440 px.',
 	args: {
 		title: 'Upcoming stream',
-		headline: formatCountdown(scheduledAt, now),
+		headline: `Starts in ${formatCountdown(scheduledAt, 'en', now)}`,
 		description: 'Sunday, October 12, 2026 at 6:00 PM UTC',
 		poster: '/social-preview.png',
 		icon: 'clock',

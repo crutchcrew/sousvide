@@ -95,23 +95,37 @@ Interface text lives in `packages/app/messages`, one file per language. English 
   (`{name}`), in ICU MessageFormat. Never join messages or add an "s" to one: other languages order
   words differently.
 - **Plurals** are ICU plurals whose every form is a whole sentence:
-  `{count, plural, one {# video saved} other {# videos saved}}`. A translation has every form its
-  language needs.
+  `{count, plural, one {{number} video saved} other {{number} videos saved}}`. A translation has every form its
+  language needs. `count` picks the form and `number` is what the reader sees; `exactCount(1234)` ("1,234") and
+  `compactCount(1234)` ("1.2K") in `#/server/i18n/format` give both.
+- **Numbers, dates and ages** come from `#/server/i18n/format`, which knows the request's language and the
+  viewer's time zone. The browser reports its zone in the `sousvide:timezone` cookie; until then it is UTC. Never
+  call `toLocaleDateString()` or an `Intl` formatter with a fixed or missing language.
 - **On the server**, call the message:
   `import * as m from '#/server/i18n/paraglide/messages'`, then `m.not_found_title()`. It renders in the
   language of the request, which `getLocale()` in `#/server/i18n/paraglide/runtime` returns.
 - **Islands get strings as props** from the `.astro` file that renders them, and never import messages: that
-  would ship every language to the browser, and lint refuses it. For a count that changes in the browser,
-  pass the sentence for each plural category and pick one with `Intl.PluralRules`.
+  would ship every language to the browser, and lint refuses it. Format numbers and dates on the server too, so
+  that hydration can't change them. For a count that changes in the browser, pass
+  `pluralMessage(m.videos_count)` and write it with `exactText` from `#/lib/plural`, which has the language.
 - **Server islands and `/partials/`** are separate requests, without the page's `?hl=`. They follow the
   account, the cookie and the browser.
 - **A new language** is a file named by its BCP 47 tag, listed in `project.inlang/settings.json`. Chinese is
   `zh-Hans` and `zh-Hant`; region tags such as `zh-CN` lead there. Nobody sees the language until it's also
   in the allow-list, `src/server/i18n/offered-locales.ts`. A message it lacks falls back to the shorter tag
   (`pt-BR` → `pt`), then English.
+- **Test-only languages:** every compile generates `en-XA` (accented and longer) and `en-XB` (mirrored, right
+  to left) from `en.json`. They are never offered to readers, and `bun run dev` refreshes them
+  only when it starts. `tests/e2e/pseudo-locale.spec.ts` opens pages in
+  `en-XA`, on every pull request, and fails on text that isn't from the catalog and on sideways overflow. When
+  you move a page's text to the catalog, add the page to the spec's list, or delete the part you
+  translated from its `untranslated` list.
+- **Text from YouTube or a user**, such as a video title, isn't translated: put `data-upstream` on its element, so
+  that spec skips it. Inside a message, pass it as a parameter.
 
 `bun run check` fails on a call to an unknown message, a missing or misspelled parameter, a translation
-of a message English doesn't have, and a translation with other parameters or missing plural forms. The
+of a message English doesn't have, invalid ICU syntax, a translation with other parameters or missing plural
+forms, and an English message that nothing calls as `m.key`. The
 messages are compiled into `src/server/i18n/paraglide`, which git ignores: `dev`, `build`, `check` and
 `test` do it, and `bun run i18n:compile` in `packages/app` does it alone, for `bun test` or an editor.
 

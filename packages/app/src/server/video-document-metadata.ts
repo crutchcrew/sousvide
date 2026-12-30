@@ -96,7 +96,8 @@ export function withVideoInfo(document: VideoDocument, info: VideoInfo | null): 
 		return document
 	}
 
-	const published = isoOrNull(info.publishedAt)
+	const instant = isoOrNull(info.publishedAt)
+	const published = info.publishedDayOnly ? (instant?.slice(0, 10) ?? null) : instant
 
 	return {
 		...document,

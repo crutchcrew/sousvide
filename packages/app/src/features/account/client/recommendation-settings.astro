@@ -5,7 +5,11 @@ import { EmptyState } from '@sousvide/ui/empty-state'
 import { countRedundantExclusions } from '#/server/aislist-exclusions'
 import { config } from '#/server/config'
 import { listBlockedChannels, listNotInterestedVideos } from '#/server/hidden'
+import { exactCount } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
 import type { User } from '#/server/user'
+
+import SearchSuggestionsSetting from '#/components/search-suggestions-setting.svelte'
 
 import AiChannelsSetting from './ai-channels-setting.svelte'
 import HistorySettings from './history-settings.svelte'
@@ -70,6 +74,16 @@ const redundant = countRedundantExclusions(user)
 			savePlayerPosition={user.preferences.savePlayerPosition}
 		/>
 	</section>
+	<section aria-labelledby="recs-search-heading" class="flex flex-col gap-2">
+		<h2 id="recs-search-heading" class="text-body-lg font-medium">
+			Search
+		</h2>
+		<SearchSuggestionsSetting
+			client:load
+			authenticated
+			enabled={user.preferences.searchSuggestions}
+		/>
+	</section>
 	<p class="text-body leading-normal text-muted-foreground">
 		Videos and channels you've asked sousvide not to recommend. Removing one lets it come back into
 		recommendations. Your subscriptions are never affected.
@@ -81,8 +95,7 @@ const redundant = countRedundantExclusions(user)
 		{redundant > 0 && (
 			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 				<p class="min-w-0 flex-1 basis-60 text-body leading-normal text-muted-foreground">
-					{redundant === 1 ? '1 channel here is' : `${redundant} channels here are`} on the AiSList,
-					which already keeps {redundant === 1 ? 'it' : 'them'} out of your recommendations.
+					{m.aislist_already_excluded(exactCount(redundant))}
 				</p>
 				<Button
 					variant="secondary"

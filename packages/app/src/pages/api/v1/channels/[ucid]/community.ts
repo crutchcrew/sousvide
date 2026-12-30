@@ -2,18 +2,12 @@ import { getCommunityPage } from '#/features/search/server/community'
 import { communityJson } from '#/features/search/server/community.invidious'
 import { siteOrigin } from '#/server/csrf'
 import { queryString } from '#/server/http'
-import { INVIDIOUS_JSON, invidiousRoute } from '#/server/invidious/http'
-import type { User } from '#/server/user'
+import { INVIDIOUS_JSON, invidiousRoute, type InvidiousRouteContext } from '#/server/invidious/http'
 import { isChannelId } from '#/server/youtube'
 
 export const GET = invidiousRoute(
 	{ access: 'instance' },
-	async (ctx: {
-		request: Request
-		url: URL
-		params: { ucid?: string }
-		locals: { user: User | null }
-	}) => {
+	async (ctx: InvidiousRouteContext<'ucid'>) => {
 		const { ucid } = ctx.params
 
 		if (!isChannelId(ucid)) {

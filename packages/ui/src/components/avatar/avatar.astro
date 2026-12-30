@@ -18,9 +18,20 @@ type Props = (
 	 * When the avatar URL points to a stored image, it is served as is, without re-encoding.
 	 */
 	stored?: boolean
+	/** What a link without a `name` is called. */
+	fallbackLabel?: string
 }
 
-const { src, name = '', href, size = 'md', class: className, stored, ...restProps } = Astro.props
+const {
+	src,
+	name = '',
+	href,
+	size = 'md',
+	class: className,
+	stored,
+	fallbackLabel = 'Profile',
+	...restProps
+} = Astro.props
 
 const Tag = href ? 'a' : 'span'
 
@@ -32,7 +43,7 @@ const sizePx = getPixelSize(size)
 <Tag
 	{...restProps}
 	href={href || undefined}
-	aria-label={href ? name || 'Profile' : undefined}
+	aria-label={href ? name || fallbackLabel : undefined}
 	title={href ? name : undefined}
 	aria-hidden={href ? undefined : 'true'}
 	data-slot="avatar"
