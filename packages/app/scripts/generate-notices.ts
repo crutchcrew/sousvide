@@ -88,6 +88,11 @@ async function packageDirectory(name: string, dir: string): Promise<string | nul
 	return parent === dir ? null : packageDirectory(name, parent)
 }
 
+/* The `//` lines a source file starts with, as plain text. */
+function leadingComment(source: string | null): string | null {
+	return source?.match(/^(?:\/\/.*\n)+/u)?.[0].replaceAll(/^\/\/ ?/gmu, '') ?? null
+}
+
 async function collectEntry(name: string, from: string): Promise<Entry | null> {
 	const nmDir = await packageDirectory(name, from)
 
@@ -96,7 +101,12 @@ async function collectEntry(name: string, from: string): Promise<Entry | null> {
 	}
 
 	const pkg = await readPkg(nmDir)
-	const licenseText = await findFile(nmDir, ['LICENSE', 'LICENSE.txt', 'LICENSE.md'])
+
+	const licenseText =
+		(await findFile(nmDir, ['LICENSE', 'LICENSE.txt', 'LICENSE.md'])) ??
+		// @bufbuild/protobuf has no license file: its BSD text heads the source that is under it
+		leadingComment(await readFile(join(nmDir, 'dist/esm/wire/varint.js')))
+
 	const noticeText = await findFile(nmDir, ['NOTICE', 'NOTICE.txt', 'NOTICE.md'])
 
 	return {
@@ -138,20 +148,29 @@ for (const [dep, packageDir] of [...directDeps].toSorted(([a], [b]) => a.localeC
 	}
 }
 
-// Include ArkType's runtime dependencies. Never list platform-specific packages: each machine installs only its own.
-const transitiveDeps = ['@ark/schema', '@ark/util', 'arkregex']
+/*
+ * Runtime dependencies of these packages: ArkType's, and those the build compiles into the server with youtubei.js.
+ * Never list platform-specific packages: each machine installs only its own.
+ */
+const transitiveDeps = {
+	arktype: ['@ark/schema', '@ark/util', 'arkregex'],
+	'youtubei.js': ['@bufbuild/protobuf', 'meriyah'],
+}
 
-const arktypeDir = await packageDirectory('arktype', webDir)
+for (const [parent, deps] of Object.entries(transitiveDeps)) {
+	// oxlint-disable-next-line eslint/no-await-in-loop
+	const parentDir = await packageDirectory(parent, webDir)
 
-invariant(arktypeDir !== null, 'arktype is not installed')
+	invariant(parentDir !== null, () => `${parent} is not installed`)
 
-for (const dep of transitiveDeps) {
-	if (!entries.some((e) => e.name === dep)) {
-		// oxlint-disable-next-line eslint/no-await-in-loop
-		const entry = await collectEntry(dep, arktypeDir)
+	for (const dep of deps) {
+		if (!entries.some((e) => e.name === dep)) {
+			// oxlint-disable-next-line eslint/no-await-in-loop
+			const entry = await collectEntry(dep, parentDir)
 
-		if (entry) {
-			entries.push(entry)
+			if (entry) {
+				entries.push(entry)
+			}
 		}
 	}
 }
