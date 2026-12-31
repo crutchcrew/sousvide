@@ -43,23 +43,26 @@ test.describe('video card thumbnails', () => {
 		})
 	})
 
-	for (const { path, wide, chosen } of [
-		{ path: '/', wide: 1920, chosen: 480 },
-		{ path: '/feed/subscriptions', wide: 2560, chosen: 640 },
-	]) {
-		test(`are never smaller than the card on ${path}, nor much larger on a wide screen`, async ({
-			page,
-		}) => {
-			for (const width of [390, 1000, 1300, 1600, 1920]) {
+	for (const path of ['/', '/feed/subscriptions']) {
+		for (const width of [390, 1000, 1300, 1600, 1920]) {
+			test(`are never smaller than the card on ${path} at ${width} px`, async ({ page }) => {
 				await page.setViewportSize({ width, height: 800 })
 				await page.goto(path)
-				const thumbnail = await firstThumbnail(page)
-				expect(thumbnail.chosen, `at ${width} px`).toBeGreaterThanOrEqual(thumbnail.shown)
-			}
+				const { shown, chosen } = await firstThumbnail(page)
+				expect(chosen).toBeGreaterThanOrEqual(shown)
+			})
+		}
+	}
 
-			await page.setViewportSize({ width: wide, height: 800 })
+	for (const { path, width, expected } of [
+		{ path: '/', width: 1920, expected: 480 },
+		{ path: '/feed/subscriptions', width: 2560, expected: 640 },
+	]) {
+		test(`are not much larger than the card on ${path} on a wide screen`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 800 })
 			await page.goto(path)
-			expect((await firstThumbnail(page)).chosen).toBe(chosen)
+			const { chosen } = await firstThumbnail(page)
+			expect(chosen).toBe(expected)
 		})
 	}
 
