@@ -32,13 +32,20 @@ const videos = await withDeArrowTitles(
 if (user && feedItems.length > 0 && !privateSession) {
 	scheduleImpressions(user, feedItems)
 }
+
+/*
+ * The widths of `FeedGrid`. An open push sidebar puts its fourth column off until 1856 px; below that
+ * the three-column width is right with the sidebar, and only larger than needed without.
+ */
+const thumbnailSizes =
+	'(min-width: 1856px) 376px, (min-width: 1600px) calc((100vw - 21rem) / 3), (min-width: 1000px) calc((100vw - 5rem) / 3), (min-width: 768px) calc((100vw - 4rem) / 2), calc(100vw - 2rem)'
 ---
 
 <FeedFreshnessNotice />
 {videos.length > 0 ? (
 	<FeedGrid data-feed-grid data-private={privateSession || undefined}>
 		{videos.map((video, i) => (
-			<VideoCard video={video} eager={i < 6} />
+			<VideoCard video={video} eager={i < 6} sizes={thumbnailSizes} />
 		))}
 	</FeedGrid>
 ) : (

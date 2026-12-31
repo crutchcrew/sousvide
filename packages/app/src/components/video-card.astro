@@ -31,6 +31,8 @@ interface Props {
 	/** Thumbnail RGB triplet; otherwise sampled from the loaded image, with a tonal fallback. */
 	tint?: string | null
 	orientation?: ComponentProps<typeof Thumbnail>['orientation']
+	/** The `sizes` of a landscape thumbnail, in a grid other than two and then three columns. */
+	sizes?: string
 }
 
 const {
@@ -42,6 +44,7 @@ const {
 	menuOpen = false,
 	tint,
 	orientation,
+	sizes = '(min-width: 1600px) 507px, (min-width: 1280px) calc((100vw - 5rem) / 3), (min-width: 768px) calc((100vw - 4rem) / 2), calc(100vw - 2rem)',
 } = Astro.props
 
 const portrait = orientation === 'portrait'
@@ -73,19 +76,10 @@ const thumbnail =
 			)
 		: undefined
 
-/*
- * Eager cards belong to the feed. A pushed sidebar delays its fourth column until 1856 px.
- * Lazy cards also appear in three-column channel grids and 448 px community attachments:
- * auto uses their rendered width, with a fallback large enough for all those layouts.
- */
-const landscapeSizes = eager
-	? '(min-width: 1856px) 376px, (min-width: 1600px) calc((100vw - 21rem) / 3), (min-width: 1000px) calc((100vw - 5rem) / 3), (min-width: 768px) calc((100vw - 4rem) / 2), calc(100vw - 2rem)'
-	: 'auto, (min-width: 1600px) calc((1600px - 5rem) / 3), (min-width: 1024px) max(448px, calc((100vw - 5rem) / 3)), (min-width: 768px) max(448px, calc((100vw - 4rem) / 2)), calc(100vw - 2rem)'
-
 /* Portrait cards sit in the shorts grid: two to six a row. */
 const thumbnailSizes = portrait
 	? '(min-width: 1280px) calc((100vw - 8rem) / 6), (min-width: 1024px) calc((100vw - 7rem) / 5), (min-width: 768px) calc((100vw - 6rem) / 4), (min-width: 640px) calc((100vw - 5rem) / 3), calc((100vw - 3rem) / 2)'
-	: landscapeSizes
+	: sizes
 
 /* Hq720 only exists for uploads of 720p and up; hqdefault (480x360) exists for every video.
    The client script swaps to it when hq720 fails to load. A short's hqdefault pillarboxes its

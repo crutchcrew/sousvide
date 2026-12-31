@@ -1,22 +1,32 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 import { feedCardFactory } from '#tests/factories/feed-card'
 
 import { openE2eDb, openSidebar, ownAddress, signUp, subscribeTo } from './setup/helpers'
 
-test.describe('video card thumbnails', () => {
-	test.use({ viewport: { width: 1000, height: 800 }, deviceScaleFactor: 1 })
+/** The width of the first card's thumbnail, and of the image the browser chose for it. */
+async function firstThumbnail(page: Page) {
+	const image = page.locator('[data-slot="video-card"] img[data-slot="image"]').first()
+	await expect
+		.poll(async () => image.evaluate((element: HTMLImageElement) => element.currentSrc))
+		.not.toBe('')
 
-	test('sizes landscape thumbnails for the desktop grid and its capped width, including a pushed sidebar', async ({
-		page,
-	}) => {
+	return image.evaluate((element: HTMLImageElement) => ({
+		shown: Math.floor(element.getBoundingClientRect().width),
+		chosen: Number(new URL(element.currentSrc).searchParams.get('w')),
+	}))
+}
+
+test.describe('video card thumbnails', () => {
+	test.use({ deviceScaleFactor: 1 })
+
+	test.beforeEach(async ({ page }) => {
 		await ownAddress(page)
 		const user = await signUp(page)
-		const videos = feedCardFactory.buildList(8)
 		using db = openE2eDb()
 		const now = Date.now()
 
-		for (const video of videos) {
+		for (const video of feedCardFactory.buildList(8)) {
 			const channelId = video.channel.id ?? ''
 			subscribeTo(user.username, channelId)
 			db.query(
@@ -24,44 +34,42 @@ test.describe('video card thumbnails', () => {
 			).run(video.id, channelId, video.title, now - 3_600_000, now)
 		}
 
-		/* Keep image selection real while serving the pixels locally, without asking YouTube. */
+		// The browser picks a size as it always does, but the pixels come from here, not from YouTube.
 		await page.route('**/_image?**', async (route) => {
 			await route.fulfill({
 				contentType: 'image/svg+xml',
 				body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"/>',
 			})
 		})
-		await page.goto('/feed/subscriptions')
+	})
 
-		const images = page.locator('[data-slot="video-card"] img[data-slot="image"]')
-		await expect(images).toHaveCount(8)
-		const eager = images.first()
-		await expect
-			.poll(async () =>
-				eager.evaluate((image: HTMLImageElement) =>
-					new URL(image.currentSrc).searchParams.get('w'),
-				),
-			)
-			.toBe('320')
+	for (const { path, wide, chosen } of [
+		{ path: '/', wide: 1920, chosen: 480 },
+		{ path: '/feed/subscriptions', wide: 2560, chosen: 640 },
+	]) {
+		test(`are never smaller than the card on ${path}, nor much larger on a wide screen`, async ({
+			page,
+		}) => {
+			for (const width of [390, 1000, 1300, 1600, 1920]) {
+				await page.setViewportSize({ width, height: 800 })
+				await page.goto(path)
+				const thumbnail = await firstThumbnail(page)
+				expect(thumbnail.chosen, `at ${width} px`).toBeGreaterThanOrEqual(thumbnail.shown)
+			}
 
-		await page.setViewportSize({ width: 1920, height: 800 })
-		await expect
-			.poll(async () =>
-				eager.evaluate((image: HTMLImageElement) =>
-					new URL(image.currentSrc).searchParams.get('w'),
-				),
-			)
-			.toBe('480')
-		await expect(images.nth(6)).toHaveAttribute('sizes', /^auto,/u)
+			await page.setViewportSize({ width: wide, height: 800 })
+			await page.goto(path)
+			expect((await firstThumbnail(page)).chosen).toBe(chosen)
+		})
+	}
 
-		await openSidebar(page)
+	test('are never smaller than the card beside an open sidebar', async ({ page }) => {
 		await page.setViewportSize({ width: 1800, height: 800 })
-		await expect
-			.poll(async () =>
-				eager.evaluate((image: HTMLImageElement) =>
-					new URL(image.currentSrc).searchParams.get('w'),
-				),
-			)
-			.toBe('640')
+		await page.goto('/')
+		await openSidebar(page)
+		await page.reload()
+		const thumbnail = await firstThumbnail(page)
+		expect(thumbnail.shown).toBeGreaterThan(400)
+		expect(thumbnail.chosen).toBeGreaterThanOrEqual(thumbnail.shown)
 	})
 })
