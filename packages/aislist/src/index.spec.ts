@@ -90,6 +90,21 @@ describe('aislist', () => {
 
 			expect(readChannels(csv)).toEqual(new Map([[aliceId, '@alice']]))
 		})
+
+		it('reads the JSON list without handles and skips entries that are not channel ids', () => {
+			const json = JSON.stringify({ count: 3, channelIds: [aliceId, bobId, 'UCnope'] })
+
+			expect(readChannels(json)).toEqual(
+				new Map([
+					[aliceId, null],
+					[bobId, null],
+				]),
+			)
+		})
+
+		it('throws on JSON without a list of channel ids', () => {
+			expect(() => readChannels('{"message":"Not found"}')).toThrow('channelIds')
+		})
 	})
 
 	describe('bundledAislist', () => {
@@ -106,6 +121,17 @@ describe('aislist', () => {
 			expect(load.source).toBe('download')
 			expect(load.channels.size).toBe(MIN_CHANNELS)
 			expect(stub.requested).toEqual([AISLIST_CSV_URL])
+		})
+
+		it('downloads the JSON list from the given url', async () => {
+			const url = 'https://lists.example/blocklist.json'
+			const channelIds = [...readChannels(fullList).keys()]
+			const stub = respondWith(JSON.stringify({ channelIds }))
+			const load = await loadAislist({ url, fetch: stub.fetch })
+
+			expect(load.source).toBe('download')
+			expect([...load.channels.keys()]).toEqual(channelIds)
+			expect(stub.requested).toEqual([url])
 		})
 
 		it('throws on a failed download without a fallback', async () => {

@@ -1,3 +1,5 @@
+import { type } from 'arktype'
+
 import bundledCsv from '../data/aislist.csv?raw'
 import { AISLIST_CSV_URL, CHANNEL_ID_PATTERN, MIN_CHANNELS } from './constants'
 
@@ -10,8 +12,8 @@ export interface AislistRow {
 	channelId: string | null
 }
 
-/** Channel id → handle, for the rows whose channel id is resolved. */
-export type AislistChannels = Map<string, string>
+/** Channel id → handle, for the channels whose id is known. The JSON list has no handles, so they are null. */
+export type AislistChannels = Map<string, string | null>
 
 export type AislistLoad =
 	| { source: 'download'; channels: AislistChannels }
@@ -20,6 +22,8 @@ export type AislistLoad =
 const FETCH_TIMEOUT_MS = 30_000
 
 const CSV_HEADER = 'handle,channelId'
+
+const jsonList = type('string.json.parse').to({ channelIds: 'string[]' })
 
 /*
  * Reads the two-column CSV. Handles and ids never contain commas or quotes, so a row that
@@ -61,8 +65,15 @@ export function toCsv(rows: AislistRow[]): string {
 	return `${[CSV_HEADER, ...lines].join('\n')}\n`
 }
 
+/** The channels of the JSON list the Worker publishes. Entries that aren't channel ids are skipped. */
+function readJsonChannels(json: string): AislistChannels {
+	const { channelIds } = jsonList.assert(json)
+
+	return new Map(channelIds.flatMap((id) => (CHANNEL_ID_PATTERN.test(id) ? [[id, null]] : [])))
+}
+
 /** The resolved channels of a CSV; a channel listed twice keeps its first handle. */
-export function readChannels(csv: string): AislistChannels {
+function readCsvChannels(csv: string): AislistChannels {
 	const channels: AislistChannels = new Map()
 
 	for (const row of parseCsv(csv)) {
@@ -72,6 +83,14 @@ export function readChannels(csv: string): AislistChannels {
 	}
 
 	return channels
+}
+
+/**
+ * The channels of a downloaded list, JSON or CSV. The body tells them apart: a CSV row starts with a
+ * handle or a channel id, never with a brace.
+ */
+export function readChannels(list: string): AislistChannels {
+	return list.trimStart().startsWith('{') ? readJsonChannels(list) : readCsvChannels(list)
 }
 
 /** The list committed with this package, bundled into whatever imports it. */
@@ -84,7 +103,7 @@ async function download(
 	url: string,
 ): Promise<AislistChannels> {
 	const response = await fetchList(url, {
-		headers: { accept: 'text/csv', 'user-agent': 'sousvide' },
+		headers: { accept: 'application/json, text/csv', 'user-agent': 'sousvide' },
 		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 	})
 
