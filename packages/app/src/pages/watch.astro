@@ -14,6 +14,7 @@ import WatchDescription from '#/features/player/client/watch-description.astro'
 import WatchFocus from '#/features/player/client/watch-focus.astro'
 import WatchHeader from '#/features/player/client/watch-header.astro'
 import WatchPlayer from '#/features/player/client/watch-player.svelte'
+import { playerSpecJson, watchPlayerSpec } from '#/features/player/player-spec'
 import { watchShareMeta } from '#/features/player/server/share-meta'
 import { mintTicket } from '#/features/player/server/ticket-gate'
 import { loadWatchDocument } from '#/features/player/server/watch-document'
@@ -144,11 +145,6 @@ if (
 	error = 'time'
 }
 
-/* Account users persist to the server; guests keep browser positions. */
-const savesPosition = user
-	? user.preferences.watchHistory && user.preferences.savePlayerPosition
-	: true
-
 /* What stands in for the player when there is nothing to play yet. */
 const scheduledAt =
 	video?.type === 'livestream' && video.live?.upcoming === true && video.live.scheduledAt !== null
@@ -165,6 +161,12 @@ const plays = !error && !membersOnly && scheduledAt === null
 const ticket = plays
 	? mintTicket({ request: Astro.request, user, clientAddress: Astro.clientAddress }, videoId)
 	: null
+
+const playerSpec = plays && watch ? watchPlayerSpec(watch, user, ticket) : null
+
+if (playerSpec && startTime !== null) {
+	playerSpec.spec.startTime = Number(startTime)
+}
 ---
 
 <Layout
@@ -224,7 +226,7 @@ const ticket = plays
 					>
 						<ClockIcon slot="icon" class="size-3.5 stroke-2" aria-hidden="true" />
 					</PlayerNotice>
-				) : (
+				) : playerSpec ? (
 					<>
 						{/* Auto margins centre the fixed wrapper without intercepting the in-page fullscreen root. */}
 						<div
@@ -232,40 +234,18 @@ const ticket = plays
 							class="relative h-[min(calc(100vh-200px),calc(56.25vw+3px))] w-full shrink-0 group-data-[watch-focus=on]/watch:fixed group-data-[watch-focus=on]/watch:inset-0 group-data-[watch-focus=on]/watch:z-41 group-data-[watch-focus=on]/watch:my-auto group-data-[watch-focus=on]/watch:h-[calc(56.25vw+3px)] group-data-[watch-focus=on]/watch:max-h-full"
 						>
 							{/* The client-only player renders nothing on the server, so this wrapper reserves its box. */}
-							<WatchPlayer
-								client:only="svelte"
-								spec={{
-									videoId: watch.id,
-									type: video.type,
-									title: video.title,
-									poster: video.thumbnails.maxresdefault,
-									storyboard: video.storyboard,
-									heatmap: video.heatmap,
-									captions: video.captions,
-									/* Left out rather than undefined, which an island's props turn into null. */
-									...(startTime !== null && { startTime: Number(startTime) }),
-									resumePosition: savesPosition ? (watch.viewer?.progress ?? null) : null,
-								}}
-								recordHistory={user?.preferences.watchHistory ?? false}
-								isAuthenticated={user !== null}
-								ticket={ticket}
-								locale={getLocale()}
-								savePosition={savesPosition}
-								chapters={video.chapters}
-								seekStep={preferences.seekStep}
-								keyboardShortcuts={preferences.keyboardShortcuts}
-								autoplay={preferences.autoplay}
-								quality={preferences.quality}
-								cellularQuality={preferences.cellularQuality}
-								minimumQuality={preferences.minimumQuality}
-								playbackDiagnostics={user?.preferences.playbackDiagnostics ?? false}
-								sponsorblock={preferences.sponsorblock ? preferences.sponsorblockCategories : null}
-								segmentsOnHover={preferences.sponsorblockSegmentsOnHover}
-							/>
+							<WatchPlayer client:only="svelte" {...playerSpec} locale={getLocale()} />
 						</div>
+						{/* The player's input as data, for what outlives the page and can't take its props. */}
+						<script
+							is:inline
+							type="application/json"
+							data-player-spec
+							set:html={playerSpecJson(playerSpec)}
+						/>
 						<WatchFocus />
 					</>
-				)}
+				) : null}
 
 				{/* Visibility takes the content out of the tab order when the backdrop finishes fading in. */}
 				<div class="relative z-1 mx-auto w-full max-w-5xl px-gutter pb-6 transition-[visibility] duration-normal group-data-[watch-focus=on]/watch:invisible group-data-[watch-focus=on]/watch:[opacity:calc(1-var(--watch-focus-progress,0)*0.5)] group-data-[watch-focus=pulling]/watch:[opacity:calc(1-var(--watch-focus-progress,0)*0.5)] motion-safe:group-data-[watch-focus=on]/watch:[translate:0_calc(var(--watch-focus-progress,0)*3rem)] motion-safe:group-data-[watch-focus=pulling]/watch:[translate:0_calc(var(--watch-focus-progress,0)*3rem)] motion-reduce:transition-none">

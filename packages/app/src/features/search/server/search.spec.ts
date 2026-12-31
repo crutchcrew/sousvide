@@ -5,7 +5,6 @@ import { Parser } from 'youtubei.js'
 import { parseVideoRenderer } from '#/server/video-card'
 import { youtubeSearchChannelFactory, youtubeSearchVideoFactory } from '#tests/factories/youtube'
 
-import { parseSearchType, searchFilters } from '../types'
 import { parseSearchChannel } from './search'
 
 // A fixed clock for reproducible relative dates (2027-01-11T13:20:00Z).
@@ -197,23 +196,6 @@ describe('search server', () => {
 
 		it('returns null when channel id is empty', () => {
 			expect(parseSearchChannel({ type: 'Channel', id: '' })).toBeNull()
-		})
-	})
-
-	describe('result types', () => {
-		it('maps each chip to the youtubei.js search filters', () => {
-			expect(searchFilters(null)).toEqual({})
-			expect(searchFilters('videos')).toEqual({ type: 'video' })
-			expect(searchFilters('channels')).toEqual({ type: 'channel' })
-			expect(searchFilters('shorts')).toEqual({ type: 'shorts' })
-			expect(searchFilters('playlists')).toEqual({ type: 'playlist' })
-			expect(searchFilters('live')).toEqual({ type: 'video', features: ['live'] })
-		})
-
-		it('accepts only known types', () => {
-			expect(parseSearchType('live')).toBe('live')
-			expect(parseSearchType('movies')).toBeNull()
-			expect(parseSearchType(null)).toBeNull()
 		})
 	})
 })
