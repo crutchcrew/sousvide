@@ -93,6 +93,19 @@ function leadingComment(source: string | null): string | null {
 	return source?.match(/^(?:\/\/.*\n)+/u)?.[0].replaceAll(/^\/\/ ?/gmu, '') ?? null
 }
 
+/* It has no license file. Its own sources start with Buf's notice, and one from Google with a BSD license. */
+async function protobufLicense(nmDir: string): Promise<string> {
+	const [buf, google] = await Promise.all(
+		['create.js', 'wire/varint.js'].map(async (path) =>
+			leadingComment(await readFile(join(nmDir, 'dist/esm', path))),
+		),
+	)
+
+	invariant(buf !== null && google !== null, 'The license notices of @bufbuild/protobuf moved')
+
+	return `${buf}\nThe Apache License 2.0 is in this file in full, under the packages it alone applies to.\n\n---\n\n${google}`
+}
+
 async function collectEntry(name: string, from: string): Promise<Entry | null> {
 	const nmDir = await packageDirectory(name, from)
 
@@ -104,8 +117,7 @@ async function collectEntry(name: string, from: string): Promise<Entry | null> {
 
 	const licenseText =
 		(await findFile(nmDir, ['LICENSE', 'LICENSE.txt', 'LICENSE.md'])) ??
-		// @bufbuild/protobuf has no license file: its BSD text heads the source that is under it
-		leadingComment(await readFile(join(nmDir, 'dist/esm/wire/varint.js')))
+		(name === '@bufbuild/protobuf' ? await protobufLicense(nmDir) : null)
 
 	const noticeText = await findFile(nmDir, ['NOTICE', 'NOTICE.txt', 'NOTICE.md'])
 
