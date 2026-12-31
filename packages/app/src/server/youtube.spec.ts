@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, spyOn, vi } from 'bun:test'
+import { afterEach, describe, expect, it, mock, spyOn, vi } from 'bun:test'
 
 import { invariant } from '@crutchcrew/invariant'
+import { Innertube } from 'youtubei.js'
 
 import {
+	createClientHolder,
 	isBotCheckReason,
 	isPrivateReason,
 	isPlaylistId,
@@ -11,12 +13,19 @@ import {
 	withTimeout,
 	YOUTUBE_DEFAULT_TIMEOUT_MS,
 	YOUTUBE_SEARCH_TIMEOUT_MS,
-	youtubeClientState,
 } from './youtube'
 
-// ---------------------------------------------------------------------------
-// withTimeout
-// ---------------------------------------------------------------------------
+const localOptions = {
+	generate_session_locally: true,
+	retrieve_player: false,
+	retrieve_innertube_config: false,
+}
+
+const oldClient = await Innertube.create(localOptions)
+
+const newClient = await Innertube.create(localOptions)
+
+const maxAge = 6 * 60 * 60 * 1000
 
 describe('youtube client', () => {
 	it('accepts Favorites playlist ids without accepting local ids', () => {
@@ -26,6 +35,7 @@ describe('youtube client', () => {
 	})
 
 	afterEach(() => {
+		mock.restore()
 		vi.useRealTimers()
 		resetYoutubeClient()
 	})
@@ -101,10 +111,6 @@ describe('youtube client', () => {
 		})
 	})
 
-	// ---------------------------------------------------------------------------
-	// Timeout constants: default < search
-	// ---------------------------------------------------------------------------
-
 	describe('timeout constants', () => {
 		it('YOUTUBE_DEFAULT_TIMEOUT_MS is 10 s', () => {
 			expect(YOUTUBE_DEFAULT_TIMEOUT_MS).toBe(10_000)
@@ -118,10 +124,6 @@ describe('youtube client', () => {
 			expect(YOUTUBE_DEFAULT_TIMEOUT_MS).toBeLessThan(YOUTUBE_SEARCH_TIMEOUT_MS)
 		})
 	})
-
-	// ---------------------------------------------------------------------------
-	// withRequestTimeout
-	// ---------------------------------------------------------------------------
 
 	describe('withRequestTimeout', () => {
 		it('aborts the underlying fetch after the given timeout', async () => {
@@ -146,60 +148,145 @@ describe('youtube client', () => {
 		})
 	})
 
-	// ---------------------------------------------------------------------------
-	// Client recreation
-	// ---------------------------------------------------------------------------
+	describe('client holder', () => {
+		it('returns the aged client immediately and swaps when the replacement is ready', async () => {
+			vi.useFakeTimers()
+			const replacement = Promise.withResolvers<Innertube>()
 
-	describe('youtube() client recreation', () => {
-		it('creates a new client when none exists', () => {
-			const state = youtubeClientState()
-			expect(state.hasClient).toBe(false)
+			const create = spyOn(Innertube, 'create')
+				.mockResolvedValueOnce(oldClient)
+				.mockReturnValueOnce(replacement.promise)
+
+			const holder = createClientHolder(localOptions)
+			await holder.get()
+			const originalState = holder.state()
+			vi.advanceTimersByTime(maxAge + 1)
+			expect(await holder.get()).toBe(oldClient)
+			expect(holder.state()).toEqual(originalState)
+			expect(create).toHaveBeenCalledTimes(2)
+			replacement.resolve(newClient)
+			await replacement.promise
+			expect(await holder.get()).toBe(newClient)
+			expect(holder.state().createdAt).toBe(Date.now())
 		})
 
-		it('recreates the client after 6 h (mock time)', async () => {
-			// Import youtube so it wires the client up on first call (without hitting the network, we
-			// just check the state transitions at the module level).
-			const { youtube } = await import('./youtube')
+		it('keeps the aged client after a failed refresh and waits before retrying', async () => {
+			vi.useFakeTimers()
+			spyOn(invariant, 'warn').mockImplementation(() => {
+				/* Keep the expected warning out of the test output. */
+			})
+			const replacement = Promise.withResolvers<Innertube>()
 
-			// Prime the clock at a fake creation time in the past: more than 6 h ago.
-			// We manipulate internal state via the test helpers.
-			resetYoutubeClient()
+			const create = spyOn(Innertube, 'create')
+				.mockResolvedValueOnce(oldClient)
+				.mockReturnValueOnce(replacement.promise)
+				.mockResolvedValueOnce(newClient)
 
-			// Fast-forward: set createdAt to 7 h ago by temporarily faking Date.now.
-			const real = Date.now
-			const sevenHoursAgo = real() - 7 * 60 * 60 * 1000
-			// Monkey-patch Date.now for the duration of the it.
-			Date.now = () => sevenHoursAgo
-
-			// Trigger client creation at the faked time.
-			// oxlint-disable-next-line eslint/no-empty-function, eslint/no-inline-comments
-			youtube().catch(() => {}) // May fail — we only care about the state
-
-			// Restore time.
-			Date.now = real
-
-			// Client was created at sevenHoursAgo; now the real wall clock is 7 h later.
-			// The next call must detect age > 6 h and reset.
-			// oxlint-disable-next-line eslint/no-empty-function
-			youtube().catch(() => {})
-
-			const state = youtubeClientState()
-			// After the second call the stale client was dropped and a fresh one was created.
-			// The fresh createdAt must be approximately now (within a few seconds).
-			expect(Math.abs(state.createdAt - real())).toBeLessThan(5000)
+			const holder = createClientHolder(localOptions)
+			await holder.get()
+			vi.advanceTimersByTime(maxAge + 1)
+			expect(await holder.get()).toBe(oldClient)
+			replacement.reject(new Error('offline'))
+			await replacement.promise.catch(() => null)
+			expect(await holder.get()).toBe(oldClient)
+			expect(await holder.get()).toBe(oldClient)
+			expect(create).toHaveBeenCalledTimes(2)
+			vi.advanceTimersByTime(30_000)
+			expect(await holder.get()).toBe(oldClient)
+			expect(await holder.get()).toBe(newClient)
+			expect(create).toHaveBeenCalledTimes(3)
 		})
 
-		it('tracks consecutive 4xx responses via withRequestTimeout wrapper', async () => {
-			// We cannot call youtube() for real here (no network). Instead we verify that
-			// youtubeClientState reflects consecutive4xx tracking by calling resetYoutubeClient
-			// and then simulating what the failure-tracking wrapper does via resetYoutubeClient.
-			// A direct integration test of the threshold requires controlling the wrapped fetch,
-			// which is wired inside Innertube.create() and not injectable here.
-			// What we can verify: after reset, consecutive4xx is 0.
-			resetYoutubeClient()
-			const state = youtubeClientState()
-			expect(state.consecutive4xx).toBe(0)
-			expect(state.hasClient).toBe(false)
+		it('discards a background build after reset even if a fresh build has started', async () => {
+			vi.useFakeTimers()
+			const replacement = Promise.withResolvers<Innertube>()
+			const fresh = Promise.withResolvers<Innertube>()
+			spyOn(Innertube, 'create')
+				.mockResolvedValueOnce(oldClient)
+				.mockReturnValueOnce(replacement.promise)
+				.mockReturnValueOnce(fresh.promise)
+			const holder = createClientHolder(localOptions)
+			await holder.get()
+			vi.advanceTimersByTime(maxAge + 1)
+			await holder.get()
+			holder.reset()
+			expect(holder.state()).toEqual({ hasClient: false, createdAt: 0, consecutive4xx: 0 })
+			const afterReset = holder.get()
+			replacement.resolve(oldClient)
+			await replacement.promise
+			expect(holder.get()).toBe(afterReset)
+			fresh.resolve(newClient)
+			expect(await afterReset).toBe(newClient)
+		})
+
+		it('shares one build between concurrent calls, including an age refresh', async () => {
+			vi.useFakeTimers()
+			const initial = Promise.withResolvers<Innertube>()
+			const replacement = Promise.withResolvers<Innertube>()
+
+			const create = spyOn(Innertube, 'create')
+				.mockReturnValueOnce(initial.promise)
+				.mockReturnValueOnce(replacement.promise)
+
+			const holder = createClientHolder(localOptions)
+			const first = holder.get()
+			expect(holder.get()).toBe(first)
+			expect(create).toHaveBeenCalledTimes(1)
+			initial.resolve(oldClient)
+			await first
+			vi.advanceTimersByTime(maxAge + 1)
+			expect(holder.get()).toBe(first)
+			expect(holder.get()).toBe(first)
+			expect(create).toHaveBeenCalledTimes(2)
+			replacement.resolve(newClient)
+			await replacement.promise
+		})
+
+		it('does not let a failed pre-reset initial build reset a newer client', async () => {
+			const initial = Promise.withResolvers<Innertube>()
+			spyOn(Innertube, 'create')
+				.mockReturnValueOnce(initial.promise)
+				.mockResolvedValueOnce(newClient)
+			const holder = createClientHolder(localOptions)
+			const first = holder.get().catch(() => null)
+			holder.reset()
+			await holder.get()
+			initial.reject(new Error('old address'))
+			await first
+			expect(await holder.get()).toBe(newClient)
+		})
+
+		it('tracks 4xx responses per client and ignores retired clients', async () => {
+			vi.useFakeTimers()
+			spyOn(globalThis, 'fetch').mockImplementation(
+				Object.assign(async () => new Response(null, { status: 403 }), {
+					preconnect: fetch.preconnect,
+				}),
+			)
+
+			const create = spyOn(Innertube, 'create')
+				.mockResolvedValueOnce(oldClient)
+				.mockResolvedValueOnce(newClient)
+
+			const holder = createClientHolder(localOptions)
+			await holder.get()
+			const oldFetch = create.mock.calls[0]?.[0]?.fetch
+			expect(oldFetch).toBeDefined()
+			await oldFetch?.('https://www.youtube.com/')
+			expect(holder.state().consecutive4xx).toBe(1)
+			vi.advanceTimersByTime(maxAge + 1)
+			await holder.get()
+			expect(await holder.get()).toBe(newClient)
+			const newFetch = create.mock.calls[1]?.[0]?.fetch
+			expect(newFetch).toBeDefined()
+			await oldFetch?.('https://www.youtube.com/')
+			expect(holder.state().consecutive4xx).toBe(0)
+			await newFetch?.('https://www.youtube.com/')
+			expect(holder.state().consecutive4xx).toBe(1)
+			await Promise.all(
+				Array.from({ length: 4 }, async () => newFetch?.('https://www.youtube.com/')),
+			)
+			expect(holder.state().hasClient).toBe(false)
 		})
 	})
 })

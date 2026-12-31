@@ -151,7 +151,7 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 // Shared InnerTube client with 6 h rotation and 4xx failure tracking
 // ---------------------------------------------------------------------------
 
-/** How long a client instance lives before it is unconditionally recreated. */
+/** How long a client instance lives before a replacement is built. */
 const CLIENT_MAX_AGE_MS = 6 * 60 * 60 * 1000
 
 /** How many consecutive InnerTube 4xx responses trigger early client recreation. */
@@ -159,73 +159,127 @@ const CLIENT_4XX_THRESHOLD = 5
 
 type InnertubeOptions = NonNullable<Parameters<typeof Innertube.create>[0]>
 
+interface ClientState {
+	hasClient: boolean
+	createdAt: number
+	consecutive4xx: number
+}
+
+interface ClientEntry {
+	promise: Promise<Innertube>
+	createdAt: number
+	failures: { consecutive4xx: number }
+}
+
+/** How long to keep an old client before trying again to replace it, after a failed attempt. */
+const CLIENT_REFRESH_RETRY_MS = 30_000
+
 /**
  * A lazily created anonymous InnerTube client (no cookies, no account, fixed locale: requests carry
- * nothing that identifies the user on whose behalf they are made). It is recreated every 6 h
- * (CLIENT_MAX_AGE_MS) or after CLIENT_4XX_THRESHOLD consecutive InnerTube 4xx responses, which are
- * counted by wrapping its fetch.
+ * nothing that identifies the user on whose behalf they are made). Once it is 6 h old
+ * (CLIENT_MAX_AGE_MS) it keeps answering while its replacement is built. A proxy rotation or
+ * CLIENT_4XX_THRESHOLD consecutive InnerTube 4xx responses, which are counted by wrapping its fetch,
+ * drop it at once.
  */
 // oxlint-disable-next-line typescript/explicit-module-boundary-types
 export function createClientHolder(options: InnertubeOptions) {
-	let client: Promise<Innertube> | null = null
-	let createdAt = 0
-	let consecutive4xx = 0
+	let client: ClientEntry | null = null
+	let refreshing: ClientEntry | null = null
+	let retryAt = 0
 
 	function reset() {
 		client = null
-		createdAt = 0
-		consecutive4xx = 0
+		refreshing = null
+		retryAt = 0
 	}
 
 	onProxyRotation(reset)
 
-	function withFailureTracking(fetchImpl: FetchLike): FetchLike {
+	function withFailureTracking(fetchImpl: FetchLike, failures: ClientEntry['failures']): FetchLike {
 		return async (input, init) => {
 			const response = await fetchImpl(input, init)
 			await captureResponse(response)
 
 			if (response.status >= 400 && response.status < 500) {
-				consecutive4xx += 1
+				failures.consecutive4xx += 1
 
-				if (consecutive4xx >= CLIENT_4XX_THRESHOLD) {
+				if (client?.failures === failures && failures.consecutive4xx >= CLIENT_4XX_THRESHOLD) {
 					reset()
 				}
 			} else {
-				consecutive4xx = 0
+				failures.consecutive4xx = 0
 			}
 
 			return response
 		}
 	}
 
+	function build(): ClientEntry {
+		const failures = { consecutive4xx: 0 }
+
+		const promise = Innertube.create({
+			...options,
+			// FetchFunction is `typeof fetch`, which includes Bun's `preconnect` static; our wrapper
+			// only needs the call signature, which is all Innertube ever uses.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
+			fetch: withFailureTracking(withRequestTimeout(youtubeFetch), failures) as typeof fetch,
+		})
+
+		return { promise, createdAt: Date.now(), failures }
+	}
+
+	function refresh() {
+		const replacement = build()
+		refreshing = replacement
+		replacement.promise.then(
+			() => {
+				/* A hard reset invalidates builds made with the previous address or failed client. */
+				if (refreshing === replacement) {
+					client = replacement
+					refreshing = null
+				}
+			},
+			(error) => {
+				if (refreshing === replacement) {
+					refreshing = null
+					retryAt = Date.now() + CLIENT_REFRESH_RETRY_MS
+				}
+
+				invariant.warn('[youtube] client refresh failed:', error)
+			},
+		)
+	}
+
 	// oxlint-disable-next-line typescript/promise-function-async
 	function get(): Promise<Innertube> {
 		const now = Date.now()
 
-		if (client && now - createdAt > CLIENT_MAX_AGE_MS) {
-			client = null
-			consecutive4xx = 0
-		}
-
 		if (!client) {
-			createdAt = now
-			client = Innertube.create({
-				...options,
-				// FetchFunction is `typeof fetch`, which includes Bun's `preconnect` static; our wrapper
-				// only needs the call signature, which is all Innertube ever uses.
-				// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
-				fetch: withFailureTracking(withRequestTimeout(youtubeFetch)) as typeof fetch,
-			}).catch((error) => {
-				reset()
+			const initial = build()
+			client = initial
+			initial.promise = initial.promise.catch((error) => {
+				if (client === initial) {
+					reset()
+				}
+
 				throw error
 			})
+		} else if (now - client.createdAt > CLIENT_MAX_AGE_MS && !refreshing && now >= retryAt) {
+			refresh()
 		}
 
-		return client
+		return client.promise
 	}
 
-	// oxlint-disable-next-line typescript/explicit-module-boundary-types
-	return { get, reset, state: () => ({ hasClient: client !== null, createdAt, consecutive4xx }) }
+	return {
+		get,
+		reset,
+		state: (): ClientState => ({
+			hasClient: client !== null,
+			createdAt: client?.createdAt ?? 0,
+			consecutive4xx: client?.failures.consecutive4xx ?? 0,
+		}),
+	}
 }
 
 const metadataClient = createClientHolder({
@@ -248,11 +302,7 @@ export function youtube(): Promise<Innertube> {
  * Test-only: expose internal state so tests can verify client rotation behaviour.
  * @internal
  */
-export function youtubeClientState(): {
-	hasClient: boolean
-	createdAt: number
-	consecutive4xx: number
-} {
+export function youtubeClientState(): ClientState {
 	return metadataClient.state()
 }
 

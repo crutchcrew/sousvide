@@ -3,6 +3,7 @@ import type { Protocol } from '@sousvide/player/playback'
 import type { User } from '#/server/user'
 
 import { WATCH_PARTS, type WatchDocument, type WatchPart, type WatchPartError } from '../api'
+import { warmUpPlaybackClient } from './innertube'
 import { warmUpPoTokens } from './po-token'
 import { createDeadlines, WATCH_BUDGET_MS } from './watch-budget'
 import {
@@ -161,6 +162,7 @@ export async function loadWatchDocument<Teaser>(
 	if (wants('video')) {
 		// The player asks for a PO token right away; have BotGuard running before it does.
 		warmUpPoTokens()
+		warmUpPlaybackClient()
 	}
 
 	try {

@@ -1,5 +1,9 @@
+import { env } from 'bun'
+
+import { invariant } from '@crutchcrew/invariant'
 import { Platform, type ApiResponse, type Innertube } from 'youtubei.js'
 
+import { isDraining } from '#/server/lifecycle'
 import { guard } from '#/server/upstream'
 import { createClientHolder, withTimeout, YOUTUBE_DEFAULT_TIMEOUT_MS } from '#/server/youtube'
 
@@ -25,6 +29,17 @@ const holder = createClientHolder({
 // oxlint-disable-next-line typescript/promise-function-async
 export function playbackInnertube(): Promise<Innertube> {
 	return holder.get()
+}
+
+/** Loads the player script while the watch page is being prepared. */
+export function warmUpPlaybackClient(): void {
+	if (env.NODE_ENV === 'test' || isDraining()) {
+		return
+	}
+
+	playbackInnertube().catch((error) => {
+		invariant.warn('[playback] client warm-up failed:', error)
+	})
 }
 
 export async function fetchPlayer(
