@@ -5,16 +5,17 @@
 import nextLive from '../../fixtures/live-chat/next-live.json'
 import nextReplay from '../../fixtures/live-chat/next-replay.json'
 import nextVideo from '../../fixtures/live-chat/next-video.json'
-import { LIVE_VIDEO, PAST_VIDEO } from './live-chat'
+import { LIVE_VIDEO, MARKUP_VIDEO, PAST_VIDEO } from './live-chat'
 
 function player(videoId: string) {
 	const isLive = videoId === LIVE_VIDEO
+	const title = `Offline ${videoId === MARKUP_VIDEO ? '</script><!--' : videoId}`
 
 	return {
 		playabilityStatus: { status: 'OK' },
 		videoDetails: {
 			videoId,
-			title: `Offline ${videoId}`,
+			title,
 			author: 'Offline channel',
 			channelId: 'UCOfflineLiveChatE2e0000',
 			lengthSeconds: isLive ? '0' : '600',
@@ -26,7 +27,7 @@ function player(videoId: string) {
 		},
 		microformat: {
 			playerMicroformatRenderer: {
-				title: { simpleText: `Offline ${videoId}` },
+				title: { simpleText: title },
 				description: { simpleText: '' },
 				thumbnail: { thumbnails: [] },
 				embed: {},

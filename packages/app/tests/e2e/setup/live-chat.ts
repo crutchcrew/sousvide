@@ -11,6 +11,9 @@ export const PAST_VIDEO = 'chatPastVdA'
 
 export const PLAIN_VIDEO = 'chatNoneVdA'
 
+/** A regular video whose title would end a script element. */
+export const MARKUP_VIDEO = 'chatMarkVdA'
+
 /** Starts the built app with a database of its own and the made-up YouTube of `live-chat-youtube.ts`. */
 export async function startChatInstance(): Promise<{
 	baseURL: string
