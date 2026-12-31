@@ -322,10 +322,17 @@ zalogowania daje 401.
 `thumbnailUrl` to podpisana okładka filmu z góry listy, `null` dla pustej playlisty.
 
 **Metryczka** to to, czym odpowiadają `POST` i `PATCH`, oraz górna część dokumentu playlisty z
-biblioteki: `{ id, kind, title, description, privacy, videoCount, updatedAt, author }`. `privacy` to
+biblioteki: `{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`. `privacy` to
 `public`, `unlisted` lub `private`. Tytuł ma od 1 do 150 znaków po przycięciu i jest unikalny wśród
 playlist użytkownika, łącznie z tytułami systemowych; opis ma najwyżej 500 znaków. Kopia, która bierze
 tytuł z YouTube, nigdy nie powoduje konfliktu: druga kopia to `Title (2)`.
+
+**`viewer`** mówi, co wywołujący może zrobić z playlistą: `{ owned, canEdit, canReorder }` albo `null`
+dla anonimowego wywołującego. `owned` ma wartość true dla własnej playlisty wywołującego, do której
+może dodawać filmy i z której może je usuwać. Przy `canEdit` może też zmienić jej tytuł, opis i
+prywatność oraz ją usunąć; dla `WL`, `LL` i `HL` jest to false. Przy `canReorder` może przenosić jej
+filmy; dla `HL` jest to false. Dla playlisty innego użytkownika i playlisty YouTube wszystkie trzy
+mają wartość false.
 
 **Playlista z biblioteki** odpowiada metryczką oraz `videos` i `nextCursor`. Pozycja to
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`:
@@ -339,7 +346,7 @@ Serwer przechowuje klucz sortowania dla każdej pozycji i przy każdym przeniesi
 wiersz.
 
 **Playlista YouTube** odpowiada
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`.
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`.
 `videos` to karty filmów, każda z `index` liczonym od 0 na playliście; `authorImage` i `thumbnail`
 są podpisane albo mają wartość `null`.
 

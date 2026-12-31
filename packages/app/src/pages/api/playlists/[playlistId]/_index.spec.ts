@@ -75,6 +75,12 @@ const libraryDocument = type({
 	videoCount: 'number',
 	updatedAt: 'string',
 	author: 'string',
+	viewer: type({
+		'+': 'reject',
+		owned: 'boolean',
+		canEdit: 'boolean',
+		canReorder: 'boolean',
+	}).or('null'),
 	videos: entry.array(),
 	nextCursor: 'string | null',
 })
@@ -214,6 +220,24 @@ describe('GET /api/playlists/:playlistId for a library playlist', () => {
 			const { status, text } = await get('WL')
 
 			expect([status, errorOf(text)]).toMatchObject([401, { error: { code: 'UNAUTHENTICATED' } }])
+		})
+	})
+
+	describe('viewer', () => {
+		const all = { owned: true, canEdit: true, canReorder: true }
+		const none = { owned: false, canEdit: false, canReorder: false }
+
+		it.each([
+			['the owner of a playlist', [dinnerId, alice], all],
+			['the owner of Watch later', ['WL', alice], { ...all, canEdit: false }],
+			['the owner of Liked videos', ['LL', alice], { ...all, canEdit: false }],
+			['the owner of History', ['HL', alice], { ...none, owned: true }],
+			["a reader of someone else's playlist", [dinnerId, bob], none],
+			['an anonymous reader', [dinnerId, null], null],
+		] as const)('tells %s what they may do', async (_, [playlistId, user], viewer) => {
+			const { text } = await get(playlistId, { user })
+
+			expect(documentOf(text).viewer).toEqual(viewer)
 		})
 	})
 

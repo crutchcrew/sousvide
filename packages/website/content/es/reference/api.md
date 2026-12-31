@@ -319,11 +319,17 @@ una playlist pública u oculta de otro usuario da 403 `FORBIDDEN`. Un alias sin 
 portada firmada del primer vídeo, `null` para una playlist vacía.
 
 **La cabecera** es lo que responden `POST` y `PATCH`, y la parte superior del documento de una
-playlist de la biblioteca: `{ id, kind, title, description, privacy, videoCount, updatedAt, author }`.
+playlist de la biblioteca: `{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`.
 `privacy` es `public`, `unlisted` o `private`. Un título tiene de 1 a 150 caracteres tras recortar los
 espacios y es único entre las playlists del usuario, incluidos los títulos de las del sistema; una
 descripción tiene 500 caracteres como máximo. Una copia que toma su título de YouTube nunca entra en
 conflicto: una segunda copia es `Title (2)`.
+
+**`viewer`** dice qué puede hacer quien llama con la playlist: `{ owned, canEdit, canReorder }`, o
+`null` para quien llama de forma anónima. `owned` es true para la playlist propia, en la que puede
+añadir y quitar vídeos. Con `canEdit` también puede cambiar su título, descripción y privacidad y
+eliminarla; es false para `WL`, `LL` y `HL`. Con `canReorder` puede mover sus vídeos; es false para
+`HL`. En la playlist de otro usuario y en una de YouTube los tres son false.
 
 **Una playlist de la biblioteca** responde con la cabecera más `videos` y `nextCursor`. Una entrada es
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`:
@@ -336,7 +342,7 @@ caracteres como máximo; si no, 400 `INVALID_QUERY`).
 va. El servidor guarda una clave de ordenación por entrada y escribe una fila por movimiento.
 
 **Una playlist de YouTube** responde
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`.
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`.
 `videos` son tarjetas de vídeo, cada una con su `index` en la playlist empezando en 0; `authorImage` y
 `thumbnail` están firmadas o son `null`.
 

@@ -322,11 +322,18 @@ utilisateur donne 403 `FORBIDDEN`. Un alias sans connexion donne 401.
 la couverture signée de la vidéo du haut, `null` pour une playlist vide.
 
 **La tête** est ce que renvoient `POST` et `PATCH`, et le haut du document d’une playlist de
-bibliothèque : `{ id, kind, title, description, privacy, videoCount, updatedAt, author }`. `privacy` vaut
+bibliothèque : `{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`. `privacy` vaut
 `public`, `unlisted` ou `private`. Un titre compte de 1 à 150 caractères une fois les espaces de début et
 de fin retirés, et il est unique parmi les playlists de l’utilisateur, titres des playlists système
 compris ; une description compte au plus 500 caractères. Une copie qui reprend son titre de YouTube
 n’entre jamais en conflit : une deuxième copie s’appelle `Title (2)`.
+
+**`viewer`** indique ce que l’appelant peut faire de la playlist : `{ owned, canEdit, canReorder }`, ou
+`null` pour un appelant anonyme. `owned` vaut true pour la playlist de l’appelant, dont il peut
+ajouter et retirer des vidéos. Avec `canEdit`, il peut aussi modifier son titre, sa description et sa
+confidentialité, et la supprimer ; il vaut false pour `WL`, `LL` et `HL`. Avec `canReorder`, il peut
+déplacer ses vidéos ; il vaut false pour `HL`. Pour la playlist d’un autre utilisateur et pour une
+playlist YouTube, les trois valent false.
 
 **Une playlist de bibliothèque** renvoie la tête plus `videos` et `nextCursor`. Une entrée est
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }` :
@@ -339,7 +346,7 @@ mots (200 caractères au plus, sinon 400 `INVALID_QUERY`).
 elle se place. Le serveur garde une clé de tri par entrée et écrit une ligne par déplacement.
 
 **Une playlist YouTube** renvoie
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`.
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`.
 `videos` sont des cartes vidéo, chacune avec son `index` dans la playlist, à partir de 0 ; `authorImage`
 et `thumbnail` sont signés, ou `null`.
 

@@ -43,6 +43,7 @@ const head = type({
 	videoCount: 'number',
 	updatedAt: 'string',
 	author: 'string',
+	viewer: { owned: 'true', canEdit: 'true', canReorder: 'true' },
 })
 
 interface Update {

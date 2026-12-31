@@ -319,10 +319,16 @@ user is 403 `FORBIDDEN`. An alias without a sign-in is 401.
 signed cover of the top video, `null` for an empty playlist.
 
 **The head** is what `POST` and `PATCH` answer, and the top of a library playlist's document:
-`{ id, kind, title, description, privacy, videoCount, updatedAt, author }`. `privacy` is `public`,
+`{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`. `privacy` is `public`,
 `unlisted` or `private`. A title is 1 to 150 characters after trimming and unique among the user's
 playlists, the titles of the system ones included; a description is at most 500 characters. A copy
 that takes its title from YouTube never conflicts: a second copy is `Title (2)`.
+
+**`viewer`** says what the caller may do with the playlist: `{ owned, canEdit, canReorder }`, or
+`null` for an anonymous caller. `owned` is true for the caller's own playlist, whose videos they may
+add and remove. With `canEdit` they may also change its title, description and privacy and delete it;
+it is false for `WL`, `LL` and `HL`. With `canReorder` they may move its videos; it is false for `HL`.
+On another user's playlist and on a YouTube one all three are false.
 
 **A library playlist** answers the head plus `videos` and `nextCursor`. An entry is
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`:
@@ -336,7 +342,7 @@ has YouTube's. `q` keeps the entries whose video or channel title on YouTube con
 server keeps a sort key per entry and writes one row per move.
 
 **A YouTube playlist** answers
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`.
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`.
 `videos` are video cards, each with its 0-based `index` in the playlist; `authorImage` and
 `thumbnail` are signed, or `null`.
 

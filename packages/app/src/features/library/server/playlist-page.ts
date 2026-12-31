@@ -7,7 +7,7 @@ import { withWatchProgress, type PlaylistVideoRow } from '#/server/library'
 import type { User } from '#/server/user'
 
 import { resolvePlaylist } from './library'
-import { isSystemPlaylistAlias, type PlaylistHead, type Privacy } from './playlist'
+import { isSystemPlaylistAlias, playlistViewer, type PlaylistHead, type Privacy } from './playlist'
 import { listPlaylistEntries, type PlaylistEntries } from './playlist-entries'
 import {
 	getYoutubePlaylist,
@@ -124,7 +124,7 @@ export async function loadPlaylistPage(
 		throw error
 	}
 
-	const owned = user !== null && user.id === head.userId
+	const viewer = playlistViewer(head, user?.id ?? null)
 
 	let page: PlaylistEntries
 
@@ -148,13 +148,13 @@ export async function loadPlaylistPage(
 		kind: 'local',
 		id: head.id,
 		title: head.title,
-		description: owned ? head.description : '',
+		description: viewer?.owned === true ? head.description : '',
 		privacy: head.privacy,
 		videoCount: head.videoCount,
 		updatedAt: head.updatedAt,
 		videos: entries,
 		olderSearch: searchOf(list, nextCursor),
-		canEdit: owned && head.kind === null,
+		canEdit: viewer?.canEdit === true,
 	}
 }
 

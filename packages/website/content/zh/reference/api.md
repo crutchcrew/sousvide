@@ -241,8 +241,11 @@ bearer：`GET` 带上它的 `Range` 请求头，或 `POST` 带上 UMP 请求体�
 `watch_later`、`liked`、`history`，用户自建的播放列表则为 `null`。`thumbnailUrl` 是最前面那个视频的已签名封面，空播放列表为 `null`。
 
 **头部信息**是 `POST` 和 `PATCH` 的应答内容，也是媒体库播放列表文档的顶部：
-`{ id, kind, title, description, privacy, videoCount, updatedAt, author }`。`privacy` 为 `public`、
+`{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`。`privacy` 为 `public`、
 `unlisted` 或 `private`。标题在去除首尾空白后为 1 到 150 个字符，并且在该用户的所有播放列表中唯一，包括系统播放列表的标题；描述最多 500 个字符。从 YouTube 获取标题的复制永远不会冲突：第二份副本的标题为 `Title (2)`。
+
+**`viewer`** 说明调用者可以对该播放列表做什么：`{ owned, canEdit, canReorder }`，匿名调用者为 `null`。
+`owned` 在播放列表属于调用者本人时为 true，此时可以添加和移除其中的视频。`canEdit` 为 true 时还可以修改标题、描述和隐私设置，并删除该播放列表；对 `WL`、`LL` 和 `HL` 为 false。`canReorder` 为 true 时可以移动其中的视频；对 `HL` 为 false。对其他用户的播放列表和 YouTube 播放列表，三者都为 false。
 
 **媒体库播放列表**应答头部信息加上 `videos` 和 `nextCursor`。一个条目为
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`：
@@ -252,7 +255,7 @@ bearer：`GET` 带上它的 `Range` 请求头，或 `POST` 带上 UMP 请求体�
 **排序。** 条目没有位置序号：客户端通过指明视频要排在哪个视频之后来移动它。服务器为每个条目保存一个排序键，每次移动只写一行。
 
 **YouTube 播放列表**应答
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`。
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`。
 `videos` 是视频卡片，每个都带有它在播放列表中从 0 开始的 `index`；`authorImage` 和
 `thumbnail` 已签名，或为 `null`。
 

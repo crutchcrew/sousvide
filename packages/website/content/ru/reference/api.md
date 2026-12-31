@@ -313,10 +313,17 @@ bearer-токен: `GET` с заголовком `Range` или `POST` с тел
 подписанная обложка верхнего видео, `null` для пустого плейлиста.
 
 **Заголовок** — это то, чем отвечают `POST` и `PATCH`, и верхняя часть документа плейлиста библиотеки:
-`{ id, kind, title, description, privacy, videoCount, updatedAt, author }`. `privacy` — это `public`,
+`{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`. `privacy` — это `public`,
 `unlisted` или `private`. Название — от 1 до 150 символов после обрезки пробелов, уникальное среди
 плейлистов пользователя, включая названия системных; описание — не более 500 символов. Копия, которая
 берёт название из YouTube, никогда не вызывает конфликта: вторая копия называется `Title (2)`.
+
+**`viewer`** говорит, что вызывающий может делать с плейлистом: `{ owned, canEdit, canReorder }` или
+`null` для анонимного вызывающего. `owned` равно true для собственного плейлиста вызывающего, в который
+можно добавлять видео и из которого можно их удалять. С `canEdit` можно также изменить его название,
+описание и приватность и удалить его; для `WL`, `LL` и `HL` это false. С `canReorder` можно перемещать
+его видео; для `HL` это false. Для плейлиста другого пользователя и плейлиста YouTube все три равны
+false.
 
 **Плейлист библиотеки** отвечает заголовком плюс `videos` и `nextCursor`. Запись — это
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`:
@@ -329,7 +336,7 @@ bearer-токен: `GET` с заголовком `Range` или `POST` с тел
 Сервер хранит для каждой записи ключ сортировки и при каждом перемещении записывает одну строку.
 
 **Плейлист YouTube** отвечает
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`.
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`.
 `videos` — карточки видео, у каждой свой `index` в плейлисте, начиная с 0; `authorImage` и `thumbnail`
 подписаны или равны `null`.
 

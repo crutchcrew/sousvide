@@ -54,6 +54,37 @@ export function playlistAlias(
 	return head.kind !== null && head.userId === viewerId ? systemPlaylistPrefix(head.kind) : head.id
 }
 
+/** What the viewer may do with a playlist they can see. It never says who else owns it. */
+export interface PlaylistViewer {
+	/** It is the viewer's own: they may add and remove its videos. */
+	owned: boolean
+	/** They may change its title, description and privacy, and delete it. */
+	canEdit: boolean
+	/** They may move its videos. */
+	canReorder: boolean
+}
+
+/**
+ * The viewer's rights on a playlist, as the library commands enforce them; null for an anonymous
+ * viewer. A YouTube playlist has no head here and belongs to nobody on this server.
+ */
+export function playlistViewer(
+	head: Pick<PlaylistHead, 'userId' | 'kind'> | null,
+	viewerId: string | null,
+): PlaylistViewer | null {
+	if (viewerId === null) {
+		return null
+	}
+
+	const owned = head?.userId === viewerId
+
+	return {
+		owned,
+		canEdit: owned && head.kind === null,
+		canReorder: owned && head.kind !== 'history',
+	}
+}
+
 const headColumns = {
 	id: playlistsTable.id,
 	userId: playlistsTable.userId,
