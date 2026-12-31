@@ -34,17 +34,11 @@ describe('GET /api/watch/:id gate', () => {
 		it('mints a ticket with the whole document and serves playback with it', async () => {
 			const { body } = await get()
 
-			expect(body).toMatchObject({ playback: { mode: 'direct' }, errors: {} })
-			expect(tickets.verifyTicket(`${body.ticket}`, call.videoId, call.address)).toBe(true)
-		})
-
-		it('answers a document the player spec takes its ticket from', async () => {
-			const { body } = await get()
-
 			// SAFETY: a request without `parts` answers the whole document.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
 			const { ticket } = playerSpecFromDocument(body as WatchDocument)
 
+			expect(body).toMatchObject({ playback: { mode: 'direct' }, errors: {} })
 			expect(tickets.verifyTicket(ticket, call.videoId, call.address)).toBe(true)
 			expect(tickets.verifyTicket(ticket, 'aaaaaaaaaaa', call.address)).toBe(false)
 		})
