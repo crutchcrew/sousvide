@@ -8,6 +8,7 @@ import { videoInfoFactory } from '#tests/factories/video'
 import { documentPlayerFactory } from '#tests/factories/video-document'
 
 import { WATCH_PARTS, type WatchPart } from '../api'
+import * as innertube from './innertube'
 import * as liveViewers from './live-viewers'
 import * as resolve from './resolve'
 import {
@@ -21,6 +22,24 @@ import {
 
 describe('loadWatchDocument', () => {
 	const { lookups, loaded, videoId: currentVideoId } = setupWatchDocumentTests()
+
+	it('warms the playback client only for an allowed video part', async () => {
+		const warm = spyOn(innertube, 'warmUpPlaybackClient').mockImplementation(() => {
+			/* Keep the warm-up isolated from external services and test output. */
+		})
+
+		await loaded(null, { parts: ['video'] })
+		expect(warm).toHaveBeenCalledTimes(1)
+		await loaded(null, { parts: ['preferences'] })
+		await loaded(null, {
+			parts: ['video'],
+			gate: {
+				ticket: null,
+				refused: { video: { code: 'TICKET_REQUIRED', message: 'Ticket required' } },
+			},
+		})
+		expect(warm).toHaveBeenCalledTimes(1)
+	})
 
 	describe('with every part', () => {
 		it('answers the whole document for a signed-in viewer', async () => {

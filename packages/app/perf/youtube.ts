@@ -5,6 +5,8 @@
  * have fixtures. Every other `fetch` to another host fails as if the network were down: the session
  * bootstrap, the channel page, PO tokens and Return YouTube Dislike take their offline paths.
  */
+import { env } from 'bun'
+
 import { invariant } from '@crutchcrew/invariant'
 
 import { youtubeLockupFactory } from '#tests/factories/youtube'
@@ -12,6 +14,12 @@ import { youtubeLockupFactory } from '#tests/factories/youtube'
 import { seededChannelId, seededVideoId } from './seed'
 
 const relatedCount = 20
+
+/*
+ * PO tokens and media go through `node:https`, which the `fetch` below doesn't cover: a proxy that
+ * refuses connections keeps those on this machine too.
+ */
+env.SOUSVIDE_YOUTUBE_PROXY = 'http://127.0.0.1:9'
 
 const player = {
 	playabilityStatus: { status: 'OK' },
