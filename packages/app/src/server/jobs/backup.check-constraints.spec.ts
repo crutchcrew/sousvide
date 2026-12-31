@@ -1,6 +1,8 @@
 import { $ } from 'bun'
 import { Database } from 'bun:sqlite'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 
 import { userRowFactory } from '#tests/factories/user'
@@ -10,7 +12,9 @@ import { createTestDb } from '#tests/setup/db'
 
 import { runBackup } from './backup'
 
-const { sqlite, db } = createTestDb()
+const root = mkdtempSync(join(tmpdir(), 'sousvide-backup-check-constraints-'))
+
+const { sqlite, db } = createTestDb(join(root, 'live.db'))
 
 /** Rates a video 7, which the `video_ratings` CHECK forbids, with enforcement off, as a manual edit would. */
 async function rateOutOfRange(): Promise<void> {
@@ -31,14 +35,10 @@ function repair(): void {
 }
 
 describe('runBackup with CHECK constraint violations', () => {
-	let root: string
 	let dir: string
 	let originals: Record<string, string>
 
 	beforeAll(async () => {
-		root = `/tmp/backup-check-constraints-${Date.now()}-${Math.random().toString(36).slice(2)}`
-		await $`mkdir -p ${root}`
-
 		const user = await userRowFactory.transient({ db }).create()
 		const video = await videoFactory.transient({ db }).create()
 		sqlite.run('INSERT INTO video_ratings (userId, videoId, value, ratedAt) VALUES (?, ?, 1, 0)', [
@@ -48,6 +48,7 @@ describe('runBackup with CHECK constraint violations', () => {
 	})
 
 	afterAll(async () => {
+		sqlite.close()
 		await $`rm -rf ${root}`
 	})
 
