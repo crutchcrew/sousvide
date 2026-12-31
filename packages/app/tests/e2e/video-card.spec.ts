@@ -29,6 +29,8 @@ test.describe('video card thumbnails', () => {
 		for (const video of feedCardFactory.buildList(8)) {
 			const channelId = video.channel.id ?? ''
 			subscribeTo(user.username, channelId)
+			// Already refreshed, so the feed doesn't ask YouTube about it
+			db.query('update channels set refreshedAt = ? where id = ?').run(now, channelId)
 			db.query(
 				'insert into videos (id, channelId, title, duration, views, publishedAt, updatedAt) values (?, ?, ?, 600, 1000, ?, ?)',
 			).run(video.id, channelId, video.title, now - 3_600_000, now)
