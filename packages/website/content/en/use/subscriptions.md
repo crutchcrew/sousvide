@@ -67,8 +67,9 @@ podcasts, releases, shows, courses and posts), a search within the channel and a
 Shorts open in the regular player; there is no vertical shorts player yet.
 
 Paste a YouTube video link into the search box and submit it to open the video, at the link's start
-time and in its playlist. The link has to be the whole query. To search for a link's text instead, put
-a backslash before it: `\https://youtu.be/dQw4w9WgXcQ`.
+time and in its playlist. A link from a mix, or from Watch later or Liked videos on YouTube, opens the
+video alone. The link has to be the whole query. To search for a link's text instead, put a backslash
+before it: `\https://youtu.be/dQw4w9WgXcQ`.
 
 ## Import your data
 
