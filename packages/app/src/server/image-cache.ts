@@ -18,6 +18,18 @@ interface Entry {
 	size: number
 }
 
+interface ScannedEntry {
+	name: string
+	entry: Entry
+	modified: number
+}
+
+/*
+ * How many files a start inspects at once. One at a time, a full cache holds the first thumbnail back
+ * for seconds; more than this gained almost nothing when measured.
+ */
+const SCAN_BATCH = 32
+
 const TEMPORARY_SUFFIX = '.tmp'
 
 /*
@@ -41,37 +53,55 @@ function hashKey(key: string): string {
 	return new CryptoHasher('sha256').update(key).digest('hex')
 }
 
+/** The entry a listed file holds, or null when the file isn't the cache's or was an unfinished write. */
+async function inspect(dir: string, path: string): Promise<ScannedEntry | null> {
+	const owned = OWNED.exec(path)?.groups
+
+	if (owned === undefined) {
+		return null
+	}
+
+	// Read from the match, not the name: a finished entry may itself have the format `tmp`.
+	if (owned.temporary === TEMPORARY_SUFFIX) {
+		// A write that never finished; its content can't be trusted.
+		await file(join(dir, path)).delete()
+
+		return null
+	}
+
+	const { name, format } = owned
+	const { size, mtimeMs } = await file(join(dir, path)).stat()
+
+	return { name, entry: { format, size }, modified: mtimeMs }
+}
+
 /**
  * The finished entries the cache stored in `dir`, oldest first, after deleting its unfinished writes.
  * Creates the directory when it is missing.
  */
-async function scanOwned(dir: string): Promise<{ name: string; entry: Entry }[]> {
+async function scanOwned(dir: string): Promise<ScannedEntry[]> {
 	await $`mkdir -p ${dir}`
 
-	const found: { name: string; entry: Entry; modified: number }[] = []
+	const paths = await Array.fromAsync(new Glob('*').scan({ cwd: dir, absolute: false }))
+	const found: ScannedEntry[] = []
 
-	for await (const path of new Glob('*').scan({ cwd: dir, absolute: false })) {
-		const owned = OWNED.exec(path)?.groups
+	for (let start = 0; start < paths.length; start += SCAN_BATCH) {
+		const batch = paths.slice(start, start + SCAN_BATCH)
 
-		if (owned === undefined) {
-			continue
+		// Settled, not all: a failed scan must have nothing still running when the next one starts.
+		// oxlint-disable-next-line eslint/no-await-in-loop -- One batch at a time is the bound.
+		const results = await Promise.allSettled(batch.map(async (path) => inspect(dir, path)))
+
+		// In listing order, so files with the same time sort the same way on every start.
+		for (const result of results) {
+			if (result.status === 'rejected') {
+				throw result.reason
+			}
+
+			if (result.value !== null) {
+				found.push(result.value)
+			}
 		}
-
-		// Read from the match, not the name: a finished entry may itself have the format `tmp`.
-		if (owned.temporary === TEMPORARY_SUFFIX) {
-			// A write that never finished; its content can't be trusted.
-			await file(join(dir, path)).delete()
-			continue
-		}
-
-		const { name, format } = owned
-		const { size, mtimeMs } = await file(join(dir, path)).stat()
-
-		found.push({
-			name,
-			entry: { format, size },
-			modified: mtimeMs,
-		})
 	}
 
 	// Oldest first, so the least recently written files are evicted first after a restart.
