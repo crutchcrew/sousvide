@@ -172,6 +172,29 @@ const foldedSearchLeft = user
 
 <script>
 	import { invariant } from '@crutchcrew/invariant'
+	import { TransitionBeforeSwapEvent } from 'astro:transitions/client'
+
+	document.addEventListener('astro:before-swap', (event) => {
+		if (
+			!(event instanceof TransitionBeforeSwapEvent) ||
+			!document.querySelector('[data-slot="header"] #app-sidebar')
+		) {
+			return
+		}
+
+		/* These islands already belong to the persisted header, so their new responses would be discarded. */
+		for (const preload of event.newDocument.head.querySelectorAll<HTMLLinkElement>(
+			'link[rel="preload"][as="fetch"]',
+		)) {
+			if (
+				/^\/_server-islands\/(?:SidebarLiveCount|SidebarSubscriptions)\/?$/u.test(
+					new URL(preload.href, location.href).pathname,
+				)
+			) {
+				preload.remove()
+			}
+		}
+	})
 
 	/*
 	 * The header persists across navigations, so the folded search is driven by delegated listeners
