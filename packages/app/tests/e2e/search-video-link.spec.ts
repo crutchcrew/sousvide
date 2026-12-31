@@ -48,9 +48,9 @@ function searchUrl(query: string): string {
 	return `/search?${new URLSearchParams({ q: query })}`
 }
 
-async function expectVideo(page: Page, url = `/watch?v=${VIDEO}`): Promise<void> {
+async function expectVideo(page: Page, url = `/watch?v=${VIDEO}`, id = VIDEO): Promise<void> {
 	await expect(page).toHaveURL(url)
-	await expect(page.getByRole('heading', { name: `Offline ${VIDEO}` })).toBeVisible()
+	await expect(page.getByRole('heading', { name: `Offline ${id}` })).toBeVisible()
 }
 
 test.describe('a video link in the search field', () => {
@@ -95,12 +95,21 @@ test.describe('a video link in the search field', () => {
 	test('opens the video in its playlist', async ({ page }) => {
 		await openHome(page)
 
+		// The second video of the stand-in playlist.
+		const id = 'tube000002A'
 		const field = page.getByRole('combobox', { name: 'Search' })
 
-		await field.fill(`${LINK}&list=PLlongtube&index=2&t=30s`)
+		await field.fill(`https://www.youtube.com/watch?v=${id}&list=PLlongtube&index=2&t=30s`)
 		await field.press('Enter')
-		await expectVideo(page, `/watch?v=${VIDEO}&list=PLlongtube&t=30`)
-		await expect(page.getByRole('region', { name: 'Queue' })).toContainText('Long tube')
+		await expectVideo(page, `/watch?v=${id}&list=PLlongtube&t=30`, id)
+
+		const queue = page.getByRole('region', { name: 'Queue' })
+
+		await expect(queue).toContainText('Long tube')
+		await expect(queue.locator('[aria-current="true"]')).toHaveAttribute(
+			'href',
+			`/watch?v=${id}&list=PLlongtube`,
+		)
 	})
 
 	test('shows the local error for an unavailable video', async ({ page, origin }) => {
