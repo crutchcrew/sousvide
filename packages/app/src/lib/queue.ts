@@ -19,6 +19,13 @@ export function isListId(value: string): boolean {
 	return LIST_ID.test(value)
 }
 
+const YOUTUBE_PREFIXES = ['PL', 'UU', 'OL', 'FL']
+
+/** Whether the id has the prefix of a playlist loaded from YouTube. Mixes (RD…) aren't supported. */
+export function hasYoutubeListPrefix(value: string): boolean {
+	return YOUTUBE_PREFIXES.some((prefix) => value.startsWith(prefix))
+}
+
 /** The /watch URL that plays `id` inside `list`, if any. */
 export function queueWatchUrl(id: string, list: string | null): string {
 	return list !== null && list !== ''

@@ -66,6 +66,10 @@ streams. A channel page has the tabs the channel offers (videos, live streams, s
 podcasts, releases, shows, courses and posts), a search within the channel and an about section.
 Shorts open in the regular player; there is no vertical shorts player yet.
 
+Paste a YouTube video link into the search box and submit it to open the video, at the link's start
+time and in its playlist. The link has to be the whole query. To search for a link's text instead, put
+a backslash before it: `\https://youtu.be/dQw4w9WgXcQ`.
+
 ## Import your data
 
 Go to **Settings → Data** to import subscriptions, playlists and watch history. Files are processed on
