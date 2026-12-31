@@ -167,6 +167,7 @@ export async function startOfflineInstance(
 			SOUSVIDE_REGISTRATION: 'open',
 			SOUSVIDE_ENABLE_AISLIST: 'off',
 			SOUSVIDE_TRUST_PROXY: '127.0.0.1',
+			E2E_LOCALES: 'en-XB',
 		},
 		stdout: 'ignore',
 		// Every lookup it is refused is logged as an error.

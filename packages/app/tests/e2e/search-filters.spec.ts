@@ -151,4 +151,30 @@ test.describe('search filters', () => {
 		await expect(page.getByRole('checkbox', { name: '4K' })).toBeChecked()
 		await context.close()
 	})
+
+	test('in a right-to-left language the reset link stays clear of the filters button', async ({
+		browser,
+	}) => {
+		const context = await browser.newContext({
+			baseURL: instance.baseURL,
+			viewport: { width: 375, height: 700 },
+		})
+
+		const page = await context.newPage()
+
+		await ownAddress(page)
+		await page.goto('/search?q=cats&duration=long&hl=en-XB')
+		await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+
+		const button = await page
+			.locator('main summary')
+			.evaluate((element) => element.getBoundingClientRect().left)
+
+		const reset = await page
+			.locator('main details + a')
+			.evaluate((element) => element.getBoundingClientRect().right)
+
+		expect(reset).toBeLessThanOrEqual(button)
+		await context.close()
+	})
 })
