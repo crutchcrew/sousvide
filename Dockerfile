@@ -33,7 +33,7 @@ RUN bun --bun astro build
 # The admin CLI (invites, promote, reset-password), bundled because the runtime has no app sources
 RUN bun build scripts/admin.ts --target=bun --outdir=dist/cli
 
-# ---------- production dependencies stage ----------
+# ---------- runtime dependencies stage ----------
 FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION}-alpine AS dependencies
 ARG TARGETARCH
 
@@ -50,20 +50,25 @@ COPY packages/website/package.json packages/website/package.json
 RUN case "$TARGETARCH" in amd64) cpu=x64 ;; *) cpu="$TARGETARCH" ;; esac && \
     bun install --frozen-lockfile --production --ignore-scripts --filter @sousvide/app --cpu="$cpu"
 
+# config.ts imports @sousvide/aislist; the list itself is in the server bundle, and its license ships with the image
+COPY packages/aislist/src packages/aislist/src
+COPY packages/aislist/data/LICENSE packages/aislist/data/LICENSE
+# The build compiled most dependencies into dist: /runtime gets only the packages that dist and start.ts still
+# import, and the script fails if anything doesn't resolve from there
+RUN --mount=type=bind,from=build,source=/app,target=/build \
+    bun /build/packages/app/scripts/copy-runtime-packages.ts /app /runtime
+
 # ---------- runtime stage ----------
 FROM oven/bun:${BUN_VERSION}-alpine AS runtime
 
 WORKDIR /app
 
-COPY --from=dependencies /app ./
+COPY --from=dependencies /runtime ./
 
 WORKDIR /app/packages/app
 
-# Copy the built server and migration files; @sousvide/ui and @sousvide/aislist are workspace dependencies of the app
-COPY packages/ui /app/packages/ui
-# config.ts imports @sousvide/aislist, whose module reads the bundled CSV
-COPY packages/aislist/src /app/packages/aislist/src
-COPY packages/aislist/data /app/packages/aislist/data
+# Copy the built server and migration files
+COPY packages/app/package.json ./package.json
 COPY --from=build /app/packages/app/dist ./dist
 # The license and the notices of the bundled third-party code ship with the image
 COPY LICENSE THIRD_PARTY_NOTICES.md /app/
