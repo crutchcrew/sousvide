@@ -766,6 +766,53 @@ describe('video', () => {
 			}
 		})
 
+		it.each([
+			{ videoId: 'roundedUp01', microformatLengthSeconds: '287', duration: 287 },
+			{ videoId: 'roundedUp02', microformatLengthSeconds: undefined, duration: 286 },
+			{ videoId: 'roundedUp03', microformatLengthSeconds: '0', duration: 286 },
+		])('answers and stores the length a card shows: %p', async (length) => {
+			const { videoId, microformatLengthSeconds, duration } = length
+
+			const info = youtubePlayerInfoFactory
+				.transient({ videoId, lengthSeconds: '286', microformatLengthSeconds })
+				.build({ basic_info: { channel: { id: 'UCgvitest', name: 'GVI Test Channel' } } })
+
+			const spy = stubBasicInfo(info)
+
+			try {
+				const answered = await getVideoInfo(videoId, { db: testDb })
+				const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).all()
+
+				expect([answered.duration, row.duration]).toEqual([duration, duration])
+			} finally {
+				spy.mockRestore()
+			}
+		})
+
+		it('replaces a length stored a second short once the details are fetched again', async () => {
+			const videoId = 'shortByOne1'
+
+			testDb
+				.insert(videosTable)
+				.values({ id: videoId, channelId: 'UCgvitest', title: 'Old', type: 'video', duration: 286 })
+				.run()
+
+			const info = youtubePlayerInfoFactory
+				.transient({ videoId, lengthSeconds: '286', microformatLengthSeconds: '287' })
+				.build({ basic_info: { channel: { id: 'UCgvitest', name: 'GVI Test Channel' } } })
+
+			const spy = stubBasicInfo(info)
+
+			try {
+				await getVideoInfo(videoId, { db: testDb })
+				const [row] = testDb.select().from(videosTable).where(eq(videosTable.id, videoId)).all()
+
+				expect(row.duration).toBe(287)
+			} finally {
+				spy.mockRestore()
+			}
+		})
+
 		it('a members-only fetch still persists full metadata', async () => {
 			const videoId = 'membersOnl1'
 
