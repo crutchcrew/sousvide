@@ -1,5 +1,4 @@
 ---
-import { invariant } from '@crutchcrew/invariant'
 import { InboxIcon } from '@lucide/svelte'
 import { Button } from '@sousvide/ui/button'
 import { EmptyState } from '@sousvide/ui/empty-state'
@@ -11,7 +10,7 @@ import VideoCard from '#/components/video-card.astro'
 import FeedFreshnessNotice from './feed-freshness-notice.astro'
 import FeedGrid from './feed-grid.astro'
 import { fetchFeedFull } from './server/feed'
-import { recordImpressions } from './server/metrics'
+import { scheduleImpressions } from './server/metrics'
 
 /*
  * The signed-in home feed, rendered by /partials/home-feed and swapped in by the home page's
@@ -24,18 +23,15 @@ const feedItems = user ? await fetchFeedFull(user) : []
 // Set by a tab in a private session, whose feed must not teach the recommendations anything.
 const privateSession = Astro.url.searchParams.has('private')
 
-// Fire-and-forget: record impressions without delaying the render.
-if (user && feedItems.length > 0 && !privateSession) {
-	// oxlint-disable-next-line unicorn/prefer-top-level-await
-	recordImpressions(user, feedItems).catch((error) =>
-		invariant.error('[feed] recordImpressions failed:', error),
-	)
-}
-
 const videos = await withDeArrowTitles(
 	user,
 	feedItems.map(({ video }) => video),
 )
+
+/* Delay the write briefly so the response can render; shutdown flushes any pending impressions. */
+if (user && feedItems.length > 0 && !privateSession) {
+	scheduleImpressions(user, feedItems)
+}
 ---
 
 <FeedFreshnessNotice />
