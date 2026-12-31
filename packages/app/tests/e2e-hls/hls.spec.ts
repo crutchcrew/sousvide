@@ -27,7 +27,8 @@ async function open(page: Page, stream: string): Promise<void> {
 			true,
 		)
 	})
-	await page.goto(`/?stream=${stream}`)
+	// A stream that is held back holds back the page's `load` event too.
+	await page.goto(`/?stream=${stream}`, { waitUntil: 'domcontentloaded' })
 }
 
 /** Waits until the playhead has moved on by a second from where it is now. */
@@ -114,6 +115,70 @@ test.describe('HLS playback', () => {
 		await expectPlaying(page)
 		await expect(page.getByRole('alert')).toHaveCount(0)
 	})
+
+	test('a live stream keeps a seek and a pause made while its refresh is pending', async ({
+		page,
+	}) => {
+		await open(page, 'live&refresh')
+		await expectPlaying(page)
+		await expect(page.locator('html')).toHaveAttribute('data-lookup', 'waiting')
+
+		// On the element, as picture-in-picture and media keys do: the player's own controls wait for the load.
+		await page.locator('video').evaluate((video: HTMLVideoElement) => {
+			video.currentTime -= 30
+			video.pause()
+		})
+		await expect(page.locator('video')).toHaveJSProperty('seeking', false)
+		const before = await read(page)
+		await page.evaluate(() => document.dispatchEvent(new Event('answer')))
+		await expect(page.locator('video')).not.toHaveJSProperty('currentSrc', before.src)
+		await expect(page.locator('video')).toHaveJSProperty('readyState', 4)
+		await expect(page.getByRole('button', { name: 'Go to live' })).toBeVisible()
+
+		const after = await read(page)
+		// The window moves on by a segment at a time.
+		expect(Math.abs(after.end - after.time - (before.end - before.time))).toBeLessThan(5)
+		expect(after.paused).toBe(true)
+
+		await page.keyboard.press('k')
+		await expectPlaying(page)
+	})
+
+	// No receiver here: WebKit is told it plays to one, so the element loads the stream by itself.
+	for (const paused of [false, true]) {
+		test(`a stream for a receiver ${paused ? 'stays paused after a pause' : 'plays without one'} before its metadata`, async ({
+			page,
+			browserName,
+		}) => {
+			test.skip(browserName !== 'webkit', 'only WebKit has AirPlay')
+			await page.addInitScript(() => {
+				Object.defineProperty(HTMLMediaElement.prototype, 'webkitCurrentPlaybackTargetIsWireless', {
+					value: true,
+				})
+			})
+			await open(page, 'held&airplay')
+			const video = page.locator('video')
+			await expect(video).toHaveAttribute('src', /\/held\/master\.m3u8$/u)
+
+			if (paused) {
+				await page.keyboard.press('k')
+				await expect(video).toHaveJSProperty('paused', false)
+				await page.keyboard.press('k')
+				await expect(video).toHaveJSProperty('paused', true)
+			}
+
+			await expect(video).toHaveJSProperty('readyState', 0)
+			await page.request.post('/held/release')
+			await expect(video).toHaveJSProperty('readyState', 4)
+			await expect(video).toHaveJSProperty('paused', paused)
+
+			if (paused) {
+				await page.keyboard.press('k')
+			}
+
+			await expectPlaying(page)
+		})
+	}
 
 	test('a live stream starts during an ad', async ({ page }) => {
 		await open(page, 'cue')
