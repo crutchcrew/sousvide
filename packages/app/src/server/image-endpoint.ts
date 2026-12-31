@@ -15,9 +15,8 @@ import {
 	isAllowedTransform,
 	transformKey,
 } from './image-transform'
-import { acrossRotation, youtubeFetch } from './youtube-proxy'
-
-const UPSTREAM_TIMEOUT_MS = 10_000
+import { pictureFetch } from './picture-fetch'
+import { acrossRotation } from './youtube-proxy'
 
 type DeclaredImageConfig = typeof declaredImageConfig
 
@@ -50,15 +49,9 @@ const cache = createImageCache({ dir: config.imageCacheDir, maxBytes: config.ima
 const resolver = createImageResolver(cache)
 
 // Astro's loader has no timeout of its own, and a stalled upstream would hold the single-flight entry.
-const fetchWithTimeout = Object.assign(
-	async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
-		const response = await youtubeFetch(input, {
-			...init,
-			signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-		})
-
-		return response
-	},
+const fetchFn = Object.assign(
+	async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
+		pictureFetch(input, init),
 	{ preconnect: fetch.preconnect.bind(fetch) },
 )
 
@@ -113,7 +106,7 @@ export const GET: APIRoute = async (context) => {
 					url: transform.src,
 					headers: new Headers(),
 					imageConfig,
-					fetchFn: fetchWithTimeout,
+					fetchFn,
 				})
 
 				return upstream.ok && isRemoteAllowed(upstream.url, imageConfig)

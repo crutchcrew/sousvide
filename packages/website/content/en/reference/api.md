@@ -491,9 +491,9 @@ Upstream has no such exception. Here an export can hold disliked videos and hidd
 videos, which no other `/api/v1` route answers. `/authorize_token` asks for `:*` when a request
 names no scopes, so an app that needs both has to ask for `:*,GET:export/*`.
 
-**Media URLs.** Video, DASH/HLS, captions, thumbnails and storyboards are rewritten to this instance
-and signed. Signatures last at most 6 hours (clients refetch the video document). All traffic is
-relayed, so plan the bandwidth.
+**Media URLs.** Video, DASH/HLS, captions, thumbnails, member badges and storyboards are rewritten
+to this instance and signed. Signatures last at most 6 hours (clients refetch the video document).
+All traffic is relayed, so plan the bandwidth.
 
 **Private mode.** Clients authenticate with Basic (`user:password`) or a token from `/authorize_token`.
 Yattee and FreeTube work with Basic. Materialious sends credentials only to `auth/*` and

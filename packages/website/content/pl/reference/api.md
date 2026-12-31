@@ -497,9 +497,9 @@ eksport może zawierać filmy ocenione negatywnie oraz ukryte kanały i filmy, k
 inna trasa `/api/v1`. `/authorize_token` prosi o `:*`, gdy żądanie nie podaje zakresów, więc
 aplikacja, która potrzebuje obu, musi poprosić o `:*,GET:export/*`.
 
-**Adresy URL multimediów.** Wideo, DASH/HLS, napisy, miniatury i storyboardy są przepisywane na tę
-instancję i podpisywane. Podpisy są ważne najwyżej 6 godzin (klienci pobierają dokument filmu
-ponownie). Cały ruch jest przekazywany przez serwer, więc zaplanuj przepustowość.
+**Adresy URL multimediów.** Wideo, DASH/HLS, napisy, miniatury, odznaki członków i storyboardy są
+przepisywane na tę instancję i podpisywane. Podpisy są ważne najwyżej 6 godzin (klienci pobierają
+dokument filmu ponownie). Cały ruch jest przekazywany przez serwer, więc zaplanuj przepustowość.
 
 **Tryb prywatny.** Klienci uwierzytelniają się przez Basic (`user:password`) albo tokenem z
 `/authorize_token`. Yattee i FreeTube działają z Basic. Materialious wysyła poświadczenia

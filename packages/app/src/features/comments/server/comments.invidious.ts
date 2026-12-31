@@ -10,6 +10,9 @@ const EDITED = ' (edited)'
 /* Upstream's text node prints an empty body as "N/A"; the parser keeps '' for the native route. */
 const EMPTY_CONTENT = 'N/A'
 
+/* YouTube names the badge at 16 px; twice that is sharp on a dense screen. */
+const BADGE_SIZE = 32
+
 /* Field set and conditional fields follow upstream's JSON.build in parse_youtube. */
 export function commentsJson(
 	document: CommentsDocument,
@@ -64,8 +67,12 @@ function commentJson(comment: CommentData, origin: string): typeof commentContra
 		publishedText,
 	}
 
-	if (comment.sponsorIconUrl !== null) {
-		result.sponsorIconUrl = comment.sponsorIconUrl
+	const sponsorIcon = authorThumbnails(origin, comment.sponsorIconUrl, undefined, [BADGE_SIZE]).at(
+		0,
+	)
+
+	if (sponsorIcon !== undefined) {
+		result.sponsorIconUrl = sponsorIcon.url
 	}
 
 	if (comment.creatorHeart !== null) {
