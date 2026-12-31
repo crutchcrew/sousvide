@@ -4,6 +4,9 @@ import { feedCardFactory } from '#tests/factories/feed-card'
 
 import { openE2eDb, openSidebar, ownAddress, signUp, subscribeTo } from './setup/helpers'
 
+/** A scrollbar that takes up room narrows the page, but not the width `sizes` goes by. */
+const SCROLLBAR = 'body { margin-inline-end: 15px }'
+
 /** The width of the first card's thumbnail, and of the image the browser chose for it. */
 async function firstThumbnail(page: Page) {
 	const image = page.locator('[data-slot="video-card"] img[data-slot="image"]').first()
@@ -67,6 +70,26 @@ test.describe('video card thumbnails', () => {
 			expect(chosen).toBe(expected)
 		})
 	}
+
+	test('are never smaller than the card beside a scrollbar', async ({ page }) => {
+		await page.setViewportSize({ width: 1600, height: 800 })
+		await page.goto('/')
+		await page.addStyleTag({ content: SCROLLBAR })
+		const { shown, chosen } = await firstThumbnail(page)
+		expect(shown).toBeGreaterThan(480)
+		expect(chosen).toBeGreaterThanOrEqual(shown)
+	})
+
+	test('are never smaller than the card between a sidebar and a scrollbar', async ({ page }) => {
+		await page.setViewportSize({ width: 1860, height: 800 })
+		await page.goto('/')
+		await openSidebar(page)
+		await page.reload()
+		await page.addStyleTag({ content: SCROLLBAR })
+		const { shown, chosen } = await firstThumbnail(page)
+		expect(shown).toBeGreaterThan(480)
+		expect(chosen).toBeGreaterThanOrEqual(shown)
+	})
 
 	test('are never smaller than the card beside an open sidebar', async ({ page }) => {
 		await page.setViewportSize({ width: 1800, height: 800 })
