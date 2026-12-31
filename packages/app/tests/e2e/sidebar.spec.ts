@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { ownAddress, signUp } from './setup/helpers'
+import { openSidebar, ownAddress, signUp, subscribeTo } from './setup/helpers'
 
 /*
  * Withholds every astro:page-load until released one at a time, as a slow window load event does (the
@@ -40,6 +40,49 @@ test.describe('sidebar', () => {
 	// Registration is limited to three per address, so each test registers from its own one.
 	test.beforeEach(async ({ page }) => {
 		await ownAddress(page)
+	})
+
+	test('client navigation keeps the complete sidebar without fetching its islands again', async ({
+		page,
+	}) => {
+		const user = await signUp(page)
+		subscribeTo(user.username, 'UCSidebarPreloadsTest0001')
+		await page.goto('/feed/history')
+		await openSidebar(page)
+
+		const header = page.locator('header[data-slot="header"]')
+		const subscriptions = header.getByRole('list', { name: 'Subscribed channels' })
+		await expect(subscriptions.getByRole('link', { name: 'Feed failure test' })).toBeVisible()
+		await expect(header.locator('[data-live-count]')).toHaveCount(1)
+		await header.evaluate((element) => {
+			element.dataset.e2ePersisted = ''
+			document.addEventListener(
+				'astro:page-load',
+				() => {
+					document.documentElement.dataset.e2eNavigated = ''
+				},
+				{ once: true },
+			)
+		})
+
+		const islandRequests: string[] = []
+		page.on('request', (request) => {
+			if (
+				/^\/_server-islands\/(?:SidebarLiveCount|SidebarSubscriptions)\/?$/u.test(
+					new URL(request.url()).pathname,
+				)
+			) {
+				islandRequests.push(request.url())
+			}
+		})
+
+		await header.getByRole('link', { name: 'Playlists', exact: true }).click()
+		await expect(page).toHaveURL(/\/feed\/playlists$/u)
+		await expect(page.locator('html')).toHaveAttribute('data-e2e-navigated', '')
+		await expect(header).toHaveAttribute('data-e2e-persisted', '')
+		await expect(subscriptions.getByRole('link', { name: 'Feed failure test' })).toBeVisible()
+		await expect(header.locator('[data-live-count]')).toHaveCount(1)
+		expect(islandRequests).toEqual([])
 	})
 
 	test.describe('drawer on a phone', () => {

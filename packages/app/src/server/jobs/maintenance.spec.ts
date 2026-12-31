@@ -82,7 +82,7 @@ describe('maintenance jobs', () => {
 	})
 
 	it('counts failed db-maintenance runs until the alert fires, and a good run resets the streak', async () => {
-		const { sqlite } = createTestDb()
+		const { sqlite } = createTestDb(join(root, 'live.db'))
 		const available = join(root, 'backups')
 		let dir = unavailable
 
@@ -116,7 +116,7 @@ describe('maintenance jobs', () => {
 	})
 
 	it('still backs up when the pragma step fails, and counts the run as failed', async () => {
-		const database = new FailingPragmas(':memory:')
+		const database = new FailingPragmas(join(root, 'failing-pragmas.db'))
 		database.run('CREATE TABLE kept (n INTEGER)')
 		database.run('INSERT INTO kept VALUES (1)')
 		const dir = join(root, 'pragma-backups')

@@ -8,7 +8,7 @@ import { createTestDb } from '#tests/setup/db'
 import { aislistChannelIds, clearAislistCache, isAislistChannel, syncAislist } from './aislist'
 import { aislistChannelsTable } from './db/schema/aislist'
 
-const { db } = createTestDb()
+const { db, sqlite } = createTestDb()
 
 const listRows = aislistChannelRowFactory.buildList(1000)
 
@@ -29,6 +29,17 @@ describe('aislist', () => {
 	})
 
 	describe('syncAislist', () => {
+		it('writes no rows when the list is unchanged', async () => {
+			const fetch = respondWith(csvOf(listRows))
+			await syncAislist({ db, fetch })
+			const before = sqlite.query('SELECT total_changes()').get()
+
+			const result = await syncAislist({ db, fetch })
+
+			expect(sqlite.query('SELECT total_changes()').get()).toEqual(before)
+			expect(result).toEqual({ total: 1000, inserted: 0, removed: 0, source: 'download' })
+		})
+
 		it('stores every channel of the downloaded list', async () => {
 			const result = await syncAislist({ db, fetch: respondWith(csvOf(listRows)) })
 			const stored = db.select().from(aislistChannelsTable).all()
@@ -63,13 +74,19 @@ describe('aislist', () => {
 		it('updates the handle of a channel that stays', async () => {
 			await syncAislist({ db, fetch: respondWith(csvOf(listRows)) })
 			const [renamed, ...others] = listRows
+			const before = sqlite.query<{ count: number }, []>('SELECT total_changes() AS count').get()
 
-			await syncAislist({
+			const result = await syncAislist({
 				db,
 				fetch: respondWith(
 					csvOf([{ channelId: renamed.channelId, handle: '@renamed' }, ...others]),
 				),
 			})
+
+			expect(sqlite.query('SELECT total_changes() AS count').get()).toEqual({
+				count: Number(before?.count) + 1,
+			})
+			expect(result).toEqual({ total: 1000, inserted: 0, removed: 0, source: 'download' })
 
 			expect(
 				db

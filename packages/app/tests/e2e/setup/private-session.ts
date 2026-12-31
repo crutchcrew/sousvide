@@ -141,8 +141,10 @@ function seedVideos(database: string): void {
 	}
 }
 
-/** Starts the built app with a database of its own and no way out to YouTube. */
-export async function startOfflineInstance(): Promise<{
+/** Starts the built app with a database of its own and no way out to YouTube, which `youtube` stands in for. */
+export async function startOfflineInstance(
+	youtube = './tests/e2e/setup/offline-youtube.ts',
+): Promise<{
 	baseURL: string
 	database: string
 	stop: () => Promise<void>
@@ -156,23 +158,21 @@ export async function startOfflineInstance(): Promise<{
 	const database = join(dir, 'test.db')
 	const baseURL = `http://127.0.0.1:${port}`
 
-	const server = spawn(
-		[execPath, '--preload', './tests/e2e/setup/offline-youtube.ts', './src/start.ts'],
-		{
-			env: {
-				SOUSVIDE_HOST: '127.0.0.1',
-				SOUSVIDE_PORT: `${port}`,
-				SOUSVIDE_DATABASE_PATH: database,
-				SOUSVIDE_ACCESS: 'public',
-				SOUSVIDE_REGISTRATION: 'open',
-				SOUSVIDE_ENABLE_AISLIST: 'off',
-				SOUSVIDE_TRUST_PROXY: '127.0.0.1',
-			},
-			stdout: 'ignore',
-			// Every lookup it is refused is logged as an error.
-			stderr: 'ignore',
+	const server = spawn([execPath, '--preload', youtube, './src/start.ts'], {
+		env: {
+			SOUSVIDE_HOST: '127.0.0.1',
+			SOUSVIDE_PORT: `${port}`,
+			SOUSVIDE_DATABASE_PATH: database,
+			SOUSVIDE_ACCESS: 'public',
+			SOUSVIDE_REGISTRATION: 'open',
+			SOUSVIDE_ENABLE_AISLIST: 'off',
+			SOUSVIDE_TRUST_PROXY: '127.0.0.1',
+			E2E_LOCALES: 'en-XB',
 		},
-	)
+		stdout: 'ignore',
+		// Every lookup it is refused is logged as an error.
+		stderr: 'ignore',
+	})
 
 	async function stop() {
 		server.kill('SIGKILL')

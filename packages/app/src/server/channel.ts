@@ -120,7 +120,9 @@ export function getChannelPage(id: string) {
 	return cached(`channel:page:${id}`, 15 * MINUTE, () => fetchChannelPage(id))
 }
 
-type ChannelPageHeader = Awaited<ReturnType<typeof getChannelPage>>['header']
+type ChannelPage = Awaited<ReturnType<typeof getChannelPage>>
+
+type ChannelPageHeader = ChannelPage['header']
 
 interface HeaderFields {
 	bannerImages: { url: string; width: number }[] | undefined
@@ -508,6 +510,7 @@ export async function refreshChannel(
 	id: string,
 	opts: {
 		streams: boolean
+		page?: Promise<ChannelPage>
 		db?: Db
 		fetchFromYoutube?: FetchVideo
 	},
@@ -519,11 +522,12 @@ export async function refreshChannel(
 	invariant(isChannelId(id), () => `invalid channel id: ${id}`)
 
 	const database = opts.db ?? db
+	const page = opts.page ?? fetchChannelPage(id)
 
 	const [rssSettled, tabSettled, streamsSettled] = await Promise.allSettled([
 		fetchRss(id),
-		getChannelVideos(id, database),
-		opts.streams ? getChannelStreams(id, database) : Promise.resolve<Upload[] | null>(null),
+		getChannelVideos(id, database, page),
+		opts.streams ? getChannelStreams(id, database, page) : Promise.resolve<Upload[] | null>(null),
 	])
 
 	const rss = rssSettled.status === 'fulfilled' ? rssSettled.value : null
@@ -702,15 +706,18 @@ async function checkDelistedUploads(
 // oxlint-disable-next-line typescript/promise-function-async
 export function getChannelUploads(id: string): Promise<Upload[]> {
 	// oxlint-disable-next-line typescript/promise-function-async
-	return cached(`channel:uploads:${id}`, 15 * MINUTE, () => refreshChannel(id, { streams: true }))
+	return cached(`channel:uploads:${id}`, 15 * MINUTE, () =>
+		refreshChannel(id, { streams: true, page: getChannelPage(id) }),
+	)
 }
 
 /** Persist metadata whenever a streams or videos fetch loads the channel page. */
 async function loadChannelMetadata(
 	id: string,
 	database: Db,
-): Promise<Awaited<ReturnType<typeof getChannelPage>>> {
-	const page = await getChannelPage(id)
+	pagePromise: Promise<ChannelPage>,
+): Promise<ChannelPage> {
+	const page = await pagePromise
 	// Omit title/handle when the page doesn't have them (unknown), rather than writing the id as a
 	// fake title or clearing a known handle to null.
 	const { title } = page.metadata
@@ -733,8 +740,12 @@ async function loadChannelMetadata(
  * Streams-tab uploads are uncached so live confirmation can see streams that have ended.
  * The refresh job's cadence already limits background calls.
  */
-export async function getChannelStreams(id: string, database: Db = db): Promise<Upload[]> {
-	const page = await loadChannelMetadata(id, database)
+export async function getChannelStreams(
+	id: string,
+	database: Db = db,
+	pagePromise: Promise<ChannelPage> = getChannelPage(id),
+): Promise<Upload[]> {
+	const page = await loadChannelMetadata(id, database, pagePromise)
 	const { title } = page.metadata
 
 	if (!page.has_live_streams) {
@@ -774,8 +785,12 @@ export async function getChannelStreams(id: string, database: Db = db): Promise<
 	)
 }
 
-async function getChannelVideos(id: string, database: Db = db): Promise<Upload[]> {
-	const page = await loadChannelMetadata(id, database)
+async function getChannelVideos(
+	id: string,
+	database: Db,
+	pagePromise: Promise<ChannelPage>,
+): Promise<Upload[]> {
+	const page = await loadChannelMetadata(id, database, pagePromise)
 
 	if (!page.has_videos) {
 		return []

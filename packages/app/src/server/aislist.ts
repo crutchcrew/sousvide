@@ -41,16 +41,19 @@ function reconcile(db: Db, channels: AislistChannels): Omit<AislistSyncResult, '
 	const syncedAt = new Date()
 
 	const result = db.transaction((tx) => {
-		const stored = new Set(
+		const stored = new Map(
 			tx
-				.select({ channelId: aislistChannelsTable.channelId })
+				.select({ channelId: aislistChannelsTable.channelId, handle: aislistChannelsTable.handle })
 				.from(aislistChannelsTable)
 				.all()
-				.map((row) => row.channelId),
+				.map((row) => [row.channelId, row.handle]),
 		)
 
-		const removed = [...stored].filter((channelId) => !channels.has(channelId))
-		const rows = [...channels].map(([channelId, handle]) => ({ channelId, handle, syncedAt }))
+		const removed = [...stored.keys()].filter((channelId) => !channels.has(channelId))
+
+		const rows = [...channels].flatMap(([channelId, handle]) =>
+			stored.get(channelId) === handle ? [] : [{ channelId, handle, syncedAt }],
+		)
 
 		for (const chunk of chunks(rows, UPSERT_CHUNK)) {
 			tx.insert(aislistChannelsTable)

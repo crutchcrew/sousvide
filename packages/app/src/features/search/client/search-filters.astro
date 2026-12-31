@@ -1,0 +1,131 @@
+---
+import { SlidersHorizontalIcon } from '@lucide/svelte'
+import { Button } from '@sousvide/ui/button'
+import { Field, FieldLabel } from '@sousvide/ui/field'
+import { Select } from '@sousvide/ui/select'
+
+import { exactCount } from '#/server/i18n/format'
+import * as m from '#/server/i18n/paraglide/messages'
+
+import { activeFilterCount, narrowsUploads, SEARCH_FEATURES, type SearchFilters } from '../types'
+
+/*
+ * The search page's filters besides the result type. A plain form: it works without JavaScript, and
+ * what it submits is a new search, without the cursor of the old one.
+ */
+interface Props {
+	query: string
+	filters: SearchFilters
+	/** The same search and type without these filters. */
+	resetHref: string
+}
+
+const { query, filters, resetHref } = Astro.props
+
+const active = activeFilterCount(filters)
+
+const uploads = narrowsUploads(filters.type)
+
+const selects = [
+	...(uploads
+		? [
+				{
+					name: 'date' as const,
+					label: m.search_date(),
+					options: [
+						['', m.search_date_any()],
+						['today', m.search_date_today()],
+						['week', m.search_date_week()],
+						['month', m.search_date_month()],
+						['year', m.search_date_year()],
+					],
+				},
+				{
+					name: 'duration' as const,
+					label: m.search_duration(),
+					options: [
+						['', m.search_duration_any()],
+						['short', m.search_duration_short()],
+						['medium', m.search_duration_medium()],
+						['long', m.search_duration_long()],
+					],
+				},
+			]
+		: []),
+	{
+		name: 'sort' as const,
+		label: m.search_sort(),
+		options: [
+			['', m.search_sort_relevance()],
+			['popularity', m.search_sort_popularity()],
+		],
+	},
+]
+
+const featureLabels = {
+	hd: m.search_feature_hd(),
+	'4k': m.search_feature_4k(),
+	subtitles: m.search_feature_subtitles(),
+}
+---
+
+<div class="relative">
+	<details>
+		<summary class="inline-flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg bg-surface-sunken px-3 text-label outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+			<SlidersHorizontalIcon aria-hidden="true" class="size-4" />
+			{active > 0 ? m.search_filters_active(exactCount(active)) : m.search_filters()}
+		</summary>
+		{/* `autocomplete`: a browser must not put back choices that aren't the ones in the URL. */}
+		<form
+			action="/search"
+			autocomplete="off"
+			aria-label={m.search_filters()}
+			class="card mt-3 flex flex-col gap-4 p-4"
+		>
+			<input type="hidden" name="q" value={query} />
+			{filters.type && <input type="hidden" name="type" value={filters.type} />}
+			<div class="grid gap-4 sm:grid-cols-3">
+				{selects.map(({ name, label, options }) => (
+					<Field>
+						<FieldLabel for={`search-${name}`}>{label}</FieldLabel>
+						<Select id={`search-${name}`} name={name}>
+							{options.map(([value, text]) => (
+								<option value={value} selected={value === (filters[name] ?? '')}>
+									{text}
+								</option>
+							))}
+						</Select>
+					</Field>
+				))}
+			</div>
+			{uploads ? (
+				<fieldset class="flex flex-wrap gap-x-6 gap-y-3">
+					<legend class="mb-2 text-label">{m.search_features()}</legend>
+					{SEARCH_FEATURES.map((feature) => (
+						<label class="inline-flex cursor-pointer items-center gap-2.5 text-label">
+							{/* Not the shared `Checkbox`: it draws its mark only once it is an island. */}
+							<input
+								type="checkbox"
+								name="features"
+								value={feature}
+								checked={filters.features.includes(feature)}
+								class="size-5 cursor-pointer accent-accent"
+							/>
+							{featureLabels[feature]}
+						</label>
+					))}
+				</fieldset>
+			) : (
+				<p class="text-body text-muted-foreground">{m.search_filters_uploads_only()}</p>
+			)}
+			<Button type="submit" class="self-start">
+				{m.search_filters_apply()}
+			</Button>
+		</form>
+	</details>
+	{active > 0 && (
+		<Button href={resetHref} variant="ghost" class="absolute end-0 top-0">
+			{m.search_filters_reset()}
+		</Button>
+	)}
+</div>

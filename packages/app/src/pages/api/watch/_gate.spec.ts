@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
+import type { WatchDocument } from '#/features/player/api'
+import { playerSpecFromDocument } from '#/features/player/player-spec'
 import * as resolve from '#/features/player/server/resolve'
 import { spyOnWatchLookups } from '#/features/player/server/watch-document-test-harness'
 import { TICKET_MAX_LIFETIME_SECONDS, TICKET_TTL_SECONDS } from '#/server/auth/tickets'
@@ -32,8 +34,13 @@ describe('GET /api/watch/:id gate', () => {
 		it('mints a ticket with the whole document and serves playback with it', async () => {
 			const { body } = await get()
 
+			// SAFETY: a request without `parts` answers the whole document.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
+			const { ticket } = playerSpecFromDocument(body as WatchDocument)
+
 			expect(body).toMatchObject({ playback: { mode: 'direct' }, errors: {} })
-			expect(tickets.verifyTicket(`${body.ticket}`, call.videoId, call.address)).toBe(true)
+			expect(tickets.verifyTicket(ticket, call.videoId, call.address)).toBe(true)
+			expect(tickets.verifyTicket(ticket, 'aaaaaaaaaaa', call.address)).toBe(false)
 		})
 
 		it('refuses playback alone without a ticket', async () => {
