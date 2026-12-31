@@ -214,11 +214,11 @@ export function createClientHolder(options: InnertubeOptions) {
 		}
 	}
 
-	function build(): ClientEntry {
+	function build(buildOptions = options): ClientEntry {
 		const failures = { consecutive4xx: 0 }
 
 		const promise = Innertube.create({
-			...options,
+			...buildOptions,
 			// FetchFunction is `typeof fetch`, which includes Bun's `preconnect` static; our wrapper
 			// only needs the call signature, which is all Innertube ever uses.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
@@ -229,7 +229,11 @@ export function createClientHolder(options: InnertubeOptions) {
 	}
 
 	function refresh() {
-		const replacement = build()
+		/*
+		 * Without `fail_fast`, a refused session request resolves with a session youtubei.js made up,
+		 * which would replace a client that still works.
+		 */
+		const replacement = build({ ...options, fail_fast: true })
 		refreshing = replacement
 		replacement.promise.then(
 			() => {
