@@ -1448,9 +1448,14 @@ export class Player {
 		// A protocol switch reloads the same video, so what it played still counts.
 		this.#updatePlayingClock()
 		this.#playingClock = switching ? this.#playingClock : STOPPED_CLOCK
-		this.#stallSecs = 0
-		// Keep the old session's stall deadline while a probe-triggered replacement is fetched.
-		this.#stallStart = this.#sabrProbeReloading ? this.#stallStart : null
+
+		// A live reload reads the viewer's place again after the lookup, so the stalls count until then.
+		if (!switching || !this.#isLive) {
+			this.#stallSecs = 0
+			// Keep the old session's stall deadline while a probe-triggered replacement is fetched.
+			this.#stallStart = this.#sabrProbeReloading ? this.#stallStart : null
+		}
+
 		this.#lastStallAt = performance.now()
 		this.#pausedAt = null
 		this.#stale = false
@@ -2468,6 +2473,7 @@ export class Player {
 		this.#sabrProbeReloading = false
 		this.#sabrProbeAbort?.abort()
 		clearTimeout(this.#sabrStallTimer)
+		this.#stallSecs = 0
 		this.#stallStart = null
 		this.#pendingTrack = null
 		const player = this.#player

@@ -131,6 +131,30 @@ describe('player engine viewer intent during a load', () => {
 		expect(element.play).toHaveBeenCalledTimes(1)
 	})
 
+	it('returns to the live edge when only a stall put the viewer behind it', async () => {
+		const { engine, element, lookup, load, player } = await playingLive()
+		const now = spyOn(performance, 'now')
+		pending.push(() => {
+			now.mockRestore()
+		})
+		const started = performance.now()
+		const buffering = new shaka.util.FakeEvent('buffering')
+		Object.defineProperty(buffering, 'buffering', { value: true })
+		now.mockReturnValue(started)
+		player.dispatchEvent(buffering)
+		now.mockReturnValue(started + 15_000)
+		element.currentTime = 980
+		const answer = delayPlaybackResponse(lookup)
+		const reloading = engine.switchProtocol('hls')
+		await settleFetch()
+		answer(livePlayback())
+		await reloading
+
+		expect(load.mock.calls.map(([, startTime]) => startTime)).toEqual([undefined])
+		// The new stream has not stalled yet.
+		expect(engine.liveEdgeSlack()).toBe(10)
+	})
+
 	it.each([
 		['pause', false, 0],
 		['play', true, 1],
