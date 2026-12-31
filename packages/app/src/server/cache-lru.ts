@@ -76,18 +76,26 @@ export function evictLru(): void {
 	store.delete(oldest.key)
 }
 
+let lastSweepAt = -Infinity
+
 export function sweepExpired(now: number): void {
-	// Walk from oldest toward newest; stop at the first non-expired node.
+	if (now >= lastSweepAt && now - lastSweepAt < 60_000) {
+		return
+	}
+
+	lastSweepAt = now
+
+	// TTLs differ, so live entries cannot end the walk early.
 	let cursor = tail.prev
 
 	while (cursor !== null && cursor !== head) {
-		if (cursor.entry.hardExpiresAt > now || cursor.entry.refresh) {
-			break
+		const { prev } = cursor
+
+		if (cursor.entry.hardExpiresAt <= now && !cursor.entry.refresh) {
+			remove(cursor)
+			store.delete(cursor.key)
 		}
 
-		const { prev } = cursor
-		remove(cursor)
-		store.delete(cursor.key)
 		cursor = prev
 	}
 }
