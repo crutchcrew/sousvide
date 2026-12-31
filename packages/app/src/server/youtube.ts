@@ -564,7 +564,7 @@ export function parseLockup(
 		}
 
 		// oxlint-disable-next-line typescript/no-unsafe-argument
-		const { rows, parts, channelId, handle, avatarUrl } = extractLockupMeta(lockup)
+		const { parts, channelId, channelName, handle, avatarUrl } = extractLockupMeta(lockup)
 		// oxlint-disable-next-line eslint/require-unicode-regexp
 		const ageText = parts.find((t) => /\bago\b/i.test(t))
 		// oxlint-disable-next-line eslint/require-unicode-regexp
@@ -582,8 +582,7 @@ export function parseLockup(
 			views: parseViewCount(viewsText),
 			uploadedAt: parseRelativeDate(ageText, now),
 			channelId,
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			channelName: channelId ? (rows[0]?.[0] ?? null) : null,
+			channelName,
 			// oxlint-disable-next-line typescript/strict-boolean-expressions
 			channelHandle: channelId && handle ? decodeURIComponent(handle) : null,
 			avatarUrl,
@@ -617,7 +616,7 @@ export function parseLockup(
 	const durationBadge = overlayBadges.find((b) => isDuration(b.text))
 
 	// oxlint-disable-next-line typescript/no-unsafe-argument
-	const { rows, parts, channelId, handle, avatarUrl } = extractLockupMeta(lockup)
+	const { parts, channelId, channelName, handle, avatarUrl } = extractLockupMeta(lockup)
 	// oxlint-disable-next-line eslint/require-unicode-regexp
 	const ageText = parts.find((t) => /\bago\b/i.test(t))
 	// oxlint-disable-next-line eslint/require-unicode-regexp
@@ -638,8 +637,7 @@ export function parseLockup(
 		views: parseViewCount(viewsText),
 		uploadedAt: parseRelativeDate(ageText, now),
 		channelId,
-		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		channelName: channelId ? (rows[0]?.[0] ?? null) : null,
+		channelName,
 		// oxlint-disable-next-line typescript/strict-boolean-expressions
 		channelHandle: channelId && handle ? decodeURIComponent(handle) : null,
 		avatarUrl,
@@ -683,11 +681,11 @@ export function parseLockup(
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/** A lockup's metadata rows, flattened parts, and channel identity fields. */
+/** A lockup's flattened metadata parts and channel identity fields. */
 interface LockupMeta {
-	rows: string[][]
 	parts: string[]
 	channelId: string | null
+	channelName: string | null
 	handle: string | undefined
 	avatarUrl: string | null
 }
@@ -709,7 +707,23 @@ function metadataRows(
 }
 
 /**
- * Extracts the metadata rows, flat parts list, and channel identity fields
+ * The name of the channel a lockup's avatar links to. YouTube leaves the name row out where the
+ * page names the channel already: a course, some playlists and a channel's home page list a video
+ * as "91K", "2y ago" (seen 2026-12-31). The avatar's label names it on every one of them; without
+ * a label the first row is the name only when the views and the age have a row of their own.
+ */
+function lockupChannelName(rows: string[][], avatarLabel: string | undefined): string | null {
+	const labelled = /^Go to channel (?<name>.+)$/su.exec(avatarLabel ?? '')?.groups?.name
+
+	if (labelled !== undefined) {
+		return labelled
+	}
+
+	return rows.slice(1).some((row) => row.length > 0) ? (rows[0]?.[0] ?? null) : null
+}
+
+/**
+ * Extracts the flat parts list, and channel identity fields
  * from a LockupView node (used by parseLockup for both VIDEO and STATION).
  */
 function extractLockupMeta(lockup: Pick<YTNodes.LockupView, 'metadata'>): LockupMeta {
@@ -732,5 +746,9 @@ function extractLockupMeta(lockup: Pick<YTNodes.LockupView, 'metadata'>): Lockup
 	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
 	const avatarUrl: string | null = image?.avatar?.image?.[0]?.url ?? null
 
-	return { rows, parts, channelId, handle, avatarUrl }
+	// oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
+	const avatarLabel: string | undefined = image?.a11y_label
+	const channelName = channelId === null ? null : lockupChannelName(rows, avatarLabel)
+
+	return { parts, channelId, channelName, handle, avatarUrl }
 }

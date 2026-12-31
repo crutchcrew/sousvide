@@ -1,0 +1,357 @@
+{
+	"courseVideo": {
+		"lockupViewModel": {
+			"contentId": "lesson00001",
+			"contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+			"contentImage": {
+				"thumbnailViewModel": {
+					"image": {
+						"sources": [
+							{
+								"url": "https://i.ytimg.com/vi/lesson00001/hqdefault.jpg"
+							}
+						]
+					},
+					"overlays": [
+						{
+							"thumbnailBottomOverlayViewModel": {
+								"badges": [
+									{
+										"thumbnailBadgeViewModel": {
+											"text": "1:14:22",
+											"badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+											"rendererContext": {
+												"accessibilityContext": {
+													"label": "1 hour, 14 minutes, 22 seconds"
+												}
+											}
+										}
+									}
+								]
+							}
+						}
+					]
+				}
+			},
+			"metadata": {
+				"lockupMetadataViewModel": {
+					"title": {
+						"content": "Lesson 1"
+					},
+					"image": {
+						"decoratedAvatarViewModel": {
+							"avatar": {
+								"avatarViewModel": {
+									"image": {
+										"sources": [
+											{
+												"url": "https://yt3.ggpht.com/exampleuniversity=s68-c-k-c0x00ffffff-no-rj"
+											}
+										]
+									},
+									"avatarImageSize": "AVATAR_SIZE_M"
+								}
+							},
+							"a11yLabel": "Go to channel Example University",
+							"rendererContext": {
+								"commandContext": {
+									"onTap": {
+										"innertubeCommand": {
+											"commandMetadata": {
+												"webCommandMetadata": {
+													"url": "/@exampleuniversity",
+													"webPageType": "WEB_PAGE_TYPE_CHANNEL"
+												}
+											},
+											"browseEndpoint": {
+												"browseId": "UCaaaaaaaaaaaaaaaaaaaaaa",
+												"canonicalBaseUrl": "/@exampleuniversity"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"metadata": {
+						"contentMetadataViewModel": {
+							"metadataRows": [
+								{
+									"metadataParts": [
+										{
+											"text": {
+												"content": "669K"
+											},
+											"accessibilityLabel": "669 thousand views",
+											"leadingIcon": {
+												"name": "PLAY_ARROW_OUTLINED"
+											}
+										},
+										{
+											"text": {
+												"content": "4y ago"
+											},
+											"accessibilityLabel": "4 years ago"
+										}
+									]
+								}
+							],
+							"delimiter": " "
+						}
+					}
+				}
+			}
+		}
+	},
+	"courseVideoWithEmptyRow": {
+		"lockupViewModel": {
+			"contentId": "lesson00002",
+			"contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+			"contentImage": {
+				"thumbnailViewModel": {
+					"image": {
+						"sources": [
+							{
+								"url": "https://i.ytimg.com/vi/lesson00002/hqdefault.jpg"
+							}
+						]
+					},
+					"overlays": [
+						{
+							"thumbnailBottomOverlayViewModel": {
+								"badges": [
+									{
+										"thumbnailBadgeViewModel": {
+											"text": "3:53",
+											"badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+											"rendererContext": {
+												"accessibilityContext": {
+													"label": "3 minutes, 53 seconds"
+												}
+											}
+										}
+									}
+								]
+							}
+						}
+					]
+				}
+			},
+			"metadata": {
+				"lockupMetadataViewModel": {
+					"title": {
+						"content": "Lesson 2"
+					},
+					"image": {
+						"decoratedAvatarViewModel": {
+							"avatar": {
+								"avatarViewModel": {
+									"image": {
+										"sources": [
+											{
+												"url": "https://yt3.ggpht.com/exampleacademy=s68-c-k-c0x00ffffff-no-rj"
+											}
+										]
+									},
+									"avatarImageSize": "AVATAR_SIZE_M"
+								}
+							},
+							"a11yLabel": "Go to channel Example Academy",
+							"rendererContext": {
+								"commandContext": {
+									"onTap": {
+										"innertubeCommand": {
+											"commandMetadata": {
+												"webCommandMetadata": {
+													"url": "/@exampleacademy",
+													"webPageType": "WEB_PAGE_TYPE_CHANNEL"
+												}
+											},
+											"browseEndpoint": {
+												"browseId": "UCbbbbbbbbbbbbbbbbbbbbbb",
+												"canonicalBaseUrl": "/@exampleacademy"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"metadata": {
+						"contentMetadataViewModel": {
+							"metadataRows": [
+								{
+									"metadataParts": [
+										{
+											"text": {
+												"content": "131K"
+											},
+											"accessibilityLabel": "131 thousand views",
+											"leadingIcon": {
+												"name": "PLAY_ARROW_OUTLINED"
+											}
+										},
+										{
+											"text": {
+												"content": "2y ago"
+											},
+											"accessibilityLabel": "2 years ago"
+										}
+									]
+								},
+								{
+									"badges": [
+										{
+											"badgeViewModel": {
+												"badgeText": "Fundraiser",
+												"badgeStyle": "BADGE_COMMERCE"
+											}
+										}
+									]
+								}
+							],
+							"delimiter": " "
+						}
+					}
+				}
+			}
+		}
+	},
+	"namedVideo": {
+		"lockupViewModel": {
+			"contentId": "lesson00003",
+			"contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+			"contentImage": {
+				"thumbnailViewModel": {
+					"image": {
+						"sources": [
+							{
+								"url": "https://i.ytimg.com/vi/lesson00003/hqdefault.jpg"
+							}
+						]
+					},
+					"overlays": [
+						{
+							"thumbnailBottomOverlayViewModel": {
+								"badges": [
+									{
+										"thumbnailBadgeViewModel": {
+											"text": "5:24",
+											"badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+											"rendererContext": {
+												"accessibilityContext": {
+													"label": "5 minutes, 24 seconds"
+												}
+											}
+										}
+									}
+								]
+							}
+						}
+					]
+				}
+			},
+			"metadata": {
+				"lockupMetadataViewModel": {
+					"title": {
+						"content": "Lesson 3"
+					},
+					"image": {
+						"decoratedAvatarViewModel": {
+							"avatar": {
+								"avatarViewModel": {
+									"image": {
+										"sources": [
+											{
+												"url": "https://yt3.ggpht.com/examplecode=s68-c-k-c0x00ffffff-no-rj"
+											}
+										]
+									},
+									"avatarImageSize": "AVATAR_SIZE_M"
+								}
+							},
+							"a11yLabel": "Go to channel Example Code",
+							"rendererContext": {
+								"commandContext": {
+									"onTap": {
+										"innertubeCommand": {
+											"commandMetadata": {
+												"webCommandMetadata": {
+													"url": "/@examplecode",
+													"webPageType": "WEB_PAGE_TYPE_CHANNEL"
+												}
+											},
+											"browseEndpoint": {
+												"browseId": "UCcccccccccccccccccccccc",
+												"canonicalBaseUrl": "/@examplecode"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"metadata": {
+						"contentMetadataViewModel": {
+							"metadataRows": [
+								{
+									"metadataParts": [
+										{
+											"text": {
+												"content": "Example Code",
+												"commandRuns": [
+													{
+														"startIndex": 0,
+														"length": 12,
+														"onTap": {
+															"innertubeCommand": {
+																"commandMetadata": {
+																	"webCommandMetadata": {
+																		"url": "/@examplecode",
+																		"webPageType": "WEB_PAGE_TYPE_CHANNEL"
+																	}
+																},
+																"browseEndpoint": {
+																	"browseId": "UCcccccccccccccccccccccc",
+																	"canonicalBaseUrl": "/@examplecode"
+																}
+															}
+														}
+													}
+												]
+											},
+											"icon": {
+												"name": "CHECK_CIRCLE_FILLED",
+												"accessibilityLabel": "Verified"
+											}
+										}
+									]
+								},
+								{
+									"metadataParts": [
+										{
+											"text": {
+												"content": "1.6M"
+											},
+											"accessibilityLabel": "1.6 million views",
+											"leadingIcon": {
+												"name": "PLAY_ARROW_OUTLINED"
+											}
+										},
+										{
+											"text": {
+												"content": "8y ago"
+											},
+											"accessibilityLabel": "8 years ago"
+										}
+									]
+								}
+							],
+							"delimiter": " "
+						}
+					}
+				}
+			}
+		}
+	}
+}
