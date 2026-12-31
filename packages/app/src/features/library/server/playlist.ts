@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm'
 
 import { db as defaultDb } from '#/server/db'
 import {
@@ -9,6 +9,7 @@ import {
 	type PlaylistKind,
 } from '#/server/db/schema/library'
 import { usersTable } from '#/server/db/schema/users'
+import { videosTable } from '#/server/db/schema/youtube'
 import type { LibraryDb as Db } from '#/server/db/types'
 import type { User } from '#/server/user'
 
@@ -31,9 +32,11 @@ export interface PlaylistHead {
 	author: string
 }
 
-/** A head plus the cover of its card. */
+/** A head plus the cover of its card and what the card's Play starts with. */
 export interface PlaylistRow extends PlaylistHead {
 	firstVideoId: string | null
+	/** The top video that can be watched; null when there is none. */
+	playVideoId: string | null
 }
 
 const SYSTEM_ALIASES = new Set(['WL', 'LL', 'HL'])
@@ -87,6 +90,27 @@ function firstVideoSubquery(db: Db) {
 		.limit(1)
 }
 
+/** The top video of each playlist that a queue may hold: `isQueueable`, in SQL. */
+function playVideoSubquery(db: Db) {
+	const { scheduledAt } = videosTable
+	const started = or(isNull(scheduledAt), lte(scheduledAt, new Date()))
+
+	return db
+		.select({ id: playlistVideosTable.videoId })
+		.from(playlistVideosTable)
+		.innerJoin(videosTable, eq(videosTable.id, playlistVideosTable.videoId))
+		.where(
+			and(
+				eq(playlistVideosTable.playlistId, playlistsTable.id),
+				eq(videosTable.membersOnly, false),
+				eq(videosTable.unavailable, false),
+				started,
+			),
+		)
+		.orderBy(asc(playlistVideosTable.rank), asc(playlistVideosTable.videoId))
+		.limit(1)
+}
+
 /**
  * The user's playlists, oldest first, so the system ones lead. History is left out unless asked
  * for: the playlists page and the Invidious list don't show it. One query, no N+1.
@@ -97,7 +121,11 @@ export function listPlaylists(
 	db: Db = defaultDb,
 ): PlaylistRow[] {
 	return db
-		.select({ ...headColumns, firstVideoId: sql<string | null>`(${firstVideoSubquery(db)})` })
+		.select({
+			...headColumns,
+			firstVideoId: sql<string | null>`(${firstVideoSubquery(db)})`,
+			playVideoId: sql<string | null>`(${playVideoSubquery(db)})`,
+		})
 		.from(playlistsTable)
 		.innerJoin(usersTable, eq(usersTable.id, playlistsTable.userId))
 		.where(

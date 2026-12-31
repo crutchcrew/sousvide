@@ -171,6 +171,10 @@ The queue sits beside the player. It shows the playlist you opened the video fro
 and **Loop playlist**, behind the videos you added with **Add to queue** from a video's menu. Added
 videos are kept for the browser session. Remove an item with its remove button.
 
+The queue leaves out videos you can't watch: members-only and unavailable ones, and streams and
+premieres that haven't started. **Play**, **Shuffle** and the next video pass over them, and **Add to
+queue** is off for them. Opened from its own page or link, such a video says why it doesn't play.
+
 ## Live streams
 
 A **Live** button shows whether you are at the live edge; select it to jump there. Live streams keep

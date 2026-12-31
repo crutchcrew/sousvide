@@ -10,7 +10,8 @@
   "Save to Watch later" toasts "Saved to Watch later" with Undo for 10 s, "Already in Watch later"
   for a video saved earlier (Undo would remove that older save), or the failure.
 
-  Unavailable actions remain visible but disabled; they need a signed-in user.
+  Unavailable actions remain visible but disabled: they need a signed-in user, or for "Add to queue" a
+  video that can be watched.
 
   "Not interested" / "Don't recommend channel" (/api/feed/feedback) and "Hide" / "Hide channel"
   (/api/hidden) hide the card and show an undo toast for 10 s, through `markWithUndo`, which the
@@ -48,6 +49,8 @@
 		channelName: string
 		/** Seconds; null for live streams. */
 		duration: number | null
+		/** Whether the queue takes the video (`isQueueable`). */
+		queueable: boolean
 		trigger: HTMLElement
 	}
 
@@ -113,6 +116,7 @@
 				title: button.dataset.title ?? '',
 				channelName: button.dataset.channelName ?? '',
 				duration: button.dataset.duration ? Number(button.dataset.duration) : null,
+				queueable: button.dataset.queueable !== undefined,
 				trigger: button,
 			}
 			shareLabel = null
@@ -255,7 +259,7 @@
 			<MenuItem disabled={!isAuthenticated} onSelect={() => watchLater(current.videoId)}>
 				<BookmarkIcon />Save to Watch later
 			</MenuItem>
-			<MenuItem onSelect={() => queue(current)}>
+			<MenuItem disabled={!current.queueable} onSelect={() => queue(current)}>
 				<ListEndIcon />Add to queue
 			</MenuItem>
 			<MenuItem disabled={!isAuthenticated} onSelect={() => (saveVideoId = current.videoId)}>

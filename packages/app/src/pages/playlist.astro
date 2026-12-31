@@ -27,7 +27,7 @@ import {
 import { playlistShareMeta } from '#/features/library/server/share-meta'
 import YoutubePlaylistRows from '#/features/library/youtube-playlist-rows.astro'
 import Layout from '#/layouts/layout.astro'
-import { queueWatchUrl } from '#/lib/queue'
+import { isQueueable, queueWatchUrl } from '#/lib/queue'
 import { signInUrl } from '#/server/auth/next-path'
 import { PLAYLIST_PRIVACY } from '#/server/db/schema/library'
 import { exactCount, formatDate } from '#/server/i18n/format'
@@ -95,12 +95,15 @@ const viewUrl = `/playlist?list=${encodeURIComponent(list)}`
 
 const editing = page.kind === 'local' && page.canEdit && Astro.url.searchParams.get('edit') === '1'
 
+/* What Play and Shuffle start with: a video the queue holds. */
 const playableIds = (() => {
 	if (page.kind === 'local') {
-		return page.videos.filter((row) => !row.unavailable).map((row) => row.videoId)
+		return page.videos.filter((row) => isQueueable(row)).map((row) => row.videoId)
 	}
 
-	return page.kind === 'youtube' ? page.videos.map((video) => video.id) : []
+	return page.kind === 'youtube'
+		? page.videos.filter((video) => isQueueable(video)).map((video) => video.id)
+		: []
 })()
 
 const [firstVideoId] = playableIds
