@@ -68,8 +68,13 @@ export default defineConfig({
 			tailwindcss(),
 			skipEmptyChunks(),
 		],
-		// The Svelte dependency crawl otherwise externalizes these source packages.
-		ssr: { noExternal: ['astro', '@sousvide/player', '@sousvide/ui', '@lucide/svelte'] },
+		/*
+		 * The Svelte dependency crawl otherwise externalizes these source packages. youtubei.js is hundreds of
+		 * small files, which take the first request half a second to load unless they are in the bundle.
+		 */
+		ssr: {
+			noExternal: ['astro', '@sousvide/player', '@sousvide/ui', '@lucide/svelte', 'youtubei.js'],
+		},
 		// Ship hoisted scripts as files, never inline: ClientRouter appends a `data:` sentinel script
 		// after inline module scripts, which the script CSP (no `data:`) blocks on every navigation.
 		// Small component styles go into the page: each would hold up the first paint for a request of its own.
