@@ -44,11 +44,18 @@ async function refreshedPlayback(): Promise<Playback> {
 	lookups += 1
 
 	if (lookups === 1) {
-		const expires = Math.floor(Date.now() / 1000) + REFRESH_AFTER_SECS
-
 		return {
 			...playback,
-			manifest: { kind: 'url', url: `${master}?expire=${expires}`, format: 'hls' },
+			manifest: {
+				kind: 'url',
+				// Counted from each read: the player schedules the refresh once the load worked, however long it took.
+				get url() {
+					const expires = Math.floor(Date.now() / 1000) + REFRESH_AFTER_SECS
+
+					return `${master}?expire=${expires}`
+				},
+				format: 'hls',
+			},
 		}
 	}
 
