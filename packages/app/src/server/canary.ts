@@ -1,4 +1,5 @@
-import { $, write } from 'bun'
+import { $, file, write } from 'bun'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { invariant } from '@crutchcrew/invariant'
@@ -154,6 +155,41 @@ export function probeNames(): string[] {
 	return [...probes.keys()]
 }
 
+async function saveSample(
+	check: string,
+	sample: string,
+	raw: NonNullable<ReturnType<typeof canaryResponses.getStore>>,
+): Promise<void> {
+	const directory = join(config.dataDir, 'canary')
+	await $`mkdir -p ${directory}`
+	await write(join(directory, sample), JSON.stringify(raw, null, 2))
+
+	const entries = await readdir(directory, { withFileTypes: true })
+
+	const samples = entries
+		.flatMap((entry) => {
+			const match = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z-(?<check>.+)\.json$/u.exec(
+				entry.name,
+			)
+
+			return entry.isFile() && match?.[0] === entry.name && match.groups?.check === check
+				? [entry.name]
+				: []
+		})
+		.toSorted()
+		.toReversed()
+
+	await Promise.all(
+		samples.slice(5).map(async (name) => {
+			try {
+				await file(join(directory, name)).delete()
+			} catch (error) {
+				invariant.error(`[canary] ${check}: could not delete sample ${name}:`, error)
+			}
+		}),
+	)
+}
+
 async function run(): Promise<CanaryReport> {
 	if (isYoutubeDegraded()) {
 		return { ...canaryStatus(), skipped: true }
@@ -198,21 +234,23 @@ async function run(): Promise<CanaryReport> {
 		}
 
 		invariant.error(`[canary] ${check}: shape changed: ${reason}`)
+
+		if (!changed) {
+			continue
+		}
+
 		// No colons: Windows and some mounted volumes reject them in file names.
 		const sample = `${lastRunAt.replaceAll(':', '-')}-${check}.json`
 
 		try {
-			const directory = join(config.dataDir, 'canary')
-			// oxlint-disable-next-line eslint/no-await-in-loop
-			await $`mkdir -p ${directory}`
-			// oxlint-disable-next-line eslint/no-await-in-loop
-			await write(join(directory, sample), JSON.stringify(raw, null, 2))
+			// oxlint-disable-next-line eslint/no-await-in-loop -- Each check saves its sample before sending the webhook.
+			await saveSample(check, sample, raw)
 		} catch (error) {
 			invariant.error(`[canary] ${check}: could not save sample:`, error)
 		}
 
 		// oxlint-disable-next-line typescript/strict-boolean-expressions
-		if (changed && config.canaryWebhookUrl) {
+		if (config.canaryWebhookUrl) {
 			try {
 				// oxlint-disable-next-line eslint/no-await-in-loop
 				const response = await fetch(config.canaryWebhookUrl, {

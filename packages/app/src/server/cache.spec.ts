@@ -45,8 +45,8 @@ describe('cached', () => {
 
 			expect(cacheSize()).toBe(LRU_MAX)
 
-			// Wait for all entries to expire.
-			vi.advanceTimersByTime(5)
+			// Wait for all entries to expire and the next sweep to be due.
+			vi.advanceTimersByTime(60_000)
 
 			// A fresh insert should sweep expired entries first; cache should stay within cap.
 			await cached('exp-key-fresh', 60_000, async () => 1)

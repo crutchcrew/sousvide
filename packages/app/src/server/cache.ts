@@ -24,7 +24,7 @@ for (const result of ['hit', 'stale', 'miss']) {
  * key share one in-flight promise, and rejected promises are evicted so the next
  * call retries. Resolved values are served stale for one additional TTL while a
  * single background refresh runs. Null results expire within five minutes and
- * are never served stale. Hard-expired entries are swept before each insertion.
+ * are never served stale. Hard-expired entries are swept on insertion at most once a minute.
  */
 // oxlint-disable-next-line typescript/promise-function-async
 export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
@@ -102,7 +102,7 @@ export function cachedFor<T>(
 		invariant.debug(`[cache] miss ${key}`)
 	}
 
-	// Sweep expired entries before inserting, to avoid them counting toward the cap.
+	// Periodically sweep expired entries so they do not keep counting toward the cap.
 	sweepExpired(now)
 
 	const entry = loadEntry(key, ttlFor, fn)

@@ -7,7 +7,7 @@ import { guard } from '#/server/upstream'
 import { fromLockupVideo, parseVideoRenderer } from '#/server/video-card'
 import { parseLockup, withTimeout, youtube, YOUTUBE_SEARCH_TIMEOUT_MS } from '#/server/youtube'
 
-import { searchFilters, type SearchType } from '../types'
+import { upstreamFilters, type SearchFilters } from '../types'
 import { parseSearchChannel, type SearchChannelResult } from './channel'
 import { parseSearchPlaylist, type SearchPlaylistResult } from './playlist'
 
@@ -41,7 +41,7 @@ function parseSearchMemoItems(
 		channels: any[]
 		lockups: (YTNodes.LockupView | YTNodes.ShortsLockupView)[]
 	},
-	opts?: { now?: number; type?: SearchType | null },
+	opts?: { now?: number; type?: SearchFilters['type'] },
 ): Omit<SearchPage, 'nextCursor'> {
 	const channels = items.channels
 		.map((c) => parseSearchChannel(c))
@@ -80,7 +80,8 @@ function parseSearchMemoItems(
 
 /**
  * Fetches a page of search results for `query`. Pass `cursor` (from a previous page's
- * `nextCursor`) to load continuation pages. The token is opaque to the client.
+ * `nextCursor`) to load continuation pages. The token is opaque to the client, and YouTube keeps
+ * the first page's filters in it.
  *
  * Throws on YouTube failures; callers should treat thrown errors as 502.
  */
@@ -88,8 +89,10 @@ function parseSearchMemoItems(
 export async function searchPage(
 	query: string,
 	cursor?: string,
-	type?: SearchType | null,
+	filters?: SearchFilters,
 ): Promise<SearchPage> {
+	const type = filters?.type
+
 	// oxlint-disable-next-line typescript/strict-boolean-expressions
 	if (cursor) {
 		// Continuation page: resume from the opaque cursor token.
@@ -148,7 +151,7 @@ export async function searchPage(
 				(async () => {
 					const client = await youtube()
 
-					return client.search(query, searchFilters(type))
+					return client.search(query, filters && upstreamFilters(filters))
 				})(),
 				YOUTUBE_SEARCH_TIMEOUT_MS,
 			)

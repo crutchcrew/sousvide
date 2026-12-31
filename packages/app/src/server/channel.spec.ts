@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 
 import { Parser, YTNodes } from 'youtubei.js'
 
+import { channelFactory } from '#tests/factories/channel'
+import { createTestDb } from '#tests/setup/db'
+
+import { evictCached } from './cache'
+import { store } from './cache-lru'
+import * as channel from './channel'
 import { readCount, readHeader } from './channel'
+
+const { db } = createTestDb()
 
 const videoIcon = {
 	startIndex: 5,
@@ -48,7 +56,60 @@ function pageHeader(parts: { content: string; attachmentRuns?: unknown[] }[]) {
 	return header ?? undefined
 }
 
-describe('channel header', () => {
+function stubPage() {
+	const videos = mock(async () => ({ videos: [] }))
+	const streams = mock(async () => ({ videos: [] }))
+
+	/* SAFETY: These empty-channel refreshes read only the supplied metadata and tab methods. */
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- A partial youtubei.js page stands in for its class with private fields.
+	const page = {
+		metadata: { title: 'Test channel' },
+		has_videos: true,
+		has_live_streams: true,
+		getVideos: videos,
+		getLiveStreams: streams,
+	} as unknown as Awaited<ReturnType<typeof channel.getChannelPage>>
+
+	const request = spyOn(channel, 'fetchChannelPage').mockResolvedValue(page)
+	spyOn(channel, 'fetchRss').mockResolvedValue([])
+
+	return { request, videos, streams }
+}
+
+describe('channel', () => {
+	afterEach(() => {
+		mock.restore()
+		evictCached('channel:')
+	})
+
+	describe('page lifetime', () => {
+		it('shares one uncached page between the background refresh tabs', async () => {
+			const { id } = await channelFactory.transient({ db }).create()
+			const { request, videos, streams } = stubPage()
+
+			await channel.refreshChannel(id, { streams: true, db })
+
+			expect(request).toHaveBeenCalledTimes(1)
+			expect(videos).toHaveBeenCalledTimes(1)
+			expect(streams).toHaveBeenCalledTimes(1)
+			expect([...store.keys()].filter((key) => key.startsWith('channel:page:'))).toEqual([])
+		})
+
+		it('shares one cached page between the visitor and uploads refresh', async () => {
+			const { id } = await channelFactory.transient({ db }).create()
+			const { request } = stubPage()
+			const refresh = channel.refreshChannel
+			spyOn(channel, 'refreshChannel').mockImplementation(async (channelId, options) =>
+				refresh(channelId, { ...options, db }),
+			)
+
+			await Promise.all([channel.getChannelPage(id), channel.getChannelUploads(id)])
+
+			expect(request).toHaveBeenCalledTimes(1)
+			expect(store.has(`channel:page:${id}`)).toBe(true)
+		})
+	})
+
 	describe('readHeader', () => {
 		it('reads the counts YouTube labels with words', () => {
 			const header = pageHeader([

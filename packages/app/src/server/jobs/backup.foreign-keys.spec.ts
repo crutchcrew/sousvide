@@ -1,6 +1,8 @@
 import { $ } from 'bun'
 import { Database } from 'bun:sqlite'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 
 import { playlistFactory } from '#tests/factories/playlist'
@@ -10,7 +12,9 @@ import { createTestDb } from '#tests/setup/db'
 
 import { runBackup } from './backup'
 
-const { sqlite, db } = createTestDb()
+const root = mkdtempSync(join(tmpdir(), 'sousvide-backup-foreign-keys-'))
+
+const { sqlite, db } = createTestDb(join(root, 'live.db'))
 
 /** Gives a new user `count` playlists, then deletes the user with foreign keys off, as a manual edit would. */
 async function orphanPlaylists(count: number): Promise<void> {
@@ -28,19 +32,16 @@ function repair(): void {
 }
 
 describe('runBackup with foreign key violations', () => {
-	let root: string
 	let dir: string
 	let originals: Record<string, string>
 
 	beforeAll(async () => {
-		root = `/tmp/backup-foreign-keys-${Date.now()}-${Math.random().toString(36).slice(2)}`
-		await $`mkdir -p ${root}`
-
 		const user = await userRowFactory.transient({ db }).create()
 		await playlistFactory.transient({ db }).createList(2, { userId: user.id })
 	})
 
 	afterAll(async () => {
+		sqlite.close()
 		await $`rm -rf ${root}`
 	})
 
