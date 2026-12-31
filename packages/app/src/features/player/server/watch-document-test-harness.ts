@@ -143,6 +143,7 @@ function spyOnTheRest(videoId: string): void {
 		subscribed: true,
 		watchLater: true,
 		progress: 12,
+		resumeAt: 12,
 	})
 }
 

@@ -17,7 +17,7 @@ export interface ViewerStatePatch {
 	rating?: Rating
 	/** Records the watch and moves the video to the top of the history. */
 	played?: true
-	/** The resume position in seconds. */
+	/** The viewer's position in seconds. */
 	progress?: number
 	/** Marks the video watched: the history row, with the progress at the duration. */
 	watched?: true
@@ -29,7 +29,13 @@ export type ViewerStateUpdate =
 	| {
 			status: 'updated'
 			/** The viewer's state after the write, as the watch document's `viewer` part carries it. */
-			viewer: { rating: Rating; progress: number | null; subscribed: boolean; playlists: string[] }
+			viewer: {
+				rating: Rating
+				progress: number | null
+				resumeAt: number | null
+				subscribed: boolean
+				playlists: string[]
+			}
 			/** The fields that were not written: watch history or saved positions are off, or the video is live (no position). */
 			skipped: Field[]
 			/** The rating is not what it was: the caller rebuilds what ratings feed (the recommendation pool). */
@@ -118,11 +124,17 @@ export async function updateViewerState(
 
 	const previous = patch.rating === undefined ? undefined : getRating(user.id, videoId)
 	const skipped = apply(user, videoId, patch)
-	const { rating, progress, subscribed } = getVideoState(user, videoId, channelId)
+	const { rating, progress, resumeAt, subscribed } = getVideoState(user, videoId, channelId)
 
 	return {
 		status: 'updated',
-		viewer: { rating, progress, subscribed, playlists: playlistsContaining(user.id, videoId) },
+		viewer: {
+			rating,
+			progress,
+			resumeAt,
+			subscribed,
+			playlists: playlistsContaining(user.id, videoId),
+		},
 		skipped,
 		ratingChanged: previous !== patch.rating,
 	}

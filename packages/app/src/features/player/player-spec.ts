@@ -55,7 +55,7 @@ function buildSpec(
 			storyboard: video.storyboard,
 			heatmap: video.heatmap,
 			captions: video.captions,
-			resumePosition: savePosition ? (viewer?.progress ?? null) : null,
+			resumePosition: savePosition ? (viewer?.resumeAt ?? null) : null,
 		},
 		isAuthenticated: account !== null,
 		recordHistory: account?.watchHistory ?? false,

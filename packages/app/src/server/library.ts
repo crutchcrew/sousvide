@@ -1,6 +1,7 @@
 // oxlint-disable eslint/max-lines
 
 import { invariant } from '@crutchcrew/invariant'
+import { resumeAt } from '@sousvide/player/resume'
 import { and, eq, sql } from 'drizzle-orm'
 
 import type { Rating } from '#/lib/rating'
@@ -104,6 +105,8 @@ export interface VideoState {
 	subscribed: boolean
 	watchLater: boolean
 	progress: number | null
+	/** Where playback resumes (`resumeAt`); null to start over. */
+	resumeAt: number | null
 }
 
 /** Longest history search text, in characters, after trimming. */
@@ -301,7 +304,7 @@ export async function withWatchProgress<Video extends VideoCardData>(
 
 /**
  * The user's state for a video on the watch page: one SELECT of scalar subqueries, each a
- * primary-key probe on `video_ratings`, `playlist_videos` or `subscriptions` — no scans. The progress probe is
+ * primary-key probe on `video_ratings`, `playlist_videos`, `subscriptions` or `videos` — no scans. The progress probe is
  * skipped (a constant null) unless the user saves watch history and player positions.
  */
 // oxlint-disable-next-line eslint/max-params
@@ -323,10 +326,12 @@ export function getVideoState(
 		watchLater: number
 		subscribed: number
 		progress: number | null
+		duration: number | null
 	}>(sql`SELECT
 		COALESCE((SELECT value FROM video_ratings WHERE userId = ${user.id} AND videoId = ${videoId}), 0) AS rating,
 		EXISTS (SELECT 1 FROM playlist_videos WHERE playlistId = ${watchLaterId} AND videoId = ${videoId}) AS watchLater,
 		EXISTS (SELECT 1 FROM subscriptions WHERE userId = ${user.id} AND channelId = ${channelId}) AS subscribed,
+		(SELECT duration FROM videos WHERE id = ${videoId}) AS duration,
 		${progress} AS progress`)
 
 	// A SELECT without FROM always yields one row
@@ -337,5 +342,6 @@ export function getVideoState(
 		subscribed: row.subscribed === 1,
 		watchLater: row.watchLater === 1,
 		progress: row.progress,
+		resumeAt: resumeAt(row.progress, row.duration),
 	}
 }

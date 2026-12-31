@@ -70,19 +70,22 @@ describe('player engine disposal', () => {
 		expect(video.hasAttribute('src')).toBe(false)
 	})
 
-	it('starts the next video on the receiver, where the viewer left it', async () => {
+	it.each([
+		['where the viewer left it', { length: 600, saved: 120, start: 120 }],
+		['over once a short one was watched to its end', { length: 4.337, saved: 4, start: 0 }],
+	])('starts the next video on the receiver, %s', async (_name, { length, saved, start }) => {
 		const { Player } = await import('./engine')
 		const video = document.createElement('video')
 		Object.defineProperty(video, 'webkitCurrentPlaybackTargetIsWireless', { value: true })
 		const play = spyOn(video, 'play').mockResolvedValue()
 		const backend = fakeBackend()
 		backend.playback.mockResolvedValue(
-			playbackFactory.build({ durationSecs: 600, airplay: { url: 'http://localhost/b.m3u8' } }),
+			playbackFactory.build({ durationSecs: length, airplay: { url: 'http://localhost/b.m3u8' } }),
 		)
 
 		const engine = new Player(video, backend, {}, undefined, {
 			local: false,
-			resume: { videoId: 'abcdefghijk', seconds: 120 },
+			resume: { videoId: 'abcdefghijk', seconds: saved },
 		})
 
 		await engine.load('abcdefghijk')
@@ -92,7 +95,7 @@ describe('player engine disposal', () => {
 
 		expect(engine.loading).toBe(false)
 		expect(video.getAttribute('src')).toBe('http://localhost/b.m3u8')
-		expect(video.currentTime).toBe(120)
+		expect(video.currentTime).toBe(start)
 		expect(play).toHaveBeenCalledTimes(1)
 		await engine.dispose()
 	})

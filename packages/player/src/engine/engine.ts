@@ -13,6 +13,7 @@ import type { PlayerAccess, PlayerBackend } from '../backend'
 import type { DiagnosticEvent } from '../diagnostics'
 import { LOAD_FAILED, PlayerError, playerInvariant, SESSION_EXPIRED } from '../errors'
 import type { Playback, Protocol, SabrReload, SabrSession } from '../playback'
+import { resumeAt } from '../resume'
 import { UpgradeSpliceAbrManager } from './abr-manager'
 import {
 	AIRPLAY_MIME,
@@ -432,9 +433,6 @@ function savePlaybackPosition(videoId: string, time: number) {
 	positions[videoId] = time
 	writeStorage(PLAYBACK_POSITION_KEY, positions)
 }
-
-/** Playback doesn't resume within the last share of a video: the viewer has all but finished it. */
-const RESUME_CUTOFF_RATIO = 0.95
 
 /**
  * Plays a YouTube video with Shaka Player. The server resolves the streams (direct, SABR, live or
@@ -3269,11 +3267,7 @@ export class Player {
 				? this.#position.resume.seconds
 				: 0
 
-		const resumeAt =
-			// oxlint-disable-next-line typescript/strict-boolean-expressions
-			durationSecs && saved > 0 && saved < durationSecs * RESUME_CUTOFF_RATIO ? saved : undefined
-
-		return startTime ?? resumeAt
+		return startTime ?? resumeAt(saved, durationSecs) ?? undefined
 	}
 
 	/** Shaka's `load()`, marked so a quality pick waits for it: see `selectQuality`. */

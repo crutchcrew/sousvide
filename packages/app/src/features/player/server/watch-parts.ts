@@ -137,6 +137,7 @@ export async function viewerPart(
 	return {
 		rating: state.rating,
 		progress: state.progress,
+		resumeAt: state.resumeAt,
 		subscribed: state.subscribed,
 		playlists: playlists(viewer.id, videoId),
 	}
