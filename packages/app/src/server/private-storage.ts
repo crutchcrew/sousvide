@@ -60,11 +60,10 @@ export function createPrivateFileIfMissing(path: string): void {
 
 /**
  * Runs `create` with the umask set to 077, so what it creates is owner-only, and keeps the owner's own
- * bits even under a umask that drops them. Also for a file the app can't create first, such as the
- * target of `VACUUM INTO`, which SQLite refuses to write over even when empty. The umask belongs to the whole process, so `create` must be synchronous: no other JavaScript runs
- * before the umask is put back.
+ * bits even under a umask that drops them. The umask belongs to the whole process, so `create` must be
+ * synchronous: no other JavaScript runs before the umask is put back.
  */
-export function withPrivateUmask<T>(create: () => T): T {
+function withPrivateUmask<T>(create: () => T): T {
 	const previous = umask(0o077)
 
 	try {

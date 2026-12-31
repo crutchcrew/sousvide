@@ -1,3 +1,4 @@
+import { invariant } from '@crutchcrew/invariant'
 import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm'
 
 import type { VideoCardData } from '#/lib/video-card'
@@ -8,9 +9,45 @@ import {
 	positionBucket,
 	type FeedSource,
 } from '#/server/db/schema/feed'
+import { onShutdown } from '#/server/lifecycle'
 import type { User } from '#/server/user'
 
 type Db = typeof defaultDb
+
+const pendingImpressions = new Set<() => void>()
+
+onShutdown(() => {
+	for (const flush of pendingImpressions) {
+		flush()
+	}
+})
+
+/** Lets the feed render before SQLite writes, while keeping reloads aware of the previous batch. */
+export function scheduleImpressions(
+	user: User,
+	feed: { video: VideoCardData; source: FeedSource }[],
+	db: Db = defaultDb,
+): void {
+	if (feed.length === 0 || !recordsActivity(user)) {
+		return
+	}
+
+	const shownAt = new Date()
+	const timer = setTimeout(flush, 50)
+
+	function flush() {
+		clearTimeout(timer)
+		pendingImpressions.delete(flush)
+
+		try {
+			writeImpressions(user, feed, { db, now: shownAt })
+		} catch (error) {
+			invariant.error('[feed] recordImpressions failed:', error)
+		}
+	}
+
+	pendingImpressions.add(flush)
+}
 
 /** Unix day number for a given timestamp (ms). */
 function dayKey(tsMs: number): number {
@@ -27,18 +64,24 @@ function recordsActivity(user: User): boolean {
 
 /**
  * Records one batch of impressions for a home-feed render; nothing when the user keeps no history.
- * Called fire-and-forget from the home feed; errors are logged, never rethrown.
  */
 export async function recordImpressions(
 	user: User,
 	feed: { video: VideoCardData; source: FeedSource }[],
 	db: Db = defaultDb,
 ): Promise<void> {
+	writeImpressions(user, feed, { db, now: new Date() })
+}
+
+function writeImpressions(
+	user: User,
+	feed: { video: VideoCardData; source: FeedSource }[],
+	{ db, now }: { db: Db; now: Date },
+): void {
 	if (feed.length === 0 || !recordsActivity(user)) {
 		return
 	}
 
-	const now = new Date()
 	const day = dayKey(now.getTime())
 
 	// Bucket by source+bucket for the daily upsert.

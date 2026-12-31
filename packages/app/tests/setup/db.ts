@@ -1,4 +1,5 @@
 import { Database } from 'bun:sqlite'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { drizzle } from 'drizzle-orm/bun-sqlite'
@@ -29,9 +30,18 @@ function snapshot(): Uint8Array {
 	return migratedSnapshot
 }
 
+/** An empty migrated database: in memory, or in the new file `filename` for code that opens it by path. */
 // oxlint-disable-next-line typescript/explicit-module-boundary-types
-export function createTestDb() {
-	const sqlite = Database.deserialize(snapshot())
+export function createTestDb(filename?: string) {
+	let sqlite: Database
+
+	if (filename === undefined) {
+		sqlite = Database.deserialize(snapshot())
+	} else {
+		writeFileSync(filename, snapshot())
+		sqlite = new Database(filename)
+	}
+
 	sqlite.run('PRAGMA foreign_keys = ON;')
 	const db = drizzle({ client: sqlite })
 

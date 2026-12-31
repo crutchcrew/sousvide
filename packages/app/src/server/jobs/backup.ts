@@ -1,14 +1,14 @@
 import { file, Glob } from 'bun'
-import { Database } from 'bun:sqlite'
+import { once } from 'node:events'
 import { chmod, mkdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { Worker } from 'node:worker_threads'
 
 import { invariant } from '@crutchcrew/invariant'
 
 import { config } from '../config'
 import { sqlite } from '../db'
-import { assertForeignKeys } from '../db/foreign-keys'
-import { preparePrivateDir, withPrivateUmask } from '../private-storage'
+import { preparePrivateDir } from '../private-storage'
 
 // ---------------------------------------------------------------------------
 // Path helpers
@@ -161,7 +161,7 @@ async function discardStaging(stagingPath: string): Promise<void> {
 
 /**
  * How old a staging copy must be before a later run deletes it as abandoned by a run that died.
- * `VACUUM INTO` blocks the event loop, so a long copy can outlast the 10-minute job lease and let
+ * Only the start of a job renews the 10-minute job lease, so a long copy can outlast it and let
  * another process start a backup while the first is still writing or checking its copy. Six hours
  * keeps that copy safe.
  */
@@ -183,54 +183,47 @@ async function discardAbandonedStaging(dir: string, now: number): Promise<void> 
 }
 
 /**
- * Throws unless the database at `path` passes `PRAGMA integrity_check` and the foreign key check
- * startup runs, so a copy is kept only if the app would start on it.
- *
- * `VACUUM INTO` copies rows as they are, so a foreign key violation in the copy is one in the live
- * database too. Every backup then fails until someone repairs the data, and the older copies stay
- * as the last ones that restore.
- *
- * The copy is opened read-write, though nothing writes to it. SQLite leaves CHECK constraints out of
- * the schema it loads on a read-only connection, so `integrity_check` there passes a row that
- * breaks one (`sqlite3AddCheckConstraint` in `src/build.c`). The staging file is private to this
- * run, and it is deleted if the check fails.
+ * Has `backup-worker.ts` copy the database at `source` to `copy` and verify it. Rejects with the error
+ * the worker threw, or when it ends without saying that the copy is good: its exit code can be 0 even
+ * when it was stopped.
  */
-function verify(path: string): void {
-	const backup = new Database(path, { readwrite: true })
+async function copyInWorker(source: string, copy: string): Promise<void> {
+	const { workerUrl } = await import('./backup-worker')
+	const worker = new Worker(workerUrl, { argv: [source, copy] })
+	let verified = false
 
-	try {
-		const rows = backup.query<{ integrity_check: string }, []>('PRAGMA integrity_check').all()
+	worker.once('message', () => {
+		verified = true
+	})
+	await once(worker, 'exit')
 
-		if (rows.length !== 1 || rows[0].integrity_check !== 'ok') {
-			throw new Error(`[backup] integrity_check failed for ${path}: ${JSON.stringify(rows)}`)
-		}
-
-		assertForeignKeys(
-			backup,
-			`[backup] foreign_key_check failed for ${path}. The live database had these rows when copied; the app refuses to start on such a database, and backups will fail until they are repaired. Older backups are kept. First 10`,
-		)
-	} finally {
-		backup.close()
-	}
+	invariant(verified, `[backup] the worker stopped before it verified ${copy}`)
 }
 
 /**
  * Creates a nightly backup using `VACUUM INTO`:
  * 1. Creates `SOUSVIDE_BACKUP_DIR` owner-only (0700) if it doesn't exist, and deletes staging copies
  *    abandoned by earlier runs.
- * 2. Writes the copy owner-only (0600) with `VACUUM INTO`, inside a `sousvide-<timestamp>.db.partial`
- *    directory only this user can enter (0700).
+ * 2. Writes the copy with `VACUUM INTO`, inside a `sousvide-<timestamp>.db.partial` directory only
+ *    this user can enter (0700), and makes it owner-only (0600).
  * 3. Opens the copy and runs `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.
  * 4. Renames it to `sousvide-<timestamp>.db`.
  * 5. Prunes old backups according to the 7-daily + 4-weekly retention policy.
  *
+ * Steps 2 and 3 run in a worker, which opens the file of `db` itself and so copies what is committed.
+ *
  * Throws on failure so the scheduler can log and retry next time. A copy that fails or is
- * interrupted before step 4 is deleted, and the existing backups are left untouched.
+ * interrupted before step 4 is deleted, and the existing backups are left untouched. If the process
+ * exits during a copy, its staging directory stays for a later run to delete.
  */
 export async function runBackup(
 	db: typeof sqlite = sqlite,
 	dir: string = backupDir(),
 ): Promise<BackupResult> {
+	const main = db.query<{ file: string }, []>('PRAGMA database_list').get()
+	// The worker would open an empty database of its own, and that would pass as a backup
+	invariant(main !== null && main.file !== '', '[backup] an in-memory database has no file to copy')
+
 	preparePrivateDir(dir, '[backup]')
 
 	const startedAt = new Date()
@@ -250,18 +243,16 @@ export async function runBackup(
 	const stagingDir = `${destPath}${STAGING_SUFFIX}`
 	const stagingPath = join(stagingDir, filename)
 
-	// SQLite creates the copy itself, so the umask decides its mode, and on Linux a default ACL on the
-	// backup directory overrides the umask. A directory only this user can enter keeps the copy out of
-	// reach until it is owner-only; the rename keeps that mode for the backup. Made before the `try`, so
-	// a run that finds it taken leaves the other run's copy alone.
+	// SQLite creates the copy itself, with a mode the process's umask or a default ACL decides, and a
+	// worker can't set the umask. A directory only this user can enter keeps the copy out of reach until
+	// it is owner-only; the rename keeps that mode for the backup. Made before the `try`, so a run that
+	// finds it taken leaves the other run's copy alone.
 	await mkdir(stagingDir, { mode: 0o700 })
 
 	try {
 		// A umask that drops the owner's own bits would leave the staging directory unwritable.
 		await chmod(stagingDir, 0o700)
-		withPrivateUmask(() => db.run(`VACUUM INTO '${stagingPath.replaceAll("'", "''")}'`))
-		await chmod(stagingPath, 0o600)
-		verify(stagingPath)
+		await copyInWorker(db.filename, stagingPath)
 		await rename(stagingPath, destPath)
 	} finally {
 		await discardStaging(stagingDir)
