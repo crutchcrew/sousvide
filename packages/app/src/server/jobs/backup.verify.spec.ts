@@ -60,10 +60,20 @@ describe('runBackup with a staged copy', () => {
 		}
 	}
 
-	it.each([':memory:', 'file::memory:'])(
-		'refuses the in-memory database %s, whose copy would be an empty one, and keeps the older backups',
-		async (path) => {
-			using src = new Database(path)
+	it.each([
+		{ kind: 'opened as :memory:', open: (): Database => new Database(':memory:') },
+		{
+			kind: 'loaded from bytes',
+			open: (): Database => {
+				using source = new Database(srcPath)
+
+				return Database.deserialize(source.serialize())
+			},
+		},
+	])(
+		'refuses an in-memory database $kind, whose copy would be an empty one, and keeps the older backups',
+		async ({ open }) => {
+			using src = open()
 
 			const error = await failure(runBackup(src, dir))
 
