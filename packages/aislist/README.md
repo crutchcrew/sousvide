@@ -9,7 +9,7 @@ The package has two parts:
 
 - `src`, `data` and `scripts`: the committed CSV that instances download, its loader and its refresh.
 - `worker`: a Cloudflare Worker that turns AiSList's own id list into a JSON file in a public R2 bucket
-  and keeps it up to date by itself. No instance reads it yet.
+  and keeps it up to date by itself. An instance reads it when `SOUSVIDE_AISLIST_URL` points at it.
 
 ## Worker
 
@@ -72,7 +72,8 @@ upstream order. The first column is the upstream entry verbatim (a handle such a
 Only the high-confidence blocklist is used, not the warnlist.
 
 A running instance downloads the committed file from `AISLIST_CSV_URL` once a day, so the file on
-`main` is what instances use. `loadAislist` in `src/index.ts` does the download. An instance with no
+`main` is what instances use. `SOUSVIDE_AISLIST_URL` replaces that URL and takes either format: the
+CSV, or the Worker's JSON. `loadAislist` in `src/index.ts` does the download. An instance with no
 list yet passes `fallback: true`, so a failed download returns the copy bundled with the package and
 the instance filters from its first day. Without it, a failed or truncated download throws and the
 stored list stays.

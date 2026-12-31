@@ -97,6 +97,21 @@ describe('aislist', () => {
 			).toMatchObject({ handle: '@renamed' })
 		})
 
+		it('replaces a CSV list with a JSON one, which has no handles', async () => {
+			await syncAislist({ db, fetch: respondWith(csvOf(listRows)) })
+
+			const channelIds = [...listRows.slice(1), aislistChannelRowFactory.build()].map(
+				(row) => row.channelId,
+			)
+
+			const result = await syncAislist({ db, fetch: respondWith(JSON.stringify({ channelIds })) })
+			const stored = db.select().from(aislistChannelsTable).all()
+
+			expect(result).toEqual({ total: 1000, inserted: 1, removed: 1, source: 'download' })
+			expect(new Set(stored.map((row) => row.channelId))).toEqual(new Set(channelIds))
+			expect(stored.every((row) => row.handle === null)).toBe(true)
+		})
+
 		it('throws and keeps the stored list when the download has fewer than 1000 channels', async () => {
 			await syncAislist({ db, fetch: respondWith(csvOf(listRows)) })
 			const tooShort = respondWith(csvOf(listRows.slice(0, 999)))

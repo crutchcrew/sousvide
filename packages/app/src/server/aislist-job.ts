@@ -22,7 +22,7 @@ if (config.aislist) {
 			const settled = settleAislistReports()
 
 			invariant.log(
-				`[jobs] aislist-sync: source=${source} total=${total} inserted=${inserted} removed=${removed} reports_settled=${settled}`,
+				`[jobs] aislist-sync: source=${source} host=${new URL(config.aislistUrl).host} total=${total} inserted=${inserted} removed=${removed} reports_settled=${settled}`,
 			)
 		},
 	})

@@ -12,5 +12,8 @@
 		"deploy": "bunx wrangler@4.177.0 deploy",
 		"dev": "bunx wrangler@4.177.0 dev --test-scheduled",
 		"update": "bun scripts/update.ts"
+	},
+	"dependencies": {
+		"arktype": "^3.0.10"
 	}
 }
