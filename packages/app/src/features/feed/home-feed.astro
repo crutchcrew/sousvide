@@ -36,9 +36,10 @@ if (user && feedItems.length > 0 && !privateSession) {
 /*
  * The widths of `FeedGrid`. An open push sidebar puts its fourth column off until 1856 px; below that
  * the three-column width is right with the sidebar, and only larger than needed without.
+ * Both limits are 20 px late, because `100vw` and media queries count a scrollbar and the grid doesn't.
  */
 const thumbnailSizes =
-	'(min-width: 1856px) 376px, (min-width: 1600px) calc((100vw - 21rem) / 3), (min-width: 1000px) calc((100vw - 5rem) / 3), (min-width: 768px) calc((100vw - 4rem) / 2), calc(100vw - 2rem)'
+	'(min-width: 1876px) 376px, (min-width: 1620px) calc((100vw - 21rem) / 3), (min-width: 1000px) calc((100vw - 5rem) / 3), (min-width: 768px) calc((100vw - 4rem) / 2), calc(100vw - 2rem)'
 ---
 
 <FeedFreshnessNotice />
