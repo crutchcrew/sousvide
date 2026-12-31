@@ -337,7 +337,6 @@ function errorMessage(cause: unknown) {
 export type PlaybackStatus = 'loading' | 'ready' | 'buffering' | 'error'
 
 interface PlaybackReload {
-	paused: boolean
 	cause?: 'sabr-probe' | 'url-expiry'
 }
 
@@ -506,7 +505,7 @@ export class Player {
 	#pendingTrack: { id: number } | null = null
 	/** What the last load resumes: see `#unreached`. */
 	#resume: Resume | null = null
-	/** A load unloaded the element and has not yet started the new stream as `#resume` says. */
+	/** A load, here or on a receiver, has not yet started its stream as `#resume` says. */
 	#resumePending = false
 	/** Auto stays below this nominal height once decoding fell behind at it (this video only). */
 	#decodeCeiling = Infinity
@@ -1366,28 +1365,33 @@ export class Player {
 		return this.#reload(protocol)
 	}
 
-	/**
-	 * A fresh playback over `protocol`, where the viewer is; the quality choice and a pause stay.
-	 * `paused` is the viewer's choice when the video is unloaded (it always reads as paused then).
-	 */
+	/** A fresh playback over `protocol`, where the viewer is; the quality choice and a pause stay. */
 	// oxlint-disable-next-line typescript/promise-function-async
-	#reload(protocol: Protocol, paused = this.#video.paused, cause?: PlaybackReload['cause']) {
+	#reload(protocol: Protocol, cause?: PlaybackReload['cause']) {
 		this.#diagnostics?.record('recovery', { action: 'reload' })
-		const resume = this.#unreached()
+		// Read again once the lookup is done; this stands in if the element is empty by then.
+		this.#resume = this.#currentResume()
 
-		if (resume !== null) {
-			return this.#load(this.#videoId, resume.start, protocol, {
-				paused: paused && resume.paused,
-				cause,
-			})
+		return this.#load(this.#videoId, protocol, { cause })
+	}
+
+	/**
+	 * What the next stream resumes as of now. An element that doesn't show its stream yet reads as
+	 * paused, so there a pause counts only if `#resume` has it, and a play always does.
+	 */
+	#currentResume(): Resume {
+		const { currentTime, paused } = this.#video
+		const unreached = this.#unreached()
+
+		if (unreached !== null) {
+			return { start: unreached.start, paused: paused && unreached.paused }
 		}
 
-		const { currentTime } = this.#video
 		const behind = currentTime - this.seekRange().end
 		// oxlint-disable-next-line eslint/no-nested-ternary
 		const start = this.#isLive ? (behind < -this.liveEdgeSlack() ? behind : undefined) : currentTime
 
-		return this.#load(this.#videoId, start, protocol, { paused, cause })
+		return { start, paused }
 	}
 
 	/**
@@ -1407,8 +1411,10 @@ export class Player {
 	// oxlint-disable-next-line typescript/explicit-module-boundary-types, typescript/promise-function-async
 	public load(videoId: string, startTime?: number, protocol?: Protocol) {
 		this.#resume = { start: startTime, paused: false }
+		// Even when the element still plays this same video.
+		this.#resumePending = true
 
-		return this.#load(videoId, startTime, protocol)
+		return this.#load(videoId, protocol)
 	}
 
 	#resetLoadState(switching: PlaybackReload | undefined) {
@@ -1573,22 +1579,14 @@ export class Player {
 		return !this.#disposed && loadId === this.#loadId
 	}
 
-	#pausedBeforeUnload(switching: PlaybackReload | undefined): boolean {
-		// The old stream can still be paused or resumed while an expiry reload resolves.
-		return switching?.cause === 'url-expiry' && this.#unreached() === null
-			? this.#video.paused
-			: (switching?.paused ?? false)
-	}
-
 	/**
-	 * `switching`: the same video over another protocol, so the viewer's quality choice stays and a
-	 * viewer who was paused stays paused. Resolves false when the load failed after the old stream
+	 * Loads `videoId` as `#resume` says. `switching`: the same video over another protocol, so the
+	 * viewer's quality choice stays. Resolves false when the load failed after the old stream
 	 * was unloaded: nothing plays or retries then, so a live recovery schedules another attempt.
 	 */
-	// oxlint-disable-next-line eslint/max-params, eslint/max-statements
+	// oxlint-disable-next-line eslint/max-statements
 	async #load(
 		videoId: string,
-		startTime: number | undefined,
 		protocol: Protocol | undefined,
 		switching?: PlaybackReload,
 	): Promise<boolean> {
@@ -1630,8 +1628,11 @@ export class Player {
 			this.#resetUrlExpiryRetry()
 			this.#attachDiagnostics(player, playback)
 
+			// The viewer could still seek, pause or play the old stream during the lookup.
+			const resume = this.#currentResume()
+
 			if (this.#canAirplay(playback)) {
-				await this.#loadOnReceiver(playback, startTime, switching)
+				await this.#loadOnReceiver(playback, resume)
 
 				return true
 			}
@@ -1641,14 +1642,13 @@ export class Player {
 				this.#video.removeAttribute('src')
 			}
 
-			const paused = this.#pausedBeforeUnload(switching)
-			this.#resume = { start: startTime, paused }
+			this.#resume = resume
 			this.#resumePending = true
 			await this.#unloadVideo(switching)
 			unloaded = true
 			this.#bandwidthSeed = seed
 			this.#reselectManual = this.#manualQuality !== null
-			await this.#loadPlayback(player, playback, startTime, isStale, !paused)
+			await this.#loadPlayback(player, playback, resume.start, isStale)
 
 			if (isStale()) {
 				return true
@@ -1678,7 +1678,7 @@ export class Player {
 			this.#setStatus('ready')
 
 			// A wireless event during Shaka's load waits for this video's playback to be installed.
-			await this.#enterRequestedAirplay(startTime)
+			await this.#enterRequestedAirplay(resume.start)
 
 			return true
 		} catch (error) {
@@ -2444,7 +2444,7 @@ export class Player {
 
 				if (playback.sources.includes('dash')) {
 					// oxlint-disable-next-line eslint/no-void -- Recovery uses the normal reload path, which reports failures.
-					void this.#reload('dash', false)
+					void this.#reload('dash')
 				} else {
 					this.#setStatus('error')
 					this.#events.onError?.(SABR_ATTESTATION_ERROR)
@@ -2838,7 +2838,7 @@ export class Player {
 	}
 
 	#reloadExpiredUrls(protocol: Protocol) {
-		this.#reload(protocol, undefined, 'url-expiry').catch((error) => {
+		this.#reload(protocol, 'url-expiry').catch((error) => {
 			invariant.warn('[player]', 'URL expiry reload failed', error)
 		})
 	}
@@ -2935,7 +2935,7 @@ export class Player {
 		this.#diagnostics?.record('recovery', { action: 'sabr-attestation-fallback' })
 		invariant.warn('[player]', 'SABR attestation stalled; falling back to DASH')
 		// oxlint-disable-next-line eslint/no-void -- Recovery uses the normal reload path, which reports failures.
-		void this.#reload('dash', this.#video.paused)
+		void this.#reload('dash')
 
 		return true
 	}
@@ -2964,7 +2964,7 @@ export class Player {
 		reportedErrors?.add(error)
 		this.#diagnostics?.record('recovery', { action: 'sabr-enforcement-reload' })
 		// oxlint-disable-next-line eslint/no-void -- Recovery uses the existing load error reporting.
-		void this.#reload('sabr', this.#video.paused)
+		void this.#reload('sabr')
 
 		return true
 	}
@@ -2978,7 +2978,7 @@ export class Player {
 		}
 
 		// oxlint-disable-next-line eslint/no-void, typescript/no-unsafe-argument -- Shaka's runtime code is a number; recovery reports load errors.
-		void this.#reloadLive(error.code, this.#video.paused)
+		void this.#reloadLive(error.code)
 	}
 
 	#scheduleLiveRefresh(playback: Playback) {
@@ -3007,7 +3007,7 @@ export class Player {
 			}
 
 			// oxlint-disable-next-line eslint/no-void -- Expiry refresh uses the existing live recovery retry path.
-			void this.#reloadLive('url expiry', this.#video.paused)
+			void this.#reloadLive('url expiry')
 		}, delay)
 	}
 
@@ -3015,11 +3015,10 @@ export class Player {
 	 * A fresh playback where the viewer is. Shaka keeps retrying the old URLs until the new playback
 	 * arrives, so a fetch that fails (the server is unreachable too) shows the error and leaves that
 	 * retry loop to resume playback when the network is back. A failure after that (the new manifest
-	 * is unreachable) left nothing playing, so the next attempt is scheduled here with the same
-	 * `paused`: the error stays on screen until one works, and any newer load, AirPlay or dispose()
-	 * cancels it.
+	 * is unreachable) left nothing playing, so the next attempt is scheduled here: the error stays on
+	 * screen until one works, and any newer load, AirPlay or dispose() cancels it.
 	 */
-	async #reloadLive(reason: string | number, paused: boolean) {
+	async #reloadLive(reason: string | number) {
 		const protocol = this.#playback?.protocol
 
 		if (protocol === undefined) {
@@ -3029,10 +3028,10 @@ export class Player {
 		this.#liveRecoveredAt = performance.now()
 		invariant.warn('[player]', 'reloading live playback', reason)
 
-		if (!(await this.#reload(protocol, paused))) {
+		if (!(await this.#reload(protocol))) {
 			this.#liveRecoveryTimer = setTimeout(() => {
 				// oxlint-disable-next-line eslint/no-void
-				void this.#reloadLive(reason, paused)
+				void this.#reloadLive(reason)
 			}, LIVE_RECOVERY_INTERVAL_MS)
 		}
 	}
@@ -3090,24 +3089,14 @@ export class Player {
 	}
 
 	/** A new video or protocol while casting, which still needs a fresh receiver URL. */
-	async #loadOnReceiver(
-		playback: Playback,
-		startTime: number | undefined,
-		switching: PlaybackReload | undefined,
-	) {
-		// A new video plays. A reload keeps the viewer's pause, which an empty element doesn't show.
-		const paused =
-			switching !== undefined && this.#unreached() === null
-				? this.#video.paused
-				: (switching?.paused ?? false)
-
+	async #loadOnReceiver(playback: Playback, { start, paused }: Resume) {
 		this.#playback = playback
 		this.#isLive = playback.mode === 'live'
 		this.#events.onProtocol?.(playback.protocol, playback.sources)
 		this.#events.onLive?.(this.#isLive)
 		this.#airplay = false
 		this.#airplayRequested = false
-		await this.#enterAirplay(this.#startAt(playback, startTime) ?? 0, paused)
+		await this.#enterAirplay(this.#startAt(playback, start) ?? 0, paused)
 	}
 
 	async #enterAirplay(startTime?: number, paused = this.#video.paused) {
@@ -3131,8 +3120,7 @@ export class Player {
 		const video = this.#video
 		const time = startTime ?? video.currentTime
 		this.#resume = { start: time, paused }
-		// The receiver starts from `#resume`; until it has metadata, `readyState` says so.
-		this.#resumePending = false
+		this.#resumePending = true
 		// oxlint-disable-next-line eslint/no-plusplus
 		const loadId = ++this.#loadId
 		// A load that brought the video here is stale now, and would never report that it is over.
@@ -3154,14 +3142,14 @@ export class Player {
 		// Unloading clears playback state and its save timer; both are needed during a cast.
 		this.#playback = playback
 		this.#startSavingPosition()
-		this.#startReceiver(absoluteUrl(url), { start: time, paused }, loadId)
+		this.#startReceiver(absoluteUrl(url), time, loadId)
 		this.#setStatus('ready')
 		this.#refreshQualityLevels('remote')
 		this.#publishTracks()
 	}
 
 	/** Loads `url` for the receiver, which starts at `start` once it has metadata. */
-	#startReceiver(url: string, { start, paused }: Resume, loadId: number) {
+	#startReceiver(url: string, start: number, loadId: number) {
 		const video = this.#video
 		video.src = url
 		video.addEventListener(
@@ -3172,10 +3160,13 @@ export class Player {
 				}
 
 				this.#settleReceiver(loadId)
+				// The viewer can have pressed play or pause since the load began.
+				const { paused } = this.#currentResume()
+				this.#resumePending = false
 
 				if (this.#isLive) {
-					this.#startBehindEdge(start ?? 0, loadId)
-				} else if (start !== undefined && start > 0) {
+					this.#startBehindEdge(start, loadId)
+				} else if (start > 0) {
 					video.currentTime = start
 				}
 
@@ -3208,6 +3199,7 @@ export class Player {
 			return
 		}
 
+		this.#resumePending = true
 		const video = this.#video
 		const events = ['durationchange', 'progress', 'canplay']
 
@@ -3225,6 +3217,7 @@ export class Player {
 
 			if (current) {
 				video.currentTime = Math.max(start, end + offset)
+				this.#resumePending = false
 			}
 		}
 
@@ -3250,7 +3243,7 @@ export class Player {
 		this.#resume = { start, paused }
 		video.removeAttribute('src')
 		video.load()
-		await this.#load(this.#videoId, start, this.#protocolBeforeAirplay, { paused })
+		await this.#load(this.#videoId, this.#protocolBeforeAirplay, {})
 	}
 
 	/** Where a load starts: the asked-for time, or where the viewer left off. */
@@ -3297,7 +3290,6 @@ export class Player {
 		playback: Playback,
 		startTime: number | undefined,
 		isStale: () => boolean,
-		autoplay: boolean,
 	) {
 		// A stale load must attach nothing: no SABR adapter, no filters.
 		if (isStale()) {
@@ -3350,7 +3342,8 @@ export class Player {
 		this.#publishTracks()
 		this.#applyQueuedQuality()
 
-		if (!autoplay) {
+		// The viewer can have pressed play or pause since the load began.
+		if (this.#currentResume().paused) {
 			return
 		}
 
@@ -3619,7 +3612,7 @@ export class Player {
 			}
 
 			this.#sabrProbeAttempted = true
-			await this.#reload('sabr', this.#video.paused, 'sabr-probe')
+			await this.#reload('sabr', 'sabr-probe')
 		} catch {
 			// Keep the session's original token and stall watchdog while the minter retries.
 		}

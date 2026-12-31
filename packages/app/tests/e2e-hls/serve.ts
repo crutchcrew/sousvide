@@ -1,8 +1,9 @@
 /*
- * Serves the page and five synthetic HLS streams on one origin, so nothing leaves the machine:
- * `live` (a sliding window without an end tag), `cue` (the same during an ad, which YouTube marks
- * with a date range over the live edge), `ladder` (the same in several qualities, with slow
- * playlists), `recorded` (the same segments with an end tag) and `broken` (its playlists fail).
+ * Serves the page and six synthetic HLS streams on one origin, so nothing leaves the machine:
+ * `live` (a sliding window without an end tag), `held` (the same once a spec lets it through),
+ * `cue` (the same during an ad, which YouTube marks with a date range over the live edge), `ladder`
+ * (the same in several qualities, with slow playlists), `recorded` (the same segments with an end
+ * tag) and `broken` (its playlists fail).
  * Every segment is the Shaka smoke test's fixture, 1.92 s of a test pattern and a tone, moved to its
  * place on the timeline. `recorded` has both tracks in one MPEG-TS segment; the live ones have them
  * apart, as YouTube's live streams do: MPEG-TS video, and bare AAC audio that is named like MPEG-TS.
@@ -162,6 +163,9 @@ async function ladderPlaylist(track: string): Promise<Response> {
 	return livePlaylist(track)
 }
 
+/** Settles once a spec posts to `/held/release`; every page starts it over. */
+let held = Promise.withResolvers<undefined>()
+
 const TRACKS = new Map([
 	['media', segmentAt],
 	['video', videoAt],
@@ -172,13 +176,29 @@ export const server = serve({
 	hostname: '127.0.0.1',
 	port: Number(env.E2E_HLS_PORT ?? 4403),
 	routes: {
-		'/': () => new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
+		'/': () => {
+			held = Promise.withResolvers<undefined>()
+
+			return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+		},
 		'/page.js': () => new Response(script),
 		'/transmuxer-worker.js': new Response(file(workerPath)),
 		'/broken/*': new Response(null, { status: 502 }),
 		'/live/master.m3u8': () => new Response(LIVE_MASTER, { headers: PLAYLIST_HEADERS }),
 		'/live/video.m3u8': () => livePlaylist('video'),
 		'/live/audio.m3u8': () => livePlaylist('audio'),
+		'/held/master.m3u8': async () => {
+			await held.promise
+
+			return new Response(LIVE_MASTER, { headers: PLAYLIST_HEADERS })
+		},
+		'/held/release': () => {
+			held.resolve()
+
+			return new Response()
+		},
+		'/held/video.m3u8': () => livePlaylist('video'),
+		'/held/audio.m3u8': () => livePlaylist('audio'),
 		'/cue/master.m3u8': () => new Response(LIVE_MASTER, { headers: PLAYLIST_HEADERS }),
 		'/cue/video.m3u8': () => cuePlaylist('video'),
 		'/cue/audio.m3u8': () => cuePlaylist('audio'),
