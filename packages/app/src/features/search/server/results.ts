@@ -4,7 +4,7 @@ import { checkLimits, LIMITS, subjectGroup, subjectKey, tooManyRequests } from '
 import { isSubscribed, type User } from '#/server/user'
 import { retrySearchOnNewAddress } from '#/server/youtube-proxy-retry'
 
-import type { SearchType } from '../types'
+import type { SearchFilters } from '../types'
 import { searchPage, type SearchPage } from './search'
 
 /** One page of `/search`, as the page and its partial render it. */
@@ -31,9 +31,9 @@ export function searchLimitDenial(
 /** A page of results with the viewer's own watch progress, titles and subscriptions. Throws when YouTube fails. */
 export async function loadSearchResults(
 	user: User | null,
-	{ text, cursor, type }: { text: string; cursor?: string; type: SearchType | null },
+	{ text, cursor, filters }: { text: string; cursor?: string; filters: SearchFilters },
 ): Promise<SearchResults> {
-	const page = await retrySearchOnNewAddress(async () => searchPage(text, cursor, type))
+	const page = await retrySearchOnNewAddress(async () => searchPage(text, cursor, filters))
 	const videos = await withDeArrowTitles(user, await withWatchProgress(user, page.videos))
 
 	const states = await Promise.all(
@@ -45,12 +45,20 @@ export async function loadSearchResults(
 	return { ...page, videos, subscribed: new Set(states.flat()) }
 }
 
-/** The `?…` of a result type, and of the page `cursor` names. */
-export function resultsSearch(text: string, type: SearchType | null, cursor?: string): string {
+/** The `?…` of a search with its filters, and of the page `cursor` names. */
+export function resultsSearch(text: string, filters: SearchFilters, cursor?: string): string {
 	const params = new URLSearchParams({ q: text })
 
-	if (type !== null) {
-		params.set('type', type)
+	for (const name of ['type', 'date', 'duration', 'sort'] as const) {
+		const value = filters[name]
+
+		if (value !== null) {
+			params.set(name, value)
+		}
+	}
+
+	for (const feature of filters.features) {
+		params.append('features', feature)
 	}
 
 	if (cursor !== undefined) {

@@ -8,6 +8,7 @@ import { ErrorState } from '@sousvide/ui/error-state'
 import { Input } from '@sousvide/ui/input'
 import { Page } from '@sousvide/ui/page'
 
+import SearchFilterForm from '#/features/search/client/search-filters.astro'
 import SearchResultRows from '#/features/search/client/search-results.astro'
 import {
 	loadSearchResults,
@@ -15,7 +16,13 @@ import {
 	searchLimitDenial,
 	type SearchResults,
 } from '#/features/search/server/results'
-import { parseSearchType, SEARCH_TYPES } from '#/features/search/types'
+import {
+	activeFilterCount,
+	NO_FILTERS,
+	parseSearchFilters,
+	SEARCH_TYPES,
+	withSearchType,
+} from '#/features/search/types'
 import Layout from '#/layouts/layout.astro'
 import { parseChannelQuery, parseVideoQuery, watchUrl } from '#/lib/video-query'
 
@@ -51,14 +58,18 @@ const text = query.replace(/^\\/, '')
 
 const cursor = Astro.url.searchParams.get('cursor') || undefined
 
-const typeParam = Astro.url.searchParams.get('type')
+const filters = parseSearchFilters(Astro.url.searchParams)
 
-const type = parseSearchType(typeParam)
-
-if (typeParam !== null && type === null) {
+if (filters === null) {
 	// oxlint-disable-next-line unicorn/prefer-module
-	return new Response('Unknown result type', { status: 400 })
+	return new Response('Unknown search filter, or one that this result type does not take', {
+		status: 400,
+	})
 }
+
+const { type } = filters
+
+const narrowed = type !== null || activeFilterCount(filters) > 0
 
 let result: SearchResults | null = null
 
@@ -67,7 +78,7 @@ let unavailable = false
 /* An empty query renders just the search form: the phone header's search button links here. */
 if (text) {
 	try {
-		result = await loadSearchResults(Astro.locals.user, { text, cursor, type })
+		result = await loadSearchResults(Astro.locals.user, { text, cursor, filters })
 	} catch (error) {
 		invariant.error('[search]', error)
 		Astro.response.status = 502
@@ -75,7 +86,8 @@ if (text) {
 	}
 }
 
-const more = result?.nextCursor ? resultsSearch(text, type, result.nextCursor) : null
+/* Links carry the query as it was typed: without its "\\" a link would be followed again. */
+const more = result?.nextCursor ? resultsSearch(query, filters, result.nextCursor) : null
 ---
 
 <Layout title={text ? `Search: ${text}` : 'Search'}>
@@ -120,7 +132,7 @@ const more = result?.nextCursor ? resultsSearch(text, type, result.nextCursor) :
 		  result.channels.length === 0 &&
 		  result.playlists.length === 0 &&
 		  result.videos.length === 0 &&
-		  type === null ? (
+		  !narrowed ? (
 			<EmptyState
 				class="my-12"
 				title="No results"
@@ -137,17 +149,28 @@ const more = result?.nextCursor ? resultsSearch(text, type, result.nextCursor) :
 					aria-label="Result type"
 					class="-mx-1.5 -mt-3.5 -mb-1.5 flex [scrollbar-width:none] gap-2 overflow-x-auto p-1.5 [&::-webkit-scrollbar]:hidden"
 				>
-					<Chip href={`/search${resultsSearch(text, null)}`} selected={type === null}>
+					<Chip
+						href={`/search${resultsSearch(query, withSearchType(filters, null))}`}
+						selected={type === null}
+					>
 						All
 					</Chip>
 					{SEARCH_TYPES.map((kind) => (
-						<Chip href={`/search${resultsSearch(text, kind)}`} selected={type === kind}>
+						<Chip
+							href={`/search${resultsSearch(query, withSearchType(filters, kind))}`}
+							selected={type === kind}
+						>
 							{kind.charAt(0).toUpperCase() + kind.slice(1)}
 						</Chip>
 					))}
 				</nav>
+				<SearchFilterForm
+					query={query}
+					filters={filters}
+					resetHref={`/search${resultsSearch(query, { ...NO_FILTERS, type })}`}
+				/>
 				{result && <SearchResultRows results={result} type={type} pageUrl={Astro.url} />}
-				{type &&
+				{narrowed &&
 					result &&
 					!result.channels.length &&
 					!result.playlists.length &&
@@ -155,7 +178,7 @@ const more = result?.nextCursor ? resultsSearch(text, type, result.nextCursor) :
 						<EmptyState
 							class="my-12"
 							title="No results"
-							description="Try another result type, or different words."
+							description="Try another result type, other filters, or different words."
 						>
 							<SearchIcon slot="icon" aria-hidden="true" />
 						</EmptyState>
