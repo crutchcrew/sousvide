@@ -215,5 +215,8 @@ export function watchPreferences(
 		sponsorblock: preferences.sponsorblock && instance.sponsorblockUrl !== '',
 		sponsorblockSegmentsOnHover: preferences.sponsorblockSegmentsOnHover,
 		sponsorblockCategories: preferences.sponsorblockCategories,
+		watchHistory: preferences.watchHistory,
+		savePlayerPosition: preferences.savePlayerPosition,
+		playbackDiagnostics: preferences.playbackDiagnostics,
 	}
 }

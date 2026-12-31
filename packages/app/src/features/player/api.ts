@@ -115,6 +115,9 @@ export type WatchPreferences = Pick<
 	| 'sponsorblock'
 	| 'sponsorblockSegmentsOnHover'
 	| 'sponsorblockCategories'
+	| 'watchHistory'
+	| 'savePlayerPosition'
+	| 'playbackDiagnostics'
 >
 
 /**
