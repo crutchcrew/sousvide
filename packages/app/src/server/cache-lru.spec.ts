@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { pushFront, remove, store, sweepExpired, type Node } from './cache-lru'
 
@@ -16,17 +16,25 @@ function insert(key: string, hardExpiresAt: number): Node<unknown> {
 	return node
 }
 
-describe('sweepExpired', () => {
-	afterEach(() => {
-		for (const node of store.values()) {
-			remove(node)
-		}
+function clear(): void {
+	for (const node of store.values()) {
+		remove(node)
+	}
 
-		store.clear()
+	store.clear()
+}
+
+describe('sweepExpired', () => {
+	beforeEach(() => {
+		clear()
+		// The time of the last sweep outlives a spec file, so an earlier one can hold back the sweep under test.
+		sweepExpired(0)
 	})
 
+	afterEach(clear)
+
 	it('drops expired entries behind live entries and preserves refreshes in flight', () => {
-		const now = Date.now() + 60_000
+		const now = 60_000
 		insert('live', Infinity)
 		insert('expired', 0)
 		const refreshing = insert('refreshing', 0)
@@ -38,7 +46,7 @@ describe('sweepExpired', () => {
 	})
 
 	it('walks at most once a minute', () => {
-		const now = Date.now() + 120_000
+		const now = 60_000
 		sweepExpired(now)
 		const expired = insert('expired-later', 0)
 		let reads = 0
