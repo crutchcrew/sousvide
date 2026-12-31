@@ -220,6 +220,8 @@ export async function runBackup(
 	db: typeof sqlite = sqlite,
 	dir: string = backupDir(),
 ): Promise<BackupResult> {
+	// The worker would open an empty database of its own, and that would pass as a backup
+	invariant(db.filename !== ':memory:', '[backup] an in-memory database has no file to copy')
 	preparePrivateDir(dir, '[backup]')
 
 	const startedAt = new Date()

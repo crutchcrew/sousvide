@@ -60,6 +60,15 @@ describe('runBackup with a staged copy', () => {
 		}
 	}
 
+	it('refuses an in-memory database, whose copy would be an empty one, and keeps the older backups', async () => {
+		using src = new Database(':memory:')
+
+		const error = await failure(runBackup(src, dir))
+
+		expect(error?.message).toContain('in-memory database')
+		expect(await snapshot(dir)).toEqual(originals)
+	})
+
 	it('leaves every existing backup alone when the copy fails partway', async () => {
 		const damagedPath = join(root, 'damaged.db')
 		const damaged = new Database(damagedPath, { create: true })
