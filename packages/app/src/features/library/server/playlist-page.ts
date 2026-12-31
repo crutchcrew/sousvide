@@ -1,3 +1,4 @@
+import { hasYoutubeListPrefix } from '#/lib/queue'
 import { db as defaultDb } from '#/server/db'
 import type { LibraryDb as Db } from '#/server/db/types'
 import { withDeArrowRowTitles, withDeArrowTitles } from '#/server/dearrow-titles'
@@ -49,8 +50,6 @@ export type LocalPlaylistPage = Extract<PlaylistPage, { kind: 'local' }>
 export function isSystemPage({ id }: LocalPlaylistPage): boolean {
 	return ['LL', 'WL'].some((prefix) => id.startsWith(prefix))
 }
-
-const YOUTUBE_PREFIXES = ['PL', 'UU', 'OL', 'FL']
 
 interface Deps extends YoutubePlaylistPageDeps {
 	db?: Db
@@ -104,7 +103,7 @@ export async function loadPlaylistPage(
 		return { kind: 'radio' }
 	}
 
-	if (YOUTUBE_PREFIXES.some((p) => list.startsWith(p))) {
+	if (hasYoutubeListPrefix(list)) {
 		return loadYoutubePage(user, list, { cursor: cursorParam ?? undefined, db, ...youtubeDeps })
 	}
 
