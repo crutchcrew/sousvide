@@ -10,17 +10,48 @@ describe('player spec', () => {
 	const { loaded } = setupWatchDocumentTests()
 
 	it.each([
-		['the defaults', {}],
-		['history off', { watchHistory: false }],
-		['positions off', { savePlayerPosition: false }],
-		['diagnostics on and SponsorBlock off', { playbackDiagnostics: true, sponsorblock: false }],
-	])('is the same from the page and the API for an account with %s', async (_name, changed) => {
-		const user = userFactory.build({ preferences: { ...DEFAULT_PREFERENCES, ...changed } })
-		const document = await loaded(user)
-		const rendered: unknown = JSON.parse(playerSpecJson(watchPlayerSpec(document, user, null)))
+		[
+			'the defaults',
+			{},
+			{ recordHistory: true, savePosition: true, resumePosition: 12, playbackDiagnostics: false },
+		],
+		[
+			'history off',
+			{ watchHistory: false },
+			{
+				recordHistory: false,
+				savePosition: false,
+				resumePosition: null,
+				playbackDiagnostics: false,
+			},
+		],
+		[
+			'positions off',
+			{ savePlayerPosition: false },
+			{
+				recordHistory: true,
+				savePosition: false,
+				resumePosition: null,
+				playbackDiagnostics: false,
+			},
+		],
+		[
+			'diagnostics on and SponsorBlock off',
+			{ playbackDiagnostics: true, sponsorblock: false },
+			{ recordHistory: true, savePosition: true, resumePosition: 12, playbackDiagnostics: true },
+		],
+	])(
+		'is the same from the page and the API for an account with %s',
+		async (_name, changed, { resumePosition, ...expected }) => {
+			const user = userFactory.build({ preferences: { ...DEFAULT_PREFERENCES, ...changed } })
+			const document = await loaded(user)
+			const spec = playerSpecFromDocument(document)
+			const rendered: unknown = JSON.parse(playerSpecJson(watchPlayerSpec(document, user, null)))
 
-		expect(rendered).toEqual(playerSpecFromDocument(document))
-	})
+			expect(rendered).toEqual(spec)
+			expect(spec).toMatchObject({ ...expected, spec: { resumePosition } })
+		},
+	)
 
 	it('is the same from the page and the API for an anonymous viewer, with the ticket', async () => {
 		const document = await loaded(null, { gate: { ticket: 'signed', refused: {} } })
