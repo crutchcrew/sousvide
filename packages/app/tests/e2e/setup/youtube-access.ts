@@ -137,6 +137,20 @@ async function answerTo(page: Page, matches: (url: URL) => boolean): Promise<Res
 		.catch(() => null)
 }
 
+async function checkPlayback(page: Page, response: Response | null): Promise<void> {
+	const answer = await read(response)
+
+	// The video's own answer costs YouTube requests, so it is asked for only to explain a failure.
+	if (response !== null && playbackProblem(answer, null) !== null) {
+		const { pathname } = new URL(response.url())
+		const video = await page.request.get(`${pathname}?parts=video`).catch(() => null)
+
+		admit(playbackProblem(answer, await read(video)))
+	}
+
+	admit(playbackProblem(answer, null))
+}
+
 /**
  * Runs `navigate`, which leads to a watch page, and fails at once, saying why, when YouTube's refusal
  * or another failure leaves nothing to test. `playback`: the test needs the video to play.
@@ -163,25 +177,16 @@ export async function reachWatch(
 			)
 		: null
 
-	await navigate()
-	admit(pageProblem(await read(await watchPage)))
+	async function check(): Promise<void> {
+		admit(pageProblem(await read(await watchPage)))
 
-	if (played === null) {
-		return
+		if (played !== null) {
+			await checkPlayback(page, await played)
+		}
 	}
 
-	const response = await played
-	const answer = await read(response)
-
-	// The video's own answer costs YouTube requests, so it is asked for only to explain a failure.
-	if (response !== null && playbackProblem(answer, null) !== null) {
-		const { pathname } = new URL(response.url())
-		const video = await page.request.get(`${pathname}?parts=video`).catch(() => null)
-
-		admit(playbackProblem(answer, await read(video)))
-	}
-
-	admit(playbackProblem(answer, null))
+	// Together: a page that never answers would keep `navigate` waiting past the test's own timeout.
+	await Promise.all([navigate(), check()])
 }
 
 /** Opens a video's watch page (`reachWatch`). */

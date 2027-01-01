@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test'
 
 import { videoId } from './setup/helpers'
-import { openWatch } from './setup/youtube-access'
+import { openWatch, reachWatch } from './setup/youtube-access'
 
 /** Seeks to the last seconds and plays, so the video ends by itself. */
 async function playToTheEnd(video: Locator) {
@@ -67,7 +67,12 @@ test.describe('Autoplay', () => {
 
 		expect(offeredId).toMatch(/^[\w-]{11}$/u)
 		expect(offeredId).not.toBe(videoId)
-		await expect(page).toHaveURL(new RegExp(`/watch\\?v=${offeredId}$`, 'u'), { timeout: 20_000 })
+		await reachWatch(
+			page,
+			async () =>
+				expect(page).toHaveURL(new RegExp(`/watch\\?v=${offeredId}$`, 'u'), { timeout: 20_000 }),
+			{ playback: true },
+		)
 		await page.locator('video').evaluate((element: HTMLVideoElement) => {
 			element.pause()
 		})
