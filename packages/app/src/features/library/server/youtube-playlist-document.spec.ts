@@ -6,6 +6,7 @@ import { Parser, Utils, YTNodes, type YT } from 'youtubei.js'
 import { cursorKind, encodeCursor } from '#/server/cursor'
 import { youtubePlaylistFactory } from '#tests/factories/playlist'
 import { playlistVideoRawFactory } from '#tests/factories/playlist-video'
+import courseLockups from '#tests/fixtures/youtube-course-lockups.json'
 import { rejection } from '#tests/helpers/refusal'
 
 import { PlaylistNotFoundError } from './youtube-playlist'
@@ -106,6 +107,21 @@ function indexes(document: { videos: { index: number }[] }) {
 }
 
 describe('youtube-playlist-document', () => {
+	it('names the channel of each video of a course, not its view count', async () => {
+		const items = Object.values(courseLockups).map((lockup) => Parser.parseItem(lockup))
+		const playlist = youtubePlaylistFactory.transient({ title: 'A course', items }).build()
+
+		const { videos } = await getYoutubePlaylistPage('PLcourse', undefined, {
+			fetchPlaylist: async () => playlist,
+		})
+
+		expect(videos.map(({ channel, views }) => [channel.displayName, views])).toEqual([
+			['Example University', 669_000],
+			['Example Academy', 131_000],
+			['Example Code', 1_600_000],
+		])
+	})
+
 	it('serves 200 videos per request, walks continuations and reuses cached chunks', async () => {
 		const calls = source()
 		const options = { fetchPlaylist: calls.fetchPlaylist, fetchNext: calls.fetchNext }
