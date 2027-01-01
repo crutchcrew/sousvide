@@ -51,7 +51,7 @@
 		"multicast-dns": "7.2.5",
 		"nope-id": "^1.4.2",
 		"sharp": "^0.35.6",
-		"svelte": "^5.61.1",
+		"svelte": "^5.63.0",
 		"tailwindcss": "^4.3.5",
 		"valibot": "^1.6.0",
 		"youtubei.js": "^18.3.0"

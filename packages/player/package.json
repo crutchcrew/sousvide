@@ -41,7 +41,7 @@
 		"@faker-js/faker": "^10.6.0",
 		"fishery": "^2.4.0",
 		"happy-dom": "^21.0.4",
-		"svelte": "^5.61.1",
+		"svelte": "^5.63.0",
 		"svelte-check": "^4.8.2",
 		"typescript": "^6.0.3"
 	}
