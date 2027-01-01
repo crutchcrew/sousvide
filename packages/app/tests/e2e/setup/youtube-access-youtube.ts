@@ -9,6 +9,8 @@ import { env } from 'bun'
 
 import courseLockups from '#tests/fixtures/youtube-course-lockups.json'
 
+import { captionTracks, timedtext } from './offline-captions'
+
 // oxlint-disable-next-line playwright/require-hook -- the server loads this file, not Playwright
 let hasPlayed = false
 
@@ -51,6 +53,7 @@ function player(videoId: string) {
 				ownerProfileUrl: 'http://www.youtube.com/@offline',
 			},
 		},
+		captions: { playerCaptionsTracklistRenderer: { captionTracks: captionTracks(videoId) } },
 		...(isLive && {
 			streamingData: {
 				dashManifestUrl: 'https://manifest.googlevideo.com/api/manifest/dash/offline',
@@ -59,7 +62,9 @@ function player(videoId: string) {
 	}
 }
 
-function answer({ pathname }: URL, body: string): Response {
+function answer(url: URL, body: string): Response {
+	const { pathname } = url
+
 	// The playback client looks up the player script's id, then the script.
 	if (pathname === '/iframe_api') {
 		return new Response(String.raw`player\/offline0\/`)
@@ -67,6 +72,10 @@ function answer({ pathname }: URL, body: string): Response {
 
 	if (pathname.endsWith('/base.js')) {
 		return new Response('')
+	}
+
+	if (pathname === '/api/timedtext') {
+		return timedtext(url)
 	}
 
 	if (!pathname.startsWith('/youtubei/v1/')) {

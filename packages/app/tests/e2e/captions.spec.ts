@@ -1,6 +1,8 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test as youtubeTest, type Locator, type Page } from '@playwright/test'
 
 import { playerWithCaptions, visibleBox } from './setup/captions'
+import { LINES_AT_20_5 } from './setup/offline-captions'
+import { test } from './setup/offline-watch'
 
 /** The horizontal centre and the vertical edges of an element on the page. */
 async function boxOf(locator: Locator): Promise<{ centre: number; top: number; bottom: number }> {
@@ -38,51 +40,53 @@ function nativeCaptions(video: Locator): Promise<{ mode: string; lines: string[]
 }
 
 test.describe('Captions', () => {
-	test('auto-generated captions are centered boxes that rise above the control bar and drop when it hides @youtube', async ({
-		page,
-	}) => {
-		test.setTimeout(180_000)
+	// YouTube's own captions, as it sends them: the one test here that needs it.
+	youtubeTest(
+		'auto-generated captions are centered boxes that rise above the control bar and drop when it hides @youtube',
+		async ({ page }) => {
+			test.setTimeout(180_000)
 
-		const { player, video } = await playerWithCaptions(page)
+			const { player, video } = await playerWithCaptions(page)
 
-		// The overlay is hidden from assistive technology; `data-controls` says whether the controls are up.
-		const stack = player.locator('[data-controls]')
-		const lines = stack.locator('span')
+			// The overlay is hidden from assistive technology; `data-controls` says whether the controls are up.
+			const stack = player.locator('[data-controls]')
+			const lines = stack.locator('span')
 
-		await expect(stack).toHaveAttribute('data-controls', 'true')
-		// Auto-generated captions roll: here the line being spoken sits under the one before it.
-		await expect(lines).toHaveCount(2, { timeout: 30_000 })
+			await expect(stack).toHaveAttribute('data-controls', 'true')
+			// Auto-generated captions roll: here the line being spoken sits under the one before it.
+			await expect(lines).toHaveCount(2, { timeout: 30_000 })
 
-		const picture = await boxOf(video)
-		const row = await boxOf(player.getByRole('button', { name: 'Settings' }))
-		const older = await boxOf(lines.first())
-		const newer = await boxOf(lines.last())
+			const picture = await boxOf(video)
+			const row = await boxOf(player.getByRole('button', { name: 'Settings' }))
+			const older = await boxOf(lines.first())
+			const newer = await boxOf(lines.last())
 
-		expect(Math.abs(older.centre - picture.centre)).toBeLessThan(2)
-		expect(Math.abs(newer.centre - picture.centre)).toBeLessThan(2)
-		// Each line is its own box, the newer one below, clear of the control row.
-		expect(older.bottom).toBeLessThanOrEqual(newer.top)
-		expect(newer.bottom).toBeLessThanOrEqual(row.top)
+			expect(Math.abs(older.centre - picture.centre)).toBeLessThan(2)
+			expect(Math.abs(newer.centre - picture.centre)).toBeLessThan(2)
+			// Each line is its own box, the newer one below, clear of the control row.
+			expect(older.bottom).toBeLessThanOrEqual(newer.top)
+			expect(newer.bottom).toBeLessThanOrEqual(row.top)
 
-		// Playing with the pointer away, the controls hide and the lines come down, short of the edge.
-		await page.mouse.move(0, 0)
-		await video.evaluate((element: HTMLVideoElement) => {
-			// oxlint-disable-next-line eslint/no-void
-			void element.play()
-		})
-		await expect(stack).toHaveAttribute('data-controls', 'false')
-		await expect
-			// oxlint-disable-next-line typescript/promise-function-async
-			.poll(() => boxOf(stack).then((box) => box.bottom))
-			.toBeGreaterThan(row.top)
-		// oxlint-disable-next-line unicorn/no-await-expression-member
-		expect((await boxOf(stack)).bottom).toBeLessThan(picture.bottom)
-		await video.evaluate((element: HTMLVideoElement) => {
-			element.pause()
-		})
-	})
+			// Playing with the pointer away, the controls hide and the lines come down, short of the edge.
+			await page.mouse.move(0, 0)
+			await video.evaluate((element: HTMLVideoElement) => {
+				// oxlint-disable-next-line eslint/no-void
+				void element.play()
+			})
+			await expect(stack).toHaveAttribute('data-controls', 'false')
+			await expect
+				// oxlint-disable-next-line typescript/promise-function-async
+				.poll(() => boxOf(stack).then((box) => box.bottom))
+				.toBeGreaterThan(row.top)
+			// oxlint-disable-next-line unicorn/no-await-expression-member
+			expect((await boxOf(stack)).bottom).toBeLessThan(picture.bottom)
+			await video.evaluate((element: HTMLVideoElement) => {
+				element.pause()
+			})
+		},
+	)
 
-	test('C turns captions off and brings back the last track @youtube', async ({ page }) => {
+	test('C turns captions off and brings back the last track', async ({ page }) => {
 		test.setTimeout(180_000)
 
 		const { player } = await playerWithCaptions(page)
@@ -98,7 +102,7 @@ test.describe('Captions', () => {
 		)
 	})
 
-	test('the browser draws the captions instead of the page while it presents the video itself @youtube', async ({
+	test('the browser draws the captions instead of the page while it presents the video itself', async ({
 		page,
 	}) => {
 		test.setTimeout(180_000)
@@ -106,7 +110,7 @@ test.describe('Captions', () => {
 		const { player, video } = await playerWithCaptions(page)
 		const lines = player.locator('[data-controls] span')
 
-		await expect(lines).toHaveCount(2, { timeout: 30_000 })
+		await expect(lines).toHaveText(LINES_AT_20_5, { timeout: 30_000 })
 
 		const shown = await lines.allTextContents()
 
@@ -136,7 +140,7 @@ test.describe('Captions', () => {
 		expect(await nativeCaptions(video)).toEqual([{ mode: 'disabled', lines: [] }])
 	})
 
-	test('dragging the captions moves them inside the picture without touching playback @youtube', async ({
+	test('dragging the captions moves them inside the picture without touching playback', async ({
 		page,
 	}) => {
 		test.setTimeout(180_000)
@@ -220,51 +224,47 @@ test.describe('Captions', () => {
 		})
 	})
 
-	test('every row of long words fits a portrait picture on a phone while the controls are up @youtube', async ({
-		browser,
-	}) => {
-		test.setTimeout(180_000)
-
+	test.describe('on a phone', () => {
 		// Touch lifts the captions higher.
-		const context = await browser.newContext({
-			viewport: { width: 375, height: 667 },
-			hasTouch: true,
+		test.use({ viewport: { width: 375, height: 667 }, hasTouch: true })
+
+		test('every row of long words fits a portrait picture on a phone while the controls are up', async ({
+			page,
+		}) => {
+			test.setTimeout(180_000)
+
+			// The picture takes its shape from these, so the test needs no portrait video.
+			await page.addInitScript(() => {
+				Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { get: () => 1080 })
+				Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', { get: () => 1920 })
+			})
+			await page.route('**/api/watch/*/transcript**', async (route) => {
+				const track = { languageCode: 'en', name: 'English (auto-generated)', kind: 'asr' }
+
+				const cues = [
+					'something wonderful happened yes',
+					'everybody remembers yesterday evening',
+				].map((text) => ({ startMs: 0, durationMs: 3_600_000, text }))
+
+				await route.fulfill({ json: { tracks: [track], track, cues } })
+			})
+
+			const { player } = await playerWithCaptions(page)
+			const stack = player.locator('[data-player-captions]')
+
+			await expect(stack).toHaveAttribute('data-controls', 'true')
+			await expect(stack.locator('span')).toHaveCount(2)
+			await expect(stack).toHaveCSS('font-size', '15px')
+
+			const picture = await visibleBox(stack.locator('..'))
+			const captions = await visibleBox(stack)
+
+			expect(picture.width).toBeLessThan(120)
+			expect(captions.y).toBeGreaterThanOrEqual(picture.y)
 		})
-
-		const page = await context.newPage()
-
-		// The picture takes its shape from these, so the test needs no portrait video.
-		await page.addInitScript(() => {
-			Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { get: () => 1080 })
-			Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', { get: () => 1920 })
-		})
-		await page.route('**/api/watch/*/transcript**', async (route) => {
-			const track = { languageCode: 'en', name: 'English (auto-generated)', kind: 'asr' }
-
-			const cues = [
-				'something wonderful happened yes',
-				'everybody remembers yesterday evening',
-			].map((text) => ({ startMs: 0, durationMs: 3_600_000, text }))
-
-			await route.fulfill({ json: { tracks: [track], track, cues } })
-		})
-
-		const { player } = await playerWithCaptions(page)
-		const stack = player.locator('[data-player-captions]')
-
-		await expect(stack).toHaveAttribute('data-controls', 'true')
-		await expect(stack.locator('span')).toHaveCount(2)
-		await expect(stack).toHaveCSS('font-size', '15px')
-
-		const picture = await visibleBox(stack.locator('..'))
-		const captions = await visibleBox(stack)
-
-		expect(picture.width).toBeLessThan(120)
-		expect(captions.y).toBeGreaterThanOrEqual(picture.y)
-		await context.close()
 	})
 
-	test('the caption style survives a reload and leaves the captions draggable @youtube', async ({
+	test('the caption style survives a reload and leaves the captions draggable', async ({
 		page,
 	}) => {
 		test.setTimeout(240_000)
