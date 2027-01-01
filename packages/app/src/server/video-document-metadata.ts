@@ -91,6 +91,14 @@ function isoOrNull(ms: number | null): string | null {
 	return ms !== null && Number.isFinite(ms) ? new Date(ms).toISOString() : null
 }
 
+/*
+ * That response also rounds the length to the nearest second, where the video info and every card
+ * round it up. Only that one second is taken over: the info can be hours older than the document.
+ */
+function roundedUpLength(document: VideoDocument, info: VideoInfo): number {
+	return info.duration === document.lengthSeconds + 1 ? info.duration : document.lengthSeconds
+}
+
 export function withVideoInfo(document: VideoDocument, info: VideoInfo | null): VideoDocument {
 	if (info === null) {
 		return document
@@ -101,6 +109,7 @@ export function withVideoInfo(document: VideoDocument, info: VideoInfo | null): 
 
 	return {
 		...document,
+		lengthSeconds: roundedUpLength(document, info),
 		publishDate:
 			document.publishDate === '' && published !== null ? published : document.publishDate,
 		genre: document.genre === '' ? (info.genre ?? '') : document.genre,

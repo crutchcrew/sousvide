@@ -171,4 +171,19 @@ describe('fetchVideoDocument video info', () => {
 
 		expect(document.startedAt).toBe('2026-11-04T12:00:00.000Z')
 	})
+	it.each([
+		['takes the second the player rounded off', 1, 1],
+		['keeps its own length when the video info has another one', 30, 0],
+		['keeps its own length when the video info has none', -Infinity, 0],
+	])('%s', async (_, infoOffset, expectedOffset) => {
+		const playerLength = Number(visionosPlayer.videoDetails?.lengthSeconds)
+		const info = videoInfoFactory.build({ duration: Math.max(0, playerLength + infoOffset) })
+
+		const document = await fetchVideoDocument('dQw4w9WgXcQ', requester(), {
+			probe: probeUnknown,
+			loadInfo: loading(info),
+		})
+
+		expect(document.lengthSeconds).toBe(playerLength + expectedOffset)
+	})
 })

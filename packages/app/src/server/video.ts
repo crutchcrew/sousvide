@@ -196,6 +196,17 @@ function normalizeStationInfo(info: VideoInfo, database: Db): VideoInfo {
 	return stationInfo
 }
 
+/**
+ * A video's length in seconds as YouTube's cards show it. They and the microformat round it up; the
+ * video details round it to the nearest second, so they can be a second short (seen 2026-12-31).
+ * A microformat without a length parses as NaN.
+ */
+function lengthOf(microformat: YTNodes.PlayerMicroformat | null, detailsLength = 0): number {
+	const length = microformat?.length_seconds ?? 0
+
+	return length > 0 ? length : detailsLength
+}
+
 const HOUR = 60 * 60_000
 
 const VIDEO_DETAILS_MAX_AGE = 6 * HOUR
@@ -307,7 +318,7 @@ async function fetchVideoInfoOnce(videoId: string): Promise<VideoInfo> {
 		id: basic_info.id!,
 		title: basic_info.title ?? '',
 		description: basic_info.short_description ?? '',
-		duration: basic_info.duration ?? 0,
+		duration: lengthOf(microformat, basic_info.duration),
 		views,
 		// oxlint-disable-next-line typescript/no-non-null-assertion
 		channelId: basic_info.channel!.id,

@@ -377,6 +377,10 @@ interface YoutubePlayerInfoParams {
 	title?: string
 	membersOnly?: boolean
 	omitViewCount?: boolean
+	/** The length in the video details, rounded to the nearest second. */
+	lengthSeconds?: string
+	/** The length in the microformat, rounded up as on a card. */
+	microformatLengthSeconds?: string
 }
 
 export const youtubePlayerInfoFactory = Factory.define<
@@ -389,7 +393,7 @@ export const youtubePlayerInfoFactory = Factory.define<
 	const videoDetails = {
 		videoId,
 		title,
-		lengthSeconds: '60',
+		lengthSeconds: transientParams.lengthSeconds ?? '60',
 		channelId: 'UC0000000000000000000000',
 		author: 'Test Channel',
 		isLiveContent: false,
@@ -416,6 +420,7 @@ export const youtubePlayerInfoFactory = Factory.define<
 				description: { simpleText: '' },
 				publishDate: '2026-01-01T00:00:00Z',
 				externalVideoId: videoId,
+				lengthSeconds: transientParams.microformatLengthSeconds,
 			},
 		},
 	}
