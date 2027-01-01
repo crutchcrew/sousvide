@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { register, videoId } from './setup/helpers'
+import { openWatch, reachWatch } from './setup/youtube-access'
 
 test.describe('YouTube playback', () => {
 	// oxlint-disable-next-line eslint/max-statements
@@ -19,8 +20,7 @@ test.describe('YouTube playback', () => {
 				response.request().postData()?.includes('"played":true') === true,
 		)
 
-		const watch = await page.goto(`/watch?v=${videoId}`)
-		expect(watch?.ok()).toBe(true)
+		await openWatch(page, { playback: true })
 		const video = page.locator('video')
 		await expect(video).toBeVisible()
 		await video.evaluate((element: HTMLVideoElement) => {
@@ -62,7 +62,7 @@ test.describe('YouTube playback', () => {
 		// oxlint-disable-next-line unicorn/no-await-expression-member
 		expect((await likedResponse).ok()).toBe(true)
 		await expect(like).toHaveAttribute('aria-pressed', 'true')
-		await page.reload()
+		await reachWatch(page, async () => page.reload(), { playback: false })
 		await expect(page.locator('button:has(svg.lucide-thumbs-up)')).toHaveAttribute(
 			'aria-pressed',
 			'true',

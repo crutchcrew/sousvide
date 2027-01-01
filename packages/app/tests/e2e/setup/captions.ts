@@ -1,13 +1,13 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-import { videoId } from './helpers'
+import { openWatch } from './youtube-access'
 
 /*
  * The player with the video started, paused (so its controls stay up) and captions on. It stops at
  * 20.5 s, inside a line: on the boundary between two, Chromium counts the cue that just ended as active.
  */
 export async function playerWithCaptions(page: Page): Promise<{ player: Locator; video: Locator }> {
-	await page.goto(`/watch?v=${videoId}`)
+	await openWatch(page, { playback: true })
 
 	const player = page.getByRole('region').filter({ has: page.locator('video') })
 	const video = player.locator('video')

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { videoId } from './setup/helpers'
 import { touchMoveListeners } from './setup/pull-to-refresh'
+import { openWatch } from './setup/youtube-access'
 
 const portrait = { width: 412, height: 915 }
 
@@ -45,8 +45,8 @@ async function pull(page: Page, { x, y }: { x: number; y: number }, dy: number):
 	}
 }
 
-async function openWatch(page: Page): Promise<void> {
-	await page.goto(`/watch?v=${videoId}`)
+async function openVideo(page: Page): Promise<void> {
+	await openWatch(page)
 	await expect(page.locator('video')).toBeVisible()
 }
 
@@ -59,7 +59,7 @@ test.describe('Watch focus', () => {
 	test('a pull down on the title hides the page and centres the video @youtube', async ({
 		page,
 	}) => {
-		await openWatch(page)
+		await openVideo(page)
 		await enterFocus(page, 100)
 
 		const header = page.locator(siteHeader)
@@ -80,14 +80,14 @@ test.describe('Watch focus', () => {
 		await page.addInitScript(() => {
 			Object.defineProperty(document, 'fullscreenElement', { value: undefined })
 		})
-		await openWatch(page)
+		await openVideo(page)
 		await enterFocus(page)
 	})
 
 	test('a drag on the player or a short pull leaves the page as it is @youtube', async ({
 		page,
 	}) => {
-		await openWatch(page)
+		await openVideo(page)
 
 		const watch = page.locator('[data-watch-focus]')
 		const title = page.locator('h1')
@@ -111,7 +111,7 @@ test.describe('Watch focus', () => {
 	test('a pull whose target unmounts leaves the next player touch alone @youtube', async ({
 		page,
 	}) => {
-		await openWatch(page)
+		await openVideo(page)
 
 		const watch = page.locator('[data-watch-focus]')
 		const title = page.locator('h1')
@@ -157,7 +157,7 @@ test.describe('Watch focus', () => {
 				]),
 			)
 		})
-		await openWatch(page)
+		await openVideo(page)
 		await expect(page.getByRole('link', { name: /Queued video/u })).toBeVisible()
 		await enterFocus(page)
 		await expect(page.locator('h1')).toBeHidden()
@@ -175,7 +175,7 @@ test.describe('Watch focus', () => {
 	})
 
 	test('a drag up on the black area or Esc brings the page back @youtube', async ({ page }) => {
-		await openWatch(page)
+		await openVideo(page)
 		await enterFocus(page)
 
 		const watch = page.locator('[data-watch-focus]')
@@ -188,7 +188,7 @@ test.describe('Watch focus', () => {
 	})
 
 	test('the video stays fitted and centred after rotation @youtube', async ({ page }) => {
-		await openWatch(page)
+		await openVideo(page)
 		await enterFocus(page)
 
 		const player = page.locator('[data-watch-player]')
@@ -209,7 +209,7 @@ test.describe('Watch focus', () => {
 	test('only the top of a playable watch page blocks scrolling across navigation @youtube', async ({
 		page,
 	}) => {
-		await openWatch(page)
+		await openVideo(page)
 		const client = await page.context().newCDPSession(page)
 		const documentHandle = await page.evaluateHandle(() => document)
 		await expect.poll(async () => touchMoveListeners(client)).toBe(1)

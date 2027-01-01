@@ -3,6 +3,7 @@ import { file } from 'bun'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { videoId } from './setup/helpers'
+import { openWatch } from './setup/youtube-access'
 
 const track = { languageCode: 'en', name: 'English', kind: '' }
 
@@ -28,7 +29,7 @@ async function openTranscript(page: Page): Promise<{ dialog: Locator; video: Loc
 	await page.route('**/api/watch/*/transcript**', async (route) => {
 		await route.fulfill({ json: { tracks: [track], track, cues } })
 	})
-	await page.goto(`/watch?v=${videoId}`)
+	await openWatch(page, { playback: true })
 
 	const video = page
 		.getByRole('region')
