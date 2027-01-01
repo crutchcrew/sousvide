@@ -72,7 +72,7 @@ const visibility = { private: 'Private', public: 'Public', unlisted: 'Unlisted' 
 									? getThumbnailUrl({ id: p.firstVideoId, filename: 'hqdefault.jpg' }).href
 									: null
 							}
-							playHref={p.firstVideoId ? watchUrl({ id: p.firstVideoId }) : playlistUrl(p)}
+							playHref={p.playVideoId ? watchUrl({ id: p.playVideoId }) : playlistUrl(p)}
 							playlistHref={playlistUrl(p)}
 						>
 							<PlaylistCardMenu
@@ -81,7 +81,7 @@ const visibility = { private: 'Private', public: 'Public', unlisted: 'Unlisted' 
 								playlistId={p.id}
 								title={p.title}
 								playlistHref={playlistUrl(p)}
-								playHref={p.firstVideoId ? queueWatchUrl(p.firstVideoId, playlistList(p)) : null}
+								playHref={p.playVideoId ? queueWatchUrl(p.playVideoId, playlistList(p)) : null}
 								own
 								deletable={p.kind === null}
 								isAuthenticated

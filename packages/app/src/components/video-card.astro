@@ -11,6 +11,7 @@ import {
 	SHORT_THUMBNAIL_WIDTHS,
 	THUMBNAIL_WIDTHS,
 } from '#/lib/image-widths'
+import { isQueueable } from '#/lib/queue'
 import { hasViewCount, thumbnailBadge, type VideoCardData } from '#/lib/video-card'
 import { watchUrl } from '#/lib/video-query'
 import { compactCount, formatShortAge } from '#/server/i18n/format'
@@ -241,6 +242,7 @@ const progress =
 					data-title={video.originalTitle ?? video.title}
 					data-channel-name={channel?.displayName}
 					data-duration={isLive ? undefined : video.duration}
+					data-queueable={isQueueable(video) ? '' : undefined}
 				>
 					<EllipsisVerticalIcon class="size-4.5" strokeWidth={1.75} />
 				</Button>

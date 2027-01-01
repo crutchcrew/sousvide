@@ -9,7 +9,15 @@ import { expect } from '@playwright/test'
 
 import { FIRST_VIDEO, PLAYLIST, SECOND_VIDEO } from './sleep-timer-videos'
 
-function seedPlaylist(database: string): void {
+/** Videos nobody can watch here, by the column of `videos` that says why. */
+const UNWATCHABLE = {
+	membersOnly: 'lockMembrVA',
+	unavailable: 'lockGoneVdA',
+	scheduledAt: 'lockLaterVA',
+} as const
+
+/** The playlist's videos in order; `mixed` puts ones that can't be watched before and between them. */
+function seedPlaylist(database: string, mixed: boolean): void {
 	using db = new Database(database)
 	const now = Date.now()
 	const channelId = 'UCSleepTimerE2eTest00000'
@@ -27,7 +35,13 @@ function seedPlaylist(database: string): void {
 		 values (?, 'sleeptimerowner0', 'Bedtime', '', 'unlisted', 0, ?, ?)`,
 	).run(PLAYLIST, now, now)
 
-	for (const [index, id] of [FIRST_VIDEO, SECOND_VIDEO].entries()) {
+	const { membersOnly, unavailable, scheduledAt } = UNWATCHABLE
+
+	const videoIds = mixed
+		? [membersOnly, FIRST_VIDEO, unavailable, scheduledAt, SECOND_VIDEO]
+		: [FIRST_VIDEO, SECOND_VIDEO]
+
+	for (const [index, id] of videoIds.entries()) {
 		db.query(
 			`insert into videos (id, channelId, title, type, duration, views, publishedAt, updatedAt)
 			 values (?, ?, ?, 'video', 600, 1000, ?, ?)`,
@@ -41,10 +55,14 @@ function seedPlaylist(database: string): void {
 			'insert into playlist_videos (playlistId, videoId, rank, addedAt) values (?, ?, ?, ?)',
 		).run(PLAYLIST, id, `a${index}`, now)
 	}
+
+	db.query('update videos set membersOnly = 1 where id = ?').run(membersOnly)
+	db.query('update videos set unavailable = 1 where id = ?').run(unavailable)
+	db.query('update videos set scheduledAt = ? where id = ?').run(now + 86_400_000, scheduledAt)
 }
 
 /** Starts the built app with a playlist in a database of its own, and no way out to YouTube. */
-export async function startSleepTimerInstance(): Promise<{
+export async function startSleepTimerInstance({ mixed = false } = {}): Promise<{
 	baseURL: string
 	stop: () => Promise<void>
 }> {
@@ -85,7 +103,7 @@ export async function startSleepTimerInstance(): Promise<{
 
 			expect(response.ok).toBe(true)
 		}).toPass({ timeout: 30_000 })
-		seedPlaylist(database)
+		seedPlaylist(database, mixed)
 	} catch (error) {
 		await stop()
 

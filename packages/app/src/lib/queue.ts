@@ -11,6 +11,27 @@ export interface QueueItem {
 	duration: number | null
 }
 
+/** What a card or a playlist row knows of whether its video can be watched. */
+interface Availability {
+	membersOnly: boolean
+	/** A card is only made for a video that exists, so it doesn't say. */
+	unavailable?: boolean
+	/** When an upcoming stream or premiere starts, as epoch ms or a date. */
+	scheduledAt: number | Date | null
+}
+
+/**
+ * Whether a queue may hold the video. One for channel members, one that is gone and one that hasn't
+ * started would each stop it. A start that has passed counts as started: a stored row keeps the date
+ * until the video is next looked up.
+ */
+export function isQueueable(
+	{ membersOnly, unavailable = false, scheduledAt }: Availability,
+	now = Date.now(),
+): boolean {
+	return !membersOnly && !unavailable && (scheduledAt === null || scheduledAt.valueOf() <= now)
+}
+
 /** A playlist id as `list=` carries it; anything else is a 400. */
 // oxlint-disable-next-line eslint/require-unicode-regexp
 const LIST_ID = /^[A-Za-z0-9_-]{2,64}$/

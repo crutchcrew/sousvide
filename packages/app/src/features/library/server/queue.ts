@@ -1,4 +1,4 @@
-import type { QueueItem } from '#/lib/queue'
+import { isQueueable, type QueueItem } from '#/lib/queue'
 import type { User } from '#/server/user'
 
 import { loadPlaylistPage } from './playlist-page'
@@ -12,8 +12,8 @@ export interface WatchQueue {
 export const QUEUE_LIMIT = 100
 
 /**
- * The playable videos of `list` for the watch page's queue, in the order the playlist page shows
- * them. Null when the viewer can't see the list, it is missing, or it is a mix (RD…).
+ * The videos of `list` that can be watched (`isQueueable`) for the watch page's queue, in the order the
+ * playlist page shows them. Null when the viewer can't see the list, it is missing, or it is a mix (RD…).
  */
 export async function loadQueue(user: User | null, list: string): Promise<WatchQueue | null> {
 	const page = await loadPlaylistPage(user, list, null, { limit: QUEUE_LIMIT })
@@ -21,12 +21,14 @@ export async function loadQueue(user: User | null, list: string): Promise<WatchQ
 	if (page.kind === 'youtube') {
 		return {
 			title: page.header.title,
-			items: page.videos.map((video) => ({
-				id: video.id,
-				title: video.title,
-				channel: video.channel.displayName,
-				duration: video.duration,
-			})),
+			items: page.videos
+				.filter((video) => isQueueable(video))
+				.map((video) => ({
+					id: video.id,
+					title: video.title,
+					channel: video.channel.displayName,
+					duration: video.duration,
+				})),
 		}
 	}
 
@@ -34,7 +36,7 @@ export async function loadQueue(user: User | null, list: string): Promise<WatchQ
 		return {
 			title: page.title,
 			items: page.videos.flatMap((row) =>
-				row.unavailable || row.title === null
+				!isQueueable(row) || row.title === null
 					? []
 					: {
 							id: row.videoId,

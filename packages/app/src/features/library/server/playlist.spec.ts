@@ -95,6 +95,42 @@ describe('playlist', () => {
 			])
 		})
 
+		it('plays from the top video that can be watched, null when there is none', async () => {
+			const daveRow = await userRowFactory.transient({ db }).create()
+			const dave = userFactory.build({ id: daveRow.id })
+			const later = new Date(Date.now() + 86_400_000)
+
+			await videoFactory.transient({ db }).create({ id: 'membersVid0', membersOnly: true })
+			await videoFactory.transient({ db }).create({ id: 'goneVideo00', unavailable: true })
+			await videoFactory.transient({ db }).create({ id: 'upcomingVd0', scheduledAt: later })
+
+			for (const [id, videoIds] of Object.entries({
+				mixed: ['membersVid0', 'goneVideo00', 'upcomingVd0', 'aaaaaaaaaaa', 'bbbbbbbbbbb'],
+				locked: ['membersVid0'],
+			})) {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- The entries need their playlist.
+				await playlistFactory.transient({ db }).create({ id, userId: dave.id })
+
+				for (const [index, videoId] of videoIds.entries()) {
+					// oxlint-disable-next-line eslint/no-await-in-loop -- Five rows, seeded in order.
+					await playlistVideoFactory
+						.transient({ db })
+						.create({ playlistId: id, videoId, rank: `a${index}` })
+				}
+			}
+
+			expect(
+				listPlaylists(dave, {}, db).map(({ id, firstVideoId, playVideoId }) => ({
+					id,
+					firstVideoId,
+					playVideoId,
+				})),
+			).toEqual([
+				{ id: 'mixed', firstVideoId: 'membersVid0', playVideoId: 'aaaaaaaaaaa' },
+				{ id: 'locked', firstVideoId: 'membersVid0', playVideoId: null },
+			])
+		})
+
 		it("leaves out another user's playlists", () => {
 			expect(listPlaylists(alice, { history: true }, db).map((row) => row.userId)).toEqual(
 				Array.from({ length: 4 }, () => alice.id),
