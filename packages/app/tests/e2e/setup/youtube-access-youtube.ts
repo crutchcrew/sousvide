@@ -1,12 +1,15 @@
 /*
- * Preloaded into the nightly suite's server by youtube-access.spec.ts: no request leaves the machine,
- * and YouTube plays every video (as a live stream, which only needs a manifest), or asks for the bot
- * check. `E2E_YOUTUBE` says when: `blocked` always, `blocked-later` after the first video.
+ * Preloaded into a server: no request leaves the machine, and YouTube has every video asked for.
+ * offline-watch.ts sets no `E2E_YOUTUBE` and gets recorded videos, whose stream is the page's to make
+ * up. With it, for youtube-access.spec.ts, they are live, as a live stream only needs a manifest, and
+ * it says when YouTube asks for the bot check: `blocked` always, `blocked-later` after the first video.
  */
 import { env } from 'bun'
 
 // oxlint-disable-next-line playwright/require-hook -- the server loads this file, not Playwright
 let hasPlayed = false
+
+const isLive = env.E2E_YOUTUBE !== undefined
 
 function refuses(body: string): boolean {
 	// The server asks as this client only once it has a live stream to play.
@@ -23,12 +26,12 @@ function player(videoId: string) {
 			title: 'Offline video',
 			author: 'Offline channel',
 			channelId: 'UCOfflineYouTubeE2eTest0',
-			lengthSeconds: '0',
+			lengthSeconds: isLive ? '0' : '600',
 			viewCount: '1000',
 			shortDescription: '',
 			allowRatings: true,
-			isLive: true,
-			isLiveContent: true,
+			isLive,
+			isLiveContent: isLive,
 		},
 		microformat: {
 			playerMicroformatRenderer: {
@@ -37,9 +40,11 @@ function player(videoId: string) {
 				ownerProfileUrl: 'http://www.youtube.com/@offline',
 			},
 		},
-		streamingData: {
-			dashManifestUrl: 'https://manifest.googlevideo.com/api/manifest/dash/offline',
-		},
+		...(isLive && {
+			streamingData: {
+				dashManifestUrl: 'https://manifest.googlevideo.com/api/manifest/dash/offline',
+			},
+		}),
 	}
 }
 

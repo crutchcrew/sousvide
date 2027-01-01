@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 import { register, videoId } from './setup/helpers'
+import { test } from './setup/offline-watch'
 import { openWatch } from './setup/youtube-access'
 
 const bar = '[data-slot="header"] [data-watch-bar]'
@@ -16,9 +17,7 @@ async function expectActionsIn(page: Page, place: typeof bar | typeof home): Pro
 }
 
 test.describe('Watch actions in the bar', () => {
-	test('one toolbar moves between the bar and the page with its state @youtube', async ({
-		page,
-	}) => {
+	test('one toolbar moves between the bar and the page with its state', async ({ page }) => {
 		await register(page)
 		await openWatch(page)
 		await expectActionsIn(page, bar)
@@ -58,9 +57,7 @@ test.describe('Watch actions in the bar', () => {
 		expect(ratings).toEqual(['{"rating":1}', '{"rating":0}'])
 	})
 
-	test('a menu open during the move closes, and one press opens it again @youtube', async ({
-		page,
-	}) => {
+	test('a menu open during the move closes, and one press opens it again', async ({ page }) => {
 		await openWatch(page)
 		await expectActionsIn(page, bar)
 
@@ -78,9 +75,7 @@ test.describe('Watch actions in the bar', () => {
 		await expect(menu).toBeVisible()
 	})
 
-	test('the actions leave the bar with their page and come back with it @youtube', async ({
-		page,
-	}) => {
+	test('the actions leave the bar with their page and come back with it', async ({ page }) => {
 		await openWatch(page)
 		await expectActionsIn(page, bar)
 
@@ -94,7 +89,7 @@ test.describe('Watch actions in the bar', () => {
 		await expectActionsIn(page, bar)
 	})
 
-	test('the focus stays on its action through every move @youtube', async ({ page }) => {
+	test('the focus stays on its action through every move', async ({ page }) => {
 		await openWatch(page)
 		await expectActionsIn(page, bar)
 
@@ -119,7 +114,7 @@ test.describe('Watch actions in the bar', () => {
 		await expect(more).toBeFocused()
 	})
 
-	test('a dialog keeps the focus inside it through a move @youtube', async ({ page }) => {
+	test('a dialog keeps the focus inside it through a move', async ({ page }) => {
 		await openWatch(page)
 		await expectActionsIn(page, bar)
 
@@ -141,7 +136,7 @@ test.describe('Watch actions in the bar', () => {
 	test.describe('without script', () => {
 		test.use({ javaScriptEnabled: false })
 
-		test('the actions stay on the page @youtube', async ({ page }) => {
+		test('the actions stay on the page', async ({ page }) => {
 			await openWatch(page)
 			await expectActionsIn(page, home)
 		})

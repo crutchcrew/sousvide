@@ -50,7 +50,8 @@ if (video.type !== 'station') {
 ---
 
 <header class="mt-3 flex min-w-0 flex-col gap-1 text-foreground" data-video-title>
-	<div class="flex items-start gap-1">
+	{/* `active:` is for Chromium, which gives a finger's touch to the nearest element that reacts to one: without it, a pull on the title would seek in the seek bar above. */}
+	<div class="flex items-start gap-1 active:text-foreground">
 		<h1 class="min-w-0 text-[1.0625rem] leading-[1.2] font-semibold tracking-[-0.01em] wrap-break-word tablet:text-[1.25rem]">
 			{dearrowTitle ?? video.title}
 		</h1>
