@@ -1,5 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
+import { test } from './setup/offline-watch'
 import { touchMoveListeners } from './setup/pull-to-refresh'
 import { openWatch } from './setup/youtube-access'
 
@@ -56,9 +57,7 @@ async function enterFocus(page: Page, distance = 160): Promise<void> {
 }
 
 test.describe('Watch focus', () => {
-	test('a pull down on the title hides the page and centres the video @youtube', async ({
-		page,
-	}) => {
+	test('a pull down on the title hides the page and centres the video', async ({ page }) => {
 		await openVideo(page)
 		await enterFocus(page, 100)
 
@@ -76,7 +75,7 @@ test.describe('Watch focus', () => {
 		await expect(header).toBeVisible()
 	})
 
-	test('a pull down enters focus without the Fullscreen API @youtube', async ({ page }) => {
+	test('a pull down enters focus without the Fullscreen API', async ({ page }) => {
 		await page.addInitScript(() => {
 			Object.defineProperty(document, 'fullscreenElement', { value: undefined })
 		})
@@ -84,9 +83,7 @@ test.describe('Watch focus', () => {
 		await enterFocus(page)
 	})
 
-	test('a drag on the player or a short pull leaves the page as it is @youtube', async ({
-		page,
-	}) => {
+	test('a drag on the player or a short pull leaves the page as it is', async ({ page }) => {
 		await openVideo(page)
 
 		const watch = page.locator('[data-watch-focus]')
@@ -108,9 +105,7 @@ test.describe('Watch focus', () => {
 		await expect(watch).toHaveAttribute('data-watch-focus', 'off')
 	})
 
-	test('a pull whose target unmounts leaves the next player touch alone @youtube', async ({
-		page,
-	}) => {
+	test('a pull whose target unmounts leaves the next player touch alone', async ({ page }) => {
 		await openVideo(page)
 
 		const watch = page.locator('[data-watch-focus]')
@@ -148,7 +143,7 @@ test.describe('Watch focus', () => {
 		}
 	})
 
-	test('the Up next countdown can be cancelled in focus view @youtube', async ({ page }) => {
+	test('the Up next countdown can be cancelled in focus view', async ({ page }) => {
 		await page.addInitScript(() => {
 			sessionStorage.setItem(
 				'sousvide_queue',
@@ -174,7 +169,7 @@ test.describe('Watch focus', () => {
 		await expect(page.locator('[data-watch-focus]')).toHaveAttribute('data-watch-focus', 'on')
 	})
 
-	test('a drag up on the black area or Esc brings the page back @youtube', async ({ page }) => {
+	test('a drag up on the black area or Esc brings the page back', async ({ page }) => {
 		await openVideo(page)
 		await enterFocus(page)
 
@@ -187,7 +182,7 @@ test.describe('Watch focus', () => {
 		await expect(watch).toHaveAttribute('data-watch-focus', 'off')
 	})
 
-	test('the video stays fitted and centred after rotation @youtube', async ({ page }) => {
+	test('the video stays fitted and centred after rotation', async ({ page }) => {
 		await openVideo(page)
 		await enterFocus(page)
 
@@ -206,7 +201,7 @@ test.describe('Watch focus', () => {
 		expect(Math.abs(centre.y - portrait.height / 2)).toBeLessThan(2)
 	})
 
-	test('only the top of a playable watch page blocks scrolling across navigation @youtube', async ({
+	test('only the top of a playable watch page blocks scrolling across navigation', async ({
 		page,
 	}) => {
 		await openVideo(page)
