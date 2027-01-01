@@ -321,11 +321,17 @@ login dá 401.
 capa assinada do vídeo do topo, `null` para uma playlist vazia.
 
 **O cabeçalho** é o que `POST` e `PATCH` respondem, e o topo do documento de uma playlist da
-biblioteca: `{ id, kind, title, description, privacy, videoCount, updatedAt, author }`. `privacy` é
+biblioteca: `{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`. `privacy` é
 `public`, `unlisted` ou `private`. Um título tem de 1 a 150 caracteres depois de remover os espaços
 das pontas e é único entre as playlists do usuário, incluindo os títulos das playlists do sistema;
 uma descrição tem no máximo 500 caracteres. Uma cópia que pega o título do YouTube nunca entra em
 conflito: uma segunda cópia é `Title (2)`.
+
+**`viewer`** diz o que o chamador pode fazer com a playlist: `{ owned, canEdit, canReorder }`, ou
+`null` para um chamador anônimo. `owned` é true para a playlist do próprio chamador, na qual ele pode
+adicionar e remover vídeos. Com `canEdit`, ele também pode mudar o título, a descrição e a privacidade
+e excluí-la; é false para `WL`, `LL` e `HL`. Com `canReorder`, ele pode mover os vídeos; é false para
+`HL`. Na playlist de outro usuário e em uma do YouTube, os três são false.
 
 **Uma playlist da biblioteca** responde o cabeçalho mais `videos` e `nextCursor`. Uma entrada é
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`:
@@ -338,7 +344,7 @@ caracteres; caso contrário, 400 `INVALID_QUERY`).
 vai. O servidor mantém uma chave de ordenação por entrada e grava uma linha por movimento.
 
 **Uma playlist do YouTube** responde
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`.
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`.
 `videos` são cards de vídeo, cada um com seu `index` na playlist, começando em 0; `authorImage` e
 `thumbnail` são assinadas, ou `null`.
 

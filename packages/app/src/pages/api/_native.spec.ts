@@ -94,7 +94,14 @@ describe('_native', () => {
 
 		expect(found).toEqual({
 			status: 200,
-			body: { id: 'PLroute', authorImage: null, thumbnail: null, videos: [], nextCursor: null },
+			body: {
+				id: 'PLroute',
+				authorImage: null,
+				thumbnail: null,
+				videos: [],
+				nextCursor: null,
+				viewer: null,
+			},
 		})
 		expect(load.mock.calls).toEqual([['PLroute', undefined]])
 	})

@@ -7,7 +7,9 @@ import type { APIRoute } from 'astro'
 
 import { PlaylistNotFoundError } from '#/features/library/server/youtube-playlist'
 import * as youtubePlaylist from '#/features/library/server/youtube-playlist-document'
+import type { User } from '#/server/user'
 import { feedCardFactory } from '#tests/factories/feed-card'
+import { userFactory } from '#tests/factories/user'
 import { answer, errorOf, type Answer } from '#tests/helpers/api'
 import { apiContextStub } from '#tests/setup/astro'
 
@@ -30,10 +32,10 @@ const youtubeDocument = type({
 const getPlaylist: APIRoute = GET
 
 // oxlint-disable-next-line typescript/promise-function-async -- Returns the helper's promise as it is.
-function get(playlistId: string, query = ''): Promise<Answer> {
+function get(playlistId: string, query = '', user: User | null = null): Promise<Answer> {
 	const request = new Request(`https://video.example/api/playlists/${playlistId}${query}`)
 
-	return answer(getPlaylist(apiContextStub(request, { params: { playlistId } })))
+	return answer(getPlaylist(apiContextStub(request, { params: { playlistId }, locals: { user } })))
 }
 
 describe('GET /api/playlists/:playlistId for a YouTube playlist', () => {
@@ -89,6 +91,36 @@ describe('GET /api/playlists/:playlistId for a YouTube playlist', () => {
 			expect(text).not.toMatch(RAW_HOSTS)
 		},
 	)
+
+	it.each([
+		[
+			'a signed-in caller',
+			userFactory.build(),
+			{ owned: false, canEdit: false, canReorder: false },
+		],
+		['an anonymous one', null, null],
+	])('tells %s that the playlist is not theirs', async (_, user, viewer) => {
+		spyOn(youtubePlaylist, 'getYoutubePlaylistPage').mockResolvedValue({
+			id: 'PLforeign0001',
+			title: 'Mix',
+			author: 'Rick',
+			authorId: 'UCuAXFkgsw1L7xaCfnd5JJOw',
+			authorImage: null,
+			subtitle: null,
+			description: '',
+			descriptionHtml: '',
+			thumbnail: null,
+			videoCount: 0,
+			viewCount: 0,
+			updated: 1_700_000_000,
+			videos: [],
+			nextCursor: null,
+		})
+
+		const { text } = await get('PLforeign0001', '', user)
+
+		expect(JSON.parse(text)).toMatchObject({ viewer })
+	})
 
 	it("opens a channel's uploads for a channel id, and answers 404 when YouTube has none", async () => {
 		const load = spyOn(youtubePlaylist, 'getYoutubePlaylistPage').mockRejectedValue(

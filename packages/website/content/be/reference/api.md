@@ -314,11 +314,17 @@ bearer: `GET` з яго загалоўкам `Range` або `POST` з целам
 — падпісаная вокладка верхняга відэа, `null` для пустога плэйліста.
 
 **Шапка** — гэта тое, чым адказваюць `POST` і `PATCH`, і верхняя частка дакумента бібліятэчнага
-плэйліста: `{ id, kind, title, description, privacy, videoCount, updatedAt, author }`. `privacy` —
+плэйліста: `{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`. `privacy` —
 гэта `public`, `unlisted` або `private`. Назва мае ад 1 да 150 сімвалаў пасля абрэзкі прабелаў і
 ўнікальная сярод плэйлістаў карыстальніка, ўключаючы назвы сістэмных; апісанне — не больш за 500
 сімвалаў. Копія, якая бярэ назву з YouTube, ніколі не канфліктуе: другая копія атрымлівае назву
 `Title (2)`.
+
+**`viewer`** кажа, што той, хто выклікае, можа рабіць з плэйлістом: `{ owned, canEdit, canReorder }` або
+`null` для ананімнага кліента. `owned` роўны true для ўласнага плэйліста, у які можна дадаваць відэа і
+з якога можна іх выдаляць. З `canEdit` можна таксама змяніць яго назву, апісанне і прыватнасць і
+выдаліць яго; для `WL`, `LL` і `HL` гэта false. З `canReorder` можна перамяшчаць яго відэа; для `HL`
+гэта false. Для плэйліста іншага карыстальніка і плэйліста YouTube усе тры роўныя false.
 
 **Бібліятэчны плэйліст** адказвае шапкай плюс `videos` і `nextCursor`. Запіс — гэта
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`:
@@ -332,7 +338,7 @@ bearer: `GET` з яго загалоўкам `Range` або `POST` з целам
 радок.
 
 **Плэйліст YouTube** адказвае
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`.
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`.
 `videos` — карткі відэа, кожная са сваім `index` у плэйлісце, пачынаючы з 0; `authorImage` і
 `thumbnail` падпісаныя або роўныя `null`.
 

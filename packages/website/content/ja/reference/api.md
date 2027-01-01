@@ -203,14 +203,16 @@ JSON、camelCase、数値は数値のまま返します。メディアの URL �
 **`GET /api/playlists` の行。**
 `{ id, kind, title, videoCount, updatedAt, privacy, firstVideoId, thumbnailUrl }`。`kind` は `watch_later`、`liked`、`history`、またはユーザーが作成したプレイリストでは `null` です。`thumbnailUrl` は先頭の動画の署名付きカバー画像で、空のプレイリストでは `null` です。
 
-**ヘッド** は `POST` と `PATCH` が返すもので、ライブラリのプレイリストのドキュメントの先頭部分でもあります：`{ id, kind, title, description, privacy, videoCount, updatedAt, author }`。`privacy` は `public`、`unlisted` または `private` です。タイトルは前後の空白を除いて 1〜150 文字で、システムプレイリストのタイトルも含め、そのユーザーのプレイリストの中で一意である必要があります。説明は最大 500 文字です。タイトルを YouTube から取るコピーが衝突することはありません。2 つ目のコピーは `Title (2)` になります。
+**ヘッド** は `POST` と `PATCH` が返すもので、ライブラリのプレイリストのドキュメントの先頭部分でもあります：`{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`。`privacy` は `public`、`unlisted` または `private` です。タイトルは前後の空白を除いて 1〜150 文字で、システムプレイリストのタイトルも含め、そのユーザーのプレイリストの中で一意である必要があります。説明は最大 500 文字です。タイトルを YouTube から取るコピーが衝突することはありません。2 つ目のコピーは `Title (2)` になります。
+
+**`viewer`** は、呼び出し元がそのプレイリストに対してできることを示します：`{ owned, canEdit, canReorder }`、匿名の呼び出し元には `null`。`owned` は呼び出し元自身のプレイリストなら true で、動画の追加と削除ができます。`canEdit` なら、タイトル、説明、公開範囲の変更とプレイリストの削除もできます。`WL`、`LL`、`HL` では false です。`canReorder` なら動画を移動できます。`HL` では false です。他のユーザーのプレイリストと YouTube のプレイリストでは、3 つとも false です。
 
 **ライブラリのプレイリスト** は、ヘッドに `videos` と `nextCursor` を加えて応答します。エントリーは `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }` です。`progress` は呼び出し元自身の視聴進捗（秒）、`updatedAt` は動画のメタデータが取得されるまで `null`、`thumbnailUrl` は署名付きの 480x360 の `hqdefault` です。`q` は、動画またはチャンネルのタイトルにそのすべての単語が含まれるエントリーだけを残します（最大 200 文字、超えると 400 `INVALID_QUERY`）。
 
 **並び順。** エントリーは位置を持ちません。クライアントは、動画をどの動画の後ろに置くかを指定して移動します。サーバーはエントリーごとにソートキーを保持し、1 回の移動につき 1 行だけ書き込みます。
 
 **YouTube のプレイリスト** は
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }` で応答します。
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }` で応答します。
 `videos` は動画カードで、それぞれプレイリスト内の 0 から始まる `index` を持ちます。`authorImage` と `thumbnail` は署名付き、または `null` です。
 
 ### 登録チャンネル、フィード、非表示、フィードバック

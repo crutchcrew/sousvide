@@ -2,7 +2,13 @@ import type { VideoUrlOptions } from '#/server/invidious/video-formats'
 import type { PlaylistVideoRow } from '#/server/library'
 import { signedThumbnailUrl } from '#/server/video.native'
 
-import { playlistAlias, type PlaylistHead, type PlaylistRow } from './playlist'
+import {
+	playlistAlias,
+	playlistViewer,
+	type PlaylistHead,
+	type PlaylistRow,
+	type PlaylistViewer,
+} from './playlist'
 
 /*
  * The native serializers of a library playlist; `playlist.ts` loads what they take. A document
@@ -13,7 +19,10 @@ import { playlistAlias, type PlaylistHead, type PlaylistRow } from './playlist'
 type ImageOptions = Pick<VideoUrlOptions, 'origin' | 'now'>
 
 /** The head of a playlist: what `POST` and `PATCH` answer, and the top of `GET /api/playlists/:id`. */
-export type NativePlaylist = Omit<PlaylistHead, 'userId'>
+export interface NativePlaylist extends Omit<PlaylistHead, 'userId'> {
+	/** What the caller may do with it; null for an anonymous caller. */
+	viewer: PlaylistViewer | null
+}
 
 /**
  * An entry of a library playlist. The rank stays on the server: a client moves a video by naming
@@ -47,6 +56,7 @@ export function nativePlaylist(head: PlaylistHead, viewerId: string | null): Nat
 		videoCount: head.videoCount,
 		updatedAt: head.updatedAt,
 		author: head.author,
+		viewer: playlistViewer(head, viewerId),
 	}
 }
 

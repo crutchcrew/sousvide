@@ -315,10 +315,16 @@ bearer: `GET` з його заголовком `Range` або `POST` з тіло
 підписана обкладинка верхнього відео, `null` для порожнього плейлиста.
 
 **Заголовна частина** — це те, чим відповідають `POST` і `PATCH`, і верхня частина документа плейлиста
-бібліотеки: `{ id, kind, title, description, privacy, videoCount, updatedAt, author }`. `privacy` — це
+бібліотеки: `{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`. `privacy` — це
 `public`, `unlisted` або `private`. Назва має від 1 до 150 символів після обрізання пробілів і є
 унікальною серед плейлистів користувача, включно з назвами системних; опис — не більше 500 символів.
 Копія, що бере назву з YouTube, ніколи не конфліктує: друга копія називається `Title (2)`.
+
+**`viewer`** каже, що клієнт може робити з плейлистом: `{ owned, canEdit, canReorder }` або `null` для
+анонімного клієнта. `owned` дорівнює true для власного плейлиста, до якого можна додавати відео і з
+якого можна їх вилучати. З `canEdit` можна також змінити його назву, опис і приватність та видалити
+його; для `WL`, `LL` і `HL` це false. З `canReorder` можна переміщувати його відео; для `HL` це false.
+Для плейлиста іншого користувача і плейлиста YouTube усі три дорівнюють false.
 
 **Плейлист бібліотеки** відповідає заголовною частиною плюс `videos` і `nextCursor`. Запис — це
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`:
@@ -331,7 +337,7 @@ bearer: `GET` з його заголовком `Range` або `POST` з тіло
 Сервер зберігає ключ сортування для кожного запису й записує один рядок на кожне переміщення.
 
 **Плейлист YouTube** відповідає
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`.
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`.
 `videos` — картки відео, кожна зі своїм `index` у плейлисті (з 0); `authorImage` і `thumbnail`
 підписані або дорівнюють `null`.
 

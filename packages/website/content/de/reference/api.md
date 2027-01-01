@@ -326,11 +326,18 @@ Schreibzugriff auf eine öffentliche oder nicht gelistete Playlist eines anderen
 `thumbnailUrl` ist das signierte Cover des obersten Videos, `null` für eine leere Playlist.
 
 **Der Kopf** ist das, womit `POST` und `PATCH` antworten, und der obere Teil des Dokuments einer
-Bibliotheks-Playlist: `{ id, kind, title, description, privacy, videoCount, updatedAt, author }`.
+Bibliotheks-Playlist: `{ id, kind, title, description, privacy, videoCount, updatedAt, author, viewer }`.
 `privacy` ist `public`, `unlisted` oder `private`. Ein Titel hat nach dem Trimmen 1 bis 150 Zeichen und
 ist unter den Playlists des Nutzers eindeutig, die Titel der System-Playlists eingeschlossen; eine
 Beschreibung hat höchstens 500 Zeichen. Eine Kopie, die ihren Titel von YouTube übernimmt, kollidiert
 nie: Eine zweite Kopie heißt `Title (2)`.
+
+**`viewer`** sagt, was der Aufrufer mit der Playlist tun darf: `{ owned, canEdit, canReorder }`, oder
+`null` für einen anonymen Aufrufer. `owned` ist true für die eigene Playlist des Aufrufers, deren
+Videos er hinzufügen und entfernen darf. Mit `canEdit` darf er auch Titel, Beschreibung und
+Sichtbarkeit ändern und sie löschen; für `WL`, `LL` und `HL` ist es false. Mit `canReorder` darf er
+die Videos verschieben; für `HL` ist es false. Bei der Playlist eines anderen Nutzers und bei einer
+YouTube-Playlist sind alle drei false.
 
 **Eine Bibliotheks-Playlist** antwortet mit dem Kopf plus `videos` und `nextCursor`. Ein Eintrag ist
 `{ videoId, addedAt, progress, title, channelId, channelTitle, duration, views, type, publishedAt, scheduledAt, startedAt, membersOnly, unavailable, updatedAt, thumbnailUrl }`:
@@ -344,7 +351,7 @@ hinter das es kommt. Der Server führt pro Eintrag einen Sortierschlüssel und s
 eine Zeile.
 
 **Eine YouTube-Playlist** antwortet mit
-`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, nextCursor }`.
+`{ id, title, author, authorId, authorImage, subtitle, description, descriptionHtml, thumbnail, videoCount, viewCount, updated, videos, viewer, nextCursor }`.
 `videos` sind Videokarten, jeweils mit ihrem nullbasierten `index` in der Playlist; `authorImage` und
 `thumbnail` sind signiert oder `null`.
 

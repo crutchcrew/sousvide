@@ -2,7 +2,11 @@ import { type } from 'arktype'
 import type { APIRoute } from 'astro'
 
 import { deletePlaylist, resolvePlaylist, updatePlaylist } from '#/features/library/server/library'
-import { isSystemPlaylistAlias, readPlaylistHead } from '#/features/library/server/playlist'
+import {
+	isSystemPlaylistAlias,
+	playlistViewer,
+	readPlaylistHead,
+} from '#/features/library/server/playlist'
 import { listPlaylistEntries } from '#/features/library/server/playlist-entries'
 import { nativePlaylist, nativePlaylistEntry } from '#/features/library/server/playlist.native'
 import { PlaylistNotFoundError } from '#/features/library/server/youtube-playlist'
@@ -37,7 +41,8 @@ function youtubePlaylistId(id: string): string | null {
  * `GET /api/playlists/:playlistId`: a library playlist this caller may see (`?cursor=&q=`), else
  * the YouTube playlist of that id (`?cursor=`). Both list 100 videos a page and answer
  * `nextCursor`, null on the last page. `WL`, `LL` and `HL` are the caller's own system playlists;
- * `q` keeps the entries whose video or channel title contains every word of it.
+ * `q` keeps the entries whose video or channel title contains every word of it. `viewer` says what
+ * the caller may do with either.
  */
 export const GET: APIRoute = route.public(
 	async ({ params, request, locals }) => {
@@ -80,6 +85,7 @@ export const GET: APIRoute = route.public(
 				authorImage: signedAvatarUrl(document.authorImage, options),
 				thumbnail: playlistThumbnail(options.origin, document.thumbnail, options.now),
 				videos: videos.map((video) => nativeVideoCard(video, options)),
+				viewer: playlistViewer(null, locals.user?.id ?? null),
 			})
 		} catch (error) {
 			if (error instanceof PlaylistNotFoundError) {
