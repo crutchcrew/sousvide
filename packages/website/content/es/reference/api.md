@@ -503,10 +503,10 @@ contener los vídeos que no te gustan y los canales y vídeos ocultos, que ningu
 `/api/v1` devuelve. `/authorize_token` pide `:*` cuando la petición no indica scopes, así que una
 app que necesite ambas cosas debe pedir `:*,GET:export/*`.
 
-**URL de medios.** El vídeo, DASH/HLS, los subtítulos, las miniaturas y los storyboards se reescriben
-hacia esta instancia y se firman. Las firmas duran 6 horas como máximo (los clientes vuelven a
-obtener el documento del vídeo). Todo el tráfico pasa por el relay, así que planifica el ancho de
-banda.
+**URL de medios.** El vídeo, DASH/HLS, los subtítulos, las miniaturas, las insignias de miembro y
+los storyboards se reescriben hacia esta instancia y se firman. Las firmas duran 6 horas como máximo
+(los clientes vuelven a obtener el documento del vídeo). Todo el tráfico pasa por el relay, así que
+planifica el ancho de banda.
 
 **Modo privado.** Los clientes se autentican con Basic (`user:password`) o con un token de
 `/authorize_token`. Yattee y FreeTube funcionan con Basic. Materialious solo envía

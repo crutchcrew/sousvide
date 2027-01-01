@@ -116,6 +116,10 @@ describe('comments', () => {
 				{ commentId: 'c2', isPinned: false, isEdited: true, publishedText: '3 years ago' },
 			],
 		})
+		expect(body.comments[0]?.sponsorIconUrl).toMatch(
+			/^https:\/\/sousvide\.test\/ggpht\/badge=s32\?sve=\d+&sigh=/u,
+		)
+		expect(JSON.stringify(body)).not.toMatch(/ggpht\.com|googleusercontent\.com/u)
 		expect(body.comments[1]).not.toHaveProperty('replies')
 		expect(document.comments[0]?.publishedAt).toBeInstanceOf(Date)
 	})

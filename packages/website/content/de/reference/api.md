@@ -511,9 +511,10 @@ negativ bewertete Videos sowie ausgeblendete Kanäle und Videos enthalten, die k
 `/api/v1`-Route liefert. `/authorize_token` fordert `:*` an, wenn eine Anfrage keine Scopes nennt;
 eine App, die beides braucht, muss also `:*,GET:export/*` anfordern.
 
-**Medien-URLs.** Video, DASH/HLS, Untertitel, Thumbnails und Storyboards werden auf diese Instanz
-umgeschrieben und signiert. Signaturen gelten höchstens 6 Stunden (Clients rufen das Video-Dokument erneut
-ab). Der gesamte Traffic läuft über die Instanz, plan die Bandbreite also ein.
+**Medien-URLs.** Video, DASH/HLS, Untertitel, Thumbnails, Mitglieder-Abzeichen und Storyboards
+werden auf diese Instanz umgeschrieben und signiert. Signaturen gelten höchstens 6 Stunden (Clients
+rufen das Video-Dokument erneut ab). Der gesamte Traffic läuft über die Instanz, plan die Bandbreite
+also ein.
 
 **Privater Modus.** Clients authentifizieren sich mit Basic (`user:password`) oder einem Token von
 `/authorize_token`. Yattee und FreeTube funktionieren mit Basic. Materialious schickt

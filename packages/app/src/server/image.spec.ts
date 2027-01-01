@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, spyOn, type Mock } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, jest, spyOn, type Mock } from 'bun:test'
+
+import { stubFetch } from '#tests/helpers/proxy-rotation'
 
 import { proxyImage } from './image'
 
@@ -56,5 +58,28 @@ describe('proxyImage', () => {
 		const failed = await proxyImage(upstream)
 
 		expect([missing.status, failed.status]).toEqual([404, 502])
+	})
+
+	it('serves the picture when the first request for it stalls', async () => {
+		jest.useFakeTimers()
+
+		try {
+			respondWith('image/jpeg')
+			fetchSpy.mockImplementationOnce(
+				stubFetch(async () => Promise.withResolvers<Response>().promise),
+			)
+			const answer = proxyImage(upstream)
+
+			// Lets the first request go out before the clock moves.
+			await Promise.resolve()
+			await Promise.resolve()
+			jest.advanceTimersByTime(2000)
+
+			const response = await answer
+			expect(response.status).toBe(200)
+			expect(fetchSpy).toHaveBeenCalledTimes(2)
+		} finally {
+			jest.useRealTimers()
+		}
 	})
 })

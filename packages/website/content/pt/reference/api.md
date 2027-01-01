@@ -504,9 +504,9 @@ exceção. Aqui, uma exportação pode conter os vídeos de que o usuário não 
 ocultos, que nenhuma outra rota de `/api/v1` devolve. `/authorize_token` pede `:*` quando a
 requisição não indica escopos, então um app que precise dos dois deve pedir `:*,GET:export/*`.
 
-**URLs de mídia.** Vídeo, DASH/HLS, legendas, thumbnails e storyboards são reescritos para esta
-instância e assinados. As assinaturas duram no máximo 6 horas (os clientes buscam o documento do
-vídeo de novo). Todo o tráfego passa pelo relay, então planeje a banda.
+**URLs de mídia.** Vídeo, DASH/HLS, legendas, thumbnails, selos de membro e storyboards são
+reescritos para esta instância e assinados. As assinaturas duram no máximo 6 horas (os clientes
+buscam o documento do vídeo de novo). Todo o tráfego passa pelo relay, então planeje a banda.
 
 **Modo privado.** Os clientes se autenticam com Basic (`user:password`) ou com um token de
 `/authorize_token`. Yattee e FreeTube funcionam com Basic. O Materialious só envia

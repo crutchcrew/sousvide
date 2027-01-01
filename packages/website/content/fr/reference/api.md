@@ -510,9 +510,10 @@ contenir les vidéos non aimées et les chaînes et vidéos masquées, qu’aucu
 renvoie. `/authorize_token` demande `:*` quand la requête n’indique aucun scope : une application
 qui a besoin des deux doit donc demander `:*,GET:export/*`.
 
-**URL des médias.** Vidéo, DASH/HLS, sous-titres, miniatures et storyboards sont réécrits vers cette
-instance et signés. Les signatures durent au plus 6 heures (les clients récupèrent de nouveau le
-document de la vidéo). Tout le trafic est relayé : prévoyez la bande passante en conséquence.
+**URL des médias.** Vidéo, DASH/HLS, sous-titres, miniatures, badges de membre et storyboards sont
+réécrits vers cette instance et signés. Les signatures durent au plus 6 heures (les clients
+récupèrent de nouveau le document de la vidéo). Tout le trafic est relayé : prévoyez la bande
+passante en conséquence.
 
 **Mode privé.** Les clients s’authentifient en Basic (`user:password`) ou avec un jeton issu de
 `/authorize_token`. Yattee et FreeTube fonctionnent avec Basic. Materialious n’envoie ses
