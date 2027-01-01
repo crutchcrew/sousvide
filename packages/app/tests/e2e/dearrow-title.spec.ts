@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 
 import { dearrowVideo } from './setup/dearrow'
+import { openWatch } from './setup/youtube-access'
 
 test.describe('DeArrow title on the watch page', () => {
 	test('the heading, the tab and the media controls show it, and the toggle flips to the original and back @youtube', async ({
 		page,
 	}) => {
-		await page.goto(`/watch?v=${dearrowVideo.id}`)
+		await openWatch(page, { id: dearrowVideo.id })
 
 		const heading = page.getByRole('heading', { level: 1 })
 		const toggle = page.getByRole('button', { name: 'Show original title' })

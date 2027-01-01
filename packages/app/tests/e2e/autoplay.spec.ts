@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test'
 
 import { videoId } from './setup/helpers'
+import { openWatch, reachWatch } from './setup/youtube-access'
 
 /** Seeks to the last seconds and plays, so the video ends by itself. */
 async function playToTheEnd(video: Locator) {
@@ -19,7 +20,7 @@ async function playToTheEnd(video: Locator) {
 test.describe('Autoplay', () => {
 	test('the switch plays the top related video after the countdown @youtube', async ({ page }) => {
 		test.setTimeout(240_000)
-		await page.goto(`/watch?v=${videoId}`)
+		await openWatch(page, { playback: true })
 
 		const player = page.getByRole('region').filter({ has: page.locator('video') })
 		const video = player.locator('video')
@@ -66,7 +67,12 @@ test.describe('Autoplay', () => {
 
 		expect(offeredId).toMatch(/^[\w-]{11}$/u)
 		expect(offeredId).not.toBe(videoId)
-		await expect(page).toHaveURL(new RegExp(`/watch\\?v=${offeredId}$`, 'u'), { timeout: 20_000 })
+		await reachWatch(
+			page,
+			async () =>
+				expect(page).toHaveURL(new RegExp(`/watch\\?v=${offeredId}$`, 'u'), { timeout: 20_000 }),
+			{ playback: true },
+		)
 		await page.locator('video').evaluate((element: HTMLVideoElement) => {
 			element.pause()
 		})

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { register, videoId } from './setup/helpers'
+import { openWatch } from './setup/youtube-access'
 
 const bar = '[data-slot="header"] [data-watch-bar]'
 
@@ -19,7 +20,7 @@ test.describe('Watch actions in the bar', () => {
 		page,
 	}) => {
 		await register(page)
-		await page.goto(`/watch?v=${videoId}`)
+		await openWatch(page)
 		await expectActionsIn(page, bar)
 
 		const ratings: string[] = []
@@ -60,7 +61,7 @@ test.describe('Watch actions in the bar', () => {
 	test('a menu open during the move closes, and one press opens it again @youtube', async ({
 		page,
 	}) => {
-		await page.goto(`/watch?v=${videoId}`)
+		await openWatch(page)
 		await expectActionsIn(page, bar)
 
 		const more = page.getByRole('button', { name: 'More actions' })
@@ -80,7 +81,7 @@ test.describe('Watch actions in the bar', () => {
 	test('the actions leave the bar with their page and come back with it @youtube', async ({
 		page,
 	}) => {
-		await page.goto(`/watch?v=${videoId}`)
+		await openWatch(page)
 		await expectActionsIn(page, bar)
 
 		await page.getByRole('link', { name: 'Home', exact: true }).click()
@@ -94,7 +95,7 @@ test.describe('Watch actions in the bar', () => {
 	})
 
 	test('the focus stays on its action through every move @youtube', async ({ page }) => {
-		await page.goto(`/watch?v=${videoId}`)
+		await openWatch(page)
 		await expectActionsIn(page, bar)
 
 		const more = page.getByRole('button', { name: 'More actions' })
@@ -119,7 +120,7 @@ test.describe('Watch actions in the bar', () => {
 	})
 
 	test('a dialog keeps the focus inside it through a move @youtube', async ({ page }) => {
-		await page.goto(`/watch?v=${videoId}`)
+		await openWatch(page)
 		await expectActionsIn(page, bar)
 
 		const more = page.getByRole('button', { name: 'More actions' })
@@ -141,7 +142,7 @@ test.describe('Watch actions in the bar', () => {
 		test.use({ javaScriptEnabled: false })
 
 		test('the actions stay on the page @youtube', async ({ page }) => {
-			await page.goto(`/watch?v=${videoId}`)
+			await openWatch(page)
 			await expectActionsIn(page, home)
 		})
 	})

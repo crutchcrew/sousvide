@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { register, videoId } from './setup/helpers'
+import { register } from './setup/helpers'
+import { openWatch } from './setup/youtube-access'
 
 async function read<Name extends 'currentTime' | 'duration'>(video: Locator, name: Name) {
 	return video.evaluate((element: HTMLVideoElement, key) => element[key], name)
@@ -8,7 +9,7 @@ async function read<Name extends 'currentTime' | 'duration'>(video: Locator, nam
 
 /** The watch page once its video plays, muted off so that M has something to mute. */
 async function openPlaying(page: Page): Promise<Locator> {
-	await page.goto(`/watch?v=${videoId}`)
+	await openWatch(page, { playback: true })
 
 	const video = page.locator('video')
 

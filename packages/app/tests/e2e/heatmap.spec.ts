@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { videoId } from './setup/helpers'
+import { openWatch } from './setup/youtube-access'
 
 /** Waits until the seek bar knows the video, and answers its box. */
 async function seekBar(page: Page) {
@@ -22,6 +23,8 @@ test.describe('Most replayed graph', () => {
 	test('shows over the hovered seek bar and names the peak @youtube', async ({ page }) => {
 		test.setTimeout(120_000)
 
+		await openWatch(page, { playback: true })
+
 		const response = await page.request.get(`/api/watch/${videoId}?parts=video`)
 
 		// SAFETY: our own route answers this document, and the fixed video has a graph.
@@ -31,8 +34,6 @@ test.describe('Most replayed graph', () => {
 		}
 
 		const { peak } = video.heatmap
-
-		await page.goto(`/watch?v=${videoId}`)
 
 		const { x, y, width, height } = await seekBar(page)
 		const graph = page.locator('[data-player-heatmap]')
