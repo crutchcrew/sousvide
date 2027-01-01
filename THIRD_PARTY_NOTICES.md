@@ -781,7 +781,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## fast-xml-parser
 
-**Version:** 5.12.1  
+**Version:** 5.12.2  
 **License:** MIT
 
 ### License text
