@@ -123,6 +123,7 @@ describe('createPictureFetch', () => {
 			const fetcher = spyOn(globalThis, 'fetch').mockImplementation(
 				stubFetch(async () => new Response(null, { status })),
 			)
+
 			const response = await createPictureFetch({ retryAfterMs: [10, 20] })('https://i.ytimg.com/a')
 			await sleep(60)
 
