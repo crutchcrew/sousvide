@@ -3,7 +3,7 @@ import { Page } from '@sousvide/ui/page'
 
 import ChannelHead from '#/features/channel/client/head.astro'
 import ChannelTab from '#/features/channel/client/tab.astro'
-import { isChannelTab, loadChannel, tabPath } from '#/features/channel/load'
+import { closestTab, isChannelTab, loadChannel, tabPath } from '#/features/channel/load'
 import { channelRedirect } from '#/features/channel/server/redirects'
 import CommunityPosts from '#/features/search/client/community-posts.astro'
 import { getCommunityTab } from '#/features/search/server/community.native'
@@ -28,10 +28,15 @@ if ('statusCode' in profile) {
 	return new Response(null, { status: profile.statusCode })
 }
 
-/* A channel with a handle lives at `/@handle`; this page renders only channels without one. */
-if (profile.handle !== null) {
+const requested = tab ?? 'videos'
+
+const shown = closestTab(profile, requested)
+
+/* A channel with a handle lives at `/@handle`; this page renders only channels without one. A tab
+   the channel doesn't have gives way to the first one it has. */
+if (profile.handle !== null || shown !== requested) {
 	// oxlint-disable-next-line unicorn/prefer-module
-	return Astro.redirect(`${tabPath(profile, tab ?? 'videos')}${Astro.url.search}`)
+	return Astro.redirect(`${tabPath(profile, shown)}${Astro.url.search}`)
 }
 
 const posts =

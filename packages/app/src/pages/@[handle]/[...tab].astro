@@ -3,7 +3,7 @@ import { Page } from '@sousvide/ui/page'
 
 import ChannelHead from '#/features/channel/client/head.astro'
 import ChannelTab from '#/features/channel/client/tab.astro'
-import { isChannelTab, loadChannel } from '#/features/channel/load'
+import { closestTab, isChannelTab, loadChannel, tabPath } from '#/features/channel/load'
 import CommunityPosts from '#/features/search/client/community-posts.astro'
 import { getCommunityTab } from '#/features/search/server/community.native'
 import Layout from '#/layouts/layout.astro'
@@ -23,6 +23,16 @@ const profile = await loadChannel({ handle })
 if ('statusCode' in profile) {
 	// oxlint-disable-next-line unicorn/prefer-module
 	return new Response(null, { status: profile.statusCode })
+}
+
+const requested = tab ?? 'videos'
+
+const shown = closestTab(profile, requested)
+
+/* The bare channel path is its Videos tab; a channel without one opens on the first tab it has. */
+if (shown !== requested) {
+	// oxlint-disable-next-line unicorn/prefer-module
+	return Astro.redirect(`${tabPath(profile, shown)}${Astro.url.search}`)
 }
 
 const posts =

@@ -156,6 +156,32 @@ export function channelHasTab(profile: ChannelProfile, tab: ChannelTab): boolean
 	}
 }
 
+/** Tabs ordered as they appear in the nav bar; search has its own field there. */
+const NAV_TABS = [
+	'videos',
+	'streams',
+	'shorts',
+	'playlists',
+	'podcasts',
+	'releases',
+	'shows',
+	'courses',
+	'posts',
+] as const satisfies ChannelTab[]
+
+/** The tabs the nav bar shows for the channel, in order. */
+export function channelNavTabs(profile: ChannelProfile): (typeof NAV_TABS)[number][] {
+	return NAV_TABS.filter((tab) => channelHasTab(profile, tab))
+}
+
+/**
+ * The tab to show when `tab` is asked for: itself when the channel has it, otherwise the first one
+ * in the nav bar. `tab` again when the channel has no tabs at all.
+ */
+export function closestTab(profile: ChannelProfile, tab: ChannelTab): ChannelTab {
+	return channelHasTab(profile, tab) ? tab : (channelNavTabs(profile)[0] ?? tab)
+}
+
 /** Channel search loader: `null` when the search failed upstream. */
 export async function loadChannelSearch(
 	profile: ChannelProfile,
