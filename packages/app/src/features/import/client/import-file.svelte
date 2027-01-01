@@ -372,8 +372,8 @@
 			</p>
 		</TonalNotice>
 	{:else if stage.name === 'preview'}
-		{@const preview = stage.preview}
-		{@const picked = stage.picked}
+		{const preview = $derived(stage.preview)}
+		{const picked = $derived(stage.picked)}
 		{@render fileBox(picked, `${preview.format} export · ${formatSize(picked.size, locale)}`)}
 		{#if preview.format === 'TubeHaus'}
 			<p class="m-0 text-field-note text-muted-foreground">
@@ -477,7 +477,7 @@
 			</div>
 		</div>
 	{:else if stage.name === 'finished'}
-		{@const result = stage.result}
+		{const result = $derived(stage.result)}
 		{@render fileBox(
 			stage.picked,
 			`${result.format ?? ''} export · ${formatSize(stage.picked.size, locale)}`,
@@ -487,7 +487,7 @@
 		</TonalNotice>
 		<ul class="m-0 flex list-none flex-col p-0 text-label">
 			{#each selected as section (section)}
-				{@const counts = result.sections?.[section]}
+				{const counts = $derived(result.sections?.[section])}
 				{#if counts}
 					<li class="flex items-center justify-between gap-3 border-b py-2 last:border-b-0">
 						<span>{SECTION_LABELS[section]}</span>
@@ -512,8 +512,8 @@
 			</Button>
 		</div>
 	{:else}
-		{@const picked = stage.picked}
-		{@const failedPreview = stage.preview}
+		{const picked = $derived(stage.picked)}
+		{const failedPreview = $derived(stage.preview)}
 		{@render fileBox(picked, formatSize(picked.size, locale))}
 		<TonalNotice tone="error" role="alert">
 			<strong>We couldn’t {failedPreview === null ? 'read' : 'import'} {picked.name}.</strong>

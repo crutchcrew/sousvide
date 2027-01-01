@@ -176,7 +176,7 @@
 						{#if profile.about.links.length > 0}
 							<ul class="flex flex-wrap gap-2">
 								{#each profile.about.links as link (link.url)}
-									{@const target = describeLink(link.url)}
+									{const target = $derived(describeLink(link.url))}
 									<li class="min-w-0">
 										<Chip
 											href={target.href}
