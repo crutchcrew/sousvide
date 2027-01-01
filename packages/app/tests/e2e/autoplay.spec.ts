@@ -18,15 +18,15 @@ async function playToTheEnd(video: Locator) {
 		.toBe(true)
 }
 
-/** The page's own video plays though nobody pressed play, and not from where the last one ended. */
+/** The page's own video plays from its start, though nobody pressed play. */
 async function expectPlayingByItself(page: Page, title: string) {
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
 	await expect
 		.poll(async () =>
 			page.locator('video').evaluate((element: HTMLVideoElement) => {
-				const { currentTime, duration, paused } = element
+				const { currentTime, paused } = element
 
-				return !paused && currentTime > 1 && currentTime < duration / 2
+				return !paused && currentTime > 1 && currentTime < 30
 			}),
 		)
 		.toBe(true)
