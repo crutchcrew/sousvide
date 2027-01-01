@@ -1,6 +1,7 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 import { videoId } from './setup/helpers'
+import { test } from './setup/offline-watch'
 import { openWatch, reachWatch } from './setup/youtube-access'
 
 /** Seeks to the last seconds and plays, so the video ends by itself. */
@@ -17,8 +18,22 @@ async function playToTheEnd(video: Locator) {
 		.toBe(true)
 }
 
+/** The page's own video plays though nobody pressed play, and not from where the last one ended. */
+async function expectPlayingByItself(page: Page, title: string) {
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+	await expect
+		.poll(async () =>
+			page.locator('video').evaluate((element: HTMLVideoElement) => {
+				const { currentTime, duration, paused } = element
+
+				return !paused && currentTime > 1 && currentTime < duration / 2
+			}),
+		)
+		.toBe(true)
+}
+
 test.describe('Autoplay', () => {
-	test('the switch plays the top related video after the countdown @youtube', async ({ page }) => {
+	test('the switch plays the top related video after the countdown', async ({ page }) => {
 		test.setTimeout(240_000)
 		await openWatch(page, { playback: true })
 
@@ -62,7 +77,7 @@ test.describe('Autoplay', () => {
 		// Left to run, the countdown opens the video the card named.
 		await playToTheEnd(video)
 		await expect(card).toBeInViewport()
-		const offered = await card.locator('img').getAttribute('src')
+		const offered = await card.filter({ hasText: 'Lesson 1' }).locator('img').getAttribute('src')
 		const offeredId = offered?.split('/')[2]
 
 		expect(offeredId).toMatch(/^[\w-]{11}$/u)
@@ -73,8 +88,6 @@ test.describe('Autoplay', () => {
 				expect(page).toHaveURL(new RegExp(`/watch\\?v=${offeredId}$`, 'u'), { timeout: 20_000 }),
 			{ playback: true },
 		)
-		await page.locator('video').evaluate((element: HTMLVideoElement) => {
-			element.pause()
-		})
+		await expectPlayingByItself(page, 'Lesson 1')
 	})
 })

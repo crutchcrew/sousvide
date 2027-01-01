@@ -1,4 +1,4 @@
-import { serve, spawn } from 'bun'
+import { env, serve, spawn } from 'bun'
 import { Database } from 'bun:sqlite'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -166,6 +166,7 @@ export async function startOfflineInstance(
 			SOUSVIDE_ACCESS: 'public',
 			SOUSVIDE_REGISTRATION: 'open',
 			SOUSVIDE_ENABLE_AISLIST: 'off',
+			SOUSVIDE_DEARROW_URL: `http://127.0.0.1:${env.E2E_DEARROW_PORT}`,
 			SOUSVIDE_TRUST_PROXY: '127.0.0.1',
 			E2E_LOCALES: 'en-XB',
 		},
