@@ -58,7 +58,13 @@ describe('updateViewerState', () => {
 
 			expect(update).toEqual({
 				status: 'updated',
-				viewer: { rating: 1, progress: null, subscribed: false, playlists: ['LL'] },
+				viewer: {
+					rating: 1,
+					progress: null,
+					resumeAt: null,
+					subscribed: false,
+					playlists: ['LL'],
+				},
 				skipped: [],
 				ratingChanged: true,
 			})
@@ -132,7 +138,7 @@ describe('updateViewerState', () => {
 			const videoId = createVideo()
 			const update = await updateViewerState(user, videoId, { progress: 42 })
 
-			expect(update).toMatchObject({ viewer: { progress: 42 }, skipped: [] })
+			expect(update).toMatchObject({ viewer: { progress: 42, resumeAt: 42 }, skipped: [] })
 			expect(fetchVideo).not.toHaveBeenCalled()
 		})
 
@@ -151,7 +157,7 @@ describe('updateViewerState', () => {
 			const videoId = createVideo()
 			const update = await updateViewerState(user, videoId, { watched: true })
 
-			expect(update).toMatchObject({ viewer: { progress: 300 }, skipped: [] })
+			expect(update).toMatchObject({ viewer: { progress: 300, resumeAt: null }, skipped: [] })
 		})
 	})
 

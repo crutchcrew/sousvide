@@ -93,8 +93,10 @@ export interface WatchCounts {
 
 export interface WatchViewer {
 	rating: Rating
-	/** The resume position in seconds; null without one or when positions aren't saved. */
+	/** The saved position in seconds; null without one or when positions aren't saved. */
 	progress: number | null
+	/** Where to start the video, in seconds; null for its beginning, also once it was watched to the end. */
+	resumeAt: number | null
 	subscribed: boolean
 	/** The caller's playlists that hold the video, as `GET /api/playlists` names them (`WL`, `LL`, `HL` or an id). */
 	playlists: string[]
@@ -151,7 +153,7 @@ export interface WatchPatch {
 	rating?: Rating
 	/** `true` records the watch and moves the video to the top of the history. */
 	played?: true
-	/** The resume position in seconds. */
+	/** The viewer's position in seconds. */
 	progress?: number
 	/** `true` marks the video watched. */
 	watched?: true

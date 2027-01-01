@@ -85,7 +85,7 @@ describe('loadWatchDocument', () => {
 					liveViewers: null,
 					liveTitle: 'Transformers',
 				},
-				viewer: { rating: 1, progress: 12, subscribed: true, playlists: ['WL'] },
+				viewer: { rating: 1, progress: 12, resumeAt: 12, subscribed: true, playlists: ['WL'] },
 				preferences: { seekStep: 10, sponsorblock: true },
 				playback: {
 					videoId: currentVideoId(),

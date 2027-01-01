@@ -78,7 +78,13 @@ describe('PATCH /api/watch/:id', () => {
 			...body,
 			viewer: { ...body.viewer, playlists: body.viewer?.playlists.toSorted() },
 		}).toEqual({
-			viewer: { rating: 1, progress: 12, subscribed: false, playlists: ['HL', 'LL', 'WL'] },
+			viewer: {
+				rating: 1,
+				progress: 12,
+				resumeAt: 12,
+				subscribed: false,
+				playlists: ['HL', 'LL', 'WL'],
+			},
 			skipped: [],
 		})
 	})

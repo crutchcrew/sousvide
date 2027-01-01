@@ -24,7 +24,14 @@ import { userRowFactory } from '#tests/factories/user'
 import { libraryVideoInfoFactory, videoFactory } from '#tests/factories/video'
 import { createTestDb } from '#tests/setup/db'
 
-import { addToPlaylist, hasVideos, markWatched, recordWatch, removeFromPlaylist } from './library'
+import {
+	addToPlaylist,
+	hasVideos,
+	markWatched,
+	recordWatch,
+	removeFromPlaylist,
+	saveProgress,
+} from './library'
 import { listPlaylistEntries } from './playlist-entries'
 
 const { sqlite, db } = createTestDb()
@@ -579,9 +586,24 @@ describe('library', () => {
 			expect(state.subscribed).toBe(true)
 		})
 
+		it.each([
+			['resumes a short video where the user left it', 5, 5],
+			['starts a short video over once it was watched to its end', 7.2, null],
+		])('%s', (_name, progress, resumeAt) => {
+			const shortVideo = libraryVideoInfoFactory.build({ duration: 8 })
+
+			upsertVideo(shortVideo, db)
+			saveProgress(aliceUser, shortVideo.id, progress, db)
+
+			expect(getVideoState(aliceUser, shortVideo.id, shortVideo.channelId, db)).toMatchObject({
+				progress,
+				resumeAt,
+			})
+		})
+
 		it('EXPLAIN: getVideoState uses PK, no SCAN', () => {
 			assertNoScan(
-				`SELECT EXISTS (SELECT 1 FROM playlist_videos WHERE playlistId = '${llId}' AND videoId = '${testVideo.id}') AS liked, EXISTS (SELECT 1 FROM subscriptions WHERE userId = '${aliceUser.id}' AND channelId = '${testVideo.channelId}') AS subscribed, (SELECT progress FROM playlist_videos WHERE playlistId = '${llId}' AND videoId = '${testVideo.id}') AS progress`,
+				`SELECT EXISTS (SELECT 1 FROM playlist_videos WHERE playlistId = '${llId}' AND videoId = '${testVideo.id}') AS liked, EXISTS (SELECT 1 FROM subscriptions WHERE userId = '${aliceUser.id}' AND channelId = '${testVideo.channelId}') AS subscribed, (SELECT progress FROM playlist_videos WHERE playlistId = '${llId}' AND videoId = '${testVideo.id}') AS progress, (SELECT duration FROM videos WHERE id = '${testVideo.id}') AS duration`,
 			)
 		})
 	})

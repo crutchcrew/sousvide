@@ -20,6 +20,7 @@
 		"./errors": "./src/errors.ts",
 		"./heatmap": "./src/heatmap.ts",
 		"./playback": "./src/playback.ts",
+		"./resume": "./src/resume.ts",
 		"./storyboard": "./src/storyboard.ts",
 		"./testing/engine": "./src/engine/engine-test-harness.ts",
 		"./testing/factories/*": "./tests/factories/*.ts",
