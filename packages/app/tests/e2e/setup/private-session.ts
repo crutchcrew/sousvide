@@ -168,6 +168,8 @@ export async function startOfflineInstance(
 			SOUSVIDE_ENABLE_AISLIST: 'off',
 			SOUSVIDE_DEARROW_URL: `http://127.0.0.1:${env.E2E_DEARROW_PORT}`,
 			SOUSVIDE_TRUST_PROXY: '127.0.0.1',
+			// With a proxy set, captions are asked for with the `fetch` that `youtube` replaces. Nothing listens there.
+			SOUSVIDE_YOUTUBE_PROXY: 'http://127.0.0.1:1',
 			E2E_LOCALES: 'en-XB',
 		},
 		stdout: 'ignore',

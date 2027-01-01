@@ -23,7 +23,7 @@ const cues = [
 ].map((text, index) => ({ startMs: index * 10_000, durationMs: 10_000, text }))
 
 /*
- * The watch page with its transcript answered here: the offline video has no captions.
+ * The watch page with its transcript answered here, whose lines are easy to tell apart by their time.
  */
 async function openTranscript(page: Page): Promise<{ dialog: Locator; video: Locator }> {
 	await page.route('**/api/watch/*/transcript**', async (route) => {
