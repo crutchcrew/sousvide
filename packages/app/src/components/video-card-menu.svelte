@@ -251,7 +251,7 @@
 		class="w-62 rounded-xl border-raised p-1.5 shadow-md ring-0 [&_[role=menuitem]]:h-9 [&_[role=menuitem]]:gap-3 [&_[role=menuitem]]:rounded-lg [&_[role=menuitem]]:px-2.5 [&_[role=menuitem]]:py-0 [&_[role=menuitem]]:focus:bg-menu-item-hover [&_[role=menuitem]]:active:bg-menu-item-pressed [&_[role=menuitem]_svg]:size-4.5 [&_[role=menuitem]_svg]:text-muted-foreground [&_[role=separator]]:mx-1 [&_[role=separator]]:my-1.5 [&_[role=separator]]:bg-border"
 	>
 		{#if target}
-			{@const current = target}
+			{const current = $derived(target)}
 			<MenuItem disabled={!isAuthenticated} onSelect={() => watchLater(current.videoId)}>
 				<BookmarkIcon />Save to Watch later
 			</MenuItem>

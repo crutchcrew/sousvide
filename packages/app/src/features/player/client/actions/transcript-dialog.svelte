@@ -298,8 +298,8 @@
 				>
 					<ol class="flex flex-col gap-2 pr-2">
 						{#each rows as { index, parts } (index)}
-							{@const startMs = cues[index]?.startMs ?? 0}
-							{@const time = formatDuration(Math.floor(startMs / 1000))}
+							{const startMs = $derived(cues[index]?.startMs ?? 0)}
+							{const time = $derived(formatDuration(Math.floor(startMs / 1000)))}
 							<li class="flex gap-3 text-body">
 								<a
 									href="/watch?v={videoId}&t={Math.floor(startMs / 1000)}"

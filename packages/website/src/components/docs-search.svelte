@@ -368,7 +368,7 @@
 								{group.section}
 							</div>
 							{#each group.results as result (result.id)}
-								{@const position = flat.indexOf(result)}
+								{const position = $derived(flat.indexOf(result))}
 								<a
 									id={`docs-search-option-${position}`}
 									role="option"

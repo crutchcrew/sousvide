@@ -55,7 +55,7 @@
 		onValueChange={chooseScheme}
 	>
 		{#each schemeOrder as option (option)}
-			{@const Icon = icons[option]}
+			{const Icon = $derived(icons[option])}
 			<ToggleGroupItem value={option}>
 				<Icon aria-hidden="true" />
 				{COLOR_SCHEME_LABELS[option]}
