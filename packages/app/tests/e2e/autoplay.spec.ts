@@ -84,8 +84,15 @@ test.describe('Autoplay', () => {
 		expect(offeredId).not.toBe(videoId)
 		await reachWatch(
 			page,
-			async () =>
-				expect(page).toHaveURL(new RegExp(`/watch\\?v=${offeredId}$`, 'u'), { timeout: 20_000 }),
+			async () => {
+				await Promise.all([
+					expect(page).toHaveURL(new RegExp(`/watch\\?v=${offeredId}$`, 'u'), { timeout: 20_000 }),
+					// Every video has the same stream here: only the request tells which one plays.
+					page.waitForResponse(new RegExp(`/api/watch/${offeredId}\\?parts=playback`, 'u'), {
+						timeout: 20_000,
+					}),
+				])
+			},
 			{ playback: true },
 		)
 		await expectPlayingByItself(page, 'Lesson 1')
