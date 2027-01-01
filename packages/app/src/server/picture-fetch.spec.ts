@@ -120,12 +120,14 @@ describe('createPictureFetch', () => {
 	it.each([403, 404, 429, 500, 503])(
 		'takes a %d for an answer and never repeats it',
 		async (status) => {
-			const { origin, asked } = start(async () => new Response(null, { status }))
-			const response = await createPictureFetch({ retryAfterMs: [10, 20] })(`${origin}/a`)
+			const fetcher = spyOn(globalThis, 'fetch').mockImplementation(
+				stubFetch(async () => new Response(null, { status })),
+			)
+			const response = await createPictureFetch({ retryAfterMs: [10, 20] })('https://i.ytimg.com/a')
 			await sleep(60)
 
 			expect(response.status).toBe(status)
-			expect(asked.get('/a')).toBe(1)
+			expect(fetcher).toHaveBeenCalledTimes(1)
 		},
 	)
 
