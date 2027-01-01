@@ -1516,7 +1516,7 @@ third-party archives.
 
 ## svelte
 
-**Version:** 5.61.1  
+**Version:** 5.63.0  
 **License:** MIT
 
 ### License text
