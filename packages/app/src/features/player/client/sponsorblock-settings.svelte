@@ -68,7 +68,7 @@
 	</div>
 	<div class="flex flex-col gap-4">
 		{#each SPONSORBLOCK_CATEGORIES as category (category)}
-			{@const info = SPONSORBLOCK_CATEGORY_INFO[category]}
+			{const info = $derived(SPONSORBLOCK_CATEGORY_INFO[category])}
 			<div
 				role="group"
 				aria-labelledby="sponsorblock-{category}"

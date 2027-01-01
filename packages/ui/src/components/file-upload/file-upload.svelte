@@ -205,7 +205,7 @@
 	/>
 
 	{#if !multiple && files.length > 0}
-		{@const file = files[0]}
+		{const file = $derived(files[0])}
 		<!-- Single-file mode: the picked file replaces the empty area but still takes a drop or click to swap it. -->
 		<div
 			data-drag-over={dragOver ? '' : undefined}
