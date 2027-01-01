@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 
 import { channelPath } from '#/lib/channel-path'
+import { channelInfoFactory } from '#tests/factories/channel'
 
 import { channelNavTabs, closestTab, loadChannel, tabPath } from './load'
 import type { ChannelProfile } from './server'
 
 const noTabs: ChannelProfile = {
-	id: 'UCsamifyingplus000000000',
-	handle: 'Samifyingplus',
-	displayName: 'Samifying+',
-	avatarUrl: null,
+	...channelInfoFactory.build(),
 	bannerUrl: null,
 	description: '',
 	subscribers: null,
