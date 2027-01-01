@@ -1,6 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 import { register } from './setup/helpers'
+import { test } from './setup/offline-watch'
 import { openWatch } from './setup/youtube-access'
 
 async function read<Name extends 'currentTime' | 'duration'>(video: Locator, name: Name) {
@@ -24,7 +25,7 @@ async function openPlaying(page: Page): Promise<Locator> {
 }
 
 test.describe('Keyboard shortcuts', () => {
-	test('letter, digit and punctuation keys control the video from anywhere on the page @youtube', async ({
+	test('letter, digit and punctuation keys control the video from anywhere on the page', async ({
 		page,
 	}) => {
 		test.setTimeout(180_000)
@@ -60,9 +61,7 @@ test.describe('Keyboard shortcuts', () => {
 		expect(await read(video, 'currentTime')).toBeCloseTo((await read(video, 'duration')) / 2, 0)
 	})
 
-	test('/ focuses the search, where letters are typed, and Esc leaves it @youtube', async ({
-		page,
-	}) => {
+	test('/ focuses the search, where letters are typed, and Esc leaves it', async ({ page }) => {
 		test.setTimeout(180_000)
 
 		const video = await openPlaying(page)
@@ -81,7 +80,7 @@ test.describe('Keyboard shortcuts', () => {
 		await expect(search).not.toBeFocused()
 	})
 
-	test('the shortcuts dialog takes the keys and gives focus back @youtube', async ({ page }) => {
+	test('the shortcuts dialog takes the keys and gives focus back', async ({ page }) => {
 		test.setTimeout(180_000)
 
 		const video = await openPlaying(page)
@@ -110,9 +109,7 @@ test.describe('Keyboard shortcuts', () => {
 		await expect(settings).toBeFocused()
 	})
 
-	test('with the account setting off, K does nothing and Space still plays @youtube', async ({
-		page,
-	}) => {
+	test('with the account setting off, K does nothing and Space still plays', async ({ page }) => {
 		test.setTimeout(180_000)
 		await page.setExtraHTTPHeaders({ 'x-forwarded-for': '10.99.0.137' })
 		await register(page)

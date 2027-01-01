@@ -3,11 +3,19 @@
  * offline-watch.ts sets no `E2E_YOUTUBE` and gets recorded videos, whose stream is the page's to make
  * up. With it, for youtube-access.spec.ts, they are live, as a live stream only needs a manifest, and
  * it says when YouTube asks for the bot check: `blocked` always, `blocked-later` after the first video.
+ * DeArrow is the stand-in the run started, on this machine.
  */
 import { env } from 'bun'
 
+import courseLockups from '#tests/fixtures/youtube-course-lockups.json'
+
 // oxlint-disable-next-line playwright/require-hook -- the server loads this file, not Playwright
 let hasPlayed = false
+
+const { lockupViewModel } = courseLockups.courseVideo
+
+/** The one video YouTube relates to every other. The recorded one's id isn't an id the watch page opens. */
+const related = { ...lockupViewModel, contentId: 'offlineNxtA' }
 
 const isLive = env.E2E_YOUTUBE !== undefined
 
@@ -23,7 +31,10 @@ function player(videoId: string) {
 		playabilityStatus: { status: 'OK' },
 		videoDetails: {
 			videoId,
-			title: 'Offline video',
+			title:
+				videoId === related.contentId
+					? related.metadata.lockupMetadataViewModel.title.content
+					: 'Offline video',
 			author: 'Offline channel',
 			channelId: 'UCOfflineYouTubeE2eTest0',
 			lengthSeconds: isLive ? '0' : '600',
@@ -62,6 +73,17 @@ function answer({ pathname }: URL, body: string): Response {
 		return new Response('Offline', { status: 503 })
 	}
 
+	if (pathname.endsWith('/next')) {
+		return Response.json({
+			contents: {
+				twoColumnWatchNextResults: {
+					results: { results: { contents: [] } },
+					secondaryResults: { secondaryResults: { results: [{ lockupViewModel: related }] } },
+				},
+			},
+		})
+	}
+
 	if (!pathname.endsWith('/player')) {
 		return Response.json({})
 	}
@@ -78,11 +100,17 @@ function answer({ pathname }: URL, body: string): Response {
 	)
 }
 
+const { fetch: realFetch } = globalThis
+
 globalThis.fetch = Object.assign(
 	async (input: RequestInfo | URL, init?: RequestInit) => {
 		const request = new Request(input, init)
 
-		return answer(new URL(request.url), await request.text())
+		const url = new URL(request.url)
+
+		return url.origin === env.SOUSVIDE_DEARROW_URL
+			? realFetch(request)
+			: answer(url, await request.text())
 	},
-	{ preconnect: fetch.preconnect },
+	{ preconnect: realFetch.preconnect },
 )

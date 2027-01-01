@@ -1,10 +1,11 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 import { dearrowVideo } from './setup/dearrow'
+import { test } from './setup/offline-watch'
 import { openWatch } from './setup/youtube-access'
 
 test.describe('DeArrow title on the watch page', () => {
-	test('the heading, the tab and the media controls show it, and the toggle flips to the original and back @youtube', async ({
+	test('the heading, the tab and the media controls show it, and the toggle flips to the original and back', async ({
 		page,
 	}) => {
 		await openWatch(page, { id: dearrowVideo.id })
