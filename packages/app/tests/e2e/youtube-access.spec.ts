@@ -6,7 +6,13 @@ import { env, execPath } from 'node:process'
 
 import { expect, test } from '@playwright/test'
 
-import { pageProblem, playbackProblem, type Answer, type WatchAnswer } from './setup/youtube-access'
+import {
+	mediaProblem,
+	pageProblem,
+	playbackProblem,
+	type Answer,
+	type WatchAnswer,
+} from './setup/youtube-access'
 
 function page(title: string, status = 200): Answer {
 	return { status, body: `<title>sousvide</title><h1 class="title">${title}</h1>` }
@@ -54,6 +60,12 @@ const playbacks: [string, Answer, Answer, RegExp | null][] = [
 	['no answer', null, botCheck, /^UNEXPECTED: /u],
 ]
 
+const medias: [string, string[], Answer, RegExp][] = [
+	['a refused segment', ['a segment request answered 403'], video('ok'), /^UPSTREAM: .*403/u],
+	['a refusal with the bot check', ['a segment request answered 403'], botCheck, /^BLOCKED: /u],
+	['media that came but did not play', [], video('ok'), /^UNEXPECTED: /u],
+]
+
 async function freePort(): Promise<string> {
 	const reservation = serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() })
 	const { port } = reservation
@@ -63,10 +75,10 @@ async function freePort(): Promise<string> {
 	return `${port}`
 }
 
-/** Runs the nightly suite against a made-up YouTube, and answers what it reports. */
-async function runNightly(
-	youtube: 'blocked' | 'blocked-later',
-	...specs: string[]
+/** Runs Playwright on its own, with the nightly run's made-up YouTube, and answers what it reports. */
+async function runPlaywright(
+	youtube: 'blocked' | 'blocked-later' | 'no-manifest' | 'no-segments' | undefined,
+	...options: string[]
 ): Promise<{ exitCode: number; output: string; summary: string }> {
 	const dir = await mkdtemp(join(tmpdir(), 'sousvide-nightly-'))
 
@@ -74,17 +86,7 @@ async function runNightly(
 		const summary = join(dir, 'summary.md')
 
 		const run = spawn(
-			[
-				execPath,
-				'--bun',
-				'playwright',
-				'test',
-				'--grep',
-				'@youtube',
-				'--output',
-				join(dir, 'results'),
-				...specs,
-			],
+			[execPath, '--bun', 'playwright', 'test', '--output', join(dir, 'results'), ...options],
 			{
 				env: {
 					...env,
@@ -113,7 +115,12 @@ async function runNightly(
 	}
 }
 
+const nightly = ['--grep', '@youtube']
+
 test.describe('YouTube access', () => {
+	// Each of the runs at the end has a server and a database of its own.
+	test.describe.configure({ mode: 'parallel' })
+
 	for (const [name, answer, problem] of pages) {
 		test(`the watch page: ${name}`, () => {
 			expect(pageProblem(answer) ?? '').toMatch(problem ?? /^$/u)
@@ -127,7 +134,7 @@ test.describe('YouTube access', () => {
 	}
 
 	test('a blocked nightly run is one failure, and no other test runs', async () => {
-		const { exitCode, output, summary } = await runNightly('blocked')
+		const { exitCode, output, summary } = await runPlaywright('blocked', ...nightly)
 
 		expect(exitCode).toBe(1)
 		expect(output).toMatch(/^ +1 failed$/mu)
@@ -137,11 +144,48 @@ test.describe('YouTube access', () => {
 		expect(summary).toContain('### YouTube smoke tests: BLOCKED')
 	})
 
-	test('a block after the access check still fails as one', async () => {
-		const { exitCode, summary } = await runNightly('blocked-later', 'heatmap.spec.ts')
+	for (const [name, answer, part, problem] of medias) {
+		test(`the media: ${name}`, () => {
+			expect(mediaProblem(answer, part)).toMatch(problem)
+		})
+	}
+
+	for (const [youtube, problem] of [
+		['no-manifest', 'playback was granted, but a manifest request answered 403'],
+		['no-segments', 'playback was granted, but a segment request answered 403'],
+	] as const) {
+		test(`granted playback without its media is one failure: ${youtube}`, async () => {
+			test.setTimeout(120_000)
+
+			const run = await runPlaywright(youtube, ...nightly, 'heatmap.spec.ts')
+
+			expect(run.exitCode).toBe(1)
+			expect(run.output).toMatch(/^ +1 failed$/mu)
+			expect(run.output).toMatch(/^ +1 did not run$/mu)
+			// The access check.
+			expect(run.output).toMatch(/^ +1 passed/mu)
+			expect(run.summary).toContain('### YouTube smoke tests: UPSTREAM')
+			expect(run.summary).toContain(problem)
+		})
+	}
+
+	test('a retried test is counted as flaky', async () => {
+		const config = ['--config', 'tests/e2e/setup/youtube-reporter-flaky', '--retries', '1']
+		const { exitCode, summary } = await runPlaywright(undefined, ...config)
+
+		expect(exitCode).toBe(0)
+		expect(summary).toContain('### YouTube smoke tests: FLAKY')
+		expect(summary).toContain('1 passed, 0 failed, 1 flaky, 0 not run')
+	})
+
+	test('a block after the video has played still fails as one', async () => {
+		const run = await runPlaywright('blocked-later', ...nightly, 'heatmap.spec.ts')
+		const { exitCode, output, summary } = run
 
 		expect(exitCode).toBe(1)
+		// The access and media checks.
+		expect(output).toMatch(/^ +2 passed/mu)
 		expect(summary).toContain('### YouTube smoke tests: BLOCKED')
-		expect(summary).toContain('0 passed, 1 failed, 0 not run')
+		expect(summary).toContain('0 passed, 1 failed, 0 flaky, 0 not run')
 	})
 })

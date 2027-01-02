@@ -90,6 +90,9 @@ const dearrowServer: WebServer = {
 // The nightly suite runs against a made-up YouTube in youtube-access.spec.ts.
 const preload = env.E2E_YOUTUBE_PRELOAD === undefined ? '' : `--preload ${env.E2E_YOUTUBE_PRELOAD} `
 
+// The `@youtube` specs that need the watch page, and no media.
+const pageSpecs = ['watch-bar.spec.ts', 'watch-focus.spec.ts', 'dearrow-title.spec.ts']
+
 const halfCores = Math.floor(availableParallelism() / 2)
 
 const workers = env.CI === undefined ? Math.min(4, Math.max(2, halfCores)) : 2
@@ -109,10 +112,17 @@ export default defineConfig({
 		...(nightly ? [['./tests/e2e/setup/youtube-reporter.ts'] as const] : []),
 	],
 	// One check of YouTube's answer comes first. When it fails, the tests that need YouTube don't run.
+	// A second one plays the video, for the tests that need its media. The others don't wait for it.
 	...(nightly && {
 		projects: [
 			{ name: 'youtube-access', testMatch: 'setup/youtube-access.setup.ts' },
-			{ name: 'youtube', dependencies: ['youtube-access'] },
+			{
+				name: 'youtube-media',
+				testMatch: 'setup/youtube-media.setup.ts',
+				dependencies: ['youtube-access'],
+			},
+			{ name: 'youtube-page', testMatch: pageSpecs, dependencies: ['youtube-access'] },
+			{ name: 'youtube', testIgnore: pageSpecs, dependencies: ['youtube-media'] },
 		],
 	}),
 	globalSetup: './tests/e2e/setup/seed-admin.ts',

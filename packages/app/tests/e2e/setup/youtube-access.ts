@@ -9,6 +9,12 @@ import { ownAddress, videoId } from './helpers'
 
 const ANSWER_TIMEOUT_MS = 60_000
 
+/** Several times what a cold server and browser take to the first frame. */
+const MEDIA_TIMEOUT_MS = 30_000
+
+/** The proxied manifests and segments, and the IOS segments of a live stream. */
+const MEDIA_PATH = /^\/player\/(?:proxy\/(?:api\/manifest|videoplayback)|[^/]+\/live)(?:\/|$)/u
+
 /** What `/watch` and the player's own request can look like when the video can't play. */
 export type AccessProblem = `${'BLOCKED' | 'UPSTREAM' | 'UNEXPECTED'}: ${string}`
 
@@ -118,6 +124,20 @@ export function playbackProblem(answer: Answer, video: Answer): AccessProblem | 
 		: refusalProblem(errors.playback, video)
 }
 
+/**
+ * Why granted playback showed nothing. `refused`: the media requests that failed. They don't prove
+ * that YouTube blocks the runner, and the app's proxy can be what failed them.
+ */
+export function mediaProblem(refused: readonly string[], video: Answer): AccessProblem {
+	if (provesBlock(video)) {
+		return blocked('the video answers with the bot check')
+	}
+
+	return refused.length > 0
+		? upstream(`playback was granted, but ${refused.join(', ')}`)
+		: unexpected('playback was granted and no media request failed, but the video did not play')
+}
+
 function admit(problem: AccessProblem | null): void {
 	if (problem !== null) {
 		throw new Error(problem)
@@ -137,15 +157,18 @@ async function answerTo(page: Page, matches: (url: URL) => boolean): Promise<Res
 		.catch(() => null)
 }
 
+/** The video's own answer. It costs YouTube requests, so it is asked for only to explain a failure. */
+async function videoAnswer(page: Page, pathname: string): Promise<Answer> {
+	return read(await page.request.get(`${pathname}?parts=video`).catch(() => null))
+}
+
 async function checkPlayback(page: Page, response: Response | null): Promise<void> {
 	const answer = await read(response)
 
-	// The video's own answer costs YouTube requests, so it is asked for only to explain a failure.
 	if (response !== null && playbackProblem(answer, null) !== null) {
 		const { pathname } = new URL(response.url())
-		const video = await page.request.get(`${pathname}?parts=video`).catch(() => null)
 
-		admit(playbackProblem(answer, await read(video)))
+		admit(playbackProblem(answer, await videoAnswer(page, pathname)))
 	}
 
 	admit(playbackProblem(answer, null))
@@ -199,4 +222,64 @@ export async function openWatch(
 	}: { id?: string; playback?: boolean; waitUntil?: 'commit' } = {},
 ): Promise<void> {
 	await reachWatch(page, async () => page.goto(`/watch?v=${id}`, { waitUntil }), { playback })
+}
+
+/** Whether the page's video plays for a second, in time. `played` leaves out what a seek skips. */
+async function plays(page: Page): Promise<boolean> {
+	const limit = { timeout: MEDIA_TIMEOUT_MS }
+
+	async function start(): Promise<void> {
+		await page.locator('video').evaluate(
+			(element: HTMLVideoElement) => {
+				element.muted = true
+				// oxlint-disable-next-line eslint/no-void
+				void element.play().catch(() => null)
+			},
+			null,
+			limit,
+		)
+	}
+
+	async function hasPlayed(): Promise<void> {
+		await page.waitForFunction(
+			() => {
+				const played = document.querySelector('video')?.played
+				let seconds = 0
+
+				for (let index = 0; index < (played?.length ?? 0); index += 1) {
+					seconds += (played?.end(index) ?? 0) - (played?.start(index) ?? 0)
+				}
+
+				return seconds >= 1
+			},
+			null,
+			limit,
+		)
+	}
+
+	return Promise.all([start(), hasPlayed()]).then(
+		() => true,
+		() => false,
+	)
+}
+
+/** Opens the fixed video and plays it, and fails saying why when its media doesn't arrive. */
+export async function playMedia(page: Page): Promise<void> {
+	const refused = new Set<string>()
+
+	page.on('response', (response) => {
+		const { pathname } = new URL(response.url())
+
+		if (response.status() >= 400 && MEDIA_PATH.test(pathname)) {
+			const kind = pathname.includes('/api/manifest/') ? 'manifest' : 'segment'
+
+			refused.add(`a ${kind} request answered ${response.status()}`)
+		}
+	})
+
+	await openWatch(page, { playback: true })
+
+	if (!(await plays(page))) {
+		admit(mediaProblem([...refused], await videoAnswer(page, `/api/watch/${videoId}`)))
+	}
 }

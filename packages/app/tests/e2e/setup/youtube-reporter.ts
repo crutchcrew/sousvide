@@ -23,9 +23,10 @@ function failureOf(test: TestCase) {
 }
 
 /** One label when every failure has it. Anything else, such as a server that didn't start, is `FAILED`. */
-function verdictOf(status: FullResult['status'], labels: string[]): string {
+function verdictOf(status: FullResult['status'], isFlaky: boolean, labels: string[]): string {
 	if (status === 'passed') {
-		return 'PASSED'
+		// Only a run started with `--retries` has these: a test that failed, then passed.
+		return isFlaky ? 'FLAKY' : 'PASSED'
 	}
 
 	const [label = 'FAILED', ...others] = new Set(labels)
@@ -45,8 +46,10 @@ export default class YoutubeReporter implements Reporter {
 			.filter((test) => test.outcome() === 'unexpected')
 			.map((test) => failureOf(test))
 
-		// The access check isn't one of the tests it lets run.
-		const live = this.#tests.filter((test) => test.parent.project()?.name === 'youtube')
+		// The checks that come first aren't among the tests they let run.
+		const live = this.#tests.filter((test) =>
+			['youtube', 'youtube-page'].includes(test.parent.project()?.name ?? ''),
+		)
 
 		function count(outcome: ReturnType<TestCase['outcome']>): number {
 			return live.filter((test) => test.outcome() === outcome).length
@@ -54,10 +57,11 @@ export default class YoutubeReporter implements Reporter {
 
 		const verdict = verdictOf(
 			status,
+			this.#tests.some((test) => test.outcome() === 'flaky'),
 			failures.map(({ label }) => label),
 		)
 
-		const counts = `${count('expected')} passed, ${count('unexpected')} failed, ${count('skipped')} not run`
+		const counts = `${count('expected')} passed, ${count('unexpected')} failed, ${count('flaky')} flaky, ${count('skipped')} not run`
 		const lines = failures.map(({ title, line }) => `${title}: ${line}`)
 
 		if (env.GITHUB_ACTIONS === 'true' && status !== 'passed') {
