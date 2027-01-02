@@ -1,7 +1,7 @@
 import { invariant } from '@crutchcrew/invariant'
 import { expect, test, type Browser } from '@playwright/test'
 
-import { videoId } from './setup/helpers'
+import { openWatch } from './setup/youtube-access'
 
 /** Milliseconds from navigation to the first `timeupdate` past 0, in a fresh browser context. */
 async function firstFrame(browser: Browser, baseURL: string | undefined): Promise<number> {
@@ -45,9 +45,8 @@ async function firstFrame(browser: Browser, baseURL: string | undefined): Promis
 
 			observer.observe(document, { childList: true, subtree: true })
 		})
-		// `helpers.ts` supplies the stable prerecorded VOD id.
-		const response = await page.goto(`/watch?v=${videoId}`, { waitUntil: 'commit' })
-		expect(response?.ok()).toBe(true)
+		// Waiting here doesn't change the time, which the page measures itself.
+		await openWatch(page, { playback: true, waitUntil: 'commit' })
 
 		const frame = await page.waitForFunction(
 			// oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion

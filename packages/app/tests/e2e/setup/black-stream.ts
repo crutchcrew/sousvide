@@ -81,13 +81,21 @@ function cluster(start: number): number[] {
 	return element([0x1f, 0x43, 0xb6, 0x75], element([0xe7], bytes(start, 4)), ...frames)
 }
 
-function manifest(origin: string): string {
+/** The stream's manifest, for media under `origin`. */
+export function blackManifest(origin: string): string {
 	return `<?xml version="1.0"?>
 <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" profiles="urn:mpeg:dash:profile:isoff-live:2011" type="static" mediaPresentationDuration="PT${DURATION_SECS}S" minBufferTime="PT2S">
 <Period><AdaptationSet contentType="video" mimeType="video/webm" codecs="vp8">
 <SegmentTemplate timescale="1" duration="${SEGMENT_SECS}" startNumber="0" initialization="${origin}${MEDIA}init" media="${origin}${MEDIA}$Number$"/>
 <Representation id="1" bandwidth="8000" width="256" height="144" frameRate="5"/>
 </AdaptationSet></Period></MPD>`
+}
+
+/** The media the manifest names, by the last part of its path. */
+export function blackMedia(name: string): Uint8Array<ArrayBuffer> {
+	return new Uint8Array(
+		name === 'init' ? initialization() : cluster(Number(name) * SEGMENT_SECS * 1000),
+	)
 }
 
 /** Has every player of `context` play the stream, whichever video it asks for, over any of `sources`. */
@@ -106,7 +114,7 @@ export async function playBlack(
 					mode: 'direct',
 					protocol: 'dash',
 					sources,
-					manifest: { kind: 'mpd', mpd: manifest(origin) },
+					manifest: { kind: 'mpd', mpd: blackManifest(origin) },
 					durationSecs: DURATION_SECS,
 					live: null,
 					drm: null,
@@ -123,10 +131,8 @@ export async function playBlack(
 		})
 	})
 	await context.route(`**${MEDIA}*`, async (route) => {
-		const name = new URL(route.request().url()).pathname.split('/').at(-1)
-		const start = Number(name) * SEGMENT_SECS * 1000
-		const media = name === 'init' ? initialization() : cluster(start)
+		const name = new URL(route.request().url()).pathname.split('/').at(-1) ?? ''
 
-		await route.fulfill({ contentType: 'video/webm', body: Buffer.from(media) })
+		await route.fulfill({ contentType: 'video/webm', body: Buffer.from(blackMedia(name)) })
 	})
 }

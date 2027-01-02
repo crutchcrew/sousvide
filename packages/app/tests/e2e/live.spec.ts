@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { openSidebar, ownAddress, signUp } from './setup/helpers'
+import { reachWatch } from './setup/youtube-access'
 
 /** `HTMLMediaElement.HAVE_CURRENT_DATA`, which the test process has no DOM for. */
 const HAVE_CURRENT_DATA = 2
@@ -87,14 +88,18 @@ test.describe('live page', () => {
 	test('has no replay graph, and End goes back to live @youtube', async ({ page }) => {
 		test.setTimeout(180_000)
 		// Streams come and go, so the test takes the first one a search finds.
-		await page.goto('/search?q=news+live+now')
-		await page
+		const search = await page.goto('/search?q=news+live+now')
+		expect(search?.ok()).toBe(true)
+
+		const stream = page
 			.getByRole('main')
 			.getByRole('article')
 			.filter({ hasText: /^\s*Live/u })
 			.getByRole('link')
 			.first()
-			.click()
+
+		await expect(stream).toBeVisible()
+		await reachWatch(page, async () => stream.click(), { playback: true })
 
 		const player = page.getByRole('region').filter({ has: page.locator('video') })
 		const live = player.getByRole('button', { name: 'Live', exact: true })
