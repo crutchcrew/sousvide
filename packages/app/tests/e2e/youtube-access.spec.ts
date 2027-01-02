@@ -46,7 +46,7 @@ const pages: [string, Answer, RegExp | null][] = [
 
 const playbacks: [string, Answer, Answer, RegExp | null][] = [
 	['something to play', json({ playback: { protocol: 'sabr' }, errors: {} }), null, null],
-	['a refusal of a public video', refused('BLOCKED'), video('ok'), /^BLOCKED: /u],
+	['a refusal of a public video', refused('BLOCKED'), video('ok'), /^UPSTREAM: /u],
 	['the bot check', refused('BLOCKED'), botCheck, /^BLOCKED: /u],
 	['a blocked route', refused('BLOCKED'), blockedRoute, /^BLOCKED: /u],
 	['a private video', refused('BLOCKED'), video('login_required', 'Private video'), /^UNEXP/u],

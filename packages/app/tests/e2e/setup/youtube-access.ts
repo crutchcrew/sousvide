@@ -1,6 +1,6 @@
 /*
  * Whether YouTube let this machine play videos, read from what the built app answers. `BLOCKED` is
- * only for a refusal the app or YouTube's own wording proves; a failure nobody explained never is.
+ * only for a bot check that the app or YouTube's own wording proves; a failure nobody explained never is.
  */
 import type { APIResponse, Page, Response } from '@playwright/test'
 import { type } from 'arktype'
@@ -93,8 +93,9 @@ function refusalProblem(
 	const { status, reason } = parse(video).video?.playability ?? { status: 'unknown', reason: null }
 	const evidence = `playback ${code}: ${message}; video ${status}: ${reason ?? 'no reason'}`
 
+	// `BLOCKED` is any demand to sign in, an age gate too, and the app keeps YouTube's reason to itself.
 	if (code === 'BLOCKED' && status === 'ok') {
-		return blocked('playback was refused for a video that is public')
+		return upstream('YouTube asked for a sign-in to play a public video, for a reason unknown here')
 	}
 
 	return code === 'UPSTREAM' ? upstream(evidence) : unexpected(evidence)

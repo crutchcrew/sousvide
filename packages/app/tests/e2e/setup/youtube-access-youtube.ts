@@ -14,13 +14,18 @@ import { blackManifest, blackMedia } from './black-stream'
 // oxlint-disable-next-line playwright/require-hook -- the server loads this file, not Playwright
 let streams = 0
 
+/* `blocked-later`: as in a real run, one client meets the bot check all along, and the one that plays does later. */
 function refuses(body: string): boolean {
-	// The server asks as this client once for each live stream it has to play.
-	if (body.includes('"clientName":"iOS"')) {
+	// Only the client that plays has loaded the player script, which has a timestamp.
+	if (body.includes('"signatureTimestamp"')) {
 		streams += 1
 	}
 
-	return env.E2E_YOUTUBE === 'blocked' || (env.E2E_YOUTUBE === 'blocked-later' && streams >= 2)
+	return (
+		env.E2E_YOUTUBE === 'blocked' ||
+		(env.E2E_YOUTUBE === 'blocked-later' &&
+			(body.includes('"clientName":"VISIONOS"') || streams > 2))
+	)
 }
 
 function media(pathname: string): Response {
